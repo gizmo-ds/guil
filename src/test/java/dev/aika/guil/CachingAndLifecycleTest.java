@@ -78,6 +78,25 @@ class CachingAndLifecycleTest {
     }
 
     @Test
+    void stackOverflowDuringLayoutAllowsTreeEditsAndRetry() {
+        Node branch = Node.column();
+        for (int depth = 0; depth < 30_000; depth++) {
+            branch = Node.column(branch);
+        }
+        Node root = Node.column();
+        Layout published = root.computeLayout();
+        root.add(branch);
+
+        assertThrows(StackOverflowError.class, root::computeLayout);
+        assertSame(published, root.layout());
+
+        branch.detach();
+        branch.setChildren(Node.leaf().size(20, 10));
+        assertEquals(20f, branch.computeLayout().width());
+        assertEquals(0f, root.computeLayout().width());
+    }
+
+    @Test
     void exceptionRollbackPreservesPublishedSnapshotsAndAllowsRetry() {
         AtomicBoolean shouldFail = new AtomicBoolean(false);
         AtomicInteger width = new AtomicInteger(40);
@@ -113,12 +132,16 @@ class CachingAndLifecycleTest {
     @Test
     void reentrantComputeLayoutAndMutationInMeasureAreRejected() {
         AtomicReference<Node> rootRef = new AtomicReference<>();
+        Node sibling = Node.leaf();
+        Node otherRoot = Node.row();
         Node leaf = Node.leaf(in -> {
             assertThrows(IllegalStateException.class, () -> rootRef.get().computeLayout(100, 100));
             assertThrows(IllegalStateException.class, () -> rootRef.get().width(300));
+            assertThrows(IllegalStateException.class, sibling::detach);
+            assertThrows(IllegalStateException.class, () -> otherRoot.add(rootRef.get()));
             return new Size(20, 20);
         });
-        Node root = Node.row(leaf);
+        Node root = Node.row(leaf, sibling);
         rootRef.set(root);
         root.computeLayout(100, 100);
         assertEquals(20f, leaf.layout().width());

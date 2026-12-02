@@ -932,8 +932,8 @@ public final class Node {
             }
             if (state.publishedUnrounded != null) {
                 LayoutTransaction tx = new LayoutTransaction(state);
-                tx.begin();
                 try {
+                    tx.begin();
                     publishFromUnrounded(tx, state, options.round());
                     tx.commit();
                     state.lastRootRound = options.round();
@@ -946,8 +946,8 @@ public final class Node {
         }
 
         LayoutTransaction tx = new LayoutTransaction(state);
-        tx.begin();
         try {
+            tx.begin();
             computeLayoutInternal(tx, state, width, height, options.round());
             tx.commit();
             state.rootClean = true;

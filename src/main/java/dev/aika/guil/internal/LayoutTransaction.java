@@ -20,7 +20,7 @@ public final class LayoutTransaction {
     }
 
     public void begin() {
-        setInLayoutSubtree(root, true);
+        root.inLayout = true;
     }
 
     public void stageUnrounded(NodeState node, Layout unrounded) {
@@ -78,7 +78,7 @@ public final class LayoutTransaction {
         }
         touchedLayouts.clear();
         touchedCaches.clear();
-        setInLayoutSubtree(root, false);
+        root.inLayout = false;
     }
 
     public void rollback() {
@@ -96,13 +96,6 @@ public final class LayoutTransaction {
         root.rootClean = false;
         touchedLayouts.clear();
         touchedCaches.clear();
-        setInLayoutSubtree(root, false);
-    }
-
-    private static void setInLayoutSubtree(NodeState node, boolean value) {
-        node.inLayout = value;
-        for (int i = 0; i < node.children.size(); i++) {
-            setInLayoutSubtree(node.children.get(i), value);
-        }
+        root.inLayout = false;
     }
 }
