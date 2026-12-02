@@ -146,51 +146,39 @@ public final class NamedLineResolver {
     }
 
     private NonNamedPlacement[] resolveLineNames(GridPlacement start, GridPlacement end, boolean isRow) {
-        GridPlacement resolvedStart = start;
-        if (start.kind() == GridPlacement.Kind.NAMED_LINE) {
-            int line = findLineIndex(start.name(), start.value(), isRow, true, false, false, 0);
-            resolvedStart = GridPlacement.line(line);
-        }
-        GridPlacement resolvedEnd = end;
-        if (end.kind() == GridPlacement.Kind.NAMED_LINE) {
-            int line = findLineIndex(end.name(), end.value(), isRow, false, false, false, 0);
-            resolvedEnd = GridPlacement.line(line);
-        }
+        NonNamedPlacement resolvedStart = toNonNamed(start, isRow, true);
+        NonNamedPlacement resolvedEnd = toNonNamed(end, isRow, false);
 
-        if (resolvedStart.kind() == GridPlacement.Kind.LINE && resolvedEnd.kind() == GridPlacement.Kind.NAMED_SPAN) {
-            int startLine = resolvedStart.value();
+        if (resolvedStart.kind == NonNamedPlacement.Kind.LINE && end.kind() == GridPlacement.Kind.NAMED_SPAN) {
+            int startLine = resolvedStart.value;
             int explicitCount = isRow ? explicitRowCount : explicitColumnCount;
             int normStart = startLine > 0 ? startLine : Math.max(explicitCount + 1 + startLine, 0);
-            int endLine = findLineIndex(resolvedEnd.name(), resolvedEnd.value(), isRow, false, true, true, normStart);
-            return new NonNamedPlacement[] {
-                NonNamedPlacement.line(startLine),
-                NonNamedPlacement.line(endLine)
-            };
-        }
-        if (resolvedStart.kind() == GridPlacement.Kind.NAMED_SPAN && resolvedEnd.kind() == GridPlacement.Kind.LINE) {
-            int endLine = resolvedEnd.value();
+            int endLine = findLineIndex(end.name(), end.value(), isRow, false, true, true, normStart);
+            resolvedEnd = NonNamedPlacement.line(endLine);
+        } else if (start.kind() == GridPlacement.Kind.NAMED_SPAN && resolvedEnd.kind == NonNamedPlacement.Kind.LINE) {
+            int endLine = resolvedEnd.value;
             int explicitCount = isRow ? explicitRowCount : explicitColumnCount;
             int normEnd = endLine > 0 ? endLine : Math.max(explicitCount + 1 + endLine, 0);
-            int startLine = findLineIndex(resolvedStart.name(), resolvedStart.value(), isRow, true, true, false, normEnd);
-            return new NonNamedPlacement[] {
-                NonNamedPlacement.line(startLine),
-                NonNamedPlacement.line(endLine)
-            };
+            int startLine = findLineIndex(start.name(), start.value(), isRow, true, true, false, normEnd);
+            resolvedStart = NonNamedPlacement.line(startLine);
         }
 
-        return new NonNamedPlacement[] {
-            toNonNamed(resolvedStart),
-            toNonNamed(resolvedEnd)
-        };
+        return new NonNamedPlacement[] { autoIfZeroLine(resolvedStart), autoIfZeroLine(resolvedEnd) };
     }
 
-    private static NonNamedPlacement toNonNamed(GridPlacement p) {
+    private static NonNamedPlacement autoIfZeroLine(NonNamedPlacement placement) {
+        return placement.kind == NonNamedPlacement.Kind.LINE && placement.value == 0
+            ? NonNamedPlacement.AUTO
+            : placement;
+    }
+
+    private NonNamedPlacement toNonNamed(GridPlacement p, boolean isRow, boolean isStart) {
         return switch (p.kind()) {
             case AUTO -> NonNamedPlacement.AUTO;
             case LINE -> NonNamedPlacement.line(p.value());
             case SPAN -> NonNamedPlacement.span(p.value());
             case NAMED_SPAN -> NonNamedPlacement.span(1);
-            case NAMED_LINE -> throw new IllegalStateException("Unexpected unresolved NAMED_LINE");
+            case NAMED_LINE -> NonNamedPlacement.line(findLineIndex(p.name(), p.value(), isRow, isStart, false, false, 0));
         };
     }
 

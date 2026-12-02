@@ -61,4 +61,24 @@ class GridTypesTest {
         assertThrows(IllegalArgumentException.class, () -> GridPlacement.namedSpan("a", 0));
         assertThrows(IllegalArgumentException.class, () -> new GridArea("main", 1, 1, 1, 2));
     }
+
+    @Test
+    void zeroResolvedNamedLinesUseAutoPlacement() {
+        GridPlacement zeroLine = GridPlacement.namedLine("anchor", -5);
+        Node autoPlaced = Node.leaf().size(5, 5).editStyle(b -> b
+            .gridColumn(zeroLine, GridPlacement.auto())
+            .gridRow(GridPlacement.line(1), GridPlacement.auto()));
+        Node spanPlaced = Node.leaf().size(5, 5).editStyle(b -> b
+            .gridColumn(GridPlacement.namedSpan("anchor", 1), zeroLine)
+            .gridRow(GridPlacement.line(2), GridPlacement.auto()));
+        Node grid = Node.grid(autoPlaced, spanPlaced).editStyle(b -> b.columnTemplate(GridTemplate.of(
+            GridTemplate.track(Track.px(20)), GridTemplate.line("anchor"),
+            GridTemplate.track(Track.px(30)), GridTemplate.track(Track.px(40))
+        )));
+
+        grid.computeLayout();
+
+        assertEquals(0f, autoPlaced.layout().x());
+        assertEquals(20f, spanPlaced.layout().x());
+    }
 }
