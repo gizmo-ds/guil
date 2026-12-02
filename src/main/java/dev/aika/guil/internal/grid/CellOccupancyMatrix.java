@@ -33,10 +33,17 @@ public final class CellOccupancyMatrix {
     public CellOccupancyMatrix(GridTrackCounts columns, GridTrackCounts rows) {
         this.columns = new GridTrackCounts(columns.negativeImplicit, columns.explicit, columns.positiveImplicit);
         this.rows = new GridTrackCounts(rows.negativeImplicit, rows.explicit, rows.positiveImplicit);
-        this.numRows = this.rows.len();
-        this.numCols = this.columns.len();
-        long total = (long) numRows * numCols;
-        if (numRows < 0 || numCols < 0 || total > DENSE_CELL_LIMIT) {
+        long rowCount = (long) this.rows.negativeImplicit + this.rows.explicit + this.rows.positiveImplicit;
+        long colCount = (long) this.columns.negativeImplicit + this.columns.explicit + this.columns.positiveImplicit;
+        if (this.rows.negativeImplicit < 0 || this.rows.explicit < 0 || this.rows.positiveImplicit < 0
+            || this.columns.negativeImplicit < 0 || this.columns.explicit < 0 || this.columns.positiveImplicit < 0
+            || rowCount > Integer.MAX_VALUE || colCount > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Grid track count overflow: " + rowCount + " x " + colCount);
+        }
+        this.numRows = (int) rowCount;
+        this.numCols = (int) colCount;
+        long total = rowCount * colCount;
+        if (total > DENSE_CELL_LIMIT) {
             this.sparseAreas = new ArrayList<>();
         } else {
             int totalCells = (int) total;

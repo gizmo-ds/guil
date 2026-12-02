@@ -23,6 +23,16 @@ class GridLayoutTest {
     }
 
     @Test
+    void constructorRejectsOverflowingTrackCounts() {
+        assertThrows(IllegalArgumentException.class, () -> new CellOccupancyMatrix(
+            new GridTrackCounts(0, Integer.MAX_VALUE, 1), new GridTrackCounts(0, 1, 0)));
+        assertThrows(IllegalArgumentException.class, () -> new CellOccupancyMatrix(
+            new GridTrackCounts(0, 1, 0), new GridTrackCounts(0, Integer.MAX_VALUE, 1)));
+        assertThrows(IllegalArgumentException.class, () -> new CellOccupancyMatrix(
+            new GridTrackCounts(-1, 2, 0), new GridTrackCounts(0, 1, 0)));
+    }
+
+    @Test
     void specGridOverflowAndColumns2() {
         // Overflow: fr(1) -> minmax(auto, 1fr) vs minmax(0, 1fr)
         var wideChild1 = Node.leaf(in -> new Size(140, 20));
