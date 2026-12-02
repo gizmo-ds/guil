@@ -1,0 +1,19 @@
+{
+  "command": "./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy",
+  "upstreamCommit": "bb351fcc056c93dbb967292acc4242a5d1c46b3c",
+  "upstreamVersion": "0.12.2",
+  "totalCases": 4416,
+  "groups": {
+    "leaf": 56,
+    "flex": 2252,
+    "block": 868,
+    "grid": 1132,
+    "blockflex": 28,
+    "blockgrid": 56,
+    "gridflex": 24
+  },
+  "excludedGroups": {
+    "float": "CSS float/clear layout is out of scope for GUIL 1.0.0",
+    "serde": "Serialization tests are Rust-specific"
+  }
+}
