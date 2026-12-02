@@ -136,7 +136,7 @@ public final class LayoutEngine {
             output = switch (display) {
                 case FLEX -> FlexboxLayout.compute(tx, node, input);
                 case BLOCK -> BlockLayout.compute(tx, node, input, true);
-                case GRID -> throw new UnsupportedOperationException("GridLayout not implemented yet");
+                case GRID -> dev.aika.guil.internal.grid.GridLayout.compute(tx, node, input);
                 case NONE -> computeHiddenLayout(tx, node);
             };
         }

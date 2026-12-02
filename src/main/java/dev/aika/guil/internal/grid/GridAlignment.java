@@ -1,0 +1,267 @@
+package dev.aika.guil.internal.grid;
+
+import dev.aika.guil.*;
+import dev.aika.guil.internal.*;
+
+import java.util.List;
+
+/**
+ * Grid track and item alignment matching Taffy v0.12.2 {@code grid/alignment.rs}.
+ */
+public final class GridAlignment {
+
+    private GridAlignment() {
+    }
+
+    public static void alignTracks(
+        float containerContentSize,
+        float padStart,
+        float padEnd,
+        float borderStart,
+        float borderEnd,
+        List<GridTrack> tracks,
+        Justify alignmentStyle,
+        boolean axisIsReversed
+    ) {
+        float usedSize = 0.0f;
+        for (int i = 0; i < tracks.size(); i++) {
+            usedSize += tracks.get(i).baseSize;
+        }
+        float freeSpace = containerContentSize - usedSize;
+        float origin = padStart + borderStart;
+
+        int numTracks = 0;
+        for (int i = 1; i < tracks.size(); i += 2) {
+            if (!tracks.get(i).isCollapsed) {
+                numTracks++;
+            }
+        }
+
+        Justify trackAlignment = Alignment.applyAlignmentFallback(freeSpace, numTracks, alignmentStyle);
+        if (axisIsReversed) {
+            trackAlignment = Alignment.reversedForRtl(trackAlignment);
+        }
+
+        float totalOffset = origin;
+        boolean seenNonCollapsed = false;
+        for (int i = 0; i < tracks.size(); i++) {
+            GridTrack track = tracks.get(i);
+            boolean isGutter = (i % 2 == 0);
+            boolean isNonCollapsedTrack = !isGutter && !track.isCollapsed;
+            boolean isFirst = isNonCollapsedTrack && !seenNonCollapsed;
+
+            float offset = isNonCollapsedTrack
+                ? Alignment.computeAlignmentOffset(freeSpace, numTracks, 0.0f, trackAlignment, false, isFirst)
+                : 0.0f;
+
+            track.offset = totalOffset + offset;
+            totalOffset += offset + track.baseSize;
+            if (isNonCollapsedTrack) {
+                seenNonCollapsed = true;
+            }
+        }
+    }
+
+    public static float[] alignAndPositionItem(
+        LayoutTransaction tx,
+        NodeState node,
+        int order,
+        float areaTop,
+        float areaRight,
+        float areaBottom,
+        float areaLeft,
+        Align parentAlignItems,
+        Align parentJustifyItems,
+        float baselineShim,
+        Direction direction
+    ) {
+        float areaW = areaRight - areaLeft;
+        float areaH = areaBottom - areaTop;
+        MutableStyle cs = node.style;
+
+        float ar = cs.aspectRatio;
+        Align justifySelf = cs.justifySelf;
+        Align alignSelf = cs.alignSelf;
+        Position pos = cs.position;
+
+        float insetL = FloatMath.maybeResolve(cs.insetLeft, areaW);
+        float insetR = FloatMath.maybeResolve(cs.insetRight, areaW);
+        float insetT = FloatMath.maybeResolve(cs.insetTop, areaH);
+        float insetB = FloatMath.maybeResolve(cs.insetBottom, areaH);
+
+        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, areaW);
+        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, areaW);
+        float pbW = pad.horizontalSum() + brd.horizontalSum();
+        float pbH = pad.verticalSum() + brd.verticalSum();
+        boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
+        float adjW = contentBox ? pbW : 0.0f;
+        float adjH = contentBox ? pbH : 0.0f;
+
+        float rw = FloatMath.maybeResolve(cs.width, areaW);
+        float rh = FloatMath.maybeResolve(cs.height, areaH);
+        float inhW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rw, rh, ar), adjW);
+        float inhH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rw, rh, ar), adjH);
+
+        float rminW = FloatMath.maybeResolve(cs.minWidth, areaW);
+        float rminH = FloatMath.maybeResolve(cs.minHeight, areaH);
+        float minW = FloatMath.maybeMax(FloatMath.or(FloatMath.maybeAdd(rminW, adjW), pbW), pbW);
+        float minH = FloatMath.maybeMax(FloatMath.or(FloatMath.maybeAdd(rminH, adjH), pbH), pbH);
+        float arMinW = FloatMath.applyAspectRatioWidth(minW, minH, ar);
+        float arMinH = FloatMath.applyAspectRatioHeight(minW, minH, ar);
+        minW = arMinW;
+        minH = arMinH;
+
+        float rmaxW = FloatMath.maybeResolve(cs.maxWidth, areaW);
+        float rmaxH = FloatMath.maybeResolve(cs.maxHeight, areaH);
+        float maxW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rmaxW, rmaxH, ar), adjW);
+        float maxH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rmaxW, rmaxH, ar), adjH);
+
+        Align effJustify = justifySelf != Align.AUTO ? justifySelf
+            : (parentJustifyItems != Align.AUTO ? parentJustifyItems : (FloatMath.isDefined(inhW) ? Align.START : Align.STRETCH));
+        Align effAlign = alignSelf != Align.AUTO ? alignSelf
+            : (parentAlignItems != Align.AUTO ? parentAlignItems : ((FloatMath.isDefined(inhH) || FloatMath.isDefined(ar)) ? Align.START : Align.STRETCH));
+
+        float mTop = FloatMath.maybeResolve(cs.marginTop, areaW);
+        float mRight = FloatMath.maybeResolve(cs.marginRight, areaW);
+        float mBottom = FloatMath.maybeResolve(cs.marginBottom, areaW);
+        float mLeft = FloatMath.maybeResolve(cs.marginLeft, areaW);
+
+        float minusMarginsW = FloatMath.maybeSub(FloatMath.maybeSub(areaW, mLeft), mRight);
+        float minusMarginsH = FloatMath.maybeSub(FloatMath.maybeSub(areaH, mTop), mBottom) - baselineShim;
+
+        float w = inhW;
+        if (Float.isNaN(w)) {
+            if (pos == Position.ABSOLUTE && FloatMath.isDefined(insetL) && FloatMath.isDefined(insetR)) {
+                w = FloatMath.f32Max(minusMarginsW - insetL - insetR, 0.0f);
+            } else if (FloatMath.isDefined(mLeft) && FloatMath.isDefined(mRight) && effJustify == Align.STRETCH && pos != Position.ABSOLUTE) {
+                w = minusMarginsW;
+            }
+        }
+        w = FloatMath.applyAspectRatioWidth(w, inhH, ar);
+        float h = FloatMath.applyAspectRatioHeight(w, inhH, ar);
+
+        if (Float.isNaN(h)) {
+            if (pos == Position.ABSOLUTE && FloatMath.isDefined(insetT) && FloatMath.isDefined(insetB)) {
+                h = FloatMath.f32Max(minusMarginsH - insetT - insetB, 0.0f);
+            } else if (FloatMath.isDefined(mTop) && FloatMath.isDefined(mBottom) && effAlign == Align.STRETCH && pos != Position.ABSOLUTE) {
+                h = minusMarginsH;
+            }
+        }
+        w = FloatMath.applyAspectRatioWidth(w, h, ar);
+        h = FloatMath.applyAspectRatioHeight(w, h, ar);
+
+        w = FloatMath.maybeClamp(w, minW, maxW);
+        h = FloatMath.maybeClamp(h, minH, maxH);
+
+        Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
+        AvailableSpace availW = AvailableSpace.available(minusMarginsW);
+        AvailableSpace availH = AvailableSpace.available(minusMarginsH);
+
+        if (pos == Position.ABSOLUTE && (Float.isNaN(w) || Float.isNaN(h))) {
+            LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+                LayoutInput.RunMode.COMPUTE_SIZE,
+                LayoutInput.SizingMode.INHERENT_SIZE,
+                LayoutInput.RequestedAxis.BOTH,
+                w, h, areaW, areaH, availW, availH, false, false, childDir
+            ));
+            w = measured.width;
+            h = measured.height;
+        }
+
+        LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+            LayoutInput.RunMode.PERFORM_LAYOUT,
+            LayoutInput.SizingMode.INHERENT_SIZE,
+            LayoutInput.RequestedAxis.BOTH,
+            w, h, areaW, areaH, availW, availH, false, false, childDir
+        ));
+
+        float finalW = FloatMath.maybeClamp(FloatMath.unwrapOr(w, out.width), minW, maxW);
+        float finalH = FloatMath.maybeClamp(FloatMath.unwrapOr(h, out.height), minH, maxH);
+
+        float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR, mLeft, mRight, 0.0f, direction);
+        float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB, mTop, mBottom, baselineShim, Direction.LTR);
+
+        float x = xRes[0];
+        float y = yRes[0];
+        Edges resolvedMargin = new Edges(yRes[1], xRes[2], yRes[2], xRes[1]);
+
+        float scrollW = cs.overflowY == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
+        float scrollH = cs.overflowX == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
+
+        tx.stageUnrounded(node, new Layout(
+            order, x, y, finalW, finalH,
+            out.contentWidth, out.contentHeight, scrollW, scrollH,
+            pad, brd, resolvedMargin
+        ));
+
+        Size contrib = ContentSize.computeContentSizeContribution(
+            x - areaLeft, y - areaTop, finalW, finalH,
+            out.contentWidth, out.contentHeight, cs.overflowX, cs.overflowY
+        );
+        return new float[] { contrib.width(), contrib.height(), y, finalH };
+    }
+
+    private static float[] alignItemWithinArea(
+        float areaStart,
+        float areaEnd,
+        Align alignmentStyle,
+        float resolvedSize,
+        Position pos,
+        float insetStart,
+        float insetEnd,
+        float mStart,
+        float mEnd,
+        float baselineShim,
+        Direction direction
+    ) {
+        float nonAutoStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
+        float nonAutoEnd = FloatMath.unwrapOr(mEnd, 0.0f);
+        float areaSize = FloatMath.f32Max(areaEnd - areaStart, 0.0f);
+        float freeSpace = FloatMath.f32Max(areaSize - resolvedSize - (nonAutoStart + nonAutoEnd), 0.0f);
+
+        int autoCount = (Float.isNaN(mStart) ? 1 : 0) + (Float.isNaN(mEnd) ? 1 : 0);
+        float autoSize = autoCount > 0 ? freeSpace / autoCount : 0.0f;
+        float resStart = FloatMath.unwrapOr(mStart, autoSize) + baselineShim;
+        float resEnd = FloatMath.unwrapOr(mEnd, autoSize);
+
+        boolean overflows = resolvedSize + nonAutoStart + nonAutoEnd > areaSize;
+        Align kw = Alignment.resolveSelfAlignmentSafety(alignmentStyle, overflows);
+
+        float alignOffset = switch (kw) {
+            case START, FLEX_START, BASELINE, STRETCH -> direction == Direction.RTL
+                ? (areaSize - resolvedSize - resEnd)
+                : resStart;
+            case END, FLEX_END -> direction == Direction.RTL
+                ? resStart
+                : (areaSize - resolvedSize - resEnd);
+            case CENTER -> (areaSize - resolvedSize + resStart - resEnd) / 2.0f;
+            default -> resStart;
+        };
+
+        float offsetWithin;
+        if (pos == Position.ABSOLUTE) {
+            if (FloatMath.isDefined(insetStart) && FloatMath.isDefined(insetEnd)) {
+                offsetWithin = direction == Direction.RTL
+                    ? (areaSize - insetEnd - resolvedSize - nonAutoEnd)
+                    : (insetStart + nonAutoStart);
+            } else if (FloatMath.isDefined(insetStart)) {
+                offsetWithin = insetStart + nonAutoStart;
+            } else if (FloatMath.isDefined(insetEnd)) {
+                offsetWithin = areaSize - insetEnd - resolvedSize - nonAutoEnd;
+            } else {
+                offsetWithin = alignOffset;
+            }
+        } else {
+            offsetWithin = alignOffset;
+        }
+
+        float start = areaStart + offsetWithin;
+        if (pos == Position.RELATIVE) {
+            float relInset = direction == Direction.RTL
+                ? FloatMath.unwrapOr(FloatMath.or(-insetEnd, insetStart), 0.0f)
+                : FloatMath.unwrapOr(FloatMath.or(insetStart, -insetEnd), 0.0f);
+            start += relInset;
+        }
+        return new float[] { start, resStart, resEnd };
+    }
+}
