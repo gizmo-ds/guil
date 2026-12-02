@@ -843,6 +843,14 @@ public final class Node {
         return editStyle(b -> b.columns(count));
     }
 
+    public Node gridColumnSpan(int count) {
+        return editStyle(b -> b.gridColumnSpan(count));
+    }
+
+    public Node gridRowSpan(int count) {
+        return editStyle(b -> b.gridRowSpan(count));
+    }
+
     // ---- Measurement & Layout Computation ----
 
     /**

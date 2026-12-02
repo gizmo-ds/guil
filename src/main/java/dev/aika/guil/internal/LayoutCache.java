@@ -57,11 +57,13 @@ public final class LayoutCache {
 
         boolean matchesMeasure(CacheKey other) {
             return sizingMode == other.sizingMode
+                && axis == other.axis
                 && knownWidthBits == other.knownWidthBits
                 && knownHeightBits == other.knownHeightBits
                 && parentWidthBits == other.parentWidthBits
-                && (Float.isNaN(Float.intBitsToFloat(knownWidthBits)) ? availableWidth.equals(other.availableWidth) : true)
-                && (Float.isNaN(Float.intBitsToFloat(knownHeightBits)) ? availableHeight.equals(other.availableHeight) : true)
+                && parentHeightBits == other.parentHeightBits
+                && availableWidth.equals(other.availableWidth)
+                && availableHeight.equals(other.availableHeight)
                 && resolvedDirection == other.resolvedDirection
                 && topCollapsible == other.topCollapsible
                 && bottomCollapsible == other.bottomCollapsible

@@ -134,7 +134,7 @@ public final class LayoutEngine {
             output = LeafLayout.compute(input, node);
         } else {
             output = switch (display) {
-                case FLEX -> throw new UnsupportedOperationException("FlexboxLayout not implemented yet");
+                case FLEX -> FlexboxLayout.compute(tx, node, input);
                 case BLOCK -> throw new UnsupportedOperationException("BlockLayout not implemented yet");
                 case GRID -> throw new UnsupportedOperationException("GridLayout not implemented yet");
                 case NONE -> computeHiddenLayout(tx, node);
