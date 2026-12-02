@@ -998,7 +998,6 @@ public final class Node {
         return state.layoutRevision;
     }
 
-    // Hooked up in Step 7 (LayoutEngine + Rounding)
     private static void computeLayoutInternal(
         LayoutTransaction tx,
         NodeState root,
@@ -1006,10 +1005,10 @@ public final class Node {
         AvailableSpace height,
         boolean round
     ) {
-        throw new UnsupportedOperationException("LayoutEngine not wired yet");
+        dev.aika.guil.internal.LayoutEngine.computeRootLayout(tx, root, width, height, round);
     }
 
     private static void publishFromUnrounded(LayoutTransaction tx, NodeState root, boolean round) {
-        throw new UnsupportedOperationException("Rounding not wired yet");
+        dev.aika.guil.internal.Rounding.publish(tx, root, round);
     }
 }
