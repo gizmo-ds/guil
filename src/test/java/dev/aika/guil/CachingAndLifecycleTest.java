@@ -65,6 +65,19 @@ class CachingAndLifecycleTest {
     }
 
     @Test
+    void detachedNodeRecomputesItsRootLayoutWithTheSameConstraints() {
+        Node child = Node.leaf().size(20, 10);
+        Layout standalone = child.computeLayout(100, 100);
+        Node parent = Node.row(Node.leaf().size(30, 10), child);
+
+        parent.computeLayout(100, 100);
+        assertEquals(30f, child.layout().x());
+
+        child.detach();
+        assertEquals(standalone, child.computeLayout(100, 100));
+    }
+
+    @Test
     void exceptionRollbackPreservesPublishedSnapshotsAndAllowsRetry() {
         AtomicBoolean shouldFail = new AtomicBoolean(false);
         AtomicInteger width = new AtomicInteger(40);

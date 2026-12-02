@@ -53,6 +53,9 @@ public final class LayoutTransaction {
     public void commit() {
         for (int i = 0; i < touchedLayouts.size(); i++) {
             NodeState node = touchedLayouts.get(i);
+            if (node != root) {
+                node.rootClean = false;
+            }
             if (node.stagedUnrounded != null) {
                 node.publishedUnrounded = node.stagedUnrounded;
                 node.stagedUnrounded = null;
