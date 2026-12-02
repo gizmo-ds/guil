@@ -143,6 +143,7 @@ public final class Node {
         }
         for (Node child : nodes) {
             child.state.parent = this.state;
+            child.state.rootClean = false;
             this.state.children.add(child.state);
         }
         state.invalidateAncestors();
@@ -180,6 +181,7 @@ public final class Node {
         state.children.clear();
         for (Node child : nodes) {
             child.state.parent = this.state;
+            child.state.rootClean = false;
             state.children.add(child.state);
         }
         state.invalidateAncestors();
@@ -243,6 +245,7 @@ public final class Node {
             oldParent.invalidateAncestors();
         }
         state.parent = newParent.state;
+        state.rootClean = false;
         newParent.state.children.add(this.state);
         newParent.state.invalidateAncestors();
         return this;
