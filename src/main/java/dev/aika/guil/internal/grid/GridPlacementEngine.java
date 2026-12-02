@@ -252,14 +252,9 @@ public final class GridPlacementEngine {
             startPos = searchStartLine(pGridStart, pGridEnd, pRev);
         } else {
             int lookup = pRev
-                ? Integer.MIN_VALUE // first_of_type only needed when reversed; handled below
-                : matrix.lastOfType(!primaryIsRow, sSpan[0], CellOccupancyMatrix.AUTO_PLACED);
-            if (pRev) {
-                // fallback to searchStartLine or firstOfType
-                startPos = searchStartLine(pGridStart, pGridEnd, true);
-            } else {
-                startPos = lookup != Integer.MIN_VALUE ? lookup : searchStartLine(pGridStart, pGridEnd, false);
-            }
+                ? matrix.firstOfType(primaryIsRow, sSpan[0], CellOccupancyMatrix.AUTO_PLACED)
+                : matrix.lastOfType(primaryIsRow, sSpan[0], CellOccupancyMatrix.AUTO_PLACED);
+            startPos = lookup != Integer.MIN_VALUE ? lookup : searchStartLine(pGridStart, pGridEnd, pRev);
         }
 
         int pSpanLen = pP.indefiniteSpan();

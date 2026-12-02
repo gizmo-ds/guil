@@ -147,6 +147,20 @@ public final class GridTrack {
         };
     }
 
+    public float minResolvedPercentageSize(float parentSize) {
+        if (minKind == Track.MinKind.PERCENT || (minLength != null && minLength.isCalc())) {
+            return FloatMath.maybeResolve(minLength, parentSize);
+        }
+        return Float.NaN;
+    }
+
+    public float maxResolvedPercentageSize(float parentSize) {
+        if (maxKind == Track.MaxKind.PERCENT || (maxLength != null && maxLength.isCalc())) {
+            return FloatMath.maybeResolve(maxLength, parentSize);
+        }
+        return Float.NaN;
+    }
+
     public float maxDefiniteLimit(float parentSize) {
         if (maxKind == Track.MaxKind.FIT_CONTENT) {
             return FloatMath.maybeResolve(maxLength, parentSize);

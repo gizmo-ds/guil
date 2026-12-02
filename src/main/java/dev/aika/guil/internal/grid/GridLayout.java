@@ -108,9 +108,11 @@ public final class GridLayout {
 
         ArrayList<GridItem> items = new ArrayList<>(node.children.size());
         CellOccupancyMatrix matrix = new CellOccupancyMatrix(estCounts[0], estCounts[1]);
+        Align effAlignItems = style.alignItems == Align.AUTO ? Align.STRETCH : style.alignItems;
+        Align effJustifyItems = style.justifyItems == Align.AUTO ? Align.STRETCH : style.justifyItems;
         GridPlacementEngine.placeGridItems(
             matrix, items, node.children, direction, style.gridAutoFlow,
-            style.alignItems, style.justifyItems, nameResolver
+            effAlignItems, effJustifyItems, nameResolver
         );
 
         GridTrackCounts finalColCounts = matrix.columns;
@@ -185,16 +187,16 @@ public final class GridLayout {
         if (!(availGridW instanceof AvailableSpace.Definite)) {
             for (int i = 0; i < columns.size(); i++) {
                 GridTrack c = columns.get(i);
-                float min = c.minDefiniteValue(contentBoxW);
-                float max = c.maxDefiniteValue(contentBoxW);
+                float min = c.minResolvedPercentageSize(contentBoxW);
+                float max = c.maxResolvedPercentageSize(contentBoxW);
                 c.baseSize = FloatMath.maybeClamp(c.baseSize, min, max);
             }
         }
         if (!(availGridH instanceof AvailableSpace.Definite)) {
             for (int i = 0; i < rows.size(); i++) {
                 GridTrack r = rows.get(i);
-                float min = r.minDefiniteValue(contentBoxH);
-                float max = r.maxDefiniteValue(contentBoxH);
+                float min = r.minResolvedPercentageSize(contentBoxH);
+                float max = r.maxResolvedPercentageSize(contentBoxH);
                 r.baseSize = FloatMath.maybeClamp(r.baseSize, min, max);
             }
         }
@@ -211,8 +213,8 @@ public final class GridLayout {
                 if (!item.crossesIntrinsicColumn) continue;
                 item.hasGridAreaCache = false;
                 item.computeGridAreaSizeCached(false, columns, rows, innerW, innerH, (t, av) -> t.baseSize);
-                item.cachedMinContentW = Float.NaN;
                 float prev = item.cachedMinContentW;
+                item.cachedMinContentW = Float.NaN;
                 item.cachedMaxContentW = Float.NaN;
                 item.cachedMinimumW = Float.NaN;
                 float next = item.minContentContributionCached(tx, false, item.cachedGridAreaW, item.cachedGridAreaH, Float.NaN, item.cachedGridAreaH, direction);

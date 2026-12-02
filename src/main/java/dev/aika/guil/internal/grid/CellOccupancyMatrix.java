@@ -160,13 +160,13 @@ public final class CellOccupancyMatrix {
         return false;
     }
 
-    public int lastOfType(boolean isColumnTrackType, int startAtOz, byte kind) {
-        // trackType == Horizontal -> search in row corresponding to startAtOz
-        // trackType == Vertical -> search in column corresponding to startAtOz
-        GridTrackCounts otherCounts = trackCounts(!isColumnTrackType);
+    public int lastOfType(boolean trackTypeIsRow, int startAtOz, byte kind) {
+        // trackType == Horizontal (false) -> search in row corresponding to startAtOz
+        // trackType == Vertical (true) -> search in column corresponding to startAtOz
+        GridTrackCounts otherCounts = trackCounts(!trackTypeIsRow);
         int idx = otherCounts.ozLineToNextTrack(startAtOz);
         int found = -1;
-        if (!isColumnTrackType) { // Horizontal -> iterate row idx
+        if (!trackTypeIsRow) { // Horizontal -> iterate row idx
             if (idx >= 0 && idx < numRows) {
                 int base = idx * numCols;
                 for (int c = numCols - 1; c >= 0; c--) {
@@ -179,6 +179,33 @@ public final class CellOccupancyMatrix {
         } else { // Vertical -> iterate col idx
             if (idx >= 0 && idx < numCols) {
                 for (int r = numRows - 1; r >= 0; r--) {
+                    if (data.getByte(r * numCols + idx) == kind) {
+                        found = r;
+                        break;
+                    }
+                }
+            }
+        }
+        return found < 0 ? Integer.MIN_VALUE : otherCounts.trackToPrevOzLine(found);
+    }
+
+    public int firstOfType(boolean trackTypeIsRow, int startAtOz, byte kind) {
+        GridTrackCounts otherCounts = trackCounts(!trackTypeIsRow);
+        int idx = otherCounts.ozLineToNextTrack(startAtOz);
+        int found = -1;
+        if (!trackTypeIsRow) {
+            if (idx >= 0 && idx < numRows) {
+                int base = idx * numCols;
+                for (int c = 0; c < numCols; c++) {
+                    if (data.getByte(base + c) == kind) {
+                        found = c;
+                        break;
+                    }
+                }
+            }
+        } else {
+            if (idx >= 0 && idx < numCols) {
+                for (int r = 0; r < numRows; r++) {
                     if (data.getByte(r * numCols + idx) == kind) {
                         found = r;
                         break;
