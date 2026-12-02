@@ -41,3 +41,5 @@ bin/
 ### Local tooling ###
 .worktrees/
 .codegraph/
+ci/consumer/.gradle/
+ci/consumer/build/
