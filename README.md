@@ -1,6 +1,6 @@
-# GUIL
+# Gizmo's UI Library
 
-**GUIL** (`dev.aika:guil`) is a pure Java 17 UI layout engine implementing Flexbox, CSS Grid, Block, and Measured Leaf layout, ported from Rust [Taffy](https://github.com/DioxusLabs/taffy) `v0.12.2` (commit `bb351fcc056c93dbb967292acc4242a5d1c46b3c`, Cargo features `std,taffy_tree,flexbox,grid,block_layout,calc,content_size`).
+**GUIL** (Gizmo's UI Library, `dev.aika:guil`) is a pure Java 17 UI layout engine implementing Flexbox, CSS Grid, Block, and Measured Leaf layout, ported from Rust [Taffy](https://github.com/DioxusLabs/taffy) `v0.12.2` (commit `bb351fcc056c93dbb967292acc4242a5d1c46b3c`, Cargo features `std,taffy_tree,flexbox,grid,block_layout,calc,content_size`).
 
 ## Installation
 
