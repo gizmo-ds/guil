@@ -22,6 +22,8 @@ dependencies {
 ### 1. Flexbox Row Layout
 
 ```java
+import dev.aika.guil.Node;
+
 var first = Node.leaf().size(100, 50);
 var second = Node.leaf().size(100, 50);
 var root = Node.row(first, second).gap(10);
@@ -35,6 +37,9 @@ root.computeLayout(800, 600);
 ### 2. CSS Grid Layout
 
 ```java
+import dev.aika.guil.Node;
+import dev.aika.guil.Track;
+
 var sidebar = Node.leaf().height(40);
 var content = Node.leaf().height(40);
 var grid = Node.grid(sidebar, content)
@@ -50,6 +55,10 @@ grid.computeLayout(600, 400);
 ### 3. Measured Leaf & Invalidation
 
 ```java
+import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.Node;
+import dev.aika.guil.Size;
+
 var text = new StringBuilder("Hi");
 var label = Node.leaf(input -> {
     var width = input.availableWidth();
@@ -75,9 +84,9 @@ root.computeLayout(AvailableSpace.available(60), AvailableSpace.maxContent());
 
 ## Core Concepts
 
-- **Layout Constraints**: `computeLayout(width, height)` or `computeLayout(AvailableSpace, AvailableSpace)` with `AvailableSpace.available(px)`, `AvailableSpace.minContent()`, and `AvailableSpace.maxContent()`.
+- **Layout Constraints**: `computeLayout(float, float)` or `computeLayout(AvailableSpace, AvailableSpace)` with `AvailableSpace.available(px)`, `AvailableSpace.minContent()`, and `AvailableSpace.maxContent()`. Only root nodes (with `parent() == null`) can be laid out directly.
 - **Measurement**: Leaf nodes can supply a `Measure` callback receiving `MeasureInput` (`knownWidth`, `knownHeight`, `availableWidth`, `availableHeight`). Call `node.invalidateMeasure()` when external measured state changes.
-- **Snapshot Lifecycle**: `computeLayout(...)` computes and caches layout results on each `Node`. Read rounded coordinates with `node.layout()`, unrounded coordinates with `node.unroundedLayout()`, and track incremental layout updates via `node.layoutRevision()`.
+- **Snapshot Lifecycle**: `computeLayout(...)` computes and commits immutable `Layout` snapshots on each `Node`. Before the first successful layout, `hasLayout()` returns `false` and `layout()` / `unroundedLayout()` throw `IllegalStateException`. Once committed, snapshots remain readable even after style mutations, node detachment, or a failed layout rollback. `layoutRevision()` starts at `0`, becomes `1` on the first commit, and increments only when the node's published `Layout` actually changes.
 
 ## Taffy Parity & Test Generation
 
@@ -130,7 +139,7 @@ Measured on JDK `17.0.21+9` (OpenJDK 64-Bit Server VM) with JMH `1.37`:
 
 | Benchmark | Mode | Score (`us/op`) | `gc.alloc.rate.norm` (`B/op`) |
 | --- | --- | ---: | ---: |
-| `GuilLayoutBenchmark.buildTree` | `avgt` | `16.896 ± 1.872` | `159840.020 ± 0.002` |
-| `GuilLayoutBenchmark.firstLayout` | `avgt` | `937.769 ± 41.910` | `2404048.569 ± 0.026` |
-| `GuilLayoutBenchmark.relayoutUnchanged` | `avgt` | `0.040 ± 0.002` | `79952.009 ± 0.001` |
-| `GuilLayoutBenchmark.relayoutSingleLeafDirty` | `avgt` | `781.270 ± 19.383` | `2161564.476 ± 0.235` |
+| `GuilLayoutBenchmark.buildTree` | `avgt` | `15.956 ± 0.439` | `79920.009 ± 0.001` |
+| `GuilLayoutBenchmark.firstLayout` | `avgt` | `953.217 ± 40.838` | `2404048.578 ± 0.026` |
+| `GuilLayoutBenchmark.relayoutUnchanged` | `avgt` | `0.008 ± 0.001` | `32.000 ± 0.001` |
+| `GuilLayoutBenchmark.relayoutSingleLeafDirty` | `avgt` | `821.258 ± 111.348` | `2081716.506 ± 0.148` |
