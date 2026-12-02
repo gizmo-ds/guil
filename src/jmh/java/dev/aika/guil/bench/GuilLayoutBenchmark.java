@@ -1,6 +1,7 @@
 package dev.aika.guil.bench;
 
 import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.Layout;
 import dev.aika.guil.Node;
 import dev.aika.guil.Size;
 import dev.aika.guil.Track;
@@ -17,15 +18,27 @@ import org.openjdk.jmh.infra.Blackhole;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @State(Scope.Thread)
 public class GuilLayoutBenchmark {
 
-    private Node freshRoot;
+    @State(Scope.Thread)
+    public static class FreshTreeState {
+        Node freshRoot;
+
+        @Setup(Level.Invocation)
+        public void setupInvocation() {
+            freshRoot = createSampleTree(new AtomicInteger(), null, () -> false);
+        }
+    }
+
     private Node unchangedRoot;
     private AtomicInteger unchangedMeasureCalls;
+    private Layout initialUnchangedLayout;
+    private long initialUnchangedRevision;
 
     private Node dirtyRoot;
     private Node dirtyLeaf;
@@ -34,12 +47,14 @@ public class GuilLayoutBenchmark {
     @Setup(Level.Trial)
     public void setupTrial() {
         unchangedMeasureCalls = new AtomicInteger();
-        unchangedRoot = createSampleTree(unchangedMeasureCalls, null);
+        unchangedRoot = createSampleTree(unchangedMeasureCalls, null, () -> false);
         unchangedRoot.computeLayout(1280, 720);
+        initialUnchangedLayout = unchangedRoot.layout();
+        initialUnchangedRevision = unchangedRoot.layoutRevision();
         unchangedMeasureCalls.set(0);
 
         Node[] leafHolder = new Node[1];
-        dirtyRoot = createSampleTree(new AtomicInteger(), leafHolder);
+        dirtyRoot = createSampleTree(new AtomicInteger(), leafHolder, () -> toggle);
         dirtyLeaf = leafHolder[0];
         dirtyRoot.computeLayout(1280, 720);
     }
@@ -50,22 +65,24 @@ public class GuilLayoutBenchmark {
             throw new IllegalStateException("Expected 0 measure calls on unchanged relayout, got "
                     + unchangedMeasureCalls.get());
         }
-    }
-
-    @Setup(Level.Invocation)
-    public void setupInvocation() {
-        freshRoot = createSampleTree(new AtomicInteger(), null);
+        if (unchangedRoot.layout() != initialUnchangedLayout) {
+            throw new IllegalStateException("Expected unchanged relayout to reuse the published Layout snapshot");
+        }
+        if (unchangedRoot.layoutRevision() != initialUnchangedRevision) {
+            throw new IllegalStateException("Expected unchanged relayout to preserve layoutRevision "
+                    + initialUnchangedRevision + ", got " + unchangedRoot.layoutRevision());
+        }
     }
 
     @Benchmark
     public Node buildTree() {
-        return createSampleTree(new AtomicInteger(), null);
+        return createSampleTree(new AtomicInteger(), null, () -> false);
     }
 
     @Benchmark
-    public void firstLayout(Blackhole bh) {
-        freshRoot.computeLayout(1280, 720);
-        bh.consume(freshRoot.layout());
+    public void firstLayout(FreshTreeState state, Blackhole bh) {
+        state.freshRoot.computeLayout(1280, 720);
+        bh.consume(state.freshRoot.layout());
     }
 
     @Benchmark
@@ -82,7 +99,7 @@ public class GuilLayoutBenchmark {
         bh.consume(dirtyRoot.layout());
     }
 
-    private Node createSampleTree(AtomicInteger measureCounter, Node[] leafHolder) {
+    private static Node createSampleTree(AtomicInteger measureCounter, Node[] leafHolder, BooleanSupplier toggleSupplier) {
         Node header = Node.row(
                 Node.leaf().size(160, 36),
                 Node.leaf().grow(1).height(36),
@@ -105,7 +122,7 @@ public class GuilLayoutBenchmark {
                 float maxWidth = input.availableWidth() instanceof AvailableSpace.Definite d
                         ? d.value()
                         : 180f;
-                float extra = (leafHolder != null && index == 0 && toggle) ? 20f : 0f;
+                float extra = (leafHolder != null && index == 0 && toggleSupplier.getAsBoolean()) ? 20f : 0f;
                 return new Size(Math.min(180f, maxWidth), 20f + extra);
             });
             Node badge = Node.leaf().size(48, 20);
