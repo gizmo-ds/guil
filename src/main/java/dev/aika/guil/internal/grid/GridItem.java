@@ -1,0 +1,356 @@
+package dev.aika.guil.internal.grid;
+
+import dev.aika.guil.*;
+import dev.aika.guil.internal.*;
+
+import java.util.List;
+
+/**
+ * Intermediate CSS Grid item state and intrinsic size contribution calculations
+ * matching Taffy v0.12.2 {@code grid_item.rs}.
+ */
+public final class GridItem {
+
+    @FunctionalInterface
+    public interface TrackEstimateFn {
+        float estimate(GridTrack track, float availableSpace);
+    }
+
+    public final NodeState node;
+    public final int sourceOrder;
+
+    public int rowStart, rowEnd;
+    public int colStart, colEnd;
+
+    public int rowIdxStart, rowIdxEnd;
+    public int colIdxStart, colIdxEnd;
+
+    public boolean crossesFlexibleRow;
+    public boolean crossesFlexibleColumn;
+    public boolean crossesIntrinsicRow;
+    public boolean crossesIntrinsicColumn;
+
+    public final Align alignSelf;
+    public final Align justifySelf;
+
+    public float baseline = Float.NaN;
+    public float baselineShim = 0.0f;
+
+    public boolean hasGridAreaCache = false;
+    public float cachedGridAreaW = Float.NaN;
+    public float cachedGridAreaH = Float.NaN;
+
+    public float cachedMinContentW = Float.NaN;
+    public float cachedMinContentH = Float.NaN;
+    public float cachedMinimumW = Float.NaN;
+    public float cachedMinimumH = Float.NaN;
+    public float cachedMaxContentW = Float.NaN;
+    public float cachedMaxContentH = Float.NaN;
+
+    public float yPosition = 0.0f;
+    public float height = 0.0f;
+
+    public GridItem(
+        NodeState node,
+        int sourceOrder,
+        int colStart, int colEnd,
+        int rowStart, int rowEnd,
+        Align parentAlignItems,
+        Align parentJustifyItems
+    ) {
+        this.node = node;
+        this.sourceOrder = sourceOrder;
+        this.colStart = colStart;
+        this.colEnd = colEnd;
+        this.rowStart = rowStart;
+        this.rowEnd = rowEnd;
+        MutableStyle cs = node.style;
+        this.alignSelf = cs.alignSelf == Align.AUTO ? parentAlignItems : cs.alignSelf;
+        this.justifySelf = cs.justifySelf == Align.AUTO ? parentJustifyItems : cs.justifySelf;
+    }
+
+    public int span(boolean isRowAxis) {
+        return isRowAxis ? Math.max(rowEnd - rowStart, 0) : Math.max(colEnd - colStart, 0);
+    }
+
+    public int idxStart(boolean isRowAxis) {
+        return isRowAxis ? rowIdxStart : colIdxStart;
+    }
+
+    public int idxEnd(boolean isRowAxis) {
+        return isRowAxis ? rowIdxEnd : colIdxEnd;
+    }
+
+    public boolean crossesFlexibleTrack(boolean isRowAxis) {
+        return isRowAxis ? crossesFlexibleRow : crossesFlexibleColumn;
+    }
+
+    public boolean crossesIntrinsicTrack(boolean isRowAxis) {
+        return isRowAxis ? crossesIntrinsicRow : crossesIntrinsicColumn;
+    }
+
+    public float spannedTrackLimit(boolean isRowAxis, List<GridTrack> axisTracks, float axisParentSize) {
+        int start = idxStart(isRowAxis) + 1;
+        int end = idxEnd(isRowAxis);
+        float sum = 0.0f;
+        for (int i = start; i < end; i++) {
+            float lim = axisTracks.get(i).maxDefiniteLimit(axisParentSize);
+            if (Float.isNaN(lim)) {
+                return Float.NaN;
+            }
+            sum += lim;
+        }
+        return sum;
+    }
+
+    public float spannedFixedTrackLimit(boolean isRowAxis, List<GridTrack> axisTracks, float axisParentSize) {
+        int start = idxStart(isRowAxis) + 1;
+        int end = idxEnd(isRowAxis);
+        float sum = 0.0f;
+        for (int i = start; i < end; i++) {
+            float lim = axisTracks.get(i).maxDefiniteValue(axisParentSize);
+            if (Float.isNaN(lim)) {
+                return Float.NaN;
+            }
+            sum += lim;
+        }
+        return sum;
+    }
+
+    public void computeGridAreaSizeCached(
+        boolean isRowAxis,
+        List<GridTrack> axisTracks,
+        List<GridTrack> otherAxisTracks,
+        float availW,
+        float availH,
+        TrackEstimateFn estimateFn
+    ) {
+        if (hasGridAreaCache) {
+            return;
+        }
+        float axisAvail = isRowAxis ? availH : availW;
+        float otherAvail = isRowAxis ? availW : availH;
+
+        float axisSum = 0.0f;
+        int s1 = idxStart(isRowAxis) + 1;
+        int e1 = idxEnd(isRowAxis);
+        for (int i = s1; i < e1; i++) {
+            GridTrack t = axisTracks.get(i);
+            float minV = t.minDefiniteValue(axisAvail);
+            float maxV = t.maxDefiniteValue(axisAvail);
+            if (Float.isNaN(minV) || Float.isNaN(maxV) || minV != maxV) {
+                axisSum = Float.NaN;
+                break;
+            }
+            axisSum += t.baseSize;
+        }
+
+        float otherSum = 0.0f;
+        int s2 = idxStart(!isRowAxis) + 1;
+        int e2 = idxEnd(!isRowAxis);
+        for (int i = s2; i < e2; i++) {
+            GridTrack t = otherAxisTracks.get(i);
+            float est = estimateFn.estimate(t, otherAvail);
+            if (Float.isNaN(est)) {
+                otherSum = Float.NaN;
+                break;
+            }
+            otherSum += est + t.contentAlignmentAdjustment;
+        }
+
+        cachedGridAreaW = isRowAxis ? otherSum : axisSum;
+        cachedGridAreaH = isRowAxis ? axisSum : otherSum;
+        hasGridAreaCache = true;
+    }
+
+    public float marginsHorizontalSumWithShim(float innerW) {
+        MutableStyle cs = node.style;
+        float ml = FloatMath.resolveOrZero(cs.marginLeft, 0.0f);
+        float mr = FloatMath.resolveOrZero(cs.marginRight, 0.0f);
+        return ml + mr;
+    }
+
+    public float marginsVerticalSumWithShim(float innerW) {
+        MutableStyle cs = node.style;
+        float mt = FloatMath.resolveOrZero(cs.marginTop, innerW) + baselineShim;
+        float mb = FloatMath.resolveOrZero(cs.marginBottom, innerW);
+        return mt + mb;
+    }
+
+    private float[] knownDimensions(float gridAreaW, float gridAreaH) {
+        MutableStyle cs = node.style;
+        float marW = marginsHorizontalSumWithShim(gridAreaW);
+        float marH = marginsVerticalSumWithShim(gridAreaW);
+        float ar = cs.aspectRatio;
+
+        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, gridAreaW);
+        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, gridAreaW);
+        float pbW = pad.horizontalSum() + brd.horizontalSum();
+        float pbH = pad.verticalSum() + brd.verticalSum();
+        boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
+        float adjW = contentBox ? pbW : 0.0f;
+        float adjH = contentBox ? pbH : 0.0f;
+
+        float rw = FloatMath.maybeResolve(cs.width, gridAreaW);
+        float rh = FloatMath.maybeResolve(cs.height, gridAreaH);
+        float inhW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rw, rh, ar), adjW);
+        float inhH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rw, rh, ar), adjH);
+
+        float rminW = FloatMath.maybeResolve(cs.minWidth, gridAreaW);
+        float rminH = FloatMath.maybeResolve(cs.minHeight, gridAreaH);
+        float minW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rminW, rminH, ar), adjW);
+        float minH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rminW, rminH, ar), adjH);
+
+        float rmaxW = FloatMath.maybeResolve(cs.maxWidth, gridAreaW);
+        float rmaxH = FloatMath.maybeResolve(cs.maxHeight, gridAreaH);
+        float maxW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rmaxW, rmaxH, ar), adjW);
+        float maxH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rmaxW, rmaxH, ar), adjH);
+
+        float w = inhW;
+        if (Float.isNaN(w) && !cs.marginLeft.isAuto() && !cs.marginRight.isAuto() && justifySelf == Align.STRETCH) {
+            w = FloatMath.maybeSub(gridAreaW, marW);
+        }
+        w = FloatMath.applyAspectRatioWidth(w, inhH, ar);
+        float h = FloatMath.applyAspectRatioHeight(w, inhH, ar);
+        if (Float.isNaN(h) && !cs.marginTop.isAuto() && !cs.marginBottom.isAuto() && alignSelf == Align.STRETCH) {
+            h = FloatMath.maybeSub(gridAreaH, marH);
+        }
+        w = FloatMath.applyAspectRatioWidth(w, h, ar);
+        h = FloatMath.applyAspectRatioHeight(w, h, ar);
+
+        w = FloatMath.maybeClamp(w, minW, maxW);
+        h = FloatMath.maybeClamp(h, minH, maxH);
+        return new float[] { w, h };
+    }
+
+    public float minContentContributionCached(
+        LayoutTransaction tx,
+        boolean isRowAxis,
+        float gridAreaW,
+        float gridAreaH,
+        float availW,
+        float availH,
+        Direction parentDir
+    ) {
+        float cached = isRowAxis ? cachedMinContentH : cachedMinContentW;
+        if (FloatMath.isDefined(cached)) {
+            return cached;
+        }
+        float[] kd = knownDimensions(gridAreaW, gridAreaH);
+        Direction childDir = node.style.direction == Direction.INHERIT ? parentDir : node.style.direction;
+        LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+            LayoutInput.RunMode.COMPUTE_SIZE,
+            LayoutInput.SizingMode.INHERENT_SIZE,
+            isRowAxis ? LayoutInput.RequestedAxis.VERTICAL : LayoutInput.RequestedAxis.HORIZONTAL,
+            kd[0], kd[1],
+            gridAreaW, gridAreaH,
+            Float.isNaN(availW) ? AvailableSpace.minContent() : AvailableSpace.available(availW),
+            Float.isNaN(availH) ? AvailableSpace.minContent() : AvailableSpace.available(availH),
+            false, false, childDir
+        ));
+        float val = isRowAxis ? out.height : out.width;
+        if (isRowAxis) cachedMinContentH = val; else cachedMinContentW = val;
+        return val;
+    }
+
+    public float maxContentContributionCached(
+        LayoutTransaction tx,
+        boolean isRowAxis,
+        float gridAreaW,
+        float gridAreaH,
+        float availW,
+        float availH,
+        Direction parentDir
+    ) {
+        float cached = isRowAxis ? cachedMaxContentH : cachedMaxContentW;
+        if (FloatMath.isDefined(cached)) {
+            return cached;
+        }
+        float[] kd = knownDimensions(gridAreaW, gridAreaH);
+        Direction childDir = node.style.direction == Direction.INHERIT ? parentDir : node.style.direction;
+        LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+            LayoutInput.RunMode.COMPUTE_SIZE,
+            LayoutInput.SizingMode.INHERENT_SIZE,
+            isRowAxis ? LayoutInput.RequestedAxis.VERTICAL : LayoutInput.RequestedAxis.HORIZONTAL,
+            kd[0], kd[1],
+            gridAreaW, gridAreaH,
+            Float.isNaN(availW) ? AvailableSpace.maxContent() : AvailableSpace.available(availW),
+            Float.isNaN(availH) ? AvailableSpace.maxContent() : AvailableSpace.available(availH),
+            false, false, childDir
+        ));
+        float val = isRowAxis ? out.height : out.width;
+        if (isRowAxis) cachedMaxContentH = val; else cachedMaxContentW = val;
+        return val;
+    }
+
+    public float minimumContributionCached(
+        LayoutTransaction tx,
+        boolean isRowAxis,
+        List<GridTrack> axisTracks,
+        float gridAreaW,
+        float gridAreaH,
+        float innerNodeW,
+        float innerNodeH,
+        Direction parentDir
+    ) {
+        float cached = isRowAxis ? cachedMinimumH : cachedMinimumW;
+        if (FloatMath.isDefined(cached)) {
+            return cached;
+        }
+        MutableStyle cs = node.style;
+        float ar = cs.aspectRatio;
+        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, gridAreaW);
+        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, gridAreaW);
+        float pbW = pad.horizontalSum() + brd.horizontalSum();
+        float pbH = pad.verticalSum() + brd.verticalSum();
+        boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
+        float adjW = contentBox ? pbW : 0.0f;
+        float adjH = contentBox ? pbH : 0.0f;
+
+        float rw = FloatMath.maybeResolve(cs.width, gridAreaW);
+        float rh = FloatMath.maybeResolve(cs.height, gridAreaH);
+        float sizeAxis = isRowAxis
+            ? FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rw, rh, ar), adjH)
+            : FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rw, rh, ar), adjW);
+
+        float val = sizeAxis;
+        if (Float.isNaN(val)) {
+            float rminW = FloatMath.maybeResolve(cs.minWidth, gridAreaW);
+            float rminH = FloatMath.maybeResolve(cs.minHeight, gridAreaH);
+            val = isRowAxis
+                ? FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rminW, rminH, ar), adjH)
+                : FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rminW, rminH, ar), adjW);
+        }
+        if (Float.isNaN(val)) {
+            val = FloatMath.automaticMinSize(isRowAxis ? cs.overflowY : cs.overflowX);
+        }
+        if (Float.isNaN(val)) {
+            int itemTrackCount = (idxEnd(isRowAxis) - (idxStart(isRowAxis) + 1));
+            boolean spansAutoMin = false;
+            boolean spansFlexible = false;
+            for (int i = 0; i < axisTracks.size(); i++) {
+                GridTrack t = axisTracks.get(i);
+                if (t.minKind == Track.MinKind.AUTO) spansAutoMin = true;
+                if (t.maxKind == Track.MaxKind.FR) spansFlexible = true;
+            }
+            boolean useContentBased = spansAutoMin && (itemTrackCount == 1 || !spansFlexible);
+            if (useContentBased) {
+                float minContrib = minContentContributionCached(tx, isRowAxis, gridAreaW, gridAreaH, gridAreaW, gridAreaH, parentDir);
+                if (cs.itemIsReplaced) {
+                    float sz = FloatMath.maybeResolve(isRowAxis ? cs.height : cs.width, 0.0f);
+                    float msz = FloatMath.maybeResolve(isRowAxis ? cs.maxHeight : cs.maxWidth, 0.0f);
+                    minContrib = FloatMath.maybeMin(FloatMath.maybeMin(minContrib, sz), msz);
+                }
+                val = minContrib;
+            } else {
+                val = 0.0f;
+            }
+        }
+
+        float limit = spannedFixedTrackLimit(isRowAxis, axisTracks, isRowAxis ? innerNodeH : innerNodeW);
+        val = FloatMath.maybeMin(val, limit);
+
+        if (isRowAxis) cachedMinimumH = val; else cachedMinimumW = val;
+        return val;
+    }
+}
