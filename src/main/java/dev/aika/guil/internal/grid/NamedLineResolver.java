@@ -178,7 +178,9 @@ public final class NamedLineResolver {
             case LINE -> NonNamedPlacement.line(p.value());
             case SPAN -> NonNamedPlacement.span(p.value());
             case NAMED_SPAN -> NonNamedPlacement.span(1);
-            case NAMED_LINE -> NonNamedPlacement.line(findLineIndex(p.name(), p.value(), isRow, isStart, false, false, 0));
+            case NAMED_LINE -> autoIfZeroLine(NonNamedPlacement.line(
+                findLineIndex(p.name(), p.value(), isRow, isStart, false, false, 0)
+            ));
         };
     }
 

@@ -71,7 +71,10 @@ class GridTypesTest {
         Node spanPlaced = Node.leaf().size(5, 5).editStyle(b -> b
             .gridColumn(GridPlacement.namedSpan("anchor", 1), zeroLine)
             .gridRow(GridPlacement.line(2), GridPlacement.auto()));
-        Node grid = Node.grid(autoPlaced, spanPlaced).editStyle(b -> b.columnTemplate(GridTemplate.of(
+        Node endSpanPlaced = Node.leaf().size(5, 5).editStyle(b -> b
+            .gridColumn(zeroLine, GridPlacement.namedSpan("anchor", 1))
+            .gridRow(GridPlacement.line(3), GridPlacement.auto()));
+        Node grid = Node.grid(autoPlaced, spanPlaced, endSpanPlaced).editStyle(b -> b.columnTemplate(GridTemplate.of(
             GridTemplate.track(Track.px(20)), GridTemplate.line("anchor"),
             GridTemplate.track(Track.px(30)), GridTemplate.track(Track.px(40))
         )));
@@ -79,6 +82,7 @@ class GridTypesTest {
         grid.computeLayout();
 
         assertEquals(0f, autoPlaced.layout().x());
-        assertEquals(20f, spanPlaced.layout().x());
+        assertEquals(0f, spanPlaced.layout().x());
+        assertEquals(0f, endSpanPlaced.layout().x());
     }
 }
