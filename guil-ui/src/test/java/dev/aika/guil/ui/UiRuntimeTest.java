@@ -1,0 +1,448 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Align;
+import dev.aika.guil.Display;
+import dev.aika.guil.Justify;
+import dev.aika.guil.Size;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class UiRuntimeTest {
+    @Test
+    void stateTextRetainsLayoutAndOnlyRecomputesWhenTextChanges() {
+        RecordingHost host = new RecordingHost();
+        AtomicReference<State<Integer>> count = new AtomicReference<>();
+        UiRuntime runtime = new UiRuntime(scope -> {
+            State<Integer> value = scope.useState(9);
+            count.set(value);
+            return Ui.text(value, current -> "Count: " + current);
+        }, host, 100, 30);
+
+        int initialMeasures = host.measurements.get();
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertEquals(initialMeasures, host.measurements.get(), "mount performed initial layout");
+        runtime.render(canvas, 0, 0);
+        assertEquals(initialMeasures, host.measurements.get(), "unchanged frame reused cached layout");
+
+        count.get().set(10);
+        runtime.render(canvas, 0, 0);
+        int changedMeasures = host.measurements.get();
+        assertTrue(changedMeasures > initialMeasures);
+        assertEquals("Count: 10", canvas.texts.get(canvas.texts.size() - 1));
+        runtime.render(canvas, 0, 0);
+        assertEquals(changedMeasures, host.measurements.get(), "unchanged state did not invalidate layout");
+        runtime.close();
+    }
+
+    @Test
+    void primaryPointerCaptureCancelsOutsideAndFocusTraversesLogically() {
+        RecordingHost host = new RecordingHost();
+        AtomicInteger firstClicks = new AtomicInteger();
+        AtomicInteger secondClicks = new AtomicInteger();
+        UiRuntime runtime = new UiRuntime(scope -> Ui.row(
+            Ui.button("First").onClick(firstClicks::incrementAndGet),
+            Ui.button("Second").onClick(secondClicks::incrementAndGet)
+        ).style(style -> style.gap(2)), host, 100, 30);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertEquals(2, canvas.fills.size());
+        assertTrue(canvas.fills.get(1).left > canvas.fills.get(0).right,
+            "style edits preserve the row's flex direction and gap");
+
+        assertTrue(runtime.mouseDown(2, 2, 0));
+        assertTrue(runtime.mouseUp(90, 25, 0));
+        assertEquals(0, firstClicks.get(), "release outside cancels activation");
+
+        assertTrue(runtime.mouseDown(2, 2, 0));
+        assertTrue(runtime.mouseUp(2, 2, 0));
+        assertEquals(1, firstClicks.get());
+
+        assertTrue(runtime.keyDown(UiKey.TAB, false));
+        assertTrue(runtime.keyDown(UiKey.ENTER, false));
+        assertEquals(1, secondClicks.get());
+        assertTrue(runtime.keyDown(UiKey.TAB, true));
+        assertTrue(runtime.keyDown(UiKey.SPACE, false));
+        assertEquals(2, firstClicks.get());
+        assertEquals(canvas.clipDepth, 0);
+        runtime.close();
+    }
+
+    @Test
+    void clippingAndHitTestingUseHalfOpenIntegerEdges() {
+        AtomicInteger clicks = new AtomicInteger();
+        UiRuntime runtime = new UiRuntime(scope -> Ui.column(
+            Ui.button("x").onClick(clicks::incrementAndGet)
+                .style(style -> style.width(12).height(12))
+        ).style(style -> style.width(5).height(12).clip()), new RecordingHost(), 20, 20);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+
+        assertTrue(canvas.clips.stream().anyMatch(clip -> clip.equals(new Clip(0, 0, 5, 12))));
+        assertTrue(runtime.mouseDown(4.99, 2, 0));
+        assertTrue(runtime.mouseUp(4.99, 2, 0));
+        assertEquals(1, clicks.get());
+        assertFalse(runtime.mouseDown(5, 2, 0), "right edge is excluded by the half-open clip");
+        assertEquals(0, canvas.clipDepth);
+        runtime.close();
+    }
+
+    @Test
+    void unclippedOverflowRemainsPaintedAndHittableButClipSuppressesIt() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button overflowing = Ui.button("overflow").onClick(clicks::incrementAndGet)
+            .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18));
+        UiRuntime unclipped = new UiRuntime(scope -> Ui.column(overflowing)
+            .style(style -> style.size(10, 20)), new RecordingHost(), 60, 30);
+        RecordingCanvas canvas = new RecordingCanvas();
+        unclipped.render(canvas, 0, 0);
+        assertTrue(canvas.fills.stream().anyMatch(rect -> rect.left == 20));
+        assertTrue(unclipped.mouseDown(21, 2, 0));
+        assertTrue(unclipped.mouseUp(21, 2, 0));
+        assertEquals(1, clicks.get());
+        unclipped.close();
+
+        Button clippedButton = Ui.button("overflow").onClick(clicks::incrementAndGet)
+            .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18));
+        UiRuntime clipped = new UiRuntime(scope -> Ui.column(clippedButton)
+            .style(style -> style.size(10, 20).clip()), new RecordingHost(), 60, 30);
+        RecordingCanvas clippedCanvas = new RecordingCanvas();
+        clipped.render(clippedCanvas, 0, 0);
+        assertFalse(clippedCanvas.fills.stream().anyMatch(rect -> rect.left >= 20));
+        assertFalse(clipped.mouseDown(21, 2, 0));
+        assertFalse(clipped.keyDown(UiKey.TAB, false), "fully clipped controls are not focusable");
+        clipped.close();
+    }
+
+    @Test
+    void focusHoverPressedAndDisabledAppearancesAreIndependentAndVisible() {
+        Button button = Ui.button("focus me");
+        UiRuntime runtime = new UiRuntime(scope -> button, new RecordingHost(), 80, 24);
+        RecordingCanvas canvas = new RecordingCanvas();
+
+        runtime.render(canvas, 100, 100);
+        assertEquals(Button.BACKGROUND, canvas.fillColors.get(0));
+        assertTrue(runtime.keyDown(UiKey.TAB, false));
+
+        canvas.clearPaint();
+        runtime.render(canvas, 1, 1);
+        assertEquals(Button.HOVER_BACKGROUND, canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(Button.FOCUS_OUTLINE), "focus remains visible while hovered");
+
+        assertTrue(runtime.mouseDown(1, 1, 0));
+        canvas.clearPaint();
+        runtime.render(canvas, 1, 1);
+        assertEquals(Button.PRESSED_BACKGROUND, canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(Button.FOCUS_OUTLINE), "focus remains visible while pressed");
+        runtime.mouseUp(1, 1, 0);
+
+        button.disabled(true);
+        canvas.clearPaint();
+        runtime.render(canvas, 1, 1);
+        assertEquals(Button.DISABLED_BACKGROUND, canvas.fillColors.get(0));
+        assertEquals(Button.DISABLED_TEXT, canvas.textColors.get(0));
+        runtime.close();
+    }
+
+    @Test
+    void tabSkipsDisplayNoneAndFocusIsClearedWhenStyleHidesButton() {
+        Button hidden = Ui.button("hidden").style(style -> style.layout(layout -> layout.display(Display.NONE)));
+        AtomicInteger clicks = new AtomicInteger();
+        Button visible = Ui.button("visible").onClick(clicks::incrementAndGet);
+        UiRuntime runtime = new UiRuntime(scope -> Ui.column(hidden, visible), new RecordingHost(), 100, 40);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertTrue(runtime.keyDown(UiKey.TAB, false));
+        assertTrue(runtime.keyDown(UiKey.ENTER, false));
+        assertEquals(1, clicks.get());
+
+        visible.style(style -> style.layout(layout -> layout.display(Display.NONE)));
+        runtime.render(canvas, 0, 0);
+        assertFalse(runtime.keyDown(UiKey.TAB, false));
+        assertFalse(runtime.keyDown(UiKey.ENTER, false), "a retained hidden focus is discarded after layout");
+        runtime.close();
+    }
+
+    @Test
+    void resizeClearsFocusWhenPreviouslyVisibleButtonLeavesTheViewport() {
+        AtomicInteger clicks = new AtomicInteger();
+        UiRuntime runtime = new UiRuntime(scope -> Ui.button("go").onClick(clicks::incrementAndGet),
+            new RecordingHost(), 60, 24);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertTrue(runtime.keyDown(UiKey.TAB, false));
+
+        runtime.resize(0, 0);
+        runtime.render(canvas, 0, 0);
+        assertFalse(runtime.keyDown(UiKey.ENTER, false));
+        assertFalse(runtime.keyDown(UiKey.TAB, false));
+        assertEquals(0, clicks.get());
+        runtime.close();
+    }
+
+    @Test
+    void textStateFromAnotherRuntimeIsRejectedBeforeObserverRegistration() {
+        AtomicReference<State<Integer>> foreignState = new AtomicReference<>();
+        UiRuntime owner = new UiRuntime(scope -> {
+            foreignState.set(scope.useState(1));
+            return Ui.text("owner");
+        }, new RecordingHost(), 40, 20);
+        assertThrows(IllegalArgumentException.class, () -> new UiRuntime(
+            scope -> Ui.text(foreignState.get(), Object::toString), new RecordingHost(), 40, 20));
+        owner.close();
+    }
+
+    @Test
+    void resizeClearFocusAndCloseRespectCaptureAndCleanupLifecycle() {
+        AtomicInteger clicks = new AtomicInteger();
+        AtomicInteger cleanups = new AtomicInteger();
+        UiRuntime runtime = new UiRuntime(scope -> {
+            scope.onDispose(cleanups::incrementAndGet);
+            return Ui.button("go").onClick(clicks::incrementAndGet);
+        }, new RecordingHost(), 40, 20);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertTrue(runtime.mouseDown(1, 1, 0));
+        runtime.clearFocus();
+        assertFalse(runtime.mouseUp(1, 1, 0), "clearFocus also clears pointer capture");
+
+        runtime.render(canvas, 0, 0);
+        assertTrue(runtime.mouseDown(1, 1, 0));
+        runtime.resize(50, 20);
+        assertFalse(runtime.mouseUp(1, 1, 0), "resize cancels capture on stale bounds");
+        assertTrue(runtime.mouseDown(1, 1, 0), "input immediately uses updated resized layout without waiting for render");
+        assertTrue(runtime.mouseUp(1, 1, 0));
+        assertEquals(1, clicks.get());
+
+        runtime.close();
+        runtime.close();
+        assertEquals(1, cleanups.get());
+        assertFalse(runtime.mouseDown(1, 1, 0));
+        assertFalse(runtime.keyDown(UiKey.ENTER, false));
+    }
+
+    @Test
+    void disabledControlsAndFailedPaintNeverConsumeStaleInput() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button disabled = Ui.button("off").disabled(true).onClick(clicks::incrementAndGet);
+        UiRuntime runtime = new UiRuntime(scope -> disabled, new RecordingHost(), 40, 20);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertFalse(runtime.mouseDown(1, 1, 0));
+        assertFalse(runtime.keyDown(UiKey.TAB, false));
+        assertFalse(runtime.keyDown(UiKey.ENTER, false));
+
+        assertThrows(IllegalStateException.class, () -> runtime.render(new RecordingCanvas() {
+            @Override public void fillRect(int l, int t, int r, int b, int color) {
+                throw new IllegalStateException("synthetic paint failure");
+            }
+        }, 0, 0));
+        assertFalse(runtime.mouseDown(1, 1, 0), "failed paint invalidates hit-test snapshot");
+        assertEquals(0, clicks.get());
+        assertEquals(0, canvas.clipDepth);
+        runtime.close();
+    }
+
+    @Test
+    void textMetricInvalidationAndThreadConfinementAreExplicit() throws Exception {
+        RecordingHost host = new RecordingHost();
+        UiRuntime runtime = new UiRuntime(scope -> Ui.text("size"), host, 80, 20);
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        int measures = host.measurements.get();
+        host.characterWidth = 9;
+        runtime.invalidateTextMetrics();
+        runtime.render(canvas, 0, 0);
+        assertTrue(host.measurements.get() > measures);
+
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Thread otherThread = new Thread(() -> {
+            try {
+                runtime.keyDown(UiKey.TAB, false);
+            } catch (Throwable ex) {
+                failure.set(ex);
+            }
+        });
+        otherThread.start();
+        otherThread.join();
+        assertInstanceOf(IllegalStateException.class, failure.get());
+        runtime.close();
+    }
+
+    @Test
+    void firstFrameInputWorksWithoutPriorRender() {
+        AtomicInteger clicks = new AtomicInteger();
+        UiRuntime runtime = new UiRuntime(
+            scope -> Ui.button("Immediate").onClick(clicks::incrementAndGet),
+            new RecordingHost(),
+            80,
+            24
+        );
+        assertTrue(runtime.mouseDown(4, 4, 0));
+        assertTrue(runtime.mouseUp(4, 4, 0));
+        assertEquals(1, clicks.get());
+        runtime.close();
+    }
+
+    @Test
+    void themeCustomButtonPainterAndUiStylePassthroughWork() {
+        AtomicInteger themedPaints = new AtomicInteger();
+        UiTheme customTheme = UiTheme.builder()
+            .buttonBackground(0xFF101010)
+            .buttonHoverBackground(0xFF202020)
+            .buttonPainter(ctx -> {
+                themedPaints.incrementAndGet();
+                ctx.canvas().fillRect(ctx.visibleBounds().left(), ctx.visibleBounds().top(),
+                    ctx.visibleBounds().right(), ctx.visibleBounds().bottom(),
+                    ctx.hovered() ? ctx.theme().buttonHoverBackground() : ctx.theme().buttonBackground());
+            })
+            .build();
+        RecordingHost host = new RecordingHost() {
+            @Override public UiTheme theme() { return customTheme; }
+        };
+
+        Button btn = Ui.button("Styled").style(s -> s.grow(1).margin(4));
+        UiRuntime runtime = new UiRuntime(
+            scope -> Ui.row(btn).style(s -> s.fill().alignItems(Align.CENTER).justifyContent(Justify.CENTER)),
+            host,
+            100,
+            40
+        );
+        assertEquals(92, btn.bounds().width());
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 50, 20);
+        assertEquals(1, themedPaints.get());
+        assertEquals(0xFF202020, canvas.fillColors.get(0));
+        runtime.close();
+    }
+
+    @Test
+    void multilineAndRichTextWrapAndRenderSpans() {
+        RecordingHost host = new RecordingHost(); // 6px per char, 8px height
+        TextNode wrapped = Ui.multilineText("hello world again");
+        RichText rich = RichText.builder()
+            .append("Red", 0xFFFF0000)
+            .append("Blue", 0xFF0000FF)
+            .build();
+        TextNode richNode = Ui.richText(rich);
+
+        UiRuntime runtime = new UiRuntime(
+            scope -> Ui.column(wrapped, richNode).style(s -> s.width(42)),
+            host,
+            42,
+            100
+        );
+        // "hello" (30px), "world" (30px), "again" (30px) -> 3 lines * 8px = 24px
+        assertEquals(24, wrapped.bounds().height());
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertTrue(canvas.texts.containsAll(List.of("hello", "world", "again", "Red", "Blue")));
+        assertTrue(canvas.textColors.contains(0xFFFF0000));
+        assertTrue(canvas.textColors.contains(0xFF0000FF));
+        runtime.close();
+    }
+
+    @Test
+    void dynamicTreeAndReactiveBindingsCleanUpObservers() {
+        AtomicReference<State<List<String>>> itemsRef = new AtomicReference<>();
+        AtomicReference<State<Boolean>> visibleRef = new AtomicReference<>();
+        AtomicReference<State<Boolean>> disabledRef = new AtomicReference<>();
+        AtomicInteger detachedObserverCalls = new AtomicInteger();
+        AtomicReference<State<Integer>> counterRef = new AtomicReference<>();
+        AtomicReference<Button> actionRef = new AtomicReference<>();
+
+        UiRuntime runtime = new UiRuntime(scope -> {
+            State<List<String>> items = scope.useState(List.of("A", "B"));
+            State<Boolean> shown = scope.useState(true);
+            State<Boolean> off = scope.useState(false);
+            State<Integer> counter = scope.useState(0);
+            itemsRef.set(items);
+            visibleRef.set(shown);
+            disabledRef.set(off);
+            counterRef.set(counter);
+
+            Button action = Ui.button("Run").disabled(off).visible(shown);
+            actionRef.set(action);
+
+            return Ui.column(
+                action,
+                Ui.list(items, item -> Ui.text(item).bind(counter, v -> detachedObserverCalls.incrementAndGet()))
+            );
+        }, new RecordingHost(), 120, 100);
+
+        assertEquals(2, detachedObserverCalls.get(), "initial mount attached 2 item observers");
+        counterRef.get().set(1);
+        assertEquals(4, detachedObserverCalls.get());
+
+        // Replace list with 1 item: old 2 items must unbind so counter updates only fire once
+        itemsRef.get().set(List.of("Only"));
+        int before = detachedObserverCalls.get();
+        counterRef.get().set(2);
+        assertEquals(before + 1, detachedObserverCalls.get(), "detached children unsubscribed observers");
+
+        // Reactive disabled & visible bindings
+        disabledRef.get().set(true);
+        assertTrue(actionRef.get().disabled());
+        visibleRef.get().set(false);
+        assertFalse(actionRef.get().visible());
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertTrue(actionRef.get().visibleBounds().isEmpty());
+        visibleRef.get().set(true);
+        runtime.render(canvas, 0, 0);
+        assertFalse(actionRef.get().visibleBounds().isEmpty());
+        runtime.close();
+    }
+
+    private static class RecordingHost implements UiHost {
+        final AtomicInteger measurements = new AtomicInteger();
+        int characterWidth = 6;
+
+        @Override public TextMeasurer textMeasurer() {
+            return text -> {
+                measurements.incrementAndGet();
+                return new Size(text.length() * characterWidth, 8);
+            };
+        }
+    }
+
+    private static class RecordingCanvas implements PaintCanvas {
+        final List<String> texts = new ArrayList<>();
+        final List<Clip> clips = new ArrayList<>();
+        final List<Clip> fills = new ArrayList<>();
+        final List<Integer> fillColors = new ArrayList<>();
+        final List<Integer> textColors = new ArrayList<>();
+        int clipDepth;
+
+        @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
+            fills.add(new Clip(left, top, right, bottom));
+            fillColors.add(argb);
+        }
+        @Override public void drawText(String text, int x, int y, int argb) {
+            texts.add(text);
+            textColors.add(argb);
+        }
+        @Override public void pushClip(int left, int top, int right, int bottom) {
+            clips.add(new Clip(left, top, right, bottom));
+            clipDepth++;
+        }
+        @Override public void popClip() { clipDepth--; }
+
+        void clearPaint() {
+            texts.clear();
+            clips.clear();
+            fills.clear();
+            fillColors.clear();
+            textColors.clear();
+        }
+    }
+
+    private record Clip(int left, int top, int right, int bottom) { }
+}
