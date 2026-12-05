@@ -1,0 +1,34 @@
+package dev.aika.guil.ui;
+
+/** Integer logical-pixel rectangle in viewport coordinates using half-open edges {@code [left, right) x [top, bottom)}. */
+public record UiRect(int left, int top, int right, int bottom) {
+    public static final UiRect EMPTY = new UiRect(0, 0, 0, 0);
+
+    public int width() {
+        return Math.max(0, right - left);
+    }
+
+    public int height() {
+        return Math.max(0, bottom - top);
+    }
+
+    public boolean isEmpty() {
+        return right <= left || bottom <= top;
+    }
+
+    public boolean contains(double x, double y) {
+        return !isEmpty() && x >= left && x < right && y >= top && y < bottom;
+    }
+
+    public UiRect intersect(UiRect other) {
+        int l = Math.max(left, other.left);
+        int t = Math.max(top, other.top);
+        int r = Math.min(right, other.right);
+        int b = Math.min(bottom, other.bottom);
+        return new UiRect(l, t, Math.max(l, r), Math.max(t, b));
+    }
+
+    public UiRect translate(int dx, int dy) {
+        return new UiRect(left + dx, top + dy, right + dx, bottom + dy);
+    }
+}

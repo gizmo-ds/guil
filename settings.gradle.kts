@@ -1,3 +1,3 @@
 rootProject.name = "guil"
 
-include(":guil-layout")
+include(":guil-layout", ":guil-ui")
