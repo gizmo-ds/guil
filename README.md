@@ -127,6 +127,20 @@ Verify the standalone consumer project against the published `mavenLocal()` arti
 ./gradlew -p ci/consumer check --offline
 ```
 
+## Publishing a release
+
+Set `aikaReleasesAuthHeaderName` and `aikaReleasesAuthHeaderValue` in your
+`~/.gradle/gradle.properties` to the header name and value required by
+`https://maven.aika.dev/releases`. In CI, supply them through the environment
+variables `ORG_GRADLE_PROJECT_aikaReleasesAuthHeaderName` and
+`ORG_GRADLE_PROJECT_aikaReleasesAuthHeaderValue`.
+
+To publish, pass the intended release version with `-PreleaseVersion`:
+
+```bash
+./gradlew publish -PreleaseVersion=1.0.0
+```
+
 ## Benchmarks
 
 Run JMH benchmarks (`-wi 3 -i 5 -f 1 -prof gc`):

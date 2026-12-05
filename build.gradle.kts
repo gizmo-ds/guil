@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.aika"
-version = "1.0.0-SNAPSHOT"
+version = providers.gradleProperty("releaseVersion").getOrElse("1.0.0-SNAPSHOT")
 
 repositories {
     mavenCentral()
@@ -93,6 +93,17 @@ publishing {
         create<MavenPublication>("mavenJava") {
             from(components["java"])
             artifactId = "guil"
+        }
+    }
+
+    repositories {
+        maven {
+            name = "aikaReleases"
+            url = uri("https://maven.aika.dev/releases")
+            credentials(HttpHeaderCredentials::class)
+            authentication {
+                create<HttpHeaderAuthentication>("header")
+            }
         }
     }
 }
