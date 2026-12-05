@@ -1,10 +1,10 @@
 # Gizmo's UI Library
 
-**GUIL** (Gizmo's UI Library, `dev.aika:guil`) is a pure Java 17 UI layout engine implementing Flexbox, CSS Grid, Block, and Measured Leaf layout, ported from Rust [Taffy](https://github.com/DioxusLabs/taffy) `v0.12.2` (commit `bb351fcc056c93dbb967292acc4242a5d1c46b3c`, Cargo features `std,taffy_tree,flexbox,grid,block_layout,calc,content_size`).
+**GUIL** (Gizmo's UI Library, `dev.aika:guil-layout`) is a pure Java 17 UI layout engine implementing Flexbox, CSS Grid, Block, and Measured Leaf layout, ported from Rust [Taffy](https://github.com/DioxusLabs/taffy) `v0.12.2` (commit `bb351fcc056c93dbb967292acc4242a5d1c46b3c`, Cargo features `std,taffy_tree,flexbox,grid,block_layout,calc,content_size`).
 
 ## Installation
 
-Publish or depend on `dev.aika:guil:1.0.0-SNAPSHOT` (Java 17+):
+Publish or depend on `dev.aika:guil-layout:1.0.0-SNAPSHOT` (Java 17+):
 
 ```kotlin
 repositories {
@@ -13,7 +13,7 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.aika:guil:1.0.0-SNAPSHOT")
+    implementation("dev.aika:guil-layout:1.0.0-SNAPSHOT")
 }
 ```
 
@@ -110,7 +110,7 @@ Excluded upstream fixture groups:
 To regenerate the offline JSON fixtures from a local Taffy `v0.12.2` checkout:
 
 ```bash
-./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy
+./gradlew :guil-layout:generateLayoutTests -PtaffyReferenceDir=/path/to/taffy
 ```
 
 ## Verification
@@ -146,7 +146,7 @@ To publish, pass the intended release version with `-PreleaseVersion`:
 Run JMH benchmarks (`-wi 3 -i 5 -f 1 -prof gc`):
 
 ```bash
-./gradlew jmh --offline
+./gradlew :guil-layout:jmh --offline
 ```
 
 Measured on JDK `17.0.21+9` (OpenJDK 64-Bit Server VM) with JMH `1.37`:
