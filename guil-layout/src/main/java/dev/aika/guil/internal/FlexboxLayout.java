@@ -1,7 +1,6 @@
 package dev.aika.guil.internal;
 
 import dev.aika.guil.*;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.ArrayList;
 

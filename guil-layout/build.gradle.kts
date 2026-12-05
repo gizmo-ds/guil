@@ -11,21 +11,15 @@ val jmh = sourceSets.create("jmh") {
 }
 
 dependencies {
-    implementation("it.unimi.dsi:fastutil:8.5.18")
-    implementation("com.google.guava:guava:33.5.0-jre")
-
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("com.google.code.gson:gson:2.13.2")
 
     "generatorImplementation"("com.google.code.gson:gson:2.13.2")
-    "generatorImplementation"("com.google.guava:guava:33.5.0-jre")
 
     "jmhImplementation"("org.openjdk.jmh:jmh-core:1.37")
     "jmhAnnotationProcessor"("org.openjdk.jmh:jmh-generator-annprocess:1.37")
-    "jmhImplementation"("it.unimi.dsi:fastutil:8.5.18")
-    "jmhImplementation"("com.google.guava:guava:33.5.0-jre")
 }
 
 tasks.test {

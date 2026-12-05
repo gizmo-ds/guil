@@ -1,6 +1,6 @@
 package dev.aika.guil.internal.grid;
 
-import it.unimi.dsi.fastutil.bytes.ByteArrayList;
+import dev.aika.guil.internal.ByteArrayList;
 
 import java.util.ArrayList;
 
@@ -48,7 +48,6 @@ public final class CellOccupancyMatrix {
         } else {
             int totalCells = (int) total;
             this.data = new ByteArrayList(totalCells);
-            this.data.size(totalCells);
         }
     }
 
@@ -88,7 +87,6 @@ public final class CellOccupancyMatrix {
         if (data != null) {
             int area = (int) newArea;
             ByteArrayList next = new ByteArrayList(area);
-            next.size(area);
             for (int r = 0; r < numRows; r++) {
                 int srcBase = r * numCols;
                 int dstBase = (int) (r + reqNegRows) * (int) newCols + (int) reqNegCols;

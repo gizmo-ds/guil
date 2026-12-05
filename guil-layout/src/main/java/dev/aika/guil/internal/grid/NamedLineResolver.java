@@ -4,7 +4,7 @@ import dev.aika.guil.GridArea;
 import dev.aika.guil.GridPlacement;
 import dev.aika.guil.GridTemplate;
 import dev.aika.guil.internal.MutableStyle;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import dev.aika.guil.internal.IntArrayList;
 
 import java.util.HashMap;
 import java.util.List;
@@ -116,7 +116,7 @@ public final class NamedLineResolver {
     private static void sortAndDedup(Map<String, IntArrayList> map) {
         for (IntArrayList list : map.values()) {
             if (list.size() <= 1) continue;
-            list.sort(null);
+            list.sort();
             int write = 1;
             for (int read = 1; read < list.size(); read++) {
                 if (list.getInt(read) != list.getInt(write - 1)) {

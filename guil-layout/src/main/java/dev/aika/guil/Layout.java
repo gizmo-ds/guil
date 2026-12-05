@@ -40,4 +40,13 @@ public record Layout(
         Objects.requireNonNull(border, "border must not be null");
         Objects.requireNonNull(margin, "margin must not be null");
     }
+
+    /**
+     * Returns the border-box rectangle relative to the parent's border box.
+     *
+     * @return relative border-box bounds
+     */
+    public Rect bounds() {
+        return new Rect(x, y, width, height);
+    }
 }

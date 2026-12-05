@@ -1,6 +1,5 @@
 package dev.aika.guil;
 
-import com.google.common.collect.ImmutableList;
 
 import java.util.List;
 import java.util.Objects;
@@ -59,14 +58,12 @@ public final class GridTemplate {
          */
         public LineEntry {
             Objects.requireNonNull(names, "names must not be null");
-            ImmutableList.Builder<String> builder = ImmutableList.builder();
             for (String name : names) {
                 if (name == null || name.isEmpty()) {
                     throw new IllegalArgumentException("Grid line name must not be null or empty");
                 }
-                builder.add(name);
             }
-            names = builder.build();
+            names = List.copyOf(names);
         }
     }
 
@@ -105,11 +102,11 @@ public final class GridTemplate {
         }
     }
 
-    private static final GridTemplate EMPTY = new GridTemplate(ImmutableList.of());
+    private static final GridTemplate EMPTY = new GridTemplate(List.of());
 
-    private final ImmutableList<Entry> entries;
+    private final List<Entry> entries;
 
-    private GridTemplate(ImmutableList<Entry> entries) {
+    private GridTemplate(List<Entry> entries) {
         this.entries = entries;
     }
 
@@ -133,7 +130,6 @@ public final class GridTemplate {
         if (entries.length == 0) {
             return EMPTY;
         }
-        ImmutableList.Builder<Entry> builder = ImmutableList.builderWithExpectedSize(entries.length);
         int autoRepeatCount = 0;
         for (Entry entry : entries) {
             Objects.requireNonNull(entry, "entry must not be null");
@@ -143,9 +139,8 @@ public final class GridTemplate {
                     throw new IllegalArgumentException("At most one auto-fill/auto-fit repetition is allowed");
                 }
             }
-            builder.add(entry);
         }
-        return new GridTemplate(builder.build());
+        return new GridTemplate(List.of(entries));
     }
 
     /**

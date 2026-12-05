@@ -1,6 +1,5 @@
 package dev.aika.guil;
 
-import com.google.common.collect.ImmutableList;
 import dev.aika.guil.internal.LayoutTransaction;
 import dev.aika.guil.internal.MutableStyle;
 import dev.aika.guil.internal.NodeState;
@@ -267,13 +266,13 @@ public final class Node {
      */
     public List<Node> children() {
         if (state.children.isEmpty()) {
-            return ImmutableList.of();
+            return List.of();
         }
-        ImmutableList.Builder<Node> builder = ImmutableList.builderWithExpectedSize(state.children.size());
-        for (int i = 0; i < state.children.size(); i++) {
-            builder.add((Node) state.children.get(i).owner);
+        Node[] result = new Node[state.children.size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = (Node) state.children.get(i).owner;
         }
-        return builder.build();
+        return List.of(result);
     }
 
     private void validateNewChild(Node child, boolean allowAlreadyOwnChild) {
@@ -317,8 +316,8 @@ public final class Node {
      *
      * @return immutable style snapshot
      */
-    public Style style() {
-        return Style.fromMutable(state.style);
+    public LayoutStyle style() {
+        return LayoutStyle.fromMutable(state.style);
     }
 
     /**
@@ -327,7 +326,7 @@ public final class Node {
      * @param style new style
      * @return {@code this}
      */
-    public Node style(Style style) {
+    public Node style(LayoutStyle style) {
         Objects.requireNonNull(style, "style must not be null");
         ensureMutable();
         if (state.measure != null && style.display() == Display.GRID) {
@@ -342,26 +341,144 @@ public final class Node {
     }
 
     /**
-     * Edits this node's style atomically via a {@link Style.Builder}.
+     * Edits this node's style atomically via a {@link LayoutStyle.Builder}.
      *
      * @param editor consumer mutating the style builder
      * @return {@code this}
      */
-    public Node editStyle(Consumer<Style.Builder> editor) {
+    public Node editStyle(Consumer<LayoutStyle.Builder> editor) {
         Objects.requireNonNull(editor, "editor must not be null");
         ensureMutable();
-        Style.Builder builder = style().toBuilder();
+        LayoutStyle.Builder builder = style().toBuilder();
         editor.accept(builder);
         return style(builder.build());
     }
 
     // ---- Fluent style setters ----
 
+    public Node display(Display display) {
+        ensureMutable();
+        Objects.requireNonNull(display, "display must not be null");
+        if (state.measure != null && display == Display.GRID) {
+            throw new IllegalArgumentException("Measurable leaf node cannot use Display.GRID");
+        }
+        if (state.style.display != display) {
+            state.style.display = display;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node direction(Direction direction) {
+        ensureMutable();
+        Objects.requireNonNull(direction, "direction must not be null");
+        if (state.style.direction != direction) {
+            state.style.direction = direction;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node position(Position position) {
+        ensureMutable();
+        Objects.requireNonNull(position, "position must not be null");
+        if (state.style.position != position) {
+            state.style.position = position;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node boxSizing(BoxSizing boxSizing) {
+        ensureMutable();
+        Objects.requireNonNull(boxSizing, "boxSizing must not be null");
+        if (state.style.boxSizing != boxSizing) {
+            state.style.boxSizing = boxSizing;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node flexDirection(FlexDirection flexDirection) {
+        ensureMutable();
+        Objects.requireNonNull(flexDirection, "flexDirection must not be null");
+        if (state.style.flexDirection != flexDirection) {
+            state.style.flexDirection = flexDirection;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node flexWrap(FlexWrap flexWrap) {
+        ensureMutable();
+        Objects.requireNonNull(flexWrap, "flexWrap must not be null");
+        if (state.style.flexWrap != flexWrap) {
+            state.style.flexWrap = flexWrap;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node overflow(Overflow overflow) {
+        Objects.requireNonNull(overflow, "overflow must not be null");
+        return overflow(overflow, overflow);
+    }
+
+    public Node overflow(Overflow x, Overflow y) {
+        ensureMutable();
+        Objects.requireNonNull(x, "overflowX must not be null");
+        Objects.requireNonNull(y, "overflowY must not be null");
+        if (state.style.overflowX != x || state.style.overflowY != y) {
+            state.style.overflowX = x;
+            state.style.overflowY = y;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node overflowX(Overflow x) {
+        ensureMutable();
+        Objects.requireNonNull(x, "overflowX must not be null");
+        if (state.style.overflowX != x) {
+            state.style.overflowX = x;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node overflowY(Overflow y) {
+        ensureMutable();
+        Objects.requireNonNull(y, "overflowY must not be null");
+        if (state.style.overflowY != y) {
+            state.style.overflowY = y;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node scrollbarWidth(float scrollbarWidth) {
+        ensureMutable();
+        float v = StyleValidator.requireNonNegativeFinite(scrollbarWidth, "scrollbarWidth");
+        if (Float.floatToIntBits(state.style.scrollbarWidth) != Float.floatToIntBits(v)) {
+            state.style.scrollbarWidth = v;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
     public Node size(float width, float height) {
         return width(width).height(height);
     }
 
     public Node size(Length width, Length height) {
+        return width(width).height(height);
+    }
+
+    public Node size(Length width, float height) {
+        return width(width).height(height);
+    }
+
+    public Node size(float width, Length height) {
         return width(width).height(height);
     }
 
@@ -401,6 +518,22 @@ public final class Node {
         return height(Length.percent(StyleValidator.requireNonNegativeFinite(percent, "heightPercent")));
     }
 
+    public Node minSize(float width, float height) {
+        return minWidth(width).minHeight(height);
+    }
+
+    public Node minSize(Length width, Length height) {
+        return minWidth(width).minHeight(height);
+    }
+
+    public Node minSize(Length width, float height) {
+        return minWidth(width).minHeight(height);
+    }
+
+    public Node minSize(float width, Length height) {
+        return minWidth(width).minHeight(height);
+    }
+
     public Node minWidth(float minWidth) {
         return minWidth(Length.px(StyleValidator.requireNonNegativeFinite(minWidth, "minWidth")));
     }
@@ -427,6 +560,22 @@ public final class Node {
             state.invalidateAncestors();
         }
         return this;
+    }
+
+    public Node maxSize(float width, float height) {
+        return maxWidth(width).maxHeight(height);
+    }
+
+    public Node maxSize(Length width, Length height) {
+        return maxWidth(width).maxHeight(height);
+    }
+
+    public Node maxSize(Length width, float height) {
+        return maxWidth(width).maxHeight(height);
+    }
+
+    public Node maxSize(float width, Length height) {
+        return maxWidth(width).maxHeight(height);
     }
 
     public Node maxWidth(float maxWidth) {
@@ -467,6 +616,29 @@ public final class Node {
 
     public Node fillHeight() {
         return heightPercent(100.0f);
+    }
+
+    public Node aspectRatio(float ratio) {
+        ensureMutable();
+        float v = StyleValidator.requirePositiveFinite(ratio, "aspectRatio");
+        if (Float.isNaN(state.style.aspectRatio) || Float.floatToIntBits(state.style.aspectRatio) != Float.floatToIntBits(v)) {
+            state.style.aspectRatio = v;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node aspectRatio(Float ratio) {
+        return ratio == null ? clearAspectRatio() : aspectRatio(ratio.floatValue());
+    }
+
+    public Node clearAspectRatio() {
+        ensureMutable();
+        if (!Float.isNaN(state.style.aspectRatio)) {
+            state.style.aspectRatio = Float.NaN;
+            state.invalidateAncestors();
+        }
+        return this;
     }
 
     public Node gap(float all) {
@@ -565,6 +737,168 @@ public final class Node {
         return this;
     }
 
+    public Node paddingTop(float v) {
+        return paddingTop(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingTop")));
+    }
+
+    public Node paddingTop(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingTop");
+        if (!state.style.paddingTop.equals(checked)) {
+            state.style.paddingTop = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node paddingRight(float v) {
+        return paddingRight(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingRight")));
+    }
+
+    public Node paddingRight(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingRight");
+        if (!state.style.paddingRight.equals(checked)) {
+            state.style.paddingRight = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node paddingBottom(float v) {
+        return paddingBottom(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingBottom")));
+    }
+
+    public Node paddingBottom(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingBottom");
+        if (!state.style.paddingBottom.equals(checked)) {
+            state.style.paddingBottom = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node paddingLeft(float v) {
+        return paddingLeft(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingLeft")));
+    }
+
+    public Node paddingLeft(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingLeft");
+        if (!state.style.paddingLeft.equals(checked)) {
+            state.style.paddingLeft = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node border(float all) {
+        Length v = Length.px(StyleValidator.requireNonNegativeFinite(all, "border"));
+        return border(v, v, v, v);
+    }
+
+    public Node border(Length all) {
+        StyleValidator.requireLengthNoAutoNonNegative(all, "border");
+        return border(all, all, all, all);
+    }
+
+    public Node border(float vertical, float horizontal) {
+        Length v = Length.px(StyleValidator.requireNonNegativeFinite(vertical, "borderVertical"));
+        Length h = Length.px(StyleValidator.requireNonNegativeFinite(horizontal, "borderHorizontal"));
+        return border(v, h, v, h);
+    }
+
+    public Node border(Length vertical, Length horizontal) {
+        StyleValidator.requireLengthNoAutoNonNegative(vertical, "borderVertical");
+        StyleValidator.requireLengthNoAutoNonNegative(horizontal, "borderHorizontal");
+        return border(vertical, horizontal, vertical, horizontal);
+    }
+
+    public Node border(float top, float right, float bottom, float left) {
+        return border(
+            Length.px(StyleValidator.requireNonNegativeFinite(top, "borderTop")),
+            Length.px(StyleValidator.requireNonNegativeFinite(right, "borderRight")),
+            Length.px(StyleValidator.requireNonNegativeFinite(bottom, "borderBottom")),
+            Length.px(StyleValidator.requireNonNegativeFinite(left, "borderLeft"))
+        );
+    }
+
+    public Node border(Length top, Length right, Length bottom, Length left) {
+        ensureMutable();
+        StyleValidator.requireLengthNoAutoNonNegative(top, "borderTop");
+        StyleValidator.requireLengthNoAutoNonNegative(right, "borderRight");
+        StyleValidator.requireLengthNoAutoNonNegative(bottom, "borderBottom");
+        StyleValidator.requireLengthNoAutoNonNegative(left, "borderLeft");
+        if (!state.style.borderTop.equals(top)
+            || !state.style.borderRight.equals(right)
+            || !state.style.borderBottom.equals(bottom)
+            || !state.style.borderLeft.equals(left)) {
+            state.style.borderTop = top;
+            state.style.borderRight = right;
+            state.style.borderBottom = bottom;
+            state.style.borderLeft = left;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node borderTop(float v) {
+        return borderTop(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderTop")));
+    }
+
+    public Node borderTop(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "borderTop");
+        if (!state.style.borderTop.equals(checked)) {
+            state.style.borderTop = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node borderRight(float v) {
+        return borderRight(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderRight")));
+    }
+
+    public Node borderRight(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "borderRight");
+        if (!state.style.borderRight.equals(checked)) {
+            state.style.borderRight = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node borderBottom(float v) {
+        return borderBottom(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderBottom")));
+    }
+
+    public Node borderBottom(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "borderBottom");
+        if (!state.style.borderBottom.equals(checked)) {
+            state.style.borderBottom = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node borderLeft(float v) {
+        return borderLeft(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderLeft")));
+    }
+
+    public Node borderLeft(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthNoAutoNonNegative(v, "borderLeft");
+        if (!state.style.borderLeft.equals(checked)) {
+            state.style.borderLeft = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
     public Node margin(float all) {
         Length v = Length.px(StyleValidator.requireFinite(all, "margin"));
         return margin(v, v, v, v);
@@ -615,6 +949,62 @@ public final class Node {
         return this;
     }
 
+    public Node marginTop(float v) {
+        return marginTop(Length.px(StyleValidator.requireFinite(v, "marginTop")));
+    }
+
+    public Node marginTop(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginTop");
+        if (!state.style.marginTop.equals(checked)) {
+            state.style.marginTop = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node marginRight(float v) {
+        return marginRight(Length.px(StyleValidator.requireFinite(v, "marginRight")));
+    }
+
+    public Node marginRight(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginRight");
+        if (!state.style.marginRight.equals(checked)) {
+            state.style.marginRight = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node marginBottom(float v) {
+        return marginBottom(Length.px(StyleValidator.requireFinite(v, "marginBottom")));
+    }
+
+    public Node marginBottom(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginBottom");
+        if (!state.style.marginBottom.equals(checked)) {
+            state.style.marginBottom = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node marginLeft(float v) {
+        return marginLeft(Length.px(StyleValidator.requireFinite(v, "marginLeft")));
+    }
+
+    public Node marginLeft(Length v) {
+        ensureMutable();
+        Length checked = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginLeft");
+        if (!state.style.marginLeft.equals(checked)) {
+            state.style.marginLeft = checked;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
     public Node center() {
         ensureMutable();
         if (state.style.display == Display.GRID) {
@@ -658,6 +1048,46 @@ public final class Node {
         Objects.requireNonNull(align, "alignSelf must not be null");
         if (state.style.alignSelf != align) {
             state.style.alignSelf = align;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node alignContent(Justify justify) {
+        ensureMutable();
+        Objects.requireNonNull(justify, "alignContent must not be null");
+        if (state.style.alignContent != justify) {
+            state.style.alignContent = justify;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node justifyItems(Align align) {
+        ensureMutable();
+        Objects.requireNonNull(align, "justifyItems must not be null");
+        if (state.style.justifyItems != align) {
+            state.style.justifyItems = align;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node justifySelf(Align align) {
+        ensureMutable();
+        Objects.requireNonNull(align, "justifySelf must not be null");
+        if (state.style.justifySelf != align) {
+            state.style.justifySelf = align;
+            state.invalidateAncestors();
+        }
+        return this;
+    }
+
+    public Node textAlign(TextAlign textAlign) {
+        ensureMutable();
+        Objects.requireNonNull(textAlign, "textAlign must not be null");
+        if (state.style.textAlign != textAlign) {
+            state.style.textAlign = textAlign;
             state.invalidateAncestors();
         }
         return this;
@@ -857,6 +1287,42 @@ public final class Node {
     // ---- Measurement & Layout Computation ----
 
     /**
+     * Returns this node's current {@link Measure} callback, or {@code null} if none is set.
+     *
+     * @return current measure callback or {@code null}
+     */
+    public Measure measure() {
+        return state.measure;
+    }
+
+    /**
+     * Sets or clears this node's {@link Measure} callback.
+     * <p>
+     * A non-null {@code measure} is only permitted when {@link #children()} is empty and
+     * {@code style().display() != Display.GRID}. Changing the callback automatically invalidates
+     * measurement and ancestor caches.
+     *
+     * @param measure measurement callback, or {@code null} to clear
+     * @return {@code this}
+     */
+    public Node measure(Measure measure) {
+        ensureMutable();
+        if (measure != null) {
+            if (!state.children.isEmpty()) {
+                throw new IllegalArgumentException("Cannot set a Measure on a node that has children");
+            }
+            if (state.style.display == Display.GRID) {
+                throw new IllegalArgumentException("Measurable leaf node cannot use Display.GRID");
+            }
+        }
+        if (state.measure != measure) {
+            state.measure = measure;
+            state.invalidateMeasureAndAncestors();
+        }
+        return this;
+    }
+
+    /**
      * Marks this node's measurement as stale and invalidates caches along its ancestor chain.
      *
      * @return {@code this}
@@ -997,6 +1463,96 @@ public final class Node {
             throw new IllegalStateException("Node has no published layout yet");
         }
         return state.publishedUnrounded;
+    }
+
+    /**
+     * Returns this node's absolute x-coordinate relative to its root by summing {@link Layout#x()}
+     * along its ancestor chain.
+     *
+     * @return absolute x-coordinate in pixels
+     * @throws IllegalStateException if this node or any ancestor has no published layout
+     */
+    public float absoluteX() {
+        float x = 0.0f;
+        NodeState cur = state;
+        while (cur != null) {
+            if (cur.publishedFinal == null) {
+                throw new IllegalStateException("Node or ancestor has no published layout yet");
+            }
+            x += cur.publishedFinal.x();
+            cur = cur.parent;
+        }
+        return x;
+    }
+
+    /**
+     * Returns this node's absolute y-coordinate relative to its root by summing {@link Layout#y()}
+     * along its ancestor chain.
+     *
+     * @return absolute y-coordinate in pixels
+     * @throws IllegalStateException if this node or any ancestor has no published layout
+     */
+    public float absoluteY() {
+        float y = 0.0f;
+        NodeState cur = state;
+        while (cur != null) {
+            if (cur.publishedFinal == null) {
+                throw new IllegalStateException("Node or ancestor has no published layout yet");
+            }
+            y += cur.publishedFinal.y();
+            cur = cur.parent;
+        }
+        return y;
+    }
+
+    /**
+     * Returns this node's absolute border-box bounds relative to its root using published
+     * {@link #layout()} snapshots.
+     *
+     * @return absolute border-box rectangle
+     * @throws IllegalStateException if this node or any ancestor has no published layout
+     */
+    public Rect absoluteBounds() {
+        if (state.publishedFinal == null) {
+            throw new IllegalStateException("Node has no published layout yet");
+        }
+        float x = 0.0f;
+        float y = 0.0f;
+        NodeState cur = state;
+        while (cur != null) {
+            if (cur.publishedFinal == null) {
+                throw new IllegalStateException("Node or ancestor has no published layout yet");
+            }
+            x += cur.publishedFinal.x();
+            y += cur.publishedFinal.y();
+            cur = cur.parent;
+        }
+        return new Rect(x, y, state.publishedFinal.width(), state.publishedFinal.height());
+    }
+
+    /**
+     * Returns this node's absolute border-box bounds relative to its root using published
+     * {@link #unroundedLayout()} snapshots.
+     *
+     * @return unrounded absolute border-box rectangle
+     * @throws IllegalStateException if this node or any ancestor has no published layout
+     */
+    public Rect unroundedAbsoluteBounds() {
+        if (state.publishedUnrounded == null) {
+            throw new IllegalStateException("Node has no published layout yet");
+        }
+        float x = 0.0f;
+        float y = 0.0f;
+        NodeState cur = state;
+        while (cur != null) {
+            if (cur.publishedUnrounded == null) {
+                throw new IllegalStateException("Node or ancestor has no published layout yet");
+            }
+            x += cur.publishedUnrounded.x();
+            y += cur.publishedUnrounded.y();
+            cur = cur.parent;
+        }
+        return new Rect(x, y, state.publishedUnrounded.width(), state.publishedUnrounded.height());
     }
 
     /**

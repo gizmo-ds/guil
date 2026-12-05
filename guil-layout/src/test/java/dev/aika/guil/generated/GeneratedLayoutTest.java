@@ -118,7 +118,7 @@ class GeneratedLayoutTest {
         return node;
     }
 
-    private static void applyAttributes(Style.Builder b, Map<String, String> attrs) {
+    private static void applyAttributes(LayoutStyle.Builder b, Map<String, String> attrs) {
         String v;
         if ((v = attrs.get("display")) != null) {
             b.display(switch (v) {

@@ -1,8 +1,8 @@
 package dev.aika.guil.internal;
 
-import com.google.common.collect.ImmutableList;
 import dev.aika.guil.*;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -68,10 +68,10 @@ public final class MutableStyle {
 
     public GridTemplate columnTemplate = GridTemplate.empty();
     public GridTemplate rowTemplate = GridTemplate.empty();
-    public ImmutableList<Track> autoColumns = ImmutableList.of();
-    public ImmutableList<Track> autoRows = ImmutableList.of();
+    public List<Track> autoColumns = List.of();
+    public List<Track> autoRows = List.of();
     public GridAutoFlow gridAutoFlow = GridAutoFlow.ROW;
-    public ImmutableList<GridArea> gridAreas = ImmutableList.of();
+    public List<GridArea> gridAreas = List.of();
 
     public GridPlacement gridColumnStart = GridPlacement.auto();
     public GridPlacement gridColumnEnd = GridPlacement.auto();

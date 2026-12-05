@@ -1,6 +1,5 @@
 package dev.aika.guil;
 
-import com.google.common.collect.ImmutableList;
 import dev.aika.guil.internal.MutableStyle;
 import dev.aika.guil.internal.StyleValidator;
 
@@ -11,21 +10,21 @@ import java.util.Optional;
 /**
  * Deeply immutable layout style value object.
  */
-public final class Style {
+public final class LayoutStyle {
 
     /**
      * Default style matching Taffy defaults with {@link Direction#INHERIT}.
      */
-    public static final Style DEFAULT = new Style(new MutableStyle());
+    public static final LayoutStyle DEFAULT = new LayoutStyle(new MutableStyle());
 
     private final MutableStyle data;
 
-    private Style(MutableStyle data) {
+    private LayoutStyle(MutableStyle data) {
         this.data = new MutableStyle(data);
     }
 
-    static Style fromMutable(MutableStyle mutable) {
-        return new Style(mutable);
+    static LayoutStyle fromMutable(MutableStyle mutable) {
+        return new LayoutStyle(mutable);
     }
 
     void copyTo(MutableStyle target) {
@@ -121,7 +120,7 @@ public final class Style {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof Style other)) return false;
+        if (!(o instanceof LayoutStyle other)) return false;
         return data.equalsStyle(other.data);
     }
 
@@ -131,7 +130,7 @@ public final class Style {
     }
 
     /**
-     * Mutable builder for constructing or editing {@link Style} values.
+     * Mutable builder for constructing or editing {@link LayoutStyle} values.
      */
     public static final class Builder {
         private final MutableStyle m;
@@ -224,6 +223,14 @@ public final class Style {
             return width(width).height(height);
         }
 
+        public Builder size(Length width, float height) {
+            return width(width).height(height);
+        }
+
+        public Builder size(float width, Length height) {
+            return width(width).height(height);
+        }
+
         public Builder width(float width) {
             return width(Length.px(StyleValidator.requireNonNegativeFinite(width, "width")));
         }
@@ -270,6 +277,14 @@ public final class Style {
             return minWidth(width).minHeight(height);
         }
 
+        public Builder minSize(Length width, float height) {
+            return minWidth(width).minHeight(height);
+        }
+
+        public Builder minSize(float width, Length height) {
+            return minWidth(width).minHeight(height);
+        }
+
         public Builder minWidth(float minWidth) {
             return minWidth(Length.px(StyleValidator.requireNonNegativeFinite(minWidth, "minWidth")));
         }
@@ -293,6 +308,14 @@ public final class Style {
         }
 
         public Builder maxSize(Length width, Length height) {
+            return maxWidth(width).maxHeight(height);
+        }
+
+        public Builder maxSize(Length width, float height) {
+            return maxWidth(width).maxHeight(height);
+        }
+
+        public Builder maxSize(float width, Length height) {
             return maxWidth(width).maxHeight(height);
         }
 
@@ -748,21 +771,19 @@ public final class Style {
 
         public Builder autoColumns(Track... tracks) {
             Objects.requireNonNull(tracks, "autoColumns must not be null");
-            ImmutableList.Builder<Track> b = ImmutableList.builderWithExpectedSize(tracks.length);
             for (Track t : tracks) {
-                b.add(Objects.requireNonNull(t, "track must not be null"));
+                Objects.requireNonNull(t, "track must not be null");
             }
-            m.autoColumns = b.build();
+            m.autoColumns = List.of(tracks);
             return this;
         }
 
         public Builder autoRows(Track... tracks) {
             Objects.requireNonNull(tracks, "autoRows must not be null");
-            ImmutableList.Builder<Track> b = ImmutableList.builderWithExpectedSize(tracks.length);
             for (Track t : tracks) {
-                b.add(Objects.requireNonNull(t, "track must not be null"));
+                Objects.requireNonNull(t, "track must not be null");
             }
-            m.autoRows = b.build();
+            m.autoRows = List.of(tracks);
             return this;
         }
 
@@ -773,11 +794,10 @@ public final class Style {
 
         public Builder gridAreas(GridArea... areas) {
             Objects.requireNonNull(areas, "gridAreas must not be null");
-            ImmutableList.Builder<GridArea> b = ImmutableList.builderWithExpectedSize(areas.length);
             for (GridArea area : areas) {
-                b.add(Objects.requireNonNull(area, "gridArea must not be null"));
+                Objects.requireNonNull(area, "gridArea must not be null");
             }
-            m.gridAreas = b.build();
+            m.gridAreas = List.of(areas);
             return this;
         }
 
@@ -818,12 +838,12 @@ public final class Style {
         }
 
         /**
-         * Builds an immutable {@link Style} snapshot.
+         * Builds an immutable {@link LayoutStyle} snapshot.
          *
          * @return immutable style
          */
-        public Style build() {
-            return new Style(m);
+        public LayoutStyle build() {
+            return new LayoutStyle(m);
         }
 
         private static GridTemplate toTrackTemplate(Track[] tracks) {

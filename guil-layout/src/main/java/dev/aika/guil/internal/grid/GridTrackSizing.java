@@ -2,7 +2,6 @@ package dev.aika.guil.internal.grid;
 
 import dev.aika.guil.*;
 import dev.aika.guil.internal.*;
-import it.unimi.dsi.fastutil.floats.FloatArrayList;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -258,9 +257,6 @@ public final class GridTrackSizing {
         for (int i = 0; i < axisTracks.size(); i++) {
             flexFactorSum += axisTracks.get(i).flexFactor();
         }
-
-        FloatArrayList plannedTemp = new FloatArrayList(axisTracks.size());
-        plannedTemp.size(axisTracks.size());
 
         int idx = 0;
         while (idx < items.size()) {
