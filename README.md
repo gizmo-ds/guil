@@ -1,10 +1,10 @@
 # Gizmo's UI Library
 
-**GUIL** (Gizmo's UI Library, `dev.aika:guil-layout`) is a pure Java 17 UI layout engine implementing Flexbox, CSS Grid, Block, and Measured Leaf layout, ported from Rust [Taffy](https://github.com/DioxusLabs/taffy) `v0.12.2` (commit `bb351fcc056c93dbb967292acc4242a5d1c46b3c`, Cargo features `std,taffy_tree,flexbox,grid,block_layout,calc,content_size`).
+**GUIL** (Gizmo's UI Library) is a zero-dependency Java 17 library with two modules. `guil-layout` implements Flexbox, CSS Grid, Block, and Measured Leaf layout, ported from Rust [Taffy](https://github.com/DioxusLabs/taffy) `v0.12.2` (commit `bb351fcc056c93dbb967292acc4242a5d1c46b3c`, Cargo features `std,taffy_tree,flexbox,grid,block_layout,calc,content_size`). `guil-ui` adds retained components (`Ui.column`, `Ui.row`, `Ui.text`, `Ui.multilineText`, `Ui.richText`, `Ui.button`, `Ui.checkbox`, `Ui.slider`, `Ui.textField`, `Ui.scroll`, `Ui.custom`, `Ui.list`), themeable styling (`UiStyle`, `UiTheme`), reactive `State<T>` bindings, and input handling over a host-provided canvas and text measurer.
 
 ## Installation
 
-Publish or depend on `dev.aika:guil-layout:1.0.0-SNAPSHOT` (Java 17+):
+Run `./gradlew publishToMavenLocal` to install both modules locally. Use `guil-layout` for standalone layout, or choose `guil-ui` to bring in both modules.
 
 ```kotlin
 repositories {
@@ -14,10 +14,30 @@ repositories {
 
 dependencies {
     implementation("dev.aika:guil-layout:1.0.0-SNAPSHOT")
+    // For components, state, and input: implementation("dev.aika:guil-ui:1.0.0-SNAPSHOT")
 }
 ```
 
-## Quick Start
+## UI Quick Start
+
+```java
+import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.Ui;
+
+Element counter = scope -> {
+    var count = scope.useState(0);
+    return Ui.column(
+        Ui.text(count, value -> "Count: " + value),
+        Ui.button("Increment").onClick(() -> count.set(count.get() + 1))
+    ).style(style -> style.padding(12).gap(8));
+};
+```
+
+Mount the element with `new UiRuntime(counter, host, width, height)`. Supply a `TextMeasurer` and use the same font for `PaintCanvas.drawText`. Call `render(canvas, mouseX, mouseY)` with both drawing and pointer coordinates in the viewport's logical pixels.
+
+Forward pointer and scroll events to `mouseDown`, `mouseUp`, `mouseMove`, `mouseDrag`, and `mouseScroll`. Forward keyboard and text input to `keyDown` (`UiKey`) and `charTyped`. Each method returns whether the UI consumed the event. Call `resize` on viewport changes, `invalidateTextMetrics` when font metrics change, `clearFocus` when the host loses focus, and `close` when the UI is removed. Use the runtime and mounted component state from a single thread.
+
+## Layout Quick Start
 
 ### 1. Flexbox Row Layout
 
@@ -85,7 +105,8 @@ root.computeLayout(AvailableSpace.available(60), AvailableSpace.maxContent());
 ## Core Concepts
 
 - **Layout Constraints**: `computeLayout(float, float)` or `computeLayout(AvailableSpace, AvailableSpace)` with `AvailableSpace.available(px)`, `AvailableSpace.minContent()`, and `AvailableSpace.maxContent()`. Only root nodes (with `parent() == null`) can be laid out directly.
-- **Measurement**: Leaf nodes can supply a `Measure` callback receiving `MeasureInput` (`knownWidth`, `knownHeight`, `availableWidth`, `availableHeight`). Call `node.invalidateMeasure()` when external measured state changes.
+- **Measurement**: Leaf nodes can supply or dynamically update a `Measure` callback (`Node.leaf(measure)` or `node.measure(measure)`) receiving `MeasureInput` (`knownWidthOr`, `resolvedWidthOr`, `availableWidth`, etc.). Call `node.invalidateMeasure()` when external measured state changes.
+- **Coordinates & Styles**: `LayoutStyle` (`dev.aika.guil`) and `UiStyle` (`dev.aika.guil.ui`) have distinct names so both modules import cleanly together. `Node.absoluteBounds()`, `absoluteX()`, and `absoluteY()` compute root-relative `Rect` bounds directly.
 - **Snapshot Lifecycle**: `computeLayout(...)` computes and commits immutable `Layout` snapshots on each `Node`. Before the first successful layout, `hasLayout()` returns `false` and `layout()` / `unroundedLayout()` throw `IllegalStateException`. Once committed, snapshots remain readable even after style mutations, node detachment, or a failed layout rollback. `layoutRevision()` starts at `0`, becomes `1` on the first commit, and increments only when the node's published `Layout` actually changes.
 
 ## Taffy Parity & Test Generation
@@ -128,6 +149,8 @@ Verify the standalone consumer project against the published `mavenLocal()` arti
 ```
 
 ## Publishing a release
+
+The `publish` task uploads both modules with the same release version.
 
 Set `aikaReleasesAuthHeaderName` and `aikaReleasesAuthHeaderValue` in your
 `~/.gradle/gradle.properties` to the header name and value required by
