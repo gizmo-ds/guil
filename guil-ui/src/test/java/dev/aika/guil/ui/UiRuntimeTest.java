@@ -292,6 +292,60 @@ class UiRuntimeTest {
     }
 
     @Test
+    void customNodeSupportsMeasurePaintLayoutBridgeAndInput() {
+        AtomicReference<UiRect> syncedWidgetBounds = new AtomicReference<>();
+        AtomicInteger customPaints = new AtomicInteger();
+        AtomicInteger customDrags = new AtomicInteger();
+        AtomicReference<Character> typedChar = new AtomicReference<>();
+
+        CustomNode widgetHost = Ui.custom(
+                input -> new Size(input.resolvedWidthOr(40), 22),
+                ctx -> {
+                    customPaints.incrementAndGet();
+                    ctx.canvas().fillRect(ctx.bounds().left(), ctx.bounds().top(),
+                        ctx.bounds().right(), ctx.bounds().bottom(), 0xFF112233);
+                }
+            )
+            .focusable(true)
+            .onLayout(node -> syncedWidgetBounds.set(node.bounds()))
+            .onInput(new CustomInputHandler() {
+                @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
+                    return button == 1;
+                }
+                @Override public boolean onMouseDrag(UiNode node, double x, double y, int button, double dx, double dy) {
+                    customDrags.incrementAndGet();
+                    return true;
+                }
+                @Override public boolean onCharTyped(UiNode node, char codePoint) {
+                    typedChar.set(codePoint);
+                    return true;
+                }
+            });
+
+        UiRuntime runtime = new UiRuntime(
+            scope -> Ui.column(widgetHost).style(s -> s.padding(10).fillWidth()),
+            new RecordingHost(),
+            120,
+            60
+        );
+        assertEquals(new UiRect(10, 10, 110, 32), syncedWidgetBounds.get());
+        assertEquals(syncedWidgetBounds.get(), widgetHost.bounds());
+
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertEquals(1, customPaints.get());
+        assertTrue(canvas.fillColors.contains(0xFF112233));
+
+        assertTrue(runtime.mouseDown(15, 15, 1));
+        assertTrue(runtime.mouseDrag(20, 15, 1, 5, 0));
+        assertEquals(1, customDrags.get());
+        assertTrue(runtime.mouseUp(20, 15, 1));
+        assertTrue(runtime.charTyped('z'));
+        assertEquals('z', typedChar.get());
+        runtime.close();
+    }
+
+    @Test
     void themeCustomButtonPainterAndUiStylePassthroughWork() {
         AtomicInteger themedPaints = new AtomicInteger();
         UiTheme customTheme = UiTheme.builder()
@@ -398,6 +452,108 @@ class UiRuntimeTest {
         visibleRef.get().set(true);
         runtime.render(canvas, 0, 0);
         assertFalse(actionRef.get().visibleBounds().isEmpty());
+        runtime.close();
+    }
+
+    @Test
+    void scrollViewScrollsWithoutSquishingOrRelayoutAndUpdatesHitTesting() {
+        RecordingHost host = new RecordingHost();
+        AtomicInteger clickedItem = new AtomicInteger(-1);
+        AtomicReference<ScrollView> scrollRef = new AtomicReference<>();
+
+        UiRuntime runtime = new UiRuntime(scope -> {
+            UiNode[] items = new UiNode[6];
+            for (int i = 0; i < 6; i++) {
+                int idx = i;
+                items[i] = Ui.button("Item " + i)
+                    .onClick(() -> clickedItem.set(idx))
+                    .style(s -> s.height(20));
+            }
+            ScrollView scroll = Ui.scroll(items).style(s -> s.size(100, 40));
+            scrollRef.set(scroll);
+            return scroll;
+        }, host, 100, 40);
+
+        ScrollView scroll = scrollRef.get();
+        assertEquals(120, scroll.contentHeight(), "children keep full 6*20=120px height without squishing");
+        assertEquals(80f, scroll.maxScrollY());
+        int measuresBeforeScroll = host.measurements.get();
+
+        // Scroll down by 2 wheel ticks (40px -> reveals Item 2 at top)
+        assertTrue(runtime.mouseScroll(10, 10, 0, -2.0));
+        assertEquals(40f, scroll.scrollY());
+
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 10, 10);
+        assertEquals(measuresBeforeScroll, host.measurements.get(), "scrolling did not recompute layout");
+
+        assertTrue(runtime.mouseDown(10, 5, 0));
+        assertTrue(runtime.mouseUp(10, 5, 0));
+        assertEquals(2, clickedItem.get(), "hit testing reflects scrolled item bounds");
+        runtime.close();
+    }
+
+    @Test
+    void checkboxSliderAndTextFieldHandleEventsAndTwoWayState() {
+        AtomicReference<State<Boolean>> checkedState = new AtomicReference<>();
+        AtomicReference<State<Double>> sliderState = new AtomicReference<>();
+        AtomicReference<State<String>> textState = new AtomicReference<>();
+        AtomicReference<String> submitted = new AtomicReference<>();
+        AtomicReference<Checkbox> cbRef = new AtomicReference<>();
+        AtomicReference<Slider> sliderRef = new AtomicReference<>();
+        AtomicReference<TextField> fieldRef = new AtomicReference<>();
+
+        UiRuntime runtime = new UiRuntime(scope -> {
+            State<Boolean> cbVal = scope.useState(false);
+            State<Double> sVal = scope.useState(0.0);
+            State<String> tVal = scope.useState("");
+            checkedState.set(cbVal);
+            sliderState.set(sVal);
+            textState.set(tVal);
+
+            Checkbox cb = Ui.checkbox("Enable", cbVal);
+            Slider slider = Ui.slider(0, 100, sVal).step(10).style(s -> s.width(108));
+            TextField field = Ui.textField(tVal).placeholder("Name").maxLength(10).onSubmit(submitted::set);
+            cbRef.set(cb);
+            sliderRef.set(slider);
+            fieldRef.set(field);
+
+            return Ui.column(cb, slider, field).style(s -> s.gap(4));
+        }, new RecordingHost(), 160, 100);
+
+        // Checkbox click
+        UiRect cbBounds = cbRef.get().bounds();
+        assertTrue(runtime.mouseDown(cbBounds.left() + 4, cbBounds.top() + 4, 0));
+        assertTrue(runtime.mouseUp(cbBounds.left() + 4, cbBounds.top() + 4, 0));
+        assertTrue(checkedState.get().get());
+
+        // Slider click + drag + keyboard
+        UiRect slBounds = sliderRef.get().bounds();
+        assertTrue(runtime.mouseDown(slBounds.left() + 54, slBounds.top() + 5, 0));
+        assertEquals(50.0, sliderState.get().get());
+        assertTrue(runtime.mouseDrag(slBounds.left() + 104, slBounds.top() + 5, 0, 50, 0));
+        assertEquals(100.0, sliderState.get().get());
+        assertTrue(runtime.mouseUp(slBounds.left() + 104, slBounds.top() + 5, 0));
+        assertTrue(runtime.keyDown(UiKey.LEFT, false));
+        assertEquals(90.0, sliderState.get().get());
+
+        // TextField typing, backspace, cursor, submit
+        UiRect tfBounds = fieldRef.get().bounds();
+        assertTrue(runtime.mouseDown(tfBounds.left() + 4, tfBounds.top() + 4, 0));
+        assertTrue(runtime.mouseUp(tfBounds.left() + 4, tfBounds.top() + 4, 0));
+        assertTrue(runtime.charTyped('H'));
+        assertTrue(runtime.charTyped('i'));
+        assertTrue(runtime.charTyped('!'));
+        assertEquals("Hi!", textState.get().get());
+        assertTrue(runtime.keyDown(UiKey.BACKSPACE, false));
+        assertEquals("Hi", textState.get().get());
+        assertTrue(runtime.keyDown(UiKey.ENTER, false));
+        assertEquals("Hi", submitted.get());
+
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, 0, 0);
+        assertTrue(canvas.texts.contains("Hi"));
+        assertEquals(0, canvas.clipDepth);
         runtime.close();
     }
 

@@ -208,7 +208,7 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    /** Forwards pointer drag deltas to the currently captured node. */
+    /** Forwards pointer drag deltas to the currently captured node (e.g. {@link Slider} or {@link CustomNode}). */
     public boolean mouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         checkThread();
         ensureIdleDispatch();
@@ -268,7 +268,7 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    /** Forwards typed character input to the currently focused control. */
+    /** Forwards typed character input to the currently focused control (e.g. {@link TextField}). */
     public boolean charTyped(char codePoint) {
         checkThread();
         ensureIdleDispatch();

@@ -1,0 +1,167 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Align;
+import dev.aika.guil.Node;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/** A focusable boolean toggle control with a checkbox indicator and label. */
+public final class Checkbox extends UiNode {
+    private static final int BOX_SIZE = 12;
+
+    private final UiNode boxNode;
+    private final TextNode labelNode;
+    private boolean checked;
+    private boolean disabled;
+    private State<Boolean> boundState;
+    private Consumer<Boolean> onChange = value -> { };
+    private CustomPainter painter;
+
+    Checkbox(String label) {
+        this(new UiNode(Node.leaf().size(BOX_SIZE, BOX_SIZE), List.of(), false),
+            TextNode.plain(Objects.requireNonNull(label, "label must not be null"), false));
+    }
+
+    private Checkbox(UiNode boxNode, TextNode labelNode) {
+        super(Node.row(boxNode.layout, labelNode.layout).gap(6).alignItems(Align.CENTER).padding(2, 4),
+            List.of(boxNode, labelNode), false);
+        this.boxNode = boxNode;
+        this.labelNode = labelNode;
+        applyStyle(style.toBuilder().gap(6).alignItems(Align.CENTER).padding(2, 4).build());
+    }
+
+    public boolean checked() { return checked; }
+
+    public Checkbox checked(boolean checked) {
+        if (runtime != null) runtime.checkUserMutation();
+        if (this.checked == checked) return this;
+        this.checked = checked;
+        return this;
+    }
+
+    /** Two-way reactive binding to a boolean {@link State}. */
+    public Checkbox checked(State<Boolean> state) {
+        Objects.requireNonNull(state, "state must not be null");
+        this.boundState = state;
+        bind(state, value -> checked(Boolean.TRUE.equals(value)));
+        return this;
+    }
+
+    public Checkbox label(String label) {
+        labelNode.text(label);
+        return this;
+    }
+
+    public Checkbox onChange(Consumer<Boolean> listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        if (runtime != null) runtime.checkUserMutation();
+        this.onChange = listener;
+        return this;
+    }
+
+    public Checkbox disabled(boolean disabled) {
+        if (runtime != null) runtime.checkUserMutation();
+        if (this.disabled == disabled) return this;
+        this.disabled = disabled;
+        if (runtime != null) runtime.nodeAvailabilityChanged(this);
+        return this;
+    }
+
+    public Checkbox disabled(State<Boolean> state) {
+        bind(state, value -> disabled(Boolean.TRUE.equals(value)));
+        return this;
+    }
+
+    public boolean disabled() { return disabled; }
+
+    public Checkbox painter(CustomPainter painter) {
+        if (runtime != null) runtime.checkUserMutation();
+        this.painter = painter;
+        return this;
+    }
+
+    @Override
+    public Checkbox style(Consumer<UiStyle.Builder> editor) {
+        super.style(editor);
+        return this;
+    }
+
+    @Override
+    public Checkbox visible(boolean visible) {
+        super.visible(visible);
+        return this;
+    }
+
+    @Override
+    public Checkbox visible(State<Boolean> state) {
+        super.visible(state);
+        return this;
+    }
+
+    private void toggle() {
+        if (disabled) return;
+        boolean next = !checked;
+        checked = next;
+        if (boundState != null) {
+            boundState.set(next);
+        }
+        onChange.accept(next);
+    }
+
+    @Override boolean isFocusableNode() { return true; }
+    @Override boolean isEnabled() { return !disabled; }
+
+    @Override
+    boolean onMouseDown(double x, double y, int button) {
+        return button == 0 && !disabled;
+    }
+
+    @Override
+    boolean onMouseUp(double x, double y, int button, boolean inside) {
+        if (button == 0 && !disabled && inside) {
+            toggle();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    boolean onKeyDown(UiKey key, boolean shift) {
+        if (!disabled && (key == UiKey.ENTER || key == UiKey.SPACE)) {
+            toggle();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    void paintSelf(PaintContext context) {
+        super.paintSelf(context);
+        if (context.visibleBounds().isEmpty()) return;
+        CustomPainter delegate = painter != null ? painter : context.theme().checkboxPainter();
+        if (delegate != null) {
+            delegate.paint(context);
+            return;
+        }
+        UiRect box = boxNode.visibleBounds();
+        if (!box.isEmpty()) {
+            UiTheme theme = context.theme();
+            PaintCanvas canvas = context.canvas();
+            canvas.fillRect(box.left(), box.top(), box.right(), box.bottom(), theme.controlBackground());
+            int borderColor = context.focused() && !context.disabled()
+                ? theme.controlFocusedBorder()
+                : theme.controlBorder();
+            drawOutline(canvas, box, borderColor);
+            if (checked && box.width() > 4 && box.height() > 4) {
+                int fill = context.disabled() ? theme.disabledTextColor() : theme.accentColor();
+                canvas.fillRect(box.left() + 2, box.top() + 2, box.right() - 2, box.bottom() - 2, fill);
+            }
+        }
+        if (context.focused() && !context.disabled()) {
+            int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
+            drawOutline(context.canvas(), context.visibleBounds(), focusColor);
+        }
+    }
+}
