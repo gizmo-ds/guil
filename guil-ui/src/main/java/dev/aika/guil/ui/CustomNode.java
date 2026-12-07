@@ -7,11 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/**
- * Extensible UI node supporting custom {@link Measure} callbacks, custom {@link CustomPainter} rendering,
- * layout synchronization hooks (e.g. bridging native host widgets such as Minecraft {@code AbstractWidget}),
- * and custom {@link CustomInputHandler} event handling.
- */
+/** Extensible UI node with custom measurement, painting, post-layout callbacks, and input hooks. */
 public final class CustomNode extends UiNode {
     private CustomPainter painter;
     private CustomInputHandler inputHandler;
@@ -28,7 +24,7 @@ public final class CustomNode extends UiNode {
         this.painter = painter;
     }
 
-    /** Sets or clears the measurement callback on this node (only allowed when it has no children). */
+    /** Sets or clears the measurement callback (requires no children). */
     public CustomNode measure(Measure measure) {
         if (runtime != null) runtime.checkUserMutation();
         if (measure != null && !children.isEmpty()) {
@@ -39,7 +35,6 @@ public final class CustomNode extends UiNode {
         return this;
     }
 
-    /** Marks this node's measurement as stale. */
     public CustomNode invalidateMeasure() {
         if (runtime != null) runtime.checkUserMutation();
         layout.invalidateMeasure();
@@ -47,28 +42,26 @@ public final class CustomNode extends UiNode {
         return this;
     }
 
-    /** Sets or clears the custom painter invoked when rendering this node. */
     public CustomNode onPaint(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
         return this;
     }
 
-    /** Sets or clears a layout callback invoked whenever bounds are updated after layout. */
+    /** Invoked after layout updates this node's bounds. */
     public CustomNode onLayout(Consumer<CustomNode> callback) {
         if (runtime != null) runtime.checkUserMutation();
         this.onLayout = callback;
         return this;
     }
 
-    /** Sets or clears the input handler receiving pointer, scroll, and keyboard events. */
     public CustomNode onInput(CustomInputHandler handler) {
         if (runtime != null) runtime.checkUserMutation();
         this.inputHandler = handler;
         return this;
     }
 
-    /** Sets whether this node participates in keyboard Tab focus traversal. */
+    /** Controls whether this node participates in Tab focus traversal. */
     public CustomNode focusable(boolean focusable) {
         if (runtime != null) runtime.checkUserMutation();
         if (this.focusable == focusable) return this;
@@ -79,7 +72,6 @@ public final class CustomNode extends UiNode {
 
     public boolean focusable() { return focusable; }
 
-    /** Sets whether this node is disabled. */
     public CustomNode disabled(boolean disabled) {
         if (runtime != null) runtime.checkUserMutation();
         if (this.disabled == disabled) return this;
@@ -88,7 +80,6 @@ public final class CustomNode extends UiNode {
         return this;
     }
 
-    /** Reactively binds disabled state. */
     public CustomNode disabled(State<Boolean> state) {
         bind(state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;

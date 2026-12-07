@@ -1,9 +1,6 @@
 package dev.aika.guil.internal;
 
-/**
- * Minimal fixed-size primitive {@code byte} array wrapper used by the grid occupancy matrix.
- * Replaces the former fastutil dependency so GUIL has no third-party runtime dependencies.
- */
+/** Fixed-size primitive {@code byte} array wrapper used by the grid occupancy matrix. */
 public final class ByteArrayList {
     private final byte[] data;
 

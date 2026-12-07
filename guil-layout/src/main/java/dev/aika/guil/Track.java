@@ -2,16 +2,9 @@ package dev.aika.guil;
 
 import java.util.Objects;
 
-/**
- * Immutable CSS Grid track sizing function.
- * <p>
- * Percentage values use {@code 50} for {@code 50%}.
- */
+/** Immutable CSS Grid track sizing function. Percentage values use {@code 50} for {@code 50%}. */
 public final class Track {
 
-    /**
-     * Minimum track sizing function kind.
-     */
     public enum MinKind {
         PX,
         PERCENT,
@@ -20,9 +13,6 @@ public final class Track {
         MAX_CONTENT
     }
 
-    /**
-     * Maximum track sizing function kind.
-     */
     public enum MaxKind {
         PX,
         PERCENT,
@@ -66,12 +56,6 @@ public final class Track {
         this.pureFitContent = pureFitContent;
     }
 
-    /**
-     * Creates a fixed pixel track ({@code minmax(px, px)}).
-     *
-     * @param pixels non-negative finite pixel value
-     * @return track sizing function
-     */
     public static Track px(float pixels) {
         if (!Float.isFinite(pixels) || pixels < 0.0f) {
             throw new IllegalArgumentException("Track.px must be finite and non-negative: " + pixels);
@@ -80,12 +64,7 @@ public final class Track {
         return new Track(MinKind.PX, len, MaxKind.PX, len, 0.0f, false, false, false);
     }
 
-    /**
-     * Creates a percentage track where {@code 50} means {@code 50%}.
-     *
-     * @param percent non-negative finite percentage value
-     * @return track sizing function
-     */
+    /** Percentage track where {@code 50} means {@code 50%}. */
     public static Track percent(float percent) {
         if (!Float.isFinite(percent) || percent < 0.0f) {
             throw new IllegalArgumentException("Track.percent must be finite and non-negative: " + percent);
@@ -94,21 +73,11 @@ public final class Track {
         return new Track(MinKind.PERCENT, len, MaxKind.PERCENT, len, 0.0f, false, false, false);
     }
 
-    /**
-     * Returns an {@code auto} track.
-     *
-     * @return {@code auto} track
-     */
     public static Track auto() {
         return AUTO;
     }
 
-    /**
-     * Creates a flexible {@code fr} track (equivalent to {@code minmax(auto, fr)}).
-     *
-     * @param fr non-negative finite flex factor
-     * @return flexible track
-     */
+    /** Flexible {@code fr} track (equivalent to {@code minmax(auto, fr)}). */
     public static Track fr(float fr) {
         if (!Float.isFinite(fr) || fr < 0.0f) {
             throw new IllegalArgumentException("Track.fr must be finite and non-negative: " + fr);
@@ -116,30 +85,15 @@ public final class Track {
         return new Track(MinKind.AUTO, Length.AUTO, MaxKind.FR, Length.AUTO, fr, false, true, false);
     }
 
-    /**
-     * Returns a {@code min-content} track.
-     *
-     * @return {@code min-content} track
-     */
     public static Track minContent() {
         return MIN_CONTENT;
     }
 
-    /**
-     * Returns a {@code max-content} track.
-     *
-     * @return {@code max-content} track
-     */
     public static Track maxContent() {
         return MAX_CONTENT;
     }
 
-    /**
-     * Creates a {@code fit-content(limit)} track.
-     *
-     * @param limit non-auto, non-negative pixel or percentage length
-     * @return {@code fit-content} track
-     */
+    /** {@code fit-content(limit)} track; {@code limit} must be a non-negative pixel or percentage length. */
     public static Track fitContent(Length limit) {
         Objects.requireNonNull(limit, "limit must not be null");
         if (limit.isAuto()) {
@@ -155,12 +109,8 @@ public final class Track {
     }
 
     /**
-     * Creates a {@code minmax(min, max)} track using the minimum function of {@code min}
-     * and the maximum function of {@code max}.
-     *
-     * @param min minimum track sizing function (cannot be {@code minmax}, {@code fr}, or {@code fitContent})
-     * @param max maximum track sizing function (cannot be {@code minmax} or {@code fitContent})
-     * @return {@code minmax} track
+     * {@code minmax(min, max)} track; {@code min} cannot be {@code fr}, {@code fit-content}, or nested {@code minmax},
+     * and {@code max} cannot be {@code fit-content} or nested {@code minmax}.
      */
     public static Track minmax(Track min, Track max) {
         Objects.requireNonNull(min, "min must not be null");
@@ -174,47 +124,22 @@ public final class Track {
         return new Track(min.minKind, min.minLength, max.maxKind, max.maxLength, max.maxFr, true, false, false);
     }
 
-    /**
-     * Returns the minimum sizing kind.
-     *
-     * @return min kind
-     */
     public MinKind minKind() {
         return minKind;
     }
 
-    /**
-     * Returns the minimum length (valid when {@link #minKind()} is {@code PX} or {@code PERCENT}).
-     *
-     * @return min length
-     */
     public Length minLength() {
         return minLength;
     }
 
-    /**
-     * Returns the maximum sizing kind.
-     *
-     * @return max kind
-     */
     public MaxKind maxKind() {
         return maxKind;
     }
 
-    /**
-     * Returns the maximum length (valid when {@link #maxKind()} is {@code PX}, {@code PERCENT}, or {@code FIT_CONTENT}).
-     *
-     * @return max length
-     */
     public Length maxLength() {
         return maxLength;
     }
 
-    /**
-     * Returns the flex factor when {@link #maxKind()} is {@link MaxKind#FR}.
-     *
-     * @return flex factor
-     */
     public float maxFr() {
         return maxFr;
     }

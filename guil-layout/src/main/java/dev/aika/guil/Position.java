@@ -1,15 +1,7 @@
 package dev.aika.guil;
 
-/**
- * Positioning strategy for a node.
- */
+/** Positioning mode of a node ({@link #RELATIVE} in normal flow, or {@link #ABSOLUTE} out of flow). */
 public enum Position {
-    /**
-     * Positioned in normal flow and optionally offset by inset.
-     */
     RELATIVE,
-    /**
-     * Removed from normal flow and positioned relative to its containing block.
-     */
     ABSOLUTE
 }

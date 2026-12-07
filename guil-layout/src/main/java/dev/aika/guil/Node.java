@@ -11,12 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * Persistent layout tree node with fluent style setters and incremental layout computation.
- * <p>
- * Node identity is object reference identity. Nodes are single-threaded; independent trees
- * may be laid out independently.
- */
+/** Persistent single-threaded layout tree node with incremental caching and transactional {@link Layout} snapshots. */
 public final class Node {
 
     private final NodeState state;
@@ -30,31 +25,16 @@ public final class Node {
         this.state.measure = Objects.requireNonNull(measure, "measure must not be null");
     }
 
-    /**
-     * Creates a leaf node with default style and no children.
-     *
-     * @return new leaf node
-     */
     public static Node leaf() {
         return new Node();
     }
 
-    /**
-     * Creates a measurable leaf node. Measurable leaves cannot have children or use {@link Display#GRID}.
-     *
-     * @param measure measurement callback
-     * @return new measurable leaf node
-     */
+    /** Measurable leaf node; cannot hold children or use {@link Display#GRID}. */
     public static Node leaf(Measure measure) {
         return new Node(measure);
     }
 
-    /**
-     * Creates a Flexbox row container with {@code alignItems = Align.CENTER}.
-     *
-     * @param children initial child nodes
-     * @return new row container
-     */
+    /** Flexbox row container ({@code alignItems = CENTER}). */
     public static Node row(Node... children) {
         Node node = new Node();
         node.state.style.display = Display.FLEX;
@@ -63,12 +43,7 @@ public final class Node {
         return node.add(children);
     }
 
-    /**
-     * Creates a Flexbox column container with {@code alignItems = Align.STRETCH}.
-     *
-     * @param children initial child nodes
-     * @return new column container
-     */
+    /** Flexbox column container ({@code alignItems = STRETCH}). */
     public static Node column(Node... children) {
         Node node = new Node();
         node.state.style.display = Display.FLEX;
@@ -77,12 +52,7 @@ public final class Node {
         return node.add(children);
     }
 
-    /**
-     * Creates a Flexbox row container with {@code alignItems = Align.STRETCH}.
-     *
-     * @param children initial child nodes
-     * @return new flex container
-     */
+    /** Flexbox row container ({@code alignItems = STRETCH}). */
     public static Node flex(Node... children) {
         Node node = new Node();
         node.state.style.display = Display.FLEX;
@@ -91,24 +61,12 @@ public final class Node {
         return node.add(children);
     }
 
-    /**
-     * Creates a CSS Grid container with Taffy default alignment.
-     *
-     * @param children initial child nodes
-     * @return new grid container
-     */
     public static Node grid(Node... children) {
         Node node = new Node();
         node.state.style.display = Display.GRID;
         return node.add(children);
     }
 
-    /**
-     * Creates a Block container with Taffy defaults.
-     *
-     * @param children initial child nodes
-     * @return new block container
-     */
     public static Node block(Node... children) {
         Node node = new Node();
         node.state.style.display = Display.BLOCK;
@@ -117,12 +75,7 @@ public final class Node {
 
     // ---- Tree structure ----
 
-    /**
-     * Appends unattached child nodes to this node after validating the entire batch.
-     *
-     * @param nodes child nodes to append
-     * @return {@code this}
-     */
+    /** Appends unattached children atomically. Use {@link #moveTo(Node)} to reparent an attached node. */
     public Node add(Node... nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         if (nodes.length == 0) {
@@ -149,13 +102,7 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Replaces this node's children with the given sequence, detaching omitted children
-     * and preserving or reordering existing children.
-     *
-     * @param nodes new child sequence
-     * @return {@code this}
-     */
+    /** Replaces children in order, detaching omitted existing children. */
     public Node setChildren(Node... nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         ensureMutable();
@@ -187,12 +134,6 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Removes a direct child from this node.
-     *
-     * @param child direct child to remove
-     * @return {@code this}
-     */
     public Node remove(Node child) {
         Objects.requireNonNull(child, "child must not be null");
         ensureMutable();
@@ -205,11 +146,6 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Detaches this node from its parent, if attached.
-     *
-     * @return {@code this}
-     */
     public Node detach() {
         ensureMutable();
         if (state.parent != null) {
@@ -221,12 +157,7 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Moves this node from its current parent (if any) to the end of {@code newParent}'s children.
-     *
-     * @param newParent target parent node
-     * @return {@code this}
-     */
+    /** Detaches this node from any current parent and appends it to {@code newParent}. */
     public Node moveTo(Node newParent) {
         Objects.requireNonNull(newParent, "newParent must not be null");
         ensureMutable();
@@ -250,20 +181,10 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Returns the parent node, or {@code null} if this node is a root.
-     *
-     * @return parent node or {@code null}
-     */
     public Node parent() {
         return state.parent == null ? null : (Node) state.parent.owner;
     }
 
-    /**
-     * Returns an immutable snapshot of this node's children in order.
-     *
-     * @return immutable child list
-     */
     public List<Node> children() {
         if (state.children.isEmpty()) {
             return List.of();
@@ -311,21 +232,11 @@ public final class Node {
 
     // ---- Style inspection & editing ----
 
-    /**
-     * Returns a deeply immutable snapshot of this node's current style.
-     *
-     * @return immutable style snapshot
-     */
+    /** Returns an immutable snapshot of this node's style. */
     public LayoutStyle style() {
         return LayoutStyle.fromMutable(state.style);
     }
 
-    /**
-     * Replaces this node's style with the given immutable style.
-     *
-     * @param style new style
-     * @return {@code this}
-     */
     public Node style(LayoutStyle style) {
         Objects.requireNonNull(style, "style must not be null");
         ensureMutable();
@@ -340,12 +251,6 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Edits this node's style atomically via a {@link LayoutStyle.Builder}.
-     *
-     * @param editor consumer mutating the style builder
-     * @return {@code this}
-     */
     public Node editStyle(Consumer<LayoutStyle.Builder> editor) {
         Objects.requireNonNull(editor, "editor must not be null");
         ensureMutable();
@@ -1286,25 +1191,11 @@ public final class Node {
 
     // ---- Measurement & Layout Computation ----
 
-    /**
-     * Returns this node's current {@link Measure} callback, or {@code null} if none is set.
-     *
-     * @return current measure callback or {@code null}
-     */
     public Measure measure() {
         return state.measure;
     }
 
-    /**
-     * Sets or clears this node's {@link Measure} callback.
-     * <p>
-     * A non-null {@code measure} is only permitted when {@link #children()} is empty and
-     * {@code style().display() != Display.GRID}. Changing the callback automatically invalidates
-     * measurement and ancestor caches.
-     *
-     * @param measure measurement callback, or {@code null} to clear
-     * @return {@code this}
-     */
+    /** Sets or clears the leaf measurement callback (requires no children and {@code display != GRID}). */
     public Node measure(Measure measure) {
         ensureMutable();
         if (measure != null) {
@@ -1322,33 +1213,18 @@ public final class Node {
         return this;
     }
 
-    /**
-     * Marks this node's measurement as stale and invalidates caches along its ancestor chain.
-     *
-     * @return {@code this}
-     */
+    /** Marks external leaf measurement stale without mutating style. */
     public Node invalidateMeasure() {
         ensureMutable();
         state.invalidateMeasureAndAncestors();
         return this;
     }
 
-    /**
-     * Computes layout using {@link AvailableSpace#maxContent()} on both axes.
-     *
-     * @return published root layout snapshot
-     */
+    /** Computes layout with {@link AvailableSpace#maxContent()} on both axes. */
     public Layout computeLayout() {
         return computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent(), LayoutOptions.DEFAULT);
     }
 
-    /**
-     * Computes layout with finite available dimensions and default rounding.
-     *
-     * @param availableWidth  non-negative finite available width
-     * @param availableHeight non-negative finite available height
-     * @return published root layout snapshot
-     */
     public Layout computeLayout(float availableWidth, float availableHeight) {
         return computeLayout(
             AvailableSpace.available(availableWidth),
@@ -1357,25 +1233,11 @@ public final class Node {
         );
     }
 
-    /**
-     * Computes layout with the given available space constraints and default rounding.
-     *
-     * @param width  available width constraint
-     * @param height available height constraint
-     * @return published root layout snapshot
-     */
     public Layout computeLayout(AvailableSpace width, AvailableSpace height) {
         return computeLayout(width, height, LayoutOptions.DEFAULT);
     }
 
-    /**
-     * Computes layout with the given available space constraints and options.
-     *
-     * @param width   available width constraint
-     * @param height  available height constraint
-     * @param options per-invocation layout options
-     * @return published root layout snapshot
-     */
+    /** Computes and commits layout snapshots from a root node ({@code parent() == null}); rolls back on failure. */
     public Layout computeLayout(AvailableSpace width, AvailableSpace height, LayoutOptions options) {
         Objects.requireNonNull(width, "width must not be null");
         Objects.requireNonNull(height, "height must not be null");
@@ -1430,21 +1292,11 @@ public final class Node {
         }
     }
 
-    /**
-     * Returns whether this node has a published layout snapshot.
-     *
-     * @return {@code true} if {@link #layout()} and {@link #unroundedLayout()} are available
-     */
     public boolean hasLayout() {
         return state.publishedFinal != null;
     }
 
-    /**
-     * Returns the most recently published layout snapshot.
-     *
-     * @return published layout
-     * @throws IllegalStateException if layout has not yet been computed for this node
-     */
+    /** Last committed parent-relative layout snapshot; throws {@link IllegalStateException} before first layout. */
     public Layout layout() {
         if (state.publishedFinal == null) {
             throw new IllegalStateException("Node has no published layout yet");
@@ -1452,12 +1304,7 @@ public final class Node {
         return state.publishedFinal;
     }
 
-    /**
-     * Returns the unrounded layout snapshot from the most recent successful layout.
-     *
-     * @return published unrounded layout
-     * @throws IllegalStateException if layout has not yet been computed for this node
-     */
+    /** Unrounded counterpart of {@link #layout()} from the last committed layout pass. */
     public Layout unroundedLayout() {
         if (state.publishedUnrounded == null) {
             throw new IllegalStateException("Node has no published layout yet");
@@ -1465,13 +1312,6 @@ public final class Node {
         return state.publishedUnrounded;
     }
 
-    /**
-     * Returns this node's absolute x-coordinate relative to its root by summing {@link Layout#x()}
-     * along its ancestor chain.
-     *
-     * @return absolute x-coordinate in pixels
-     * @throws IllegalStateException if this node or any ancestor has no published layout
-     */
     public float absoluteX() {
         float x = 0.0f;
         NodeState cur = state;
@@ -1485,13 +1325,6 @@ public final class Node {
         return x;
     }
 
-    /**
-     * Returns this node's absolute y-coordinate relative to its root by summing {@link Layout#y()}
-     * along its ancestor chain.
-     *
-     * @return absolute y-coordinate in pixels
-     * @throws IllegalStateException if this node or any ancestor has no published layout
-     */
     public float absoluteY() {
         float y = 0.0f;
         NodeState cur = state;
@@ -1505,13 +1338,7 @@ public final class Node {
         return y;
     }
 
-    /**
-     * Returns this node's absolute border-box bounds relative to its root using published
-     * {@link #layout()} snapshots.
-     *
-     * @return absolute border-box rectangle
-     * @throws IllegalStateException if this node or any ancestor has no published layout
-     */
+    /** Root-relative border-box bounds computed from committed {@link #layout()} snapshots. */
     public Rect absoluteBounds() {
         if (state.publishedFinal == null) {
             throw new IllegalStateException("Node has no published layout yet");
@@ -1530,13 +1357,7 @@ public final class Node {
         return new Rect(x, y, state.publishedFinal.width(), state.publishedFinal.height());
     }
 
-    /**
-     * Returns this node's absolute border-box bounds relative to its root using published
-     * {@link #unroundedLayout()} snapshots.
-     *
-     * @return unrounded absolute border-box rectangle
-     * @throws IllegalStateException if this node or any ancestor has no published layout
-     */
+    /** Root-relative border-box bounds computed from committed {@link #unroundedLayout()} snapshots. */
     public Rect unroundedAbsoluteBounds() {
         if (state.publishedUnrounded == null) {
             throw new IllegalStateException("Node has no published layout yet");
@@ -1555,12 +1376,7 @@ public final class Node {
         return new Rect(x, y, state.publishedUnrounded.width(), state.publishedUnrounded.height());
     }
 
-    /**
-     * Returns this node's layout revision counter, starting at {@code 0} and incrementing
-     * only when its published {@link #layout()} changes.
-     *
-     * @return layout revision
-     */
+    /** Monotonic counter starting at {@code 0}, incremented only when published {@link #layout()} changes. */
     public long layoutRevision() {
         return state.layoutRevision;
     }

@@ -56,13 +56,11 @@ public final class UiRuntime implements AutoCloseable {
 
     TextMeasurer textMeasurer() { return textMeasurer; }
 
-    /** Returns the active {@link UiTheme}. */
     public UiTheme theme() {
         checkThread();
         return theme;
     }
 
-    /** Replaces the active {@link UiTheme}. */
     public void theme(UiTheme theme) {
         checkThread();
         ensureOpen();
@@ -70,13 +68,11 @@ public final class UiRuntime implements AutoCloseable {
         this.theme = Objects.requireNonNull(theme, "theme must not be null");
     }
 
-    /** Returns the mounted root {@link UiNode}. */
     public UiNode root() {
         checkThread();
         return root;
     }
 
-    /** Returns the currently focused {@link UiNode}, or {@code null} if none is focused. */
     public UiNode focused() {
         checkThread();
         return focused;
@@ -208,7 +204,7 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    /** Forwards pointer drag deltas to the currently captured node (e.g. {@link Slider} or {@link CustomNode}). */
+    /** Forwards pointer drag deltas to the currently captured node. */
     public boolean mouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         checkThread();
         ensureIdleDispatch();
@@ -268,7 +264,7 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    /** Forwards typed character input to the currently focused control (e.g. {@link TextField}). */
+    /** Forwards typed character input to the currently focused control. */
     public boolean charTyped(char codePoint) {
         checkThread();
         ensureIdleDispatch();

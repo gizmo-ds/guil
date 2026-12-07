@@ -6,17 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Measures text using the host's active font, with optional width-constrained multi-line wrapping.
- * Remains a {@link FunctionalInterface} for single-line measurement lambdas while providing default
- * word/character wrapping for multi-line text.
- */
+/** Measures text in the host's active font, with default newline and greedy word/character wrapping. */
 @FunctionalInterface
 public interface TextMeasurer {
-    /** Measures a single line of plain text without wrapping. */
+    /** Measures a single unwrapped line of plain text. */
     Size measure(String text);
 
-    /** Returns the default single-line height for the active font. */
     default float lineHeight() {
         Size sample = measure("Ag");
         return sample != null && Float.isFinite(sample.height()) && sample.height() > 0f
@@ -24,10 +19,7 @@ public interface TextMeasurer {
             : 1f;
     }
 
-    /**
-     * Splits {@code text} into display lines respecting explicit newlines ({@code '\n'}) and
-     * wrapping to {@code maxWidth} when {@code maxWidth} is finite and positive.
-     */
+    /** Splits {@code text} on {@code '\n'} and wraps lines to {@code maxWidth} when finite and positive. */
     default List<String> wrapLines(String text, float maxWidth) {
         Objects.requireNonNull(text, "text must not be null");
         String[] paragraphs = text.split("\n", -1);
@@ -74,9 +66,7 @@ public interface TextMeasurer {
         return lines;
     }
 
-    /**
-     * Measures {@code text} constrained to {@code maxWidth} pixels (or unconstrained if infinite/NaN).
-     */
+    /** Measures {@code text} wrapped to {@code maxWidth} (unconstrained when non-finite). */
     default Size measure(String text, float maxWidth) {
         Objects.requireNonNull(text, "text must not be null");
         if (!Float.isFinite(maxWidth) && text.indexOf('\n') < 0) {

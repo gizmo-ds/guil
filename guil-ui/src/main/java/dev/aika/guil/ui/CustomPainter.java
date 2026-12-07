@@ -1,6 +1,6 @@
 package dev.aika.guil.ui;
 
-/** Custom render callback for {@link CustomNode} or themed control rendering (e.g. sprites, nine-slice). */
+/** Custom render callback for a {@link CustomNode} or themed control. */
 @FunctionalInterface
 public interface CustomPainter {
     void paint(PaintContext context);

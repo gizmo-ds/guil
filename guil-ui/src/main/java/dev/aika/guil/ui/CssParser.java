@@ -28,9 +28,8 @@ public final class CssParser {
     }
 
     /**
-     * Registers or replaces a property on this parser. Its decoded value is stored in
-     * {@link UiStyle} under the lower-case property name, or under the exact name if it starts
-     * with {@code --}. Use immutable decoded values.
+     * Registers a custom property stored in {@link UiStyle} under its lower-case name
+     * (or exact name for {@code --*} custom properties). Decoded values should be immutable.
      */
     public <T> CssParser register(String name, Function<String, T> decoder) {
         Objects.requireNonNull(decoder, "decoder must not be null");
@@ -42,11 +41,7 @@ public final class CssParser {
         }, (style, decoded) -> style.property(property, decoded));
     }
 
-    /**
-     * Registers or replaces a property with a custom style edit. The decoder runs during parsing
-     * and can throw {@link IllegalArgumentException} to report an invalid value. The setter runs
-     * when the parsed declaration is applied, and should change only the provided builder.
-     */
+    /** Registers a property whose decoder runs at parse time and whose setter mutates {@link UiStyle.Builder} when applied. */
     public <T> CssParser register(String name, Function<String, T> decoder, BiConsumer<UiStyle.Builder, T> setter) {
         if (!PROPERTY_NAME.matcher(Objects.requireNonNull(name, "name must not be null")).matches()) {
             throw new IllegalArgumentException("Invalid CSS property name: " + name);

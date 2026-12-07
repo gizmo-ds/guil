@@ -1,8 +1,6 @@
 package dev.aika.guil.ui;
 
-/**
- * Immutable theme controlling default colors and optional custom render delegates for built-in controls.
- */
+/** Immutable theme providing default colors and optional control painters. */
 public final class UiTheme {
     public static final UiTheme DEFAULT = builder().build();
 

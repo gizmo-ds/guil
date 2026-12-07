@@ -7,14 +7,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Deeply immutable layout style value object.
- */
+/** Immutable layout style value. */
 public final class LayoutStyle {
 
-    /**
-     * Default style matching Taffy defaults with {@link Direction#INHERIT}.
-     */
     public static final LayoutStyle DEFAULT = new LayoutStyle(new MutableStyle());
 
     private final MutableStyle data;
@@ -31,20 +26,10 @@ public final class LayoutStyle {
         target.copyFrom(this.data);
     }
 
-    /**
-     * Creates a new style builder initialized to {@link #DEFAULT}.
-     *
-     * @return new builder
-     */
     public static Builder builder() {
         return new Builder();
     }
 
-    /**
-     * Creates a new style builder initialized from this style.
-     *
-     * @return builder pre-populated with this style's values
-     */
     public Builder toBuilder() {
         return new Builder(this.data);
     }
@@ -129,9 +114,7 @@ public final class LayoutStyle {
         return data.styleHashCode();
     }
 
-    /**
-     * Mutable builder for constructing or editing {@link LayoutStyle} values.
-     */
+    /** Mutable builder for {@link LayoutStyle}. */
     public static final class Builder {
         private final MutableStyle m;
 
@@ -712,6 +695,7 @@ public final class LayoutStyle {
             return this;
         }
 
+        /** Sets {@code flexGrow} and switches {@code auto} {@code flexBasis} to {@code 0%}. */
         public Builder grow(float factor) {
             m.flexGrow = StyleValidator.requireNonNegativeFinite(factor, "grow");
             if (m.flexBasis.isAuto()) {
@@ -837,11 +821,6 @@ public final class LayoutStyle {
             return this;
         }
 
-        /**
-         * Builds an immutable {@link LayoutStyle} snapshot.
-         *
-         * @return immutable style
-         */
         public LayoutStyle build() {
             return new LayoutStyle(m);
         }

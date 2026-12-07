@@ -1,23 +1,9 @@
 package dev.aika.guil;
 
-/**
- * Layout strategy used for a node and its children.
- */
+/** Layout mode of a node. {@link #NONE} excludes the node and its subtree from layout. */
 public enum Display {
-    /**
-     * Flexbox layout.
-     */
     FLEX,
-    /**
-     * CSS Grid layout.
-     */
     GRID,
-    /**
-     * Block layout.
-     */
     BLOCK,
-    /**
-     * Node and its descendants are hidden and generate no boxes.
-     */
     NONE
 }

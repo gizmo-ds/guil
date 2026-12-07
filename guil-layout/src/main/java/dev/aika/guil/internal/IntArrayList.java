@@ -2,10 +2,7 @@ package dev.aika.guil.internal;
 
 import java.util.Arrays;
 
-/**
- * Minimal growable primitive {@code int} list used by the layout engine.
- * Replaces the former fastutil dependency so GUIL has no third-party runtime dependencies.
- */
+/** Growable primitive {@code int} list used by the layout engine. */
 public final class IntArrayList {
     private int[] data;
     private int size;

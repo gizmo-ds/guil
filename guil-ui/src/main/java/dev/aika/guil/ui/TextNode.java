@@ -11,10 +11,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/**
- * Retained text leaf supporting single-line text, width-constrained multi-line wrapping,
- * and styled {@link RichText} spans.
- */
+/** Retained text leaf supporting plain or {@link RichText} spans and optional width-constrained wrapping. */
 public final class TextNode extends UiNode {
     private RichText richText;
     private boolean wrap;
@@ -44,21 +41,16 @@ public final class TextNode extends UiNode {
         return node;
     }
 
-    /** Returns the plain text string of this node. */
     public String text() { return richText.plainText(); }
 
-    /** Returns the current {@link RichText} value. */
     public RichText richText() { return richText; }
 
-    /** Returns whether multi-line wrapping is enabled. */
     public boolean wrap() { return wrap; }
 
-    /** Updates this node's plain text and invalidates layout measurement if changed. */
     public TextNode text(String value) {
         return richText(RichText.plain(Objects.requireNonNull(value, "text must not be null")));
     }
 
-    /** Updates this node's {@link RichText} content and invalidates layout measurement if changed. */
     public TextNode richText(RichText value) {
         Objects.requireNonNull(value, "richText must not be null");
         if (runtime != null) runtime.checkUserMutation();
@@ -69,7 +61,6 @@ public final class TextNode extends UiNode {
         return this;
     }
 
-    /** Enables or disables width-constrained multi-line wrapping. */
     public TextNode wrap(boolean wrap) {
         if (runtime != null) runtime.checkUserMutation();
         if (this.wrap == wrap) return this;

@@ -1,8 +1,6 @@
 package dev.aika.guil.ui;
 
-/**
- * Context passed to a {@link CustomPainter} when painting a {@link CustomNode} or themed control.
- */
+/** Per-node render state passed to a {@link CustomPainter}. */
 public record PaintContext(
     PaintCanvas canvas,
     UiNode node,

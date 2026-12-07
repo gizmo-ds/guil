@@ -40,20 +40,18 @@ public final class Button extends UiNode {
         return this;
     }
 
-    /** Updates the button's label text. */
     public Button label(String label) {
         labelNode.text(label);
         return this;
     }
 
-    /** Reactively binds the button's label text to a {@link State}. */
     public <T> Button label(State<T> state, Function<T, String> formatter) {
         Objects.requireNonNull(formatter, "formatter must not be null");
         bind(state, value -> label(Objects.requireNonNull(formatter.apply(value), "formatted label must not be null")));
         return this;
     }
 
-    /** Overrides the visual surface painter for this button (e.g. sprite or nine-slice rendering). */
+    /** Overrides the theme's surface painter for this button. */
     public Button painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
@@ -78,7 +76,6 @@ public final class Button extends UiNode {
         return this;
     }
 
-    /** Sets whether this control can be focused, hit, or activated. */
     public Button disabled(boolean disabled) {
         if (runtime != null) runtime.checkUserMutation();
         if (this.disabled == disabled) return this;
@@ -87,7 +84,6 @@ public final class Button extends UiNode {
         return this;
     }
 
-    /** Reactively binds this button's disabled state. */
     public Button disabled(State<Boolean> state) {
         bind(state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;

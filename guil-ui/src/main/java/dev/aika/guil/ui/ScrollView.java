@@ -13,10 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/**
- * Scrollable clipped viewport container supporting vertical and/or horizontal scrolling without
- * squishing child items or recomputing layout on scroll offset changes.
- */
+/** Clipped scrollable viewport supporting vertical and/or horizontal scrolling without relayout on scroll. */
 public final class ScrollView extends UiNode {
     private static final float DEFAULT_SCROLL_STEP = 20.0f;
     private static final int SCROLLBAR_THICKNESS = 4;

@@ -15,11 +15,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/**
- * A retained UI node backed by a persistent GUIL {@link Node}.
- * Supports read-only geometry access, dynamic child updates, reactive {@link State} bindings,
- * and extensible painting/input hooks for controls and custom host widgets.
- */
+/** Retained UI node backed by a {@link Node}, with styling, dynamic children, and reactive {@link State} bindings. */
 public class UiNode {
     final Node layout;
     final List<UiNode> children;
@@ -65,33 +61,26 @@ public class UiNode {
 
     // ---- Read-only inspection ----
 
-    /** Returns this node's parent, or {@code null} if it is a root or detached. */
     public UiNode parent() { return parent; }
 
-    /** Returns an unmodifiable snapshot of this node's direct children. */
     public List<UiNode> children() { return List.copyOf(children); }
 
-    /** Returns this node's current UI style snapshot. */
     public UiStyle style() { return style; }
 
-    /** Returns the last computed absolute bounds in viewport logical pixels. */
+    /** Last computed unclipped bounds in viewport logical pixels. */
     public UiRect bounds() { return bounds; }
 
-    /** Returns the last computed clipped visible bounds in viewport logical pixels. */
+    /** Last computed ancestor-clipped visible bounds in viewport logical pixels. */
     public UiRect visibleBounds() { return visibleBounds; }
 
-    /** Returns whether the backing layout node has a published layout snapshot. */
     public boolean hasLayout() { return layout.hasLayout(); }
 
-    /** Returns the backing layout node's published {@link Layout} snapshot. */
     public Layout layoutSnapshot() { return layout.layout(); }
 
-    /** Returns whether this node is currently visible. */
     public boolean visible() { return visible; }
 
     // ---- Style & visibility ----
 
-    /** Applies a style edit to this node before the next paint/layout pass. */
     public UiNode style(Consumer<UiStyle.Builder> editor) {
         Objects.requireNonNull(editor, "editor must not be null");
         if (runtime != null) runtime.checkUserMutation();
@@ -101,12 +90,11 @@ public class UiNode {
         return this;
     }
 
-    /** Enables clipping of descendants to this node's bounds. */
     public UiNode clip() {
         return style(UiStyle.Builder::clip);
     }
 
-    /** Shows or hides this node without losing its configured {@link Display} mode. */
+    /** Toggles visibility ({@link Display#NONE} when hidden) without overwriting configured {@link Display}. */
     public UiNode visible(boolean visible) {
         if (runtime != null) runtime.checkUserMutation();
         if (this.visible == visible) return this;
@@ -119,18 +107,15 @@ public class UiNode {
         return this;
     }
 
-    /** Reactively binds this node's visibility to a {@link State}. */
     public UiNode visible(State<Boolean> state) {
         return bind(state, value -> visible(Boolean.TRUE.equals(value)));
     }
 
-    /** Reactively updates this node's style whenever {@code state} changes. */
     public <T> UiNode bindStyle(State<T> state, BiConsumer<T, UiStyle.Builder> updater) {
         Objects.requireNonNull(updater, "updater must not be null");
         return bind(state, value -> style(b -> updater.accept(value, b)));
     }
 
-    /** Reactively replaces this node's children whenever {@code state} changes. */
     public <T> UiNode bindChildren(State<T> state, Function<T, List<? extends UiNode>> builder) {
         Objects.requireNonNull(builder, "builder must not be null");
         ensureAcceptsChildren();
@@ -140,11 +125,7 @@ public class UiNode {
         });
     }
 
-    /**
-     * Registers a node-scoped reactive observer on {@code state}.
-     * The observer is invoked upon mounting (or immediately if already mounted) and on every state change,
-     * and automatically unsubscribed when this node is detached or its runtime closes.
-     */
+    /** Observes {@code state} while mounted; unsubscribes automatically on detach or runtime close. */
     public <T> UiNode bind(State<T> state, Consumer<T> onChange) {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(onChange, "onChange must not be null");
@@ -168,7 +149,6 @@ public class UiNode {
 
     // ---- Dynamic child mutation ----
 
-    /** Appends one or more unattached child nodes to this container. */
     public UiNode add(UiNode... nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         if (nodes.length == 0) return this;
@@ -197,7 +177,7 @@ public class UiNode {
         return this;
     }
 
-    /** Removes a direct child from this container and detaches its reactive subscriptions. */
+    /** Detaches a direct child and unsubscribes its active {@link State} bindings. */
     public UiNode remove(UiNode child) {
         Objects.requireNonNull(child, "child must not be null");
         ensureAcceptsChildren();
@@ -215,13 +195,11 @@ public class UiNode {
         return this;
     }
 
-    /** Replaces this container's children with the given sequence. */
     public UiNode setChildren(UiNode... nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         return setChildren(Arrays.asList(nodes));
     }
 
-    /** Replaces this container's children with the given list. */
     public UiNode setChildren(List<? extends UiNode> nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         ensureAcceptsChildren();
@@ -265,7 +243,6 @@ public class UiNode {
         return this;
     }
 
-    /** Removes all direct children from this container. */
     public UiNode clearChildren() {
         return setChildren(List.of());
     }

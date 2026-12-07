@@ -28,6 +28,7 @@ subprojects {
     }
 
     tasks.withType<Javadoc>().configureEach {
+        exclude("**/internal/**")
         options.encoding = "UTF-8"
         (options as StandardJavadocDocletOptions).apply {
             charSet("UTF-8")

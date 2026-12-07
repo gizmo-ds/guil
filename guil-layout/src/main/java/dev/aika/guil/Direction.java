@@ -1,19 +1,8 @@
 package dev.aika.guil;
 
-/**
- * Writing and inline direction of a node.
- */
+/** Inline layout direction. {@link #INHERIT} resolves from the nearest explicit ancestor, defaulting to {@link #LTR}. */
 public enum Direction {
-    /**
-     * Inherits the resolved direction from the nearest ancestor with an explicit direction, defaulting to {@link #LTR}.
-     */
     INHERIT,
-    /**
-     * Left-to-right direction.
-     */
     LTR,
-    /**
-     * Right-to-left direction.
-     */
     RTL
 }
