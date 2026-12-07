@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.aika"
-version = providers.gradleProperty("releaseVersion").getOrElse("1.0.0-SNAPSHOT")
+version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 
 subprojects {
     apply(plugin = "java-library")

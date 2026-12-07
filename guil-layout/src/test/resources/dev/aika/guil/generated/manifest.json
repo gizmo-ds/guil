@@ -13,7 +13,7 @@
     "gridflex": 24
   },
   "excludedGroups": {
-    "float": "CSS float/clear layout is out of scope for GUIL 1.0.0",
+    "float": "CSS float/clear layout is out of scope for GUIL",
     "serde": "Serialization tests are Rust-specific"
   }
 }

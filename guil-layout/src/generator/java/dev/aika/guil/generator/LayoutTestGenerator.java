@@ -91,7 +91,7 @@ public final class LayoutTestGenerator {
         manifest.put("groups", groupCounts);
 
         Map<String, String> excluded = new LinkedHashMap<>();
-        excluded.put("float", "CSS float/clear layout is out of scope for GUIL 1.0.0");
+        excluded.put("float", "CSS float/clear layout is out of scope for GUIL");
         excluded.put("serde", "Serialization tests are Rust-specific");
         manifest.put("excludedGroups", excluded);
 

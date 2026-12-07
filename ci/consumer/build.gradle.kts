@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.aika:guil-layout:1.0.0-SNAPSHOT")
+    implementation("dev.aika:guil-layout:0.1.0-SNAPSHOT")
 
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")

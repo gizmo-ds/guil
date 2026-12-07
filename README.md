@@ -13,8 +13,8 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.aika:guil-layout:1.0.0-SNAPSHOT")
-    // For components, state, and input: implementation("dev.aika:guil-ui:1.0.0-SNAPSHOT")
+    implementation("dev.aika:guil-layout:0.1.0-SNAPSHOT")
+    // For components, state, and input: implementation("dev.aika:guil-ui:0.1.0-SNAPSHOT")
 }
 ```
 
@@ -200,7 +200,7 @@ variables `ORG_GRADLE_PROJECT_aikaReleasesAuthHeaderName` and
 To publish, pass the intended release version with `-PreleaseVersion`:
 
 ```bash
-./gradlew publish -PreleaseVersion=1.0.0
+./gradlew publish -PreleaseVersion=0.1.0
 ```
 
 ## Benchmarks
