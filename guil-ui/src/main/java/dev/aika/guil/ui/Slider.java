@@ -86,6 +86,7 @@ public final class Slider extends UiNode {
     public Slider painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
+        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -168,6 +169,9 @@ public final class Slider extends UiNode {
             default -> false;
         };
     }
+
+    @Override
+    boolean requiresViewportClip(UiTheme theme) { return painter != null || theme.sliderPainter() != null; }
 
     @Override
     void paintSelf(PaintContext context) {

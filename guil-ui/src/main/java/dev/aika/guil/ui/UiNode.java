@@ -14,11 +14,14 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Retained UI node backed by a {@link Node}, with styling, dynamic children, and reactive {@link State} bindings. */
 public class UiNode {
     final Node layout;
     final List<UiNode> children;
+    List<UiNode> paintOrder;
+    Supplier<UiNode> tooltip;
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
     private final List<Runnable> activeSubscriptions = new ArrayList<>();
@@ -40,9 +43,11 @@ public class UiNode {
         this.children = new ArrayList<>(initialChildren.size());
         for (UiNode child : initialChildren) {
             Objects.requireNonNull(child, "child must not be null");
-            if (child.parent != null) {
+            if (child.parent != null || child.runtime != null) {
                 throw new IllegalArgumentException("UiNode already has a parent");
             }
+        }
+        for (UiNode child : initialChildren) {
             child.parent = this;
             this.children.add(child);
         }
@@ -54,7 +59,9 @@ public class UiNode {
         List<UiNode> list = Arrays.asList(children);
         Node[] layoutChildren = new Node[children.length];
         for (int i = 0; i < children.length; i++) {
-            layoutChildren[i] = Objects.requireNonNull(children[i], "child must not be null").layout;
+            UiNode child = Objects.requireNonNull(children[i], "child must not be null");
+            if (child.runtime != null) throw new IllegalArgumentException("UI node is already mounted");
+            layoutChildren[i] = child.layout;
         }
         return new UiNode(row ? Node.row(layoutChildren) : Node.column(layoutChildren), list, true);
     }
@@ -92,6 +99,13 @@ public class UiNode {
 
     public UiNode clip() {
         return style(UiStyle.Builder::clip);
+    }
+
+    /** Shows freshly created content in a top-level tooltip after hovering. Pass null to clear it. */
+    public UiNode tooltip(Supplier<UiNode> content) {
+        if (runtime != null) runtime.checkUserMutation();
+        tooltip = content;
+        return this;
     }
 
     /** Toggles visibility ({@link Display#NONE} when hidden) without overwriting configured {@link Display}. */
@@ -263,6 +277,9 @@ public class UiNode {
 
     private void validateNewChild(UiNode child, boolean allowAlreadyOwnChild) {
         if (child == this) throw new IllegalArgumentException("A UiNode cannot be its own child");
+        if (child.runtime != null && (child.runtime != runtime || child.parent != this)) {
+            throw new IllegalArgumentException("UI node is already mounted");
+        }
         if (child.parent != null && !(allowAlreadyOwnChild && child.parent == this)) {
             throw new IllegalArgumentException("UiNode already has a parent");
         }
@@ -341,6 +358,7 @@ public class UiNode {
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
     boolean clipsChildren() { return style.clips(); }
+    boolean requiresViewportClip(UiTheme theme) { return false; }
     void beforeChildBounds() { }
     void onAfterLayout() { }
 
@@ -368,7 +386,9 @@ public class UiNode {
     boolean onMouseMove(double x, double y) { return false; }
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return false; }
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) { return false; }
+    boolean onKeyDown(UiKey key, int modifiers) { return onKeyDown(key, (modifiers & KeyModifiers.SHIFT) != 0); }
     boolean onKeyDown(UiKey key, boolean shift) { return false; }
+    boolean onCharTyped(int codePoint) { return Character.isBmpCodePoint(codePoint) && onCharTyped((char) codePoint); }
     boolean onCharTyped(char codePoint) { return false; }
 
     static void drawOutline(PaintCanvas canvas, UiRect rect, int color) {

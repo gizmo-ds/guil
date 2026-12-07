@@ -15,5 +15,9 @@ public enum UiKey {
     HOME,
     END,
     PAGE_UP,
-    PAGE_DOWN
+    PAGE_DOWN,
+    A,
+    C,
+    V,
+    X
 }

@@ -16,6 +16,170 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UiRuntimeTest {
     @Test
+    void overlaysPaintOutsideAnchorClipsAndInterceptPointerBeforeTheMainTree() {
+        AtomicInteger baseClicks = new AtomicInteger();
+        AtomicInteger overlayClicks = new AtomicInteger();
+        Button base = Ui.button("base").onClick(baseClicks::incrementAndGet).style(style -> style.size(60, 30));
+        UiNode root = Ui.column(Ui.column(base).style(style -> style.size(60, 30).clip()));
+        Button menu = Ui.button("menu").onClick(overlayClicks::incrementAndGet)
+            .style(style -> style.size(25, 18).backgroundColor(0xff112233));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 100, 60);
+             UiOverlay overlay = runtime.showOverlay(menu, 50, 8)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(new UiRect(50, 8, 75, 26), menu.visibleBounds());
+            assertTrue(canvas.fillColors.contains(0xff112233));
+            assertEquals(0, canvas.clipDepth);
+
+            assertTrue(runtime.mouseDown(55, 15, 0));
+            assertTrue(runtime.mouseUp(55, 15, 0));
+            assertEquals(1, overlayClicks.get());
+            assertEquals(0, baseClicks.get());
+            assertTrue(runtime.mouseDown(10, 15, 0));
+            assertTrue(runtime.mouseUp(10, 15, 0));
+            assertEquals(1, baseClicks.get());
+        }
+    }
+
+    @Test
+    void modalTrapsFocusAndRestoresItOnClose() {
+        Button base = Ui.button("base");
+        Button dialog = Ui.button("dialog").style(style -> style.size(40, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> base, new RecordingHost(), 100, 60)) {
+            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertSame(base, runtime.focused());
+            try (UiOverlay modal = runtime.showModal(dialog, 30, 30)) {
+                assertTrue(runtime.mouseDown(2, 2, 0));
+                assertTrue(runtime.mouseUp(2, 2, 0));
+                assertTrue(runtime.mouseScroll(2, 2, 0, 1));
+                assertTrue(runtime.keyDown(UiKey.TAB, false));
+                assertSame(dialog, runtime.focused());
+                assertTrue(runtime.keyDown(UiKey.TAB, true));
+                assertSame(dialog, runtime.focused());
+                assertTrue(runtime.mouseDown(35, 35, 0));
+                assertTrue(runtime.mouseMove(2, 2));
+                assertTrue(runtime.mouseDrag(2, 2, 0, -33, -33));
+                assertTrue(runtime.mouseUp(2, 2, 0));
+            }
+            assertSame(base, runtime.focused());
+            assertNull(dialog.runtime);
+        }
+    }
+
+    @Test
+    void attachedRuntimeRootsCannotBeReparented() {
+        UiNode main = Ui.text("main");
+        try (UiRuntime runtime = new UiRuntime(scope -> main, new RecordingHost(), 40, 20)) {
+            UiNode detached = Ui.column();
+            assertThrows(IllegalArgumentException.class, () -> Ui.column(main));
+            assertThrows(IllegalArgumentException.class, () -> Ui.scroll(main));
+            assertThrows(IllegalArgumentException.class, () -> detached.add(main));
+            assertThrows(IllegalArgumentException.class, () -> detached.setChildren(main));
+            assertThrows(IllegalArgumentException.class, () -> runtime.showOverlay(main, 0, 0));
+            assertNull(main.parent());
+            assertNull(main.layout.parent());
+            assertSame(runtime, main.runtime);
+        }
+    }
+
+    @Test
+    void remountedOverlayTextUsesCurrentHostMetrics() {
+        RecordingHost host = new RecordingHost();
+        TextNode tip = Ui.multilineText("abcdefgh").style(style -> style.width(24));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(), host, 100, 80)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            try (UiOverlay ignored = runtime.showTooltip(tip, 0, 0)) {
+                runtime.render(canvas, -1, -1);
+                assertEquals(List.of("abcd", "efgh"), canvas.texts);
+            }
+            host.characterWidth = 12;
+            runtime.invalidateTextMetrics();
+            canvas.clearPaint();
+            try (UiOverlay ignored = runtime.showTooltip(tip, 0, 0)) {
+                runtime.render(canvas, -1, -1);
+                assertEquals(List.of("ab", "cd", "ef", "gh"), canvas.texts);
+            }
+        }
+    }
+
+    @Test
+    void delayedTooltipIsInputTransparentAndDisappearsWhenPointerLeaves() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button anchor = Ui.button("base").onClick(clicks::incrementAndGet).style(style -> style.size(40, 18));
+        AtomicReference<UiNode> shown = new AtomicReference<>();
+        anchor.tooltip(() -> {
+            UiNode tip = Ui.text("tip");
+            shown.set(tip);
+            return tip;
+        });
+        long[] now = {0L};
+        RecordingHost host = new RecordingHost() {
+            @Override public long nanoTime() { return now[0]; }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> anchor, host, 60, 40)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 3, 3);
+            assertFalse(canvas.texts.contains("tip"));
+            now[0] = 500_000_000L;
+            runtime.render(canvas, 3, 3);
+            assertTrue(canvas.texts.contains("tip"));
+            assertEquals(anchor.bounds().bottom(), shown.get().bounds().top());
+
+            try (UiOverlay tip = runtime.showTooltip(Ui.button("transparent"), 0, 0)) {
+                assertTrue(runtime.mouseDown(3, 3, 0));
+                assertTrue(runtime.mouseUp(3, 3, 0));
+                assertEquals(1, clicks.get());
+            }
+            canvas.clearPaint();
+            runtime.render(canvas, 59, 39);
+            assertFalse(canvas.texts.contains("tip"));
+            assertNull(shown.get().runtime);
+        }
+    }
+
+    @Test
+    void viewportClipIsSkippedForContainedWidgetsAndPreservedForCustomPainting() {
+        CustomNode widget = Ui.custom().style(style -> style.size(30, 15));
+        UiNode root = Ui.column(Ui.text("fit"), widget);
+        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 60, 40)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertTrue(canvas.clips.isEmpty());
+
+            widget.onPaint(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233));
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Clip(0, 0, 60, 40)), canvas.clips);
+            assertEquals(0, canvas.clipDepth);
+        }
+    }
+
+    @Test
+    void customInputsReceiveModifiersAndSupplementaryCodePoints() {
+        AtomicInteger modifiers = new AtomicInteger();
+        AtomicInteger codePoint = new AtomicInteger();
+        CustomNode target = Ui.custom().focusable(true).style(style -> style.size(20, 10))
+            .onInput(new CustomInputHandler() {
+                @Override public boolean onKeyDown(UiNode node, UiKey key, int mask) {
+                    modifiers.set(mask);
+                    return true;
+                }
+
+                @Override public boolean onCharTyped(UiNode node, int value) {
+                    codePoint.set(value);
+                    return true;
+                }
+            });
+        try (UiRuntime runtime = new UiRuntime(scope -> target, new RecordingHost(), 40, 20)) {
+            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.CONTROL | KeyModifiers.SHIFT));
+            assertEquals(KeyModifiers.CONTROL | KeyModifiers.SHIFT, modifiers.get());
+            assertTrue(runtime.charTyped(0x1f642));
+            assertEquals(0x1f642, codePoint.get());
+            assertFalse(runtime.charTyped(Character.MIN_HIGH_SURROGATE));
+        }
+    }
+
+    @Test
     void explicitlySelectedStylesReachLayoutAndCustomPainting() {
         CssStyleSheet sheet = new CssParser().register("fill-color", CssParser::parseColor).parse("""
             .health-bar { width: 80px; height: 6px; background-color: #333; fill-color: #8c4; }

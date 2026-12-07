@@ -79,6 +79,7 @@ public final class Checkbox extends UiNode {
     public Checkbox painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
+        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -135,6 +136,9 @@ public final class Checkbox extends UiNode {
         }
         return false;
     }
+
+    @Override
+    boolean requiresViewportClip(UiTheme theme) { return painter != null || theme.checkboxPainter() != null; }
 
     @Override
     void paintSelf(PaintContext context) {

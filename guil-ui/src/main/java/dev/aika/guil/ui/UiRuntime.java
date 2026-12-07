@@ -6,15 +6,20 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /** Single-threaded retained UI runtime with cached layout, paint, focus, scroll, and pointer capture. */
 public final class UiRuntime implements AutoCloseable {
-    private enum Phase { IDLE, MEASURE, PAINT, INPUT }
+    private static final long TOOLTIP_DELAY_NANOS = 500_000_000L;
+    private enum Phase { IDLE, MEASURE, UPDATE, PAINT, INPUT }
 
     private final Thread ownerThread = Thread.currentThread();
+    private final UiHost host;
     private final TextMeasurer textMeasurer;
     private final RuntimeScope scope;
     private final UiNode root;
+    private final List<UiOverlay> overlays = new ArrayList<>();
+    private final List<Runnable> geometryUpdates = new ArrayList<>();
     private UiTheme theme;
     private int width;
     private int height;
@@ -26,12 +31,22 @@ public final class UiRuntime implements AutoCloseable {
     private UiNode capture;
     private int captureButton = -1;
     private UiNode hovered;
+    private UiNode hoverDeepest;
+    private double hoverX = Double.NaN;
+    private double hoverY = Double.NaN;
+    private boolean needsViewportClip;
+    private UiNode tooltipAnchor;
+    private Supplier<UiNode> tooltipContent;
+    private UiOverlay hoverTooltip;
+    private long tooltipSince;
+    private String localClipboard = "";
 
     /** Mounts and lays out {@code element} at the given logical viewport size. */
     public UiRuntime(Element element, UiHost host, int width, int height) {
         Objects.requireNonNull(element, "root element must not be null");
         Objects.requireNonNull(host, "host must not be null");
         if (width < 0 || height < 0) throw new IllegalArgumentException("viewport dimensions must be non-negative");
+        this.host = host;
         textMeasurer = Objects.requireNonNull(host.textMeasurer(), "UiHost.textMeasurer() must not return null");
         theme = Objects.requireNonNull(host.theme(), "UiHost.theme() must not return null");
         this.width = width;
@@ -41,8 +56,8 @@ public final class UiRuntime implements AutoCloseable {
         try {
             mounted = Objects.requireNonNull(element.mount(scope), "Element.mount() returned null");
             scope.finishMount();
-            mounted.bind(this);
             root = mounted;
+            mounted.bind(this);
             ensureGeometryReady();
         } catch (RuntimeException | Error failure) {
             try {
@@ -55,6 +70,75 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     TextMeasurer textMeasurer() { return textMeasurer; }
+    String clipboardText() {
+        String text = host.clipboardText();
+        return text != null ? text : localClipboard;
+    }
+
+    void clipboardText(String text) {
+        host.clipboardText(text);
+        localClipboard = text;
+    }
+    long nanoTime() { return host.nanoTime(); }
+
+    /** Opens a viewport-relative layer that intercepts pointer input over its bounds. */
+    public UiOverlay showOverlay(UiNode content, int x, int y) {
+        return addOverlay(content, x, y, false, true);
+    }
+
+    /** Opens an input-transparent layer, for example a tooltip anchored to a hovered control. */
+    public UiOverlay showTooltip(UiNode content, int x, int y) {
+        return addOverlay(content, x, y, false, false);
+    }
+
+    /** Opens a layer which traps focus and blocks input to layers beneath it. */
+    public UiOverlay showModal(UiNode content, int x, int y) {
+        return addOverlay(content, x, y, true, true);
+    }
+
+    private UiOverlay addOverlay(UiNode content, int x, int y, boolean modal, boolean interactive) {
+        checkUserMutation();
+        ensureOpen();
+        Objects.requireNonNull(content, "overlay content must not be null");
+        if (content.parent != null || content.runtime != null) {
+            throw new IllegalArgumentException("Overlay content must be a detached UI tree");
+        }
+        UiOverlay overlay = new UiOverlay(this, content, x, y, modal, interactive, focused);
+        try {
+            content.bind(this);
+        } catch (RuntimeException | Error failure) {
+            try {
+                content.unbind();
+            } catch (RuntimeException | Error cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+        overlays.add(overlay);
+        if (modal) clearFocus();
+        markLayoutDirty();
+        return overlay;
+    }
+
+    void removeOverlay(UiOverlay overlay) {
+        checkUserMutation();
+        if (overlay.closed) return;
+        boolean restoreFocus = overlay == topModal()
+            || (focused != null && isSameOrDescendant(focused, overlay.root));
+        overlay.closed = true;
+        overlays.remove(overlay);
+        for (UiOverlay other : overlays) {
+            if (other.previousFocus != null && isSameOrDescendant(other.previousFocus, overlay.root)) {
+                other.previousFocus = overlay.previousFocus;
+            }
+        }
+        overlay.root.unbind();
+        if (restoreFocus && overlay.previousFocus != null && overlay.previousFocus.runtime == this
+            && canFocus(overlay.previousFocus)) {
+            focused = overlay.previousFocus;
+        }
+        markBoundsDirty();
+    }
 
     public UiTheme theme() {
         checkThread();
@@ -66,6 +150,7 @@ public final class UiRuntime implements AutoCloseable {
         ensureOpen();
         checkUserMutation();
         this.theme = Objects.requireNonNull(theme, "theme must not be null");
+        markBoundsDirty();
     }
 
     public UiNode root() {
@@ -99,6 +184,7 @@ public final class UiRuntime implements AutoCloseable {
         ensureOpen();
         checkUserMutation();
         walk(root, UiNode::onInvalidateTextMetrics);
+        for (UiOverlay overlay : overlays) walk(overlay.root, UiNode::onInvalidateTextMetrics);
         dirty = true;
         boundsDirty = true;
     }
@@ -110,20 +196,21 @@ public final class UiRuntime implements AutoCloseable {
         Objects.requireNonNull(canvas, "canvas must not be null");
         if (closed) return;
         ensureGeometryReady();
+        updateHoverTooltip(mouseX, mouseY);
+        ensureGeometryReady();
         phase = Phase.PAINT;
         try {
             UiRect viewport = new UiRect(0, 0, width, height);
-            if (!viewport.isEmpty()) {
-                canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
-                try {
-                    UiNode currentHover = Double.isFinite(mouseX) && Double.isFinite(mouseY)
-                        ? hitInteractive(root, mouseX, mouseY)
-                        : null;
-                    hovered = currentHover;
-                    renderNode(root, canvas, viewport, theme.textColor(), null, currentHover, mouseX, mouseY);
-                } finally {
-                    canvas.popClip();
+            if (viewport.isEmpty()) return;
+            if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
+            try {
+                UiNode currentHover = hoverAt(mouseX, mouseY);
+                renderNode(root, canvas, viewport, theme.textColor(), null, currentHover, mouseX, mouseY);
+                for (UiOverlay overlay : overlays) {
+                    renderNode(overlay.root, canvas, viewport, theme.textColor(), null, currentHover, mouseX, mouseY);
                 }
+            } finally {
+                if (needsViewportClip) canvas.popClip();
             }
         } finally {
             phase = Phase.IDLE;
@@ -138,28 +225,29 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
         phase = Phase.INPUT;
         try {
-            UiNode target = hitInteractive(root, x, y);
+            UiNode pointerRoot = pointerRoot(x, y);
+            UiNode target = hitInteractive(pointerRoot, x, y);
             if (target == null) {
                 if (button == 0) {
                     focused = null;
                     capture = null;
                     captureButton = -1;
                 }
-                return false;
+                return pointerRoot != root;
             }
             boolean handled = target.onMouseDown(x, y, button);
-            if (handled) {
+            if (handled && target.runtime == this && inFocusScope(target)) {
                 capture = target;
                 captureButton = button;
-                if (target.isFocusableNode() && isFocusable(target)) {
+                if (canFocus(target)) {
                     focused = target;
                 }
-            } else if (button == 0) {
+            } else if (!handled && button == 0) {
                 focused = null;
                 capture = null;
                 captureButton = -1;
             }
-            return handled;
+            return handled || pointerRoot != root;
         } finally {
             phase = Phase.IDLE;
         }
@@ -169,7 +257,9 @@ public final class UiRuntime implements AutoCloseable {
     public boolean mouseUp(double x, double y, int button) {
         checkThread();
         ensureIdleDispatch();
-        if (closed || capture == null || button != captureButton) return false;
+        if (closed) return false;
+        ensureGeometryReady();
+        if (capture == null || button != captureButton) return pointerRoot(x, y) != root;
         phase = Phase.INPUT;
         try {
             UiNode target = capture;
@@ -191,14 +281,14 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
         phase = Phase.INPUT;
         try {
-            hovered = hitInteractive(root, x, y);
+            UiNode pointerRoot = pointerRoot(x, y);
+            UiNode currentHover = hoverAt(x, y);
             if (capture != null && capture.isEnabled()) {
-                return capture.onMouseMove(x, y);
+                boolean blockedByOverlay = pointerRoot != root || !isSameOrDescendant(capture, root);
+                return capture.onMouseMove(x, y) || blockedByOverlay;
             }
-            if (hovered != null && hovered.isEnabled()) {
-                return hovered.onMouseMove(x, y);
-            }
-            return false;
+            return (currentHover != null && currentHover.onMouseMove(x, y))
+                || pointerRoot != root || topModal() != null;
         } finally {
             phase = Phase.IDLE;
         }
@@ -208,16 +298,17 @@ public final class UiRuntime implements AutoCloseable {
     public boolean mouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         checkThread();
         ensureIdleDispatch();
-        if (closed || capture == null || button != captureButton
-            || !Double.isFinite(x) || !Double.isFinite(y)
+        if (closed || !Double.isFinite(x) || !Double.isFinite(y)
             || !Double.isFinite(deltaX) || !Double.isFinite(deltaY)) {
             return false;
         }
         ensureGeometryReady();
+        if (capture == null || button != captureButton) return pointerRoot(x, y) != root;
         phase = Phase.INPUT;
         try {
-            if (!capture.isEnabled()) return false;
-            return capture.onMouseDrag(x, y, button, deltaX, deltaY);
+            boolean blockedByOverlay = !isSameOrDescendant(capture, root) || pointerRoot(x, y) != root;
+            return (capture.isEnabled() && capture.onMouseDrag(x, y, button, deltaX, deltaY))
+                || blockedByOverlay;
         } finally {
             phase = Phase.IDLE;
         }
@@ -234,14 +325,15 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
         phase = Phase.INPUT;
         try {
-            UiNode cur = hitDeepest(root, x, y);
+            UiNode pointerRoot = pointerRoot(x, y);
+            UiNode cur = hitDeepest(pointerRoot, x, y);
             while (cur != null) {
                 if (cur.isEnabled() && cur.isScrollable() && cur.onMouseScroll(x, y, deltaX, deltaY)) {
                     return true;
                 }
                 cur = cur.parent;
             }
-            return false;
+            return pointerRoot != root;
         } finally {
             phase = Phase.IDLE;
         }
@@ -249,6 +341,11 @@ public final class UiRuntime implements AutoCloseable {
 
     /** Handles Tab focus traversal and forwards semantic key events to the focused control. */
     public boolean keyDown(UiKey key, boolean shift) {
+        return keyDown(key, shift ? KeyModifiers.SHIFT : 0);
+    }
+
+    /** Dispatches a semantic key with a {@link KeyModifiers} bitmask. */
+    public boolean keyDown(UiKey key, int modifiers) {
         checkThread();
         ensureIdleDispatch();
         Objects.requireNonNull(key, "key must not be null");
@@ -256,9 +353,8 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
         phase = Phase.INPUT;
         try {
-            if (key == UiKey.TAB) return moveFocus(shift);
-            if (focused == null || !isFocusable(focused)) return false;
-            return focused.onKeyDown(key, shift);
+            if (key == UiKey.TAB) return moveFocus((modifiers & KeyModifiers.SHIFT) != 0) || topModal() != null;
+            return (focused != null && canFocus(focused) && focused.onKeyDown(key, modifiers)) || topModal() != null;
         } finally {
             phase = Phase.IDLE;
         }
@@ -266,14 +362,19 @@ public final class UiRuntime implements AutoCloseable {
 
     /** Forwards typed character input to the currently focused control. */
     public boolean charTyped(char codePoint) {
+        return charTyped((int) codePoint);
+    }
+
+    /** Forwards a Unicode code point to the focused control. */
+    public boolean charTyped(int codePoint) {
         checkThread();
         ensureIdleDispatch();
-        if (closed) return false;
+        if (closed || !Character.isValidCodePoint(codePoint)
+            || (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE)) return false;
         ensureGeometryReady();
         phase = Phase.INPUT;
         try {
-            if (focused == null || !isFocusable(focused)) return false;
-            return focused.onCharTyped(codePoint);
+            return (focused != null && canFocus(focused) && focused.onCharTyped(codePoint)) || topModal() != null;
         } finally {
             phase = Phase.IDLE;
         }
@@ -300,6 +401,12 @@ public final class UiRuntime implements AutoCloseable {
         capture = null;
         captureButton = -1;
         hovered = null;
+        for (int i = overlays.size() - 1; i >= 0; i--) {
+            UiOverlay overlay = overlays.get(i);
+            overlay.closed = true;
+            overlay.root.unbind();
+        }
+        overlays.clear();
         scope.dispose();
     }
 
@@ -329,7 +436,14 @@ public final class UiRuntime implements AutoCloseable {
         boundsDirty = true;
     }
 
+    /** Runs an internal viewport update after layout has published usable bounds. */
+    void afterGeometry(Runnable update) {
+        if (phase != Phase.MEASURE) throw new IllegalStateException("A geometry update must be scheduled during layout");
+        geometryUpdates.add(update);
+    }
+
     void nodeAvailabilityChanged(UiNode node) {
+        invalidateHover();
         if (focused != null && isSameOrDescendant(focused, node) && !isFocusable(focused)) {
             focused = null;
         }
@@ -343,6 +457,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     void nodeDetached(UiNode node) {
+        invalidateHover();
         if (focused == node) focused = null;
         if (capture == node) {
             capture = null;
@@ -362,26 +477,53 @@ public final class UiRuntime implements AutoCloseable {
     private void ensureGeometryReady() {
         if (!dirty && !boundsDirty) return;
         Phase before = phase;
-        phase = Phase.MEASURE;
         try {
-            if (dirty) {
-                root.layout.computeLayout(width, height);
+            for (int pass = 0; dirty || boundsDirty; pass++) {
+                if (pass == 16) throw new IllegalStateException("Viewport updates did not converge");
+                phase = Phase.MEASURE;
+                boolean relayout = dirty;
+                if (relayout) {
+                    root.layout.computeLayout(width, height);
+                    for (UiOverlay overlay : overlays) overlay.root.layout.computeLayout(width, height);
+                }
+                UiRect viewport = new UiRect(0, 0, width, height);
+                needsViewportClip = false;
+                updateBounds(root, 0, 0, viewport, viewport, relayout);
+                for (UiOverlay overlay : overlays) {
+                    int x = overlay.x;
+                    int y = overlay.y;
+                    if (overlay == hoverTooltip) {
+                        Layout layout = overlay.root.layout.layout();
+                        x = Math.max(0, Math.min(x, width - Math.round(layout.width())));
+                        if (y + layout.height() > height) {
+                            y = Math.max(0, tooltipAnchor.visibleBounds.top() - Math.round(layout.height()));
+                        }
+                    }
+                    updateBounds(overlay.root, x, y, viewport, viewport, relayout);
+                }
+                dirty = false;
+                boundsDirty = false;
+                phase = Phase.UPDATE;
+                for (Runnable update : geometryUpdates) update.run();
+                geometryUpdates.clear();
             }
-            updateBounds(root, 0, 0, new UiRect(0, 0, width, height));
-            if (focused != null && !isFocusable(focused)) focused = null;
+            if (focused != null && !canFocus(focused)) focused = null;
             if (capture != null && !isInteractiveValid(capture)) {
                 capture = null;
                 captureButton = -1;
             }
-            if (hovered != null && !isInteractiveValid(hovered)) hovered = null;
-            dirty = false;
-            boundsDirty = false;
+            invalidateHover();
+        } catch (RuntimeException | Error failure) {
+            dirty = true;
+            boundsDirty = true;
+            throw failure;
         } finally {
+            geometryUpdates.clear();
             phase = before;
         }
     }
 
-    private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip) {
+    private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip, UiRect viewport, boolean relayout) {
         Layout layout = node.layout.layout();
         int left = parentX + Math.round(layout.x());
         int top = parentY + Math.round(layout.y());
@@ -390,13 +532,17 @@ public final class UiRuntime implements AutoCloseable {
         node.bounds = new UiRect(left, top, right, bottom);
         boolean hidden = !node.isEffectivelyVisible();
         node.visibleBounds = hidden ? UiRect.EMPTY : node.bounds.intersect(inheritedClip);
+        if (!node.visibleBounds.isEmpty() && (!viewport.contains(node.bounds) || node.requiresViewportClip(theme))) {
+            needsViewportClip = true;
+        }
+        if (relayout) node.paintOrder = sortedChildren(node.children);
         node.beforeChildBounds();
         UiRect childClip = hidden ? UiRect.EMPTY
             : node.clipsChildren() ? inheritedClip.intersect(node.bounds) : inheritedClip;
         int childOriginX = left + node.childOriginOffsetX();
         int childOriginY = top + node.childOriginOffsetY();
         for (UiNode child : orderedChildren(node)) {
-            updateBounds(child, childOriginX, childOriginY, childClip);
+            updateBounds(child, childOriginX, childOriginY, childClip, viewport, relayout);
         }
         node.onAfterLayout();
     }
@@ -412,7 +558,7 @@ public final class UiRuntime implements AutoCloseable {
         double mouseY
     ) {
         boolean hidden = !node.isEffectivelyVisible();
-        UiRect visible = hidden ? UiRect.EMPTY : node.bounds.intersect(inheritedClip);
+        UiRect visible = node.visibleBounds;
         int textColor = node.style.textColor() == null ? inheritedTextColor : node.style.textColor();
         Integer disabledTextColor = inheritedDisabledTextColor;
         if (!node.isEnabled()) {
@@ -442,10 +588,9 @@ public final class UiRuntime implements AutoCloseable {
 
         node.paintSelf(context);
 
-        UiRect childClip = hidden ? UiRect.EMPTY
-            : node.clipsChildren() ? inheritedClip.intersect(node.bounds) : inheritedClip;
+        UiRect childClip = hidden ? UiRect.EMPTY : node.clipsChildren() ? visible : inheritedClip;
         if (!childClip.isEmpty()) {
-            if (node.clipsChildren()) {
+            if (!childClip.equals(inheritedClip)) {
                 canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
                 try {
                     for (UiNode child : orderedChildren(node)) {
@@ -488,7 +633,13 @@ public final class UiRuntime implements AutoCloseable {
 
     private boolean moveFocus(boolean backwards) {
         List<UiNode> focusables = new ArrayList<>();
-        collectFocusables(root, focusables);
+        UiOverlay modal = topModal();
+        if (modal == null) collectFocusables(root, focusables);
+        boolean inFocusScope = modal == null;
+        for (UiOverlay overlay : overlays) {
+            if (overlay == modal) inFocusScope = true;
+            if (inFocusScope && overlay.interactive) collectFocusables(overlay.root, focusables);
+        }
         if (focusables.isEmpty()) {
             focused = null;
             return false;
@@ -512,6 +663,83 @@ public final class UiRuntime implements AutoCloseable {
             && isInteractiveValid(node);
     }
 
+    private boolean canFocus(UiNode node) {
+        return isFocusable(node) && inFocusScope(node);
+    }
+
+    private boolean inFocusScope(UiNode node) {
+        UiOverlay modal = topModal();
+        if (modal == null) return true;
+        for (int i = overlays.size() - 1; i >= 0; i--) {
+            UiOverlay overlay = overlays.get(i);
+            if (overlay.interactive && isSameOrDescendant(node, overlay.root)) return true;
+            if (overlay == modal) break;
+        }
+        return false;
+    }
+
+    private UiOverlay topModal() {
+        for (int i = overlays.size() - 1; i >= 0; i--) {
+            UiOverlay overlay = overlays.get(i);
+            if (overlay.modal) return overlay;
+        }
+        return null;
+    }
+
+    private UiNode pointerRoot(double x, double y) {
+        for (int i = overlays.size() - 1; i >= 0; i--) {
+            UiOverlay overlay = overlays.get(i);
+            if (overlay.modal || (overlay.interactive && hitDeepest(overlay.root, x, y) != null)) return overlay.root;
+        }
+        return root;
+    }
+
+    private UiNode hoverAt(double x, double y) {
+        if (!Double.isFinite(x) || !Double.isFinite(y)) {
+            invalidateHover();
+        } else if (x != hoverX || y != hoverY) {
+            UiNode targetRoot = pointerRoot(x, y);
+            hovered = hitInteractive(targetRoot, x, y);
+            hoverDeepest = hitDeepest(targetRoot, x, y);
+            hoverX = x;
+            hoverY = y;
+        }
+        return hovered;
+    }
+
+    private void invalidateHover() {
+        hovered = null;
+        hoverDeepest = null;
+        hoverX = Double.NaN;
+        hoverY = Double.NaN;
+    }
+
+    private void updateHoverTooltip(double x, double y) {
+        hoverAt(x, y);
+        UiNode anchor = hoverDeepest;
+        while (anchor != null && anchor.tooltip == null) anchor = anchor.parent;
+        Supplier<UiNode> content = anchor == null ? null : anchor.tooltip;
+        phase = Phase.UPDATE;
+        try {
+            if (anchor != tooltipAnchor || content != tooltipContent) {
+                if (hoverTooltip != null) hoverTooltip.close();
+                hoverTooltip = null;
+                tooltipAnchor = anchor;
+                tooltipContent = content;
+                tooltipSince = nanoTime();
+            }
+            if (anchor == null) return;
+            UiRect bounds = anchor.visibleBounds;
+            if (hoverTooltip != null) {
+                hoverTooltip.moveTo(bounds.left(), bounds.bottom());
+            } else if (nanoTime() - tooltipSince >= TOOLTIP_DELAY_NANOS) {
+                hoverTooltip = showTooltip(content.get(), bounds.left(), bounds.bottom());
+            }
+        } finally {
+            phase = Phase.IDLE;
+        }
+    }
+
     private boolean isInteractiveValid(UiNode node) {
         return node.isEnabled()
             && node.isEffectivelyVisible()
@@ -528,10 +756,21 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private static List<UiNode> orderedChildren(UiNode node) {
-        if (node.children.size() < 2) return node.children;
-        List<UiNode> ordered = new ArrayList<>(node.children);
-        ordered.sort(Comparator.comparingInt(child -> child.layout.layout().order()));
-        return ordered;
+        return node.paintOrder == null ? node.children : node.paintOrder;
+    }
+
+    private static List<UiNode> sortedChildren(List<UiNode> children) {
+        int previousOrder = Integer.MIN_VALUE;
+        for (UiNode child : children) {
+            int order = child.layout.layout().order();
+            if (order < previousOrder) {
+                List<UiNode> ordered = new ArrayList<>(children);
+                ordered.sort(Comparator.comparingInt(item -> item.layout.layout().order()));
+                return ordered;
+            }
+            previousOrder = order;
+        }
+        return null;
     }
 
     private static void walk(UiNode node, ConsumerNode action) {

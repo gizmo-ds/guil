@@ -55,6 +55,7 @@ public final class Button extends UiNode {
     public Button painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
+        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -116,6 +117,9 @@ public final class Button extends UiNode {
         }
         return false;
     }
+
+    @Override
+    boolean requiresViewportClip(UiTheme theme) { return painter != null || theme.buttonPainter() != null; }
 
     @Override
     void paintSelf(PaintContext context) {

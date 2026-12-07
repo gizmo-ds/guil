@@ -20,6 +20,10 @@ public record UiRect(int left, int top, int right, int bottom) {
         return !isEmpty() && x >= left && x < right && y >= top && y < bottom;
     }
 
+    boolean contains(UiRect rect) {
+        return rect.left >= left && rect.top >= top && rect.right <= right && rect.bottom <= bottom;
+    }
+
     public UiRect intersect(UiRect other) {
         int l = Math.max(left, other.left);
         int t = Math.max(top, other.top);

@@ -45,6 +45,7 @@ public final class CustomNode extends UiNode {
     public CustomNode onPaint(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
+        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -58,6 +59,7 @@ public final class CustomNode extends UiNode {
     public CustomNode onInput(CustomInputHandler handler) {
         if (runtime != null) runtime.checkUserMutation();
         this.inputHandler = handler;
+        if (runtime != null) runtime.nodeAvailabilityChanged(this);
         return this;
     }
 
@@ -125,6 +127,9 @@ public final class CustomNode extends UiNode {
     }
 
     @Override
+    boolean requiresViewportClip(UiTheme theme) { return painter != null; }
+
+    @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
         if (painter != null && !context.visibleBounds().isEmpty()) {
@@ -158,12 +163,12 @@ public final class CustomNode extends UiNode {
     }
 
     @Override
-    boolean onKeyDown(UiKey key, boolean shift) {
-        return inputHandler != null && !disabled && inputHandler.onKeyDown(this, key, shift);
+    boolean onKeyDown(UiKey key, int modifiers) {
+        return inputHandler != null && !disabled && inputHandler.onKeyDown(this, key, modifiers);
     }
 
     @Override
-    boolean onCharTyped(char codePoint) {
+    boolean onCharTyped(int codePoint) {
         return inputHandler != null && !disabled && inputHandler.onCharTyped(this, codePoint);
     }
 }
