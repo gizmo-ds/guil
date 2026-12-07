@@ -1,8 +1,10 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Size;
+import dev.aika.guil.Length;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
@@ -82,5 +84,82 @@ class VirtualListTest {
         assertTrue(view.children().size() <= 6);
         assertEquals(1_000, view.contentHeight());
         runtime.close();
+    }
+
+    @Test
+    void preservesPaddingAndVerticalGapInVirtualGeometry() {
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(
+            scope.useState(IntStream.range(0, 100).boxed().toList()), 10,
+            value -> value, value -> Ui.text(Integer.toString(value)), (value, node) -> { })
+            .style(style -> style.size(40, 25).padding(5, 0, 7, 0).gapY(3)),
+            () -> text -> new Size(8, 10), 40, 25)) {
+            VirtualList<?, ?> list = (VirtualList<?, ?>) runtime.root();
+            UiNode firstRow = list.children().get(1);
+            assertEquals(5, firstRow.bounds().top());
+            assertEquals(10, firstRow.bounds().height());
+            assertEquals(1_309, list.contentHeight());
+
+            list.scrollTo(0, 100);
+            runtime.mouseMove(1, 1);
+            assertEquals("6", ((TextNode) list.children().get(1).children().get(0)).text());
+            assertEquals(-17, list.children().get(1).bounds().top());
+        }
+    }
+
+    @Test
+    void retainsKeysAcrossShrinkUntilTheClampedWindowIsRebuilt() {
+        AtomicReference<State<List<Integer>>> state = new AtomicReference<>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            state.set(scope.useState(IntStream.range(0, 200).boxed().toList()));
+            return Ui.virtualList(state.get(), 10, value -> value,
+                value -> Ui.textField().text(value.toString()).style(style -> style.size(40, 10).minSize(0, 0).padding(0)),
+                (value, node) -> ((TextField) node).text(value.toString()))
+                .style(style -> style.height(20).fillWidth());
+        }, () -> text -> new Size(8, 10), 40, 20)) {
+            VirtualList<?, ?> list = (VirtualList<?, ?>) runtime.root();
+            list.scrollTo(0, 1_010);
+            runtime.mouseMove(1, 1);
+            UiNode previouslyMounted = list.children().get(3).children().get(0);
+            assertEquals("102", ((TextField) previouslyMounted).text());
+            assertTrue(runtime.mouseDown(1, 15, 0));
+            assertSame(previouslyMounted, runtime.focused());
+
+            List<Integer> shortened = new ArrayList<>(IntStream.range(0, 90).boxed().toList());
+            shortened.addAll(List.of(100, 101, 103, 102, 104));
+            state.get().set(shortened);
+            runtime.mouseMove(1, 1);
+
+            assertTrue(list.children().size() <= 7, "the clamped viewport remains bounded");
+            assertEquals(950, list.contentHeight());
+            assertSame(previouslyMounted, runtime.focused());
+            assertEquals(930, list.scrollY());
+        }
+    }
+
+    @Test
+    void fractionalPercentGapUpdatesSpacersWhenViewportWidthChanges() {
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(
+            scope.useState(IntStream.range(0, 10).boxed().toList()), 10,
+            value -> value, value -> Ui.text(Integer.toString(value)), (value, node) -> { })
+            .style(style -> style.height(30).fillWidth().padding(5, 0, 7, 0).gapY(Length.percent(12.5f))),
+            () -> text -> new Size(8, 10), 35, 30)) {
+            VirtualList<?, ?> list = (VirtualList<?, ?>) runtime.root();
+            assertEquals(34, list.children().get(3).bounds().top());
+
+            runtime.resize(43, 30);
+            runtime.mouseMove(1, 1);
+
+            assertEquals(36, list.children().get(3).bounds().top());
+            assertEquals(160, list.contentHeight());
+        }
+    }
+
+    @Test
+    void rejectsTotalExtentThatOverflowsOnceRowGapsAreIncluded() {
+        assertThrows(IllegalArgumentException.class, () -> new UiRuntime(scope -> Ui.virtualList(
+            scope.useState(IntStream.range(0, 80_000).boxed().toList()), 20_000,
+            value -> value, value -> Ui.text(Integer.toString(value)), (value, node) -> { })
+            .style(style -> style.size(40, 20).gapY(10_000)),
+            () -> text -> new Size(8, 10), 40, 20));
     }
 }
