@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Clipped scrollable viewport supporting vertical and/or horizontal scrolling without relayout on scroll. */
-public final class ScrollView extends UiNode {
+public class ScrollView extends UiNode {
     private static final float DEFAULT_SCROLL_STEP = 20.0f;
     private static final int SCROLLBAR_THICKNESS = 4;
 
@@ -47,7 +47,9 @@ public final class ScrollView extends UiNode {
         Objects.requireNonNull(children, "children must not be null");
         Node[] childLayouts = new Node[children.length];
         for (int i = 0; i < children.length; i++) {
-            childLayouts[i] = Objects.requireNonNull(children[i], "child must not be null").layout;
+            UiNode child = Objects.requireNonNull(children[i], "child must not be null");
+            if (child.runtime != null) throw new IllegalArgumentException("UI node is already mounted");
+            childLayouts[i] = child.layout;
         }
         return (horizontal && !vertical ? Node.row(childLayouts) : Node.column(childLayouts)).flexShrink(0);
     }

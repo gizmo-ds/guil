@@ -2,8 +2,14 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Measure;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /** Factories for retained GUIL UI elements and controls. */
@@ -91,5 +97,57 @@ public final class Ui {
             if (list == null || list.isEmpty()) return List.of();
             return list.stream().map(itemBuilder).toList();
         });
+    }
+
+    /** Creates a reactive list that reuses each item node by its stable key. */
+    public static <T, K> UiNode list(
+        State<List<T>> items,
+        Function<T, K> key,
+        Function<T, UiNode> itemBuilder,
+        BiConsumer<T, UiNode> itemUpdater
+    ) {
+        Objects.requireNonNull(items, "items must not be null");
+        Objects.requireNonNull(key, "key must not be null");
+        Objects.requireNonNull(itemBuilder, "itemBuilder must not be null");
+        Objects.requireNonNull(itemUpdater, "itemUpdater must not be null");
+        Map<K, UiNode> retained = new LinkedHashMap<>();
+        UiNode container = column();
+        return container.bind(items, values -> {
+            if (values == null || values.isEmpty()) {
+                container.clearChildren();
+                retained.clear();
+                return;
+            }
+            List<K> keys = new ArrayList<>(values.size());
+            Set<K> unique = new HashSet<>();
+            for (T value : values) {
+                K itemKey = Objects.requireNonNull(key.apply(value), "list item key must not be null");
+                if (!unique.add(itemKey)) throw new IllegalArgumentException("Duplicate list item key: " + itemKey);
+                keys.add(itemKey);
+            }
+            Map<K, UiNode> next = new LinkedHashMap<>();
+            for (int index = 0; index < values.size(); index++) {
+                T value = values.get(index);
+                K itemKey = keys.get(index);
+                UiNode node = retained.get(itemKey);
+                if (node == null) node = Objects.requireNonNull(itemBuilder.apply(value), "itemBuilder returned null");
+                else itemUpdater.accept(value, node);
+                next.put(itemKey, node);
+            }
+            container.setChildren(List.copyOf(next.values()));
+            retained.clear();
+            retained.putAll(next);
+        });
+    }
+
+    /** Creates a vertically scrolling list that mounts only a fixed-height viewport window. */
+    public static <T, K> ScrollView virtualList(
+        State<List<T>> items,
+        int rowHeight,
+        Function<T, K> key,
+        Function<T, UiNode> itemBuilder,
+        BiConsumer<T, UiNode> itemUpdater
+    ) {
+        return new VirtualList<>(items, rowHeight, key, itemBuilder, itemUpdater);
     }
 }
