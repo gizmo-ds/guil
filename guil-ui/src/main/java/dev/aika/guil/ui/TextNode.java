@@ -269,7 +269,7 @@ public final class TextNode extends UiNode {
     }
 
     private static List<List<TextSpan>> wrapRichSpans(List<TextSpan> spans, float maxWidth, TextMeasurer measurer) {
-        if (spans.size() == 1 && isPlainStyle(spans.get(0))) {
+        if (spans.size() == 1) {
             TextSpan only = spans.get(0);
             List<String> lines = measurer.wrapLines(only, maxWidth);
             List<List<TextSpan>> result = new ArrayList<>(lines.size());
@@ -309,7 +309,7 @@ public final class TextNode extends UiNode {
                         break;
                     }
                     int cut = fit.end();
-                    if (cut == 0 && !currentLine.isEmpty()) {
+                    if (cut == pos && !currentLine.isEmpty()) {
                         result.add(currentLine);
                         currentLine = new ArrayList<>();
                         currentWidth = 0f;
@@ -333,7 +333,6 @@ public final class TextNode extends UiNode {
                     currentLine = new ArrayList<>();
                     currentWidth = 0f;
                     pos = nextPos;
-                    while (pos < segment.length() && segment.charAt(pos) == ' ') pos++;
                 }
             }
         }

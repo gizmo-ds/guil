@@ -95,6 +95,56 @@ class TextMeasurerStyledTest {
     }
 
     @Test
+    void singleStyledSpanUsesHostStyledWrapOverrideDuringLayoutAndPaint() {
+        AtomicReference<TextSpan> wrappedSpan = new AtomicReference<>();
+        AtomicReference<Float> wrappedWidth = new AtomicReference<>();
+        AtomicInteger styledMeasurements = new AtomicInteger();
+        TextMeasurer measurer = new TextMeasurer() {
+            @Override public Size measure(String text) { return new Size(text.length(), 8); }
+            @Override public Size measure(TextSpan span) {
+                styledMeasurements.incrementAndGet();
+                return new Size(span.text().length() * 2f, 8);
+            }
+            @Override public List<String> wrapLines(String text, float maxWidth) {
+                return List.of("plain-host-path");
+            }
+            @Override public List<String> wrapLines(TextSpan span, float maxWidth) {
+                wrappedSpan.set(span);
+                wrappedWidth.set(maxWidth);
+                return List.of("styled", "host");
+            }
+        };
+        TextSpan source = TextSpan.of("original").withBold(true);
+        TextNode node = Ui.richText(RichText.builder().append(source).build())
+            .wrap(true).style(style -> style.width(4).height(20));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> node, () -> measurer, 20, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+
+            assertEquals(source, wrappedSpan.get());
+            assertEquals(4f, wrappedWidth.get());
+            assertEquals(List.of("styled", "host"), canvas.texts);
+            assertTrue(styledMeasurements.get() > 0, "layout must measure the returned styled lines");
+            assertEquals(4, node.bounds().width());
+        }
+    }
+
+    @Test
+    void richWrappingPreservesSpacesAcrossPaintedLines() {
+        TextNode node = Ui.richText(RichText.builder()
+                .append(TextSpan.of("abc "))
+                .append(TextSpan.of("def").withBold(true))
+                .build())
+            .wrap(true).style(style -> style.width(3).height(24));
+        try (UiRuntime runtime = new UiRuntime(scope -> node, () -> text -> new Size(text.length(), 8), 20, 24)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals("abc def", String.join("", canvas.texts));
+        }
+    }
+
+    @Test
     void plainAndStyledLongTokenWrappingMeasureOnlyBoundedPrefixes() {
         AtomicLong plainUnits = new AtomicLong();
         TextMeasurer plainMeasurer = text -> {

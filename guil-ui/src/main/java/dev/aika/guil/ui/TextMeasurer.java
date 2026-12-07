@@ -18,10 +18,53 @@ public interface TextMeasurer {
         return measure(span.text());
     }
 
-    /** Wraps a styled run. The default keeps existing {@link #wrapLines(String, float)} overrides active. */
+    /** Wraps a styled run; plain spans retain legacy plain-text overrides, styled spans measure styled prefixes. */
     default List<String> wrapLines(TextSpan span, float maxWidth) {
         Objects.requireNonNull(span, "span must not be null");
-        return wrapLines(span.text(), maxWidth);
+        if (span.color() == null && !span.bold() && !span.italic()
+            && !span.underline() && !span.strikethrough()) {
+            return wrapLines(span.text(), maxWidth);
+        }
+        String[] paragraphs = span.text().split("\n", -1);
+        boolean wrap = Float.isFinite(maxWidth) && maxWidth > 0f;
+        List<String> lines = new ArrayList<>(paragraphs.length);
+        for (String paragraph : paragraphs) {
+            if (!wrap || paragraph.isEmpty()) {
+                lines.add(paragraph);
+                continue;
+            }
+            int start = 0;
+            while (start < paragraph.length()) {
+                TextPrefixFit.Result fit = TextPrefixFit.fit(paragraph, start, paragraph.length(), maxWidth,
+                    candidate -> measure(withText(span, candidate)).width());
+                int cut = fit.end();
+                if (fit.complete()) {
+                    lines.add(paragraph.substring(start, cut));
+                    break;
+                }
+                if (cut == start) {
+                    cut += Character.charCount(paragraph.codePointAt(start));
+                } else {
+                    int whitespace = -1;
+                    for (int cursor = cut; cursor > start;) {
+                        int codePoint = paragraph.codePointBefore(cursor);
+                        cursor -= Character.charCount(codePoint);
+                        if (Character.isWhitespace(codePoint) && cursor > start) {
+                            whitespace = cursor;
+                            break;
+                        }
+                    }
+                    if (whitespace > start) cut = whitespace;
+                }
+                lines.add(paragraph.substring(start, cut));
+                start = cut;
+            }
+        }
+        return lines;
+    }
+
+    private static TextSpan withText(TextSpan span, String text) {
+        return new TextSpan(text, span.color(), span.bold(), span.italic(), span.underline(), span.strikethrough());
     }
 
     default float lineHeight() {
