@@ -14,6 +14,8 @@ import dev.aika.guil.Position;
 import dev.aika.guil.TextAlign;
 import dev.aika.guil.Track;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -31,6 +33,7 @@ public final class UiStyle {
     private final Integer focusOutlineColor;
     private final Integer borderColor;
     private final boolean clip;
+    private final Map<String, Object> properties;
 
     private UiStyle(Builder builder) {
         layout = builder.layout.build();
@@ -43,6 +46,7 @@ public final class UiStyle {
         focusOutlineColor = builder.focusOutlineColor;
         borderColor = builder.borderColor;
         clip = builder.clip;
+        properties = builder.properties == null ? Map.of() : Map.copyOf(builder.properties);
     }
 
     public static Builder builder() {
@@ -64,6 +68,11 @@ public final class UiStyle {
     public Integer borderColor() { return borderColor; }
     public boolean clips() { return clip; }
 
+    /** Returns a custom property by its exact name, or {@code null} if absent. */
+    public <T> T property(String name, Class<T> type) {
+        return type.cast(properties.get(Objects.requireNonNull(name, "name must not be null")));
+    }
+
     public Builder toBuilder() { return new Builder(this); }
 
     /** Mutable UI style builder with direct passthrough to high-frequency layout properties. */
@@ -78,6 +87,7 @@ public final class UiStyle {
         private Integer focusOutlineColor;
         private Integer borderColor;
         private boolean clip;
+        private Map<String, Object> properties;
 
         public Builder() {
             layout = LayoutStyle.builder();
@@ -94,6 +104,7 @@ public final class UiStyle {
             focusOutlineColor = source.focusOutlineColor;
             borderColor = source.borderColor;
             clip = source.clip;
+            if (!source.properties.isEmpty()) properties = new HashMap<>(source.properties);
         }
 
         private Builder(LayoutStyle source) {
@@ -301,6 +312,15 @@ public final class UiStyle {
 
         /** Enables clipping of descendants to this node's bounds. */
         public Builder clip() { return clip(true); }
+
+        /** Stores a custom property. Use immutable values to keep built styles stable. */
+        public Builder property(String name, Object value) {
+            Objects.requireNonNull(name, "name must not be null");
+            Objects.requireNonNull(value, "value must not be null");
+            if (properties == null) properties = new HashMap<>();
+            properties.put(name, value);
+            return this;
+        }
 
         public UiStyle build() { return new UiStyle(this); }
     }
