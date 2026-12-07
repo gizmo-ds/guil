@@ -12,6 +12,18 @@ public interface TextMeasurer {
     /** Measures a single unwrapped line of plain text. */
     Size measure(String text);
 
+    /** Measures a single unwrapped line using the supplied span styling. */
+    default Size measure(TextSpan span) {
+        Objects.requireNonNull(span, "span must not be null");
+        return measure(span.text());
+    }
+
+    /** Wraps a styled run. The default keeps existing {@link #wrapLines(String, float)} overrides active. */
+    default List<String> wrapLines(TextSpan span, float maxWidth) {
+        Objects.requireNonNull(span, "span must not be null");
+        return wrapLines(span.text(), maxWidth);
+    }
+
     default float lineHeight() {
         Size sample = measure("Ag");
         return sample != null && Float.isFinite(sample.height()) && sample.height() > 0f
@@ -33,33 +45,34 @@ public interface TextMeasurer {
             int start = 0;
             int len = paragraph.length();
             while (start < len) {
-                int end = start;
-                int lastSpace = -1;
-                while (end < len) {
-                    char ch = paragraph.charAt(end);
-                    String candidate = paragraph.substring(start, end + 1);
-                    if (measure(candidate).width() > maxWidth) {
-                        break;
-                    }
-                    if (Character.isWhitespace(ch)) {
-                        lastSpace = end;
-                    }
-                    end++;
-                }
+                int end = TextPrefixFit.fit(paragraph, start, len, maxWidth,
+                    candidate -> measure(candidate).width()).end();
                 if (end == len) {
                     lines.add(paragraph.substring(start, end));
                     break;
                 }
+                int lastSpace = -1;
+                int cursor = end;
+                while (cursor > start) {
+                    int codePoint = paragraph.codePointBefore(cursor);
+                    int codePointStart = cursor - Character.charCount(codePoint);
+                    if (Character.isWhitespace(codePoint)) {
+                        lastSpace = codePointStart;
+                        break;
+                    }
+                    cursor = codePointStart;
+                }
                 if (lastSpace > start) {
                     lines.add(paragraph.substring(start, lastSpace));
-                    start = lastSpace + 1;
+                    start = lastSpace + Character.charCount(paragraph.codePointAt(lastSpace));
                     while (start < len && paragraph.charAt(start) == ' ') {
                         start++;
                     }
                 } else {
-                    int cut = Math.max(start + 1, end);
+                    int cut = end == start ? start + Character.charCount(paragraph.codePointAt(start)) : end;
                     lines.add(paragraph.substring(start, cut));
                     start = cut;
+                    while (start < len && paragraph.charAt(start) == ' ') start++;
                 }
             }
         }
