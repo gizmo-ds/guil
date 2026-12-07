@@ -37,6 +37,45 @@ Mount the element with `new UiRuntime(counter, host, width, height)`. Supply a `
 
 Forward pointer and scroll events to `mouseDown`, `mouseUp`, `mouseMove`, `mouseDrag`, and `mouseScroll`. Forward keyboard and text input to `keyDown` (`UiKey`) and `charTyped`. Each method returns whether the UI consumed the event. Call `resize` on viewport changes, `invalidateTextMetrics` when font metrics change, `clearFocus` when the host loses focus, and `close` when the UI is removed. Use the runtime and mounted component state from a single thread.
 
+### CSS stylesheets
+
+Keep component styles together in a UTF-8 file such as `hud.css`.
+
+```css
+.health-bar {
+    width: 80px;
+    height: 6px;
+    background-color: #333;
+    fill-color: #8c4;
+}
+
+.health-bar.low {
+    fill-color: #d44;
+}
+```
+
+Load the stylesheet once and select its rules explicitly when creating a component. The selected rules edit the component's current style, so only declared properties change.
+
+```java
+import dev.aika.guil.ui.CssParser;
+import dev.aika.guil.ui.Ui;
+
+import java.nio.file.Path;
+
+var parser = new CssParser().register("fill-color", CssParser::parseColor);
+var sheet = parser.parse(Path.of("hud.css"));
+
+var healthBar = Ui.custom(ctx -> {
+    var box = ctx.bounds();
+    int fill = ctx.node().style().property("fill-color", Integer.class);
+    ctx.canvas().fillRect(box.left(), box.top(), box.left() + box.width() / 2, box.bottom(), fill);
+}).style(sheet.styleFor(".health-bar.low"));
+```
+
+`styleFor` accepts a single component descriptor such as `button#save.primary` or `.health-bar.low`. Rules support type, ID, class and `*` selectors, including combinations on a single component and comma-separated groups. ID selectors outrank classes, which outrank types. When specificity ties, the later rule wins. Each call to `style(...)` applies an edit once. Include an explicit base value for any property you want to restore when applying a different descriptor later.
+
+Built-in declarations cover box dimensions and spacing, Flexbox, basic Grid tracks, and colors including `color`, `background-color`, and `border-color`. Lengths accept `px`, `%`, `0`, and `auto` where the property allows it. Register application-specific properties before parsing and read their decoded values from `UiStyle` in your painter. Unknown properties and invalid values report a line and column. For inline declarations, pass `parser.parseDeclarations("gap: 4px; color: #fff")` directly to `.style(...)`.
+
 ## Layout Quick Start
 
 ### 1. Flexbox Row Layout
