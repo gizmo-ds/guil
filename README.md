@@ -46,6 +46,12 @@ try (var runtime = new UiRuntime(counter, host, width, height)) {
 - **Input & lifecycle**: Forward events to `mouseDown`, `mouseUp`, `mouseMove`, `mouseDrag`, `mouseScroll`, `keyDown`, and `charTyped` (each returns `true` if consumed). Call `resize` when viewport dimensions change, `invalidateTextMetrics` when font metrics change, and `clearFocus` on host blur. `UiRuntime` and `State` are single-threaded.
 - **Built-in factories**: `Ui.row`, `Ui.column`, `Ui.scroll` / `scrollHorizontal` / `scrollBoth`, `Ui.list`, `Ui.text` / `multilineText` / `richText`, `Ui.button`, `Ui.checkbox`, `Ui.slider`, `Ui.textField`, and `Ui.custom`.
 
+### Text input, overlays, and lists
+
+- Forward modifier flags using `runtime.keyDown(key, modifiers)` with `KeyModifiers`, and Unicode input using `runtime.charTyped(codePoint)`. Implement `UiHost.clipboardText()` and `clipboardText(String)` for system clipboard integration. GUIL provides a runtime-local clipboard when the host leaves the default methods in place. For styled text metrics, override `TextMeasurer.measure(TextSpan)` alongside `PaintCanvas.drawSpan`.
+- Use `node.tooltip(() -> Ui.text("Help"))` for a delayed hover tooltip. `runtime.showOverlay(content, x, y)` opens an interactive layer in viewport coordinates. `runtime.showModal(content, x, y)` also blocks input to lower layers. Pass a detached node and close the returned `UiOverlay` to dismiss it. `showTooltip` opens an input-transparent layer explicitly.
+- Use `Ui.list(items, key, builder, updater)` to reuse nodes when item order changes. `Ui.virtualList(items, rowHeight, key, builder, updater)` returns a vertical scroll view that mounts a small window of fixed-height rows. Give it a constrained height and use unique, stable keys. State kept only in a row can be discarded when it leaves the window.
+
 ### CSS Styling
 
 ```css
