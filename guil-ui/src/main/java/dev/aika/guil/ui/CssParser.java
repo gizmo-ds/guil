@@ -2,6 +2,10 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Length;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -60,6 +64,16 @@ public final class CssParser {
     public Consumer<UiStyle.Builder> parseDeclarations(String css) {
         List<Consumer<UiStyle.Builder>> declarations = readDeclarations(new CssSource(css), false);
         return style -> declarations.forEach(declaration -> declaration.accept(style));
+    }
+
+    /** Parses a stylesheet containing multiple rules and simple selectors. */
+    public CssStyleSheet parse(String css) {
+        return CssStyleSheet.parse(this, new CssSource(css));
+    }
+
+    /** Reads and parses a UTF-8 stylesheet file. */
+    public CssStyleSheet parse(Path file) throws IOException {
+        return parse(Files.readString(file, StandardCharsets.UTF_8));
     }
 
     /** Decodes short and long hex colors with optional trailing alpha, or {@code transparent}, as ARGB. */

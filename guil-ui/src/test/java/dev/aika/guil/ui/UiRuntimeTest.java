@@ -16,6 +16,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UiRuntimeTest {
     @Test
+    void explicitlySelectedStylesReachLayoutAndCustomPainting() {
+        CssStyleSheet sheet = new CssParser().register("fill-color", CssParser::parseColor).parse("""
+            .health-bar { width: 80px; height: 6px; background-color: #333; fill-color: #8c4; }
+            .health-bar.low { fill-color: #d44; }
+            """);
+        CustomNode bar = Ui.custom(context -> {
+            UiRect bounds = context.bounds();
+            int fill = context.node().style().property("fill-color", Integer.class);
+            context.canvas().fillRect(bounds.left(), bounds.top(), bounds.left() + bounds.width() / 2,
+                bounds.bottom(), fill);
+        }).style(sheet.styleFor(".health-bar.low"));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> bar, new RecordingHost(), 100, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+
+            assertEquals(new UiRect(0, 0, 80, 6), bar.bounds());
+            assertEquals(List.of(new Clip(0, 0, 80, 6), new Clip(0, 0, 40, 6)), canvas.fills);
+            assertEquals(List.of(0xff333333, 0xffdd4444), canvas.fillColors);
+        }
+    }
+
+    @Test
     void stateTextRetainsLayoutAndOnlyRecomputesWhenTextChanges() {
         RecordingHost host = new RecordingHost();
         AtomicReference<State<Integer>> count = new AtomicReference<>();
