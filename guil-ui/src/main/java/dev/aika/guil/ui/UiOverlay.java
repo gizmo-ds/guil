@@ -10,6 +10,8 @@ public final class UiOverlay implements AutoCloseable {
     int x;
     int y;
     boolean closed;
+    boolean dismissOnEscape = true;
+    boolean dismissOnBackdropClick;
 
     UiOverlay(UiRuntime runtime, UiNode root, int x, int y, boolean modal, boolean interactive, UiNode previousFocus) {
         this.runtime = runtime;
@@ -22,6 +24,25 @@ public final class UiOverlay implements AutoCloseable {
     }
 
     public UiNode root() { return root; }
+
+    /** Configures whether an unhandled Escape key dismisses this modal. Enabled by default. */
+    public UiOverlay dismissOnEscape(boolean enabled) {
+        checkModal();
+        dismissOnEscape = enabled;
+        return this;
+    }
+
+    /** Configures whether a primary click outside this modal dismisses it. Disabled by default. */
+    public UiOverlay dismissOnBackdropClick(boolean enabled) {
+        checkModal();
+        dismissOnBackdropClick = enabled;
+        return this;
+    }
+
+    private void checkModal() {
+        runtime.checkUserMutation();
+        if (closed || !modal) throw new IllegalStateException("Dismissal options require an open modal");
+    }
 
     /** Moves this layer in viewport coordinates. */
     public void moveTo(int x, int y) {

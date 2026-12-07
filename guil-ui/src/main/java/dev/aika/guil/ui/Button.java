@@ -47,7 +47,8 @@ public final class Button extends UiNode {
 
     public <T> Button label(State<T> state, Function<T, String> formatter) {
         Objects.requireNonNull(formatter, "formatter must not be null");
-        bind(state, value -> label(Objects.requireNonNull(formatter.apply(value), "formatted label must not be null")));
+        bindReplacing("label", state,
+            value -> label(Objects.requireNonNull(formatter.apply(value), "formatted label must not be null")));
         return this;
     }
 
@@ -55,7 +56,6 @@ public final class Button extends UiNode {
     public Button painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
-        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -86,7 +86,7 @@ public final class Button extends UiNode {
     }
 
     public Button disabled(State<Boolean> state) {
-        bind(state, value -> disabled(Boolean.TRUE.equals(value)));
+        bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;
     }
 
@@ -119,9 +119,6 @@ public final class Button extends UiNode {
     }
 
     @Override
-    boolean requiresViewportClip(UiTheme theme) { return painter != null || theme.buttonPainter() != null; }
-
-    @Override
     void paintSelf(PaintContext context) {
         if (context.visibleBounds().isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().buttonPainter();
@@ -146,7 +143,7 @@ public final class Button extends UiNode {
 
         if (context.focused() && !context.disabled()) {
             int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
-            drawOutline(context.canvas(), visible, focusColor);
+            drawOutline(context.canvas(), context.bounds(), visible, focusColor);
         }
     }
 }

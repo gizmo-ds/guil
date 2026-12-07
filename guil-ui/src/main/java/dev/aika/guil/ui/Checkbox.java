@@ -44,8 +44,8 @@ public final class Checkbox extends UiNode {
     /** Two-way reactive binding to a boolean {@link State}. */
     public Checkbox checked(State<Boolean> state) {
         Objects.requireNonNull(state, "state must not be null");
+        bindReplacing("checked", state, value -> checked(Boolean.TRUE.equals(value)));
         this.boundState = state;
-        bind(state, value -> checked(Boolean.TRUE.equals(value)));
         return this;
     }
 
@@ -70,7 +70,7 @@ public final class Checkbox extends UiNode {
     }
 
     public Checkbox disabled(State<Boolean> state) {
-        bind(state, value -> disabled(Boolean.TRUE.equals(value)));
+        bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;
     }
 
@@ -79,7 +79,6 @@ public final class Checkbox extends UiNode {
     public Checkbox painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
-        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -138,9 +137,6 @@ public final class Checkbox extends UiNode {
     }
 
     @Override
-    boolean requiresViewportClip(UiTheme theme) { return painter != null || theme.checkboxPainter() != null; }
-
-    @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
         if (context.visibleBounds().isEmpty()) return;
@@ -157,7 +153,7 @@ public final class Checkbox extends UiNode {
             int borderColor = context.focused() && !context.disabled()
                 ? theme.controlFocusedBorder()
                 : theme.controlBorder();
-            drawOutline(canvas, box, borderColor);
+            drawOutline(canvas, boxNode.bounds(), box, borderColor);
             if (checked && box.width() > 4 && box.height() > 4) {
                 int fill = context.disabled() ? theme.disabledTextColor() : theme.accentColor();
                 canvas.fillRect(box.left() + 2, box.top() + 2, box.right() - 2, box.bottom() - 2, fill);
@@ -165,7 +161,7 @@ public final class Checkbox extends UiNode {
         }
         if (context.focused() && !context.disabled()) {
             int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
-            drawOutline(context.canvas(), context.visibleBounds(), focusColor);
+            drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), focusColor);
         }
     }
 }

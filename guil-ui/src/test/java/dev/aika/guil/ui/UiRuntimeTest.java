@@ -123,7 +123,9 @@ class UiRuntimeTest {
             now[0] = 500_000_000L;
             runtime.render(canvas, 3, 3);
             assertTrue(canvas.texts.contains("tip"));
-            assertEquals(anchor.bounds().bottom(), shown.get().bounds().top());
+            assertEquals(new UiRect(11, 15, 29, 23), shown.get().bounds());
+            runtime.render(canvas, 5, 5);
+            assertEquals(new UiRect(13, 17, 31, 25), shown.get().bounds());
 
             try (UiOverlay tip = runtime.showTooltip(Ui.button("transparent"), 0, 0)) {
                 assertTrue(runtime.mouseDown(3, 3, 0));
@@ -138,18 +140,89 @@ class UiRuntimeTest {
     }
 
     @Test
-    void viewportClipIsSkippedForContainedWidgetsAndPreservedForCustomPainting() {
+    void containedCustomPaintersOnlyClipWhenRequested() {
         CustomNode widget = Ui.custom().style(style -> style.size(30, 15));
-        UiNode root = Ui.column(Ui.text("fit"), widget);
-        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 60, 40)) {
+        Button button = Ui.button("fit").style(style -> style.size(30, 15));
+        UiNode root = Ui.column(button, widget);
+        RecordingHost host = new RecordingHost() {
+            @Override public UiTheme theme() {
+                return UiTheme.builder().buttonPainter(context -> { }).build();
+            }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 60, 40)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, -1, -1);
             assertTrue(canvas.clips.isEmpty());
 
             widget.onPaint(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233));
             runtime.render(canvas, -1, -1);
-            assertEquals(List.of(new Clip(0, 0, 60, 40)), canvas.clips);
+            assertTrue(canvas.clips.isEmpty());
+
+            widget.onPaint(CustomPainter.clipped(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233)));
+            runtime.render(canvas, -1, -1);
+            UiRect bounds = widget.visibleBounds();
+            assertEquals(List.of(new Clip(bounds.left(), bounds.top(), bounds.right(), bounds.bottom())), canvas.clips);
             assertEquals(0, canvas.clipDepth);
+        }
+    }
+
+    @Test
+    void escapeDismissesTopModalAndBackdropDismissalConsumesRelease() {
+        Button base = Ui.button("base");
+        try (UiRuntime runtime = new UiRuntime(scope -> base, new RecordingHost(), 100, 60)) {
+            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            UiOverlay lower = runtime.showModal(Ui.button("lower"), 20, 20).dismissOnBackdropClick(true);
+            UiOverlay upper = runtime.showModal(Ui.button("upper"), 10, 10).dismissOnEscape(false);
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertFalse(upper.closed);
+            upper.dismissOnEscape(true);
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(upper.closed);
+            assertFalse(lower.closed);
+            assertTrue(runtime.mouseDown(0, 0, 0));
+            assertTrue(lower.closed);
+            assertTrue(runtime.mouseDrag(1, 1, 0, 1, 1));
+            assertTrue(runtime.mouseUp(1, 1, 0));
+            assertSame(base, runtime.focused());
+        }
+    }
+
+    @Test
+    void rejectedPressBubblesAndCapturedReleaseReportsWhetherItWasInside() {
+        AtomicReference<Boolean> inside = new AtomicReference<>();
+        AtomicInteger presses = new AtomicInteger();
+        CustomNode parent = Ui.custom().onInput(new CustomInputHandler() {
+            @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
+                presses.incrementAndGet();
+                return button == 1;
+            }
+
+            @Override public boolean onMouseUp(UiNode node, double x, double y, int button, boolean inBounds) {
+                inside.set(inBounds);
+                return true;
+            }
+        }).style(style -> style.size(60, 25));
+        parent.add(Ui.button("child"));
+        try (UiRuntime runtime = new UiRuntime(scope -> parent, new RecordingHost(), 100, 60)) {
+            assertTrue(runtime.mouseDown(5, 5, 1));
+            assertEquals(1, presses.get());
+            assertTrue(runtime.mouseUp(80, 50, 1));
+            assertEquals(false, inside.get());
+        }
+    }
+
+    @Test
+    void aClippedFocusOutlineDoesNotDrawAFakeEdge() {
+        Button button = Ui.button("focus").style(style -> style.size(60, 20).focusOutlineColor(0xff12abcd));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(button).style(style -> style.size(30, 20).clip()),
+            new RecordingHost(), 100, 40)) {
+            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            for (int i = 0; i < canvas.fills.size(); i++) {
+                assertFalse(canvas.fillColors.get(i) == 0xff12abcd && canvas.fills.get(i).left() == 29);
+            }
+            assertTrue(canvas.fillColors.contains(0xff12abcd));
         }
     }
 

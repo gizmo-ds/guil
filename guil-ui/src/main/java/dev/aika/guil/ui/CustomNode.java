@@ -45,7 +45,6 @@ public final class CustomNode extends UiNode {
     public CustomNode onPaint(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
-        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -127,9 +126,6 @@ public final class CustomNode extends UiNode {
     }
 
     @Override
-    boolean requiresViewportClip(UiTheme theme) { return painter != null; }
-
-    @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
         if (painter != null && !context.visibleBounds().isEmpty()) {
@@ -144,7 +140,7 @@ public final class CustomNode extends UiNode {
 
     @Override
     boolean onMouseUp(double x, double y, int button, boolean inside) {
-        return inputHandler != null && inputHandler.onMouseUp(this, x, y, button);
+        return inputHandler != null && inputHandler.onMouseUp(this, x, y, button, inside);
     }
 
     @Override

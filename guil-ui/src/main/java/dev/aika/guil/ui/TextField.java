@@ -49,8 +49,8 @@ public final class TextField extends UiNode {
     /** Two-way reactive binding to a string {@link State}. */
     public TextField text(State<String> state) {
         Objects.requireNonNull(state, "state must not be null");
+        bindReplacing("text", state, v -> text(v == null ? "" : v));
         this.boundState = state;
-        bind(state, v -> text(v == null ? "" : v));
         return this;
     }
 
@@ -94,7 +94,7 @@ public final class TextField extends UiNode {
     }
 
     public TextField disabled(State<Boolean> state) {
-        bind(state, v -> disabled(Boolean.TRUE.equals(v)));
+        bindReplacing("disabled", state, v -> disabled(Boolean.TRUE.equals(v)));
         return this;
     }
 
@@ -103,13 +103,7 @@ public final class TextField extends UiNode {
     public TextField painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
-        if (runtime != null) runtime.markBoundsDirty();
         return this;
-    }
-
-    @Override
-    boolean requiresViewportClip(UiTheme theme) {
-        return painter != null || theme.textFieldPainter() != null;
     }
 
     @Override
@@ -375,7 +369,7 @@ public final class TextField extends UiNode {
         int borderColor = context.focused() && !context.disabled()
             ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
             : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
-        drawOutline(canvas, visible, borderColor);
+        drawOutline(canvas, context.bounds(), visible, borderColor);
 
         Layout l = layout.layout();
         UiRect content = contentRect(l);

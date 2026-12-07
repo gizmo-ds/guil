@@ -45,10 +45,10 @@ public final class Slider extends UiNode {
     /** Two-way reactive binding to a numeric {@link State}. */
     public Slider value(State<Double> state) {
         Objects.requireNonNull(state, "state must not be null");
-        this.boundState = state;
-        bind(state, v -> {
+        bindReplacing("value", state, v -> {
             if (v != null) value(v);
         });
+        this.boundState = state;
         return this;
     }
 
@@ -77,7 +77,7 @@ public final class Slider extends UiNode {
     }
 
     public Slider disabled(State<Boolean> state) {
-        bind(state, v -> disabled(Boolean.TRUE.equals(v)));
+        bindReplacing("disabled", state, v -> disabled(Boolean.TRUE.equals(v)));
         return this;
     }
 
@@ -86,7 +86,6 @@ public final class Slider extends UiNode {
     public Slider painter(CustomPainter painter) {
         if (runtime != null) runtime.checkUserMutation();
         this.painter = painter;
-        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 
@@ -171,9 +170,6 @@ public final class Slider extends UiNode {
     }
 
     @Override
-    boolean requiresViewportClip(UiTheme theme) { return painter != null || theme.sliderPainter() != null; }
-
-    @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
         if (context.visibleBounds().isEmpty()) return;
@@ -208,7 +204,7 @@ public final class Slider extends UiNode {
         }
         if (context.focused() && !context.disabled()) {
             int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
-            drawOutline(canvas, visible, focusColor);
+            drawOutline(canvas, context.bounds(), visible, focusColor);
         }
     }
 }

@@ -24,7 +24,6 @@ public class UiNode {
     Supplier<UiNode> tooltip;
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
-    private final List<Runnable> activeSubscriptions = new ArrayList<>();
 
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
@@ -122,7 +121,8 @@ public class UiNode {
     }
 
     public UiNode visible(State<Boolean> state) {
-        return bind(state, value -> visible(Boolean.TRUE.equals(value)));
+        bindReplacing("visible", state, value -> visible(Boolean.TRUE.equals(value)));
+        return this;
     }
 
     public <T> UiNode bindStyle(State<T> state, BiConsumer<T, UiStyle.Builder> updater) {
@@ -141,24 +141,39 @@ public class UiNode {
 
     /** Observes {@code state} while mounted; unsubscribes automatically on detach or runtime close. */
     public <T> UiNode bind(State<T> state, Consumer<T> onChange) {
+        addBinding(null, state, onChange);
+        return this;
+    }
+
+    <T> void bindReplacing(String slot, State<T> state, Consumer<T> onChange) {
+        addBinding(Objects.requireNonNull(slot), state, onChange);
+    }
+
+    private <T> void addBinding(String slot, State<T> state, Consumer<T> onChange) {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(onChange, "onChange must not be null");
         if (!(state instanceof StateImpl<T> impl)) {
             throw new IllegalArgumentException("State must be created by UiScope.useState()");
         }
-        StateBinding<T> binding = new StateBinding<>(impl, onChange);
         if (runtime != null) {
             runtime.checkUserMutation();
             if (!impl.belongsTo(runtime)) {
                 throw new IllegalArgumentException("State must belong to this UiRuntime's UiScope");
             }
-            bindings.add(binding);
-            activeSubscriptions.add(impl.observe(onChange));
-            onChange.accept(impl.get());
-        } else {
-            bindings.add(binding);
         }
-        return this;
+        StateBinding<T> binding = new StateBinding<>(slot, impl, onChange);
+        if (slot != null) {
+            for (int i = 0; i < bindings.size(); i++) {
+                StateBinding<?> previous = bindings.get(i);
+                if (!slot.equals(previous.slot)) continue;
+                previous.detach();
+                bindings.set(i, binding);
+                if (runtime != null) binding.attach();
+                return;
+            }
+        }
+        bindings.add(binding);
+        if (runtime != null) binding.attach();
     }
 
     // ---- Dynamic child mutation ----
@@ -320,7 +335,7 @@ public class UiNode {
         runtime = owner;
         onMount(owner);
         for (StateBinding<?> binding : List.copyOf(bindings)) {
-            binding.attach(activeSubscriptions);
+            if (bindings.contains(binding)) binding.attach();
         }
         for (UiNode child : List.copyOf(children)) {
             if (child.runtime == null) child.bind(owner);
@@ -330,10 +345,7 @@ public class UiNode {
     void unbind() {
         UiRuntime oldRuntime = runtime;
         if (oldRuntime == null) return;
-        for (Runnable unsubscribe : activeSubscriptions) {
-            unsubscribe.run();
-        }
-        activeSubscriptions.clear();
+        for (StateBinding<?> binding : bindings) binding.detach();
         for (UiNode child : children) {
             child.unbind();
         }
@@ -353,12 +365,12 @@ public class UiNode {
     boolean isFocusableNode() { return false; }
     boolean isEnabled() { return true; }
     boolean isInteractiveHit() { return isFocusableNode(); }
+    boolean interceptsPointer(double x, double y) { return false; }
     boolean isScrollable() { return false; }
 
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
     boolean clipsChildren() { return style.clips(); }
-    boolean requiresViewportClip(UiTheme theme) { return false; }
     void beforeChildBounds() { }
     void onAfterLayout() { }
 
@@ -375,7 +387,7 @@ public class UiNode {
             );
         }
         if (style.borderColor() != null) {
-            drawBorder(context.canvas(), context.bounds(), layout.layout(), style.borderColor());
+            drawBorder(context.canvas(), context.bounds(), context.visibleBounds(), layout.layout(), style.borderColor());
         }
     }
 
@@ -391,30 +403,58 @@ public class UiNode {
     boolean onCharTyped(int codePoint) { return Character.isBmpCodePoint(codePoint) && onCharTyped((char) codePoint); }
     boolean onCharTyped(char codePoint) { return false; }
 
-    static void drawOutline(PaintCanvas canvas, UiRect rect, int color) {
+    static void drawOutline(PaintCanvas canvas, UiRect rect, UiRect visible, int color) {
         if (rect.isEmpty()) return;
-        canvas.fillRect(rect.left(), rect.top(), rect.right(), Math.min(rect.top() + 1, rect.bottom()), color);
-        canvas.fillRect(rect.left(), Math.max(rect.bottom() - 1, rect.top()), rect.right(), rect.bottom(), color);
-        canvas.fillRect(rect.left(), rect.top(), Math.min(rect.left() + 1, rect.right()), rect.bottom(), color);
-        canvas.fillRect(Math.max(rect.right() - 1, rect.left()), rect.top(), rect.right(), rect.bottom(), color);
+        fillClipped(canvas, visible, rect.left(), rect.top(), rect.right(), rect.top() + 1, color);
+        fillClipped(canvas, visible, rect.left(), rect.bottom() - 1, rect.right(), rect.bottom(), color);
+        fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + 1, rect.bottom(), color);
+        fillClipped(canvas, visible, rect.right() - 1, rect.top(), rect.right(), rect.bottom(), color);
     }
 
-    private static void drawBorder(PaintCanvas canvas, UiRect rect, Layout layout, int color) {
+    private static void fillClipped(PaintCanvas canvas, UiRect clip, int left, int top, int right, int bottom, int color) {
+        left = Math.max(left, clip.left());
+        top = Math.max(top, clip.top());
+        right = Math.min(right, clip.right());
+        bottom = Math.min(bottom, clip.bottom());
+        if (left < right && top < bottom) canvas.fillRect(left, top, right, bottom, color);
+    }
+
+    private static void drawBorder(PaintCanvas canvas, UiRect rect, UiRect visible, Layout layout, int color) {
         if (rect.isEmpty()) return;
         int top = Math.round(layout.border().top());
         int right = Math.round(layout.border().right());
         int bottom = Math.round(layout.border().bottom());
         int left = Math.round(layout.border().left());
-        if (top > 0) canvas.fillRect(rect.left(), rect.top(), rect.right(), Math.min(rect.top() + top, rect.bottom()), color);
-        if (bottom > 0) canvas.fillRect(rect.left(), Math.max(rect.bottom() - bottom, rect.top()), rect.right(), rect.bottom(), color);
-        if (left > 0) canvas.fillRect(rect.left(), rect.top(), Math.min(rect.left() + left, rect.right()), rect.bottom(), color);
-        if (right > 0) canvas.fillRect(Math.max(rect.right() - right, rect.left()), rect.top(), rect.right(), rect.bottom(), color);
+        if (top > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.right(), rect.top() + top, color);
+        if (bottom > 0) fillClipped(canvas, visible, rect.left(), rect.bottom() - bottom, rect.right(), rect.bottom(), color);
+        if (left > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + left, rect.bottom(), color);
+        if (right > 0) fillClipped(canvas, visible, rect.right() - right, rect.top(), rect.right(), rect.bottom(), color);
     }
 
-    private record StateBinding<T>(StateImpl<T> state, Consumer<T> consumer) {
-        void attach(List<Runnable> subscriptions) {
-            subscriptions.add(state.observe(consumer));
+    private static final class StateBinding<T> {
+        private final String slot;
+        private final StateImpl<T> state;
+        private final Consumer<T> consumer;
+        private Runnable unsubscribe;
+
+        StateBinding(String slot, StateImpl<T> state, Consumer<T> consumer) {
+            this.slot = slot;
+            this.state = state;
+            this.consumer = consumer;
+        }
+
+        void attach() {
+            if (unsubscribe != null) return;
+            unsubscribe = state.observe(value -> {
+                if (unsubscribe != null) consumer.accept(value);
+            });
             consumer.accept(state.get());
+        }
+
+        void detach() {
+            if (unsubscribe == null) return;
+            unsubscribe.run();
+            unsubscribe = null;
         }
     }
 }
