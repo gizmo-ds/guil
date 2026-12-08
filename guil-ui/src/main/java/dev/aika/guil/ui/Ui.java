@@ -61,19 +61,19 @@ public final class Ui {
 
     public static TextNode text(String text) { return TextNode.plain(text, false); }
 
-    public static <T> TextNode text(State<T> state, Function<T, String> formatter) {
+    public static <T> TextNode text(ReadOnlyState<T> state, Function<T, String> formatter) {
         return TextNode.plain(state, formatter, false);
     }
 
     public static TextNode multilineText(String text) { return TextNode.plain(text, true); }
 
-    public static <T> TextNode multilineText(State<T> state, Function<T, String> formatter) {
+    public static <T> TextNode multilineText(ReadOnlyState<T> state, Function<T, String> formatter) {
         return TextNode.plain(state, formatter, true);
     }
 
     public static TextNode richText(RichText text) { return new TextNode(text, false); }
 
-    public static <T> TextNode richText(State<T> state, Function<T, RichText> formatter) {
+    public static <T> TextNode richText(ReadOnlyState<T> state, Function<T, RichText> formatter) {
         return TextNode.rich(state, formatter, false);
     }
 
@@ -83,7 +83,7 @@ public final class Ui {
     }
 
     /** Creates host text from reactive state, applying the formatter initially and on each update. */
-    public static <T> HostTextNode hostText(State<T> state, Function<T, HostText> formatter) {
+    public static <T> HostTextNode hostText(ReadOnlyState<T> state, Function<T, HostText> formatter) {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(formatter, "formatter must not be null");
         HostTextNode node = new HostTextNode(Objects.requireNonNull(formatter.apply(state.get()),
@@ -155,7 +155,7 @@ public final class Ui {
     }
 
     /** Creates a reactive vertical list container whose children are rebuilt whenever {@code items} changes. */
-    public static <T> UiNode list(State<List<T>> items, Function<T, UiNode> itemBuilder) {
+    public static <T> UiNode list(ReadOnlyState<List<T>> items, Function<T, UiNode> itemBuilder) {
         Objects.requireNonNull(items, "items must not be null");
         Objects.requireNonNull(itemBuilder, "itemBuilder must not be null");
         return column().bindChildren(items, list -> {
@@ -166,7 +166,7 @@ public final class Ui {
 
     /** Creates a reactive list that reuses each item node by its stable key. */
     public static <T, K> UiNode list(
-        State<List<T>> items,
+        ReadOnlyState<List<T>> items,
         Function<T, K> key,
         Function<T, UiNode> itemBuilder,
         BiConsumer<T, UiNode> itemUpdater
@@ -205,7 +205,7 @@ public final class Ui {
 
     /** Creates a vertically scrolling list that mounts only a fixed-height viewport window. */
     public static <T, K> ScrollView virtualList(
-        State<List<T>> items,
+        ReadOnlyState<List<T>> items,
         int rowHeight,
         Function<T, K> key,
         Function<T, UiNode> itemBuilder,

@@ -55,7 +55,7 @@ public final class Button extends UiNode {
         return this;
     }
 
-    public <T> Button label(State<T> state, Function<T, String> formatter) {
+    public <T> Button label(ReadOnlyState<T> state, Function<T, String> formatter) {
         Objects.requireNonNull(formatter, "formatter must not be null");
         bindReplacing("label", state,
             value -> label(Objects.requireNonNull(formatter.apply(value), "formatted label must not be null")));
@@ -96,7 +96,7 @@ public final class Button extends UiNode {
     }
 
     @Override
-    public Button visible(State<Boolean> state) {
+    public Button visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }
@@ -109,7 +109,7 @@ public final class Button extends UiNode {
         return this;
     }
 
-    public Button disabled(State<Boolean> state) {
+    public Button disabled(ReadOnlyState<Boolean> state) {
         bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;
     }

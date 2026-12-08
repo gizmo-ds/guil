@@ -130,7 +130,7 @@ public class ScrollView extends UiNode {
     }
 
     @Override
-    public ScrollView visible(State<Boolean> state) {
+    public ScrollView visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }

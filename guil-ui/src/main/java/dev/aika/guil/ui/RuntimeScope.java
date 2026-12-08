@@ -25,25 +25,23 @@ final class RuntimeScope implements UiScope {
     public <T> State<T> state(T initialValue) {
         runtime.checkThread();
         if (!mounting) throw new IllegalStateException("state() is only available during Element.mount()");
-        StateImpl<T> state = new StateImpl<>(this, runtime, initialValue);
+        MutableStateImpl<T> state = new MutableStateImpl<>(this, runtime, initialValue);
         states.add(state);
         return state;
     }
 
     @Override
-    public <A, B> State<B> derived(State<A> source, Function<A, B> derive) {
+    public <A, B> ReadOnlyState<B> derived(ReadOnlyState<A> source, Function<A, B> derive) {
         runtime.checkThread();
         if (!mounting) throw new IllegalStateException("derived() is only available while mounting");
         Objects.requireNonNull(source, "source must not be null");
         Objects.requireNonNull(derive, "derive must not be null");
-        if (!(source instanceof StateImpl<?> rawSource) || !rawSource.belongsTo(runtime)) {
+        if (!(source instanceof StateImpl<A> sourceState) || !sourceState.belongsTo(runtime)) {
             throw new IllegalArgumentException("Source state must belong to this UiRuntime");
         }
-        @SuppressWarnings("unchecked")
-        StateImpl<A> sourceState = (StateImpl<A>) rawSource;
         StateImpl<B> result = new StateImpl<>(this, runtime, derive.apply(sourceState.get()));
         states.add(result);
-        sourceState.depend(value -> result.set(derive.apply(value)));
+        sourceState.depend(value -> result.update(derive.apply(value)));
         return result;
     }
 
@@ -123,9 +121,20 @@ final class RuntimeScope implements UiScope {
         if (failure instanceof RuntimeException runtimeException) throw runtimeException;
         if (failure instanceof Error error) throw error;
     }
+
+    private static final class MutableStateImpl<T> extends StateImpl<T> implements State<T> {
+        MutableStateImpl(RuntimeScope scope, UiRuntime runtime, T value) {
+            super(scope, runtime, value);
+        }
+
+        @Override
+        public void set(T value) {
+            update(value);
+        }
+    }
 }
 
-final class StateImpl<T> implements State<T> {
+class StateImpl<T> implements ReadOnlyState<T> {
     private final RuntimeScope scope;
     private final UiRuntime runtime;
     private final List<Consumer<T>> observers = new ArrayList<>();
@@ -144,8 +153,7 @@ final class StateImpl<T> implements State<T> {
         return value;
     }
 
-    @Override
-    public void set(T next) {
+    void update(T next) {
         runtime.checkUserMutation();
         if (Objects.equals(value, next)) return;
         T previous = value;

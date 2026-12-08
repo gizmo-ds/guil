@@ -67,7 +67,7 @@ public final class HostTextNode extends UiNode {
     }
 
     @Override
-    public HostTextNode visible(State<Boolean> state) {
+    public HostTextNode visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }

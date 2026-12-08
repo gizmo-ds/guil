@@ -81,7 +81,7 @@ public final class CustomNode extends UiNode {
         return this;
     }
 
-    public CustomNode disabled(State<Boolean> state) {
+    public CustomNode disabled(ReadOnlyState<Boolean> state) {
         bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;
     }
@@ -107,7 +107,7 @@ public final class CustomNode extends UiNode {
     }
 
     @Override
-    public CustomNode visible(State<Boolean> state) {
+    public CustomNode visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }

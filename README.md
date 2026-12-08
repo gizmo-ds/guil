@@ -70,7 +70,7 @@ try (var runtime = new UiRuntime(counter, host, width, height)) {
 - Override the shadow-aware `PaintCanvas` methods to draw text shadows, and override `unwrap(Class<T>)` to expose a typed host drawing context. `UiTheme.textShadow` sets the default, `UiStyle.textShadow` overrides it, and painters can read one `PaintContext.nanoTime()` value per frame.
 - Use `Ui.hostText(...)` to delegate measurement and drawing of native text to the host. For GUIL text, set per-line paragraph alignment with `TextNode.align(...)`. Call `invalidateTextMetrics()` when the host font changes.
 - Use `Ui.grid` for automatic grid placement and `Ui.stack` for overlapping children. `Ui.spacer()` expands in a flex container; `Ui.spacer(size)` and `Ui.divider()` provide fixed space and a one-pixel rule. Buttons accept rich text or child nodes. Use `Slider.onCommit` for actions that should run when a drag finishes or a key adjusts the value.
-- Wrap related state updates in `runtime.batch(...)` to defer their notifications until the outermost batch finishes. `scope.derived(source, mapper)` exposes a computed state. Standalone layout nodes can carry application metadata through `Node.userData(...)`.
+- Wrap related state updates in `runtime.batch(...)` to defer their notifications until the outermost batch finishes. `scope.derived(source, mapper)` returns a `ReadOnlyState` for one-way bindings. Two-way control bindings use a writable `State`. Standalone layout nodes can carry application metadata through `Node.userData(...)`.
 
 ### CSS Styling
 

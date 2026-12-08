@@ -70,7 +70,7 @@ try (var runtime = new UiRuntime(counter, host, width, height)) {
 - 重写 `PaintCanvas` 中感知阴影的方法以绘制文本阴影，重写 `unwrap(Class<T>)` 以暴露强类型的宿主绘制上下文。`UiTheme.textShadow` 设置默认值，`UiStyle.textShadow` 可覆盖该设置，绘制器每帧可读取统一的 `PaintContext.nanoTime()` 值。
 - 使用 `Ui.hostText(...)` 将原生文本的测量与绘制委托给宿主。对于 GUIL 文本，可通过 `TextNode.align(...)` 设置逐行段落对齐。宿主字体变化时请调用 `invalidateTextMetrics()`。
 - 使用 `Ui.grid` 进行网格自动排布，使用 `Ui.stack` 叠放子节点。`Ui.spacer()` 在 Flex 容器中自动延展；`Ui.spacer(size)` 与 `Ui.divider()` 分别提供固定间距与 1 像素分割线。按钮支持富文本或子节点。需要在拖拽结束或按键调节后才执行的操作可使用 `Slider.onCommit`。
-- 将相关的状态更新包裹在 `runtime.batch(...)` 中，可将通知推迟至最外层批处理结束时派发。`scope.derived(source, mapper)` 用于暴露派生计算状态。独立布局节点可通过 `Node.userData(...)` 携带应用元数据。
+- 将相关的状态更新包裹在 `runtime.batch(...)` 中，可将通知推迟至最外层批处理结束时派发。`scope.derived(source, mapper)` 返回用于单向绑定的 `ReadOnlyState`，控件的双向绑定使用可写的 `State`。独立布局节点可通过 `Node.userData(...)` 携带应用元数据。
 
 ### CSS 样式
 

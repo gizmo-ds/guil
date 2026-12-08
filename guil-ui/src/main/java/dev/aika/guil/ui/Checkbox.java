@@ -68,7 +68,7 @@ public final class Checkbox extends UiNode {
         return this;
     }
 
-    public Checkbox disabled(State<Boolean> state) {
+    public Checkbox disabled(ReadOnlyState<Boolean> state) {
         bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;
     }
@@ -100,7 +100,7 @@ public final class Checkbox extends UiNode {
     }
 
     @Override
-    public Checkbox visible(State<Boolean> state) {
+    public Checkbox visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }

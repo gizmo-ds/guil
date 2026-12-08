@@ -40,8 +40,8 @@ class StateBatchTest {
             State<Integer> other = scope.state(0);
             sourceRef.set(source);
             otherRef.set(other);
-            State<Integer> first = scope.derived(source, value -> value * 10);
-            State<Integer> second = scope.derived(first, value -> value + 1);
+            ReadOnlyState<Integer> first = scope.derived(source, value -> value * 10);
+            ReadOnlyState<Integer> second = scope.derived(first, value -> value + 1);
             UiNode observer = Ui.custom()
                 .bind(other, ignored -> derivedValuesSeenByOtherObserver.add(second.get()))
                 .bind(second, derivedValues::add);
@@ -102,7 +102,7 @@ class StateBatchTest {
         UiRuntime runtime = new UiRuntime(scope -> {
             State<Integer> source = scope.state(0);
             sourceRef.set(source);
-            State<Integer> derived = scope.derived(source, value -> value + 1);
+            ReadOnlyState<Integer> derived = scope.derived(source, value -> value + 1);
             return Ui.custom().bind(source, ignored -> readsFromSourceObserver.add(derived.get()));
         }, new TestHost(), 50, 20);
 
@@ -110,6 +110,29 @@ class StateBatchTest {
         assertEquals(List.of(1, 5), readsFromSourceObserver,
             "derived values and observers update before an ordinary set returns");
         runtime.close();
+    }
+
+    @Test
+    void derivedStateIsReadOnlyAndDrivesOneWayBindings() {
+        AtomicReference<State<Integer>> source = new AtomicReference<>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<Integer> count = scope.state(0);
+            source.set(count);
+            ReadOnlyState<String> label = scope.derived(count, value -> "Count: " + value);
+            ReadOnlyState<Boolean> shown = scope.derived(count, value -> value > 0);
+            assertFalse(label instanceof State<?>);
+            return Ui.column().bindChildren(shown, visible ->
+                visible ? List.of(Ui.text(label, text -> text)) : List.of());
+        }, new TestHost(), 50, 20)) {
+            assertTrue(runtime.root().children().isEmpty());
+            source.get().set(1);
+            TextNode label = assertInstanceOf(TextNode.class, runtime.root().children().get(0));
+            assertEquals("Count: 1", label.text());
+            source.get().set(2);
+            assertEquals("Count: 2", label.text());
+            source.get().set(0);
+            assertTrue(runtime.root().children().isEmpty());
+        }
     }
 
     @Test

@@ -33,7 +33,7 @@ final class VirtualList<T, K> extends ScrollView {
     private int end = -1;
     private float mountedPitch = Float.NaN;
 
-    VirtualList(State<List<T>> items, int rowHeight, Function<T, K> key,
+    VirtualList(ReadOnlyState<List<T>> items, int rowHeight, Function<T, K> key,
                 Function<T, UiNode> builder, BiConsumer<T, UiNode> updater) {
         super(false, true);
         if (rowHeight <= 0) throw new IllegalArgumentException("rowHeight must be positive");

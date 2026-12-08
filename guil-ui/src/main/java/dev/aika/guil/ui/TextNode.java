@@ -29,14 +29,14 @@ public final class TextNode extends UiNode {
         return new TextNode(RichText.plain(Objects.requireNonNull(value, "text must not be null")), wrap);
     }
 
-    static <T> TextNode plain(State<T> state, Function<T, String> formatter, boolean wrap) {
+    static <T> TextNode plain(ReadOnlyState<T> state, Function<T, String> formatter, boolean wrap) {
         Objects.requireNonNull(formatter, "formatter must not be null");
         TextNode node = new TextNode(RichText.EMPTY, wrap);
         node.bind(state, value -> node.text(Objects.requireNonNull(formatter.apply(value), "formatted text must not be null")));
         return node;
     }
 
-    static <T> TextNode rich(State<T> state, Function<T, RichText> formatter, boolean wrap) {
+    static <T> TextNode rich(ReadOnlyState<T> state, Function<T, RichText> formatter, boolean wrap) {
         Objects.requireNonNull(formatter, "formatter must not be null");
         TextNode node = new TextNode(RichText.EMPTY, wrap);
         node.bind(state, value -> node.richText(Objects.requireNonNull(formatter.apply(value), "formatted richText must not be null")));
@@ -95,7 +95,7 @@ public final class TextNode extends UiNode {
     }
 
     @Override
-    public TextNode visible(State<Boolean> state) {
+    public TextNode visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }

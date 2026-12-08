@@ -134,17 +134,17 @@ public class UiNode {
         return this;
     }
 
-    public UiNode visible(State<Boolean> state) {
+    public UiNode visible(ReadOnlyState<Boolean> state) {
         bindReplacing("visible", state, value -> visible(Boolean.TRUE.equals(value)));
         return this;
     }
 
-    public <T> UiNode bindStyle(State<T> state, BiConsumer<T, UiStyle.Builder> updater) {
+    public <T> UiNode bindStyle(ReadOnlyState<T> state, BiConsumer<T, UiStyle.Builder> updater) {
         Objects.requireNonNull(updater, "updater must not be null");
         return bind(state, value -> style(b -> updater.accept(value, b)));
     }
 
-    public <T> UiNode bindChildren(State<T> state, Function<T, List<? extends UiNode>> builder) {
+    public <T> UiNode bindChildren(ReadOnlyState<T> state, Function<T, List<? extends UiNode>> builder) {
         Objects.requireNonNull(builder, "builder must not be null");
         ensureAcceptsChildren();
         return bind(state, value -> {
@@ -154,16 +154,16 @@ public class UiNode {
     }
 
     /** Observes {@code state} while mounted; unsubscribes automatically on detach or runtime close. */
-    public <T> UiNode bind(State<T> state, Consumer<T> onChange) {
+    public <T> UiNode bind(ReadOnlyState<T> state, Consumer<T> onChange) {
         addBinding(null, state, onChange);
         return this;
     }
 
-    <T> void bindReplacing(String slot, State<T> state, Consumer<T> onChange) {
+    <T> void bindReplacing(String slot, ReadOnlyState<T> state, Consumer<T> onChange) {
         addBinding(Objects.requireNonNull(slot), state, onChange);
     }
 
-    private <T> void addBinding(String slot, State<T> state, Consumer<T> onChange) {
+    private <T> void addBinding(String slot, ReadOnlyState<T> state, Consumer<T> onChange) {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(onChange, "onChange must not be null");
         if (!(state instanceof StateImpl<T> impl)) {

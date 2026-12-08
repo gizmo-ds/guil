@@ -92,7 +92,7 @@ public final class TextField extends UiNode {
         return this;
     }
 
-    public TextField disabled(State<Boolean> state) {
+    public TextField disabled(ReadOnlyState<Boolean> state) {
         bindReplacing("disabled", state, v -> disabled(Boolean.TRUE.equals(v)));
         return this;
     }
@@ -124,7 +124,7 @@ public final class TextField extends UiNode {
     }
 
     @Override
-    public TextField visible(State<Boolean> state) {
+    public TextField visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }

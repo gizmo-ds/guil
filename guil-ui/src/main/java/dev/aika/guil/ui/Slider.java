@@ -90,7 +90,7 @@ public final class Slider extends UiNode {
         return this;
     }
 
-    public Slider disabled(State<Boolean> state) {
+    public Slider disabled(ReadOnlyState<Boolean> state) {
         bindReplacing("disabled", state, v -> disabled(Boolean.TRUE.equals(v)));
         return this;
     }
@@ -122,7 +122,7 @@ public final class Slider extends UiNode {
     }
 
     @Override
-    public Slider visible(State<Boolean> state) {
+    public Slider visible(ReadOnlyState<Boolean> state) {
         super.visible(state);
         return this;
     }
