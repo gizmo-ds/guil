@@ -1,5 +1,7 @@
 # Gizmo's UI Library
 
+English | [简体中文](README.zh-CN.md)
+
 **Gizmo's UI Library** (GUIL) is a zero-dependency Java 17 UI and layout library:
 
 - **`guil-layout`** — Flexbox, CSS Grid, and Block layout engine ported from [Taffy](https://github.com/DioxusLabs/taffy).
