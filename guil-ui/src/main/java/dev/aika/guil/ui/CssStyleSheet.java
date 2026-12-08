@@ -37,8 +37,7 @@ public final class CssStyleSheet {
             if (!source.take('{')) throw selectorError(source, selectorStart, "Expected '{' after selector");
 
             List<Selector> selectors = parseSelectorList(selectorList, source, selectorStart);
-            List<Consumer<UiStyle.Builder>> declarations = List.copyOf(parser.readDeclarations(source, true));
-            rules.add(new Rule(selectors, declarations));
+            rules.add(new Rule(selectors, parser.readDeclarations(source, true)));
         }
         return new CssStyleSheet(rules);
     }
@@ -65,12 +64,12 @@ public final class CssStyleSheet {
 
         matches.sort(Comparator.comparing(MatchedRule::specificity, SPECIFICITY_ORDER)
             .thenComparingInt(MatchedRule::sourceOrder));
-        List<MatchedRule> selected = List.copyOf(matches);
+        List<Consumer<UiStyle.Builder>> edits = new ArrayList<>();
+        for (MatchedRule rule : matches) edits.addAll(rule.declarations());
+        List<Consumer<UiStyle.Builder>> selected = List.copyOf(edits);
         return builder -> {
             Objects.requireNonNull(builder, "builder must not be null");
-            for (MatchedRule rule : selected) {
-                for (Consumer<UiStyle.Builder> declaration : rule.declarations()) declaration.accept(builder);
-            }
+            for (Consumer<UiStyle.Builder> declaration : selected) declaration.accept(builder);
         };
     }
 

@@ -84,4 +84,25 @@ class ControlBindingTest {
             assertEquals("!second", second.get().get(), "user edits are routed to the replacement state");
         }
     }
+
+    @Test
+    void customNodeRebindingReplacesItsDisabledState() {
+        AtomicReference<State<Boolean>> first = new AtomicReference<>();
+        AtomicReference<State<Boolean>> second = new AtomicReference<>();
+        AtomicReference<CustomNode> nodeRef = new AtomicReference<>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            first.set(scope.useState(false));
+            second.set(scope.useState(true));
+            CustomNode node = Ui.custom().disabled(first.get());
+            nodeRef.set(node);
+            return node;
+        }, () -> text -> new Size(text.length(), 10), 60, 20)) {
+            CustomNode node = nodeRef.get();
+            node.disabled(second.get());
+            assertTrue(node.disabled());
+            first.get().set(true);
+            first.get().set(false);
+            assertTrue(node.disabled(), "the previous state no longer controls the custom node");
+        }
+    }
 }

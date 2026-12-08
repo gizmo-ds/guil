@@ -29,7 +29,6 @@ public final class Checkbox extends UiNode {
             List.of(boxNode, labelNode), false);
         this.boxNode = boxNode;
         this.labelNode = labelNode;
-        applyStyle(style.toBuilder().gap(6).alignItems(Align.CENTER).padding(2, 4).build());
     }
 
     public boolean checked() { return checked; }
@@ -135,7 +134,7 @@ public final class Checkbox extends UiNode {
     }
 
     @Override
-    boolean onKeyDown(UiKey key, boolean shift) {
+    boolean onKeyDown(UiKey key, int modifiers) {
         if (!disabled && (key == UiKey.ENTER || key == UiKey.SPACE)) {
             toggle();
             return true;

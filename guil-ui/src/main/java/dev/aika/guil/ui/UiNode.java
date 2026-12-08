@@ -54,15 +54,22 @@ public class UiNode {
     }
 
     static UiNode container(boolean row, UiNode... children) {
+        Node[] layoutChildren = validateDetachedChildren(children);
+        return new UiNode(row ? Node.row(layoutChildren) : Node.column(layoutChildren), Arrays.asList(children), true);
+    }
+
+    static Node[] validateDetachedChildren(UiNode[] children) {
         Objects.requireNonNull(children, "children must not be null");
-        List<UiNode> list = Arrays.asList(children);
+        Set<UiNode> seen = new HashSet<>(children.length * 2);
         Node[] layoutChildren = new Node[children.length];
         for (int i = 0; i < children.length; i++) {
             UiNode child = Objects.requireNonNull(children[i], "child must not be null");
+            if (!seen.add(child)) throw new IllegalArgumentException("Duplicate child node");
             if (child.runtime != null) throw new IllegalArgumentException("UI node is already mounted");
+            if (child.parent != null) throw new IllegalArgumentException("UiNode already has a parent");
             layoutChildren[i] = child.layout;
         }
-        return new UiNode(row ? Node.row(layoutChildren) : Node.column(layoutChildren), list, true);
+        return layoutChildren;
     }
 
     // ---- Read-only inspection ----
@@ -405,10 +412,18 @@ public class UiNode {
     boolean onMouseMove(double x, double y) { return false; }
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return false; }
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) { return false; }
-    boolean onKeyDown(UiKey key, int modifiers) { return onKeyDown(key, (modifiers & KeyModifiers.SHIFT) != 0); }
-    boolean onKeyDown(UiKey key, boolean shift) { return false; }
-    boolean onCharTyped(int codePoint) { return Character.isBmpCodePoint(codePoint) && onCharTyped((char) codePoint); }
-    boolean onCharTyped(char codePoint) { return false; }
+    boolean onKeyDown(UiKey key, int modifiers) { return false; }
+    boolean onCharTyped(int codePoint) { return false; }
+
+    UiRect contentBounds() {
+        Layout l = layout.layout();
+        int left = Math.round(l.border().left() + l.padding().left());
+        int right = Math.round(l.border().right() + l.padding().right());
+        int top = Math.round(l.border().top() + l.padding().top());
+        int bottom = Math.round(l.border().bottom() + l.padding().bottom());
+        return new UiRect(bounds.left() + left, bounds.top() + top,
+            bounds.right() - right, bounds.bottom() - bottom);
+    }
 
     static void drawOutline(PaintCanvas canvas, UiRect rect, UiRect visible, int color) {
         if (rect.isEmpty()) return;
@@ -418,7 +433,7 @@ public class UiNode {
         fillClipped(canvas, visible, rect.right() - 1, rect.top(), rect.right(), rect.bottom(), color);
     }
 
-    private static void fillClipped(PaintCanvas canvas, UiRect clip, int left, int top, int right, int bottom, int color) {
+    static void fillClipped(PaintCanvas canvas, UiRect clip, int left, int top, int right, int bottom, int color) {
         left = Math.max(left, clip.left());
         top = Math.max(top, clip.top());
         right = Math.min(right, clip.right());

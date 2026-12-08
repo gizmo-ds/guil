@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,80 +39,60 @@ final class RuntimeScope implements UiScope {
         if (!(source instanceof StateImpl<?> rawSource) || !rawSource.belongsTo(runtime)) {
             throw new IllegalArgumentException("Source state must belong to this UiRuntime");
         }
-
         @SuppressWarnings("unchecked")
         StateImpl<A> sourceState = (StateImpl<A>) rawSource;
         StateImpl<B> result = new StateImpl<>(this, runtime, derive.apply(sourceState.get()));
         states.add(result);
-        Runnable unsubscribe = sourceState.depend(value -> result.set(derive.apply(value)));
-        cleanups.add(unsubscribe);
+        sourceState.depend(value -> result.set(derive.apply(value)));
         return result;
     }
 
-    /** Runs a nested-safe batch and notifies each changed state at most once on outer completion. */
+    /** Runs a nested-safe batch and notifies each changed state once on outer completion. */
     void batch(Runnable action) {
-        Objects.requireNonNull(action, "action must not be null");
-        runtime.checkUserMutation();
-        if (disposed) throw new IllegalStateException("UiRuntime is closed");
-
         batchDepth++;
         Throwable failure = null;
         try {
             action.run();
         } catch (RuntimeException | Error ex) {
             failure = ex;
+            throw ex;
         } finally {
             batchDepth--;
             if (batchDepth == 0 && !disposed && !flushing) {
                 try {
                     flushChanges();
                 } catch (RuntimeException | Error ex) {
-                    failure = combine(failure, ex);
+                    if (failure != null) failure.addSuppressed(ex);
+                    else throw ex;
                 }
             }
         }
-        rethrow(failure);
     }
 
     void changed(StateImpl<?> state, Object previousValue) {
-        Throwable failure = null;
-        try {
-            state.updateDependents();
-        } catch (RuntimeException | Error ex) {
-            failure = ex;
-        }
+        state.updateDependents();
         if (batchDepth > 0 || flushing) {
-            if (!pendingChanges.containsKey(state)) pendingChanges.put(state, previousValue);
+            pendingChanges.putIfAbsent(state, previousValue);
         } else {
-            try {
-                state.notifyObservers();
-            } catch (RuntimeException | Error ex) {
-                failure = combine(failure, ex);
-            }
+            state.notifyObservers();
         }
-        rethrow(failure);
     }
 
     private void flushChanges() {
-        Throwable failure = null;
         flushing = true;
         try {
             while (!pendingChanges.isEmpty()) {
-                Map.Entry<StateImpl<?>, Object> change = pendingChanges.entrySet().iterator().next();
+                Iterator<Map.Entry<StateImpl<?>, Object>> it = pendingChanges.entrySet().iterator();
+                Map.Entry<StateImpl<?>, Object> change = it.next();
+                it.remove();
                 StateImpl<?> state = change.getKey();
-                Object initialValue = change.getValue();
-                pendingChanges.remove(state);
-                if (Objects.equals(initialValue, state.value())) continue;
-                try {
+                if (!Objects.equals(change.getValue(), state.value())) {
                     state.notifyObservers();
-                } catch (RuntimeException | Error ex) {
-                    failure = combine(failure, ex);
                 }
             }
         } finally {
             flushing = false;
         }
-        rethrow(failure);
     }
 
     @Override
@@ -142,17 +123,6 @@ final class RuntimeScope implements UiScope {
         if (failure instanceof RuntimeException runtimeException) throw runtimeException;
         if (failure instanceof Error error) throw error;
     }
-
-    static Throwable combine(Throwable first, Throwable next) {
-        if (first == null) return next;
-        if (first != next) first.addSuppressed(next);
-        return first;
-    }
-
-    static void rethrow(Throwable failure) {
-        if (failure instanceof RuntimeException runtimeException) throw runtimeException;
-        if (failure instanceof Error error) throw error;
-    }
 }
 
 final class StateImpl<T> implements State<T> {
@@ -176,7 +146,6 @@ final class StateImpl<T> implements State<T> {
 
     @Override
     public void set(T next) {
-        runtime.checkStateAccess();
         runtime.checkUserMutation();
         if (Objects.equals(value, next)) return;
         T previous = value;
@@ -191,39 +160,20 @@ final class StateImpl<T> implements State<T> {
         return () -> observers.remove(observer);
     }
 
-    Runnable depend(Consumer<T> dependent) {
-        runtime.checkStateAccess();
-        Objects.requireNonNull(dependent, "dependent must not be null");
+    void depend(Consumer<T> dependent) {
         dependents.add(dependent);
-        return () -> dependents.remove(dependent);
     }
 
     T value() { return value; }
 
     void updateDependents() {
-        Throwable failure = null;
         T updatedValue = value;
-        for (Consumer<T> dependent : List.copyOf(dependents)) {
-            try {
-                dependent.accept(updatedValue);
-            } catch (RuntimeException | Error ex) {
-                failure = RuntimeScope.combine(failure, ex);
-            }
-        }
-        RuntimeScope.rethrow(failure);
+        for (Consumer<T> dependent : List.copyOf(dependents)) dependent.accept(updatedValue);
     }
 
     void notifyObservers() {
-        Throwable failure = null;
         T notifiedValue = value;
-        for (Consumer<T> observer : List.copyOf(observers)) {
-            try {
-                observer.accept(notifiedValue);
-            } catch (RuntimeException | Error ex) {
-                failure = RuntimeScope.combine(failure, ex);
-            }
-        }
-        RuntimeScope.rethrow(failure);
+        for (Consumer<T> observer : List.copyOf(observers)) observer.accept(notifiedValue);
     }
 
     boolean belongsTo(UiRuntime owner) { return runtime == owner; }

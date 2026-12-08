@@ -42,4 +42,12 @@ public record TextSpan(
     public TextSpan withStrikethrough(boolean strikethrough) {
         return new TextSpan(text, color, bold, italic, underline, strikethrough);
     }
+
+    boolean isPlain() {
+        return color == null && !bold && !italic && !underline && !strikethrough;
+    }
+
+    TextSpan withText(String next) {
+        return new TextSpan(next, color, bold, italic, underline, strikethrough);
+    }
 }

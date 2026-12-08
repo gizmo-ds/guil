@@ -46,13 +46,7 @@ public class ScrollView extends UiNode {
     }
 
     private static Node createContentNode(boolean horizontal, boolean vertical, UiNode[] children) {
-        Objects.requireNonNull(children, "children must not be null");
-        Node[] childLayouts = new Node[children.length];
-        for (int i = 0; i < children.length; i++) {
-            UiNode child = Objects.requireNonNull(children[i], "child must not be null");
-            if (child.runtime != null) throw new IllegalArgumentException("UI node is already mounted");
-            childLayouts[i] = child.layout;
-        }
+        Node[] childLayouts = validateDetachedChildren(children);
         return (horizontal && !vertical ? Node.row(childLayouts) : Node.column(childLayouts)).flexShrink(0);
     }
 
@@ -70,19 +64,11 @@ public class ScrollView extends UiNode {
     public int contentHeight() { return contentHeight; }
 
     public float maxScrollX() {
-        if (!scrollHorizontal) return 0f;
-        int borderX = layout.hasLayout()
-            ? Math.round(layout.layout().border().left() + layout.layout().border().right())
-            : 0;
-        return Math.max(0, contentWidth - Math.max(0, bounds.width() - borderX));
+        return scrollHorizontal ? Math.max(0, contentWidth - innerViewport().width()) : 0f;
     }
 
     public float maxScrollY() {
-        if (!scrollVertical) return 0f;
-        int borderY = layout.hasLayout()
-            ? Math.round(layout.layout().border().top() + layout.layout().border().bottom())
-            : 0;
-        return Math.max(0, contentHeight - Math.max(0, bounds.height() - borderY));
+        return scrollVertical ? Math.max(0, contentHeight - innerViewport().height()) : 0f;
     }
 
     public ScrollView scrollStep(float pixelsPerWheelUnit) {
@@ -263,25 +249,27 @@ public class ScrollView extends UiNode {
     }
 
     /** Scrollbar tracks alone intercept presses; the rest of the viewport stays transparent to children. */
+    @Override
     boolean interceptsPointer(double x, double y) {
-        return showScrollbar && (verticalScrollbar().track().contains(x, y)
-            || horizontalScrollbar().track().contains(x, y));
+        if (!showScrollbar) return false;
+        Scrollbar vertical = scrollbar(true);
+        Scrollbar horizontal = scrollbar(false);
+        return (vertical != null && vertical.track().contains(x, y))
+            || (horizontal != null && horizontal.track().contains(x, y));
     }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || !showScrollbar) return false;
-        Scrollbar vertical = verticalScrollbar();
-        Scrollbar horizontal = horizontalScrollbar();
-        boolean onVertical = vertical.track().contains(x, y);
-        boolean onHorizontal = horizontal.track().contains(x, y);
+        Scrollbar vertical = scrollbar(true);
+        Scrollbar horizontal = scrollbar(false);
+        boolean onVertical = vertical != null && vertical.track().contains(x, y);
+        boolean onHorizontal = horizontal != null && horizontal.track().contains(x, y);
         if (!onVertical && !onHorizontal) return false;
 
         Scrollbar selected;
         if (onVertical && onHorizontal) {
-            if (vertical.thumb().contains(x, y)) selected = vertical;
-            else if (horizontal.thumb().contains(x, y)) selected = horizontal;
-            else selected = vertical;
+            selected = horizontal.thumb().contains(x, y) && !vertical.thumb().contains(x, y) ? horizontal : vertical;
         } else {
             selected = onVertical ? vertical : horizontal;
         }
@@ -305,8 +293,8 @@ public class ScrollView extends UiNode {
     @Override
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         if (button != 0 || draggingScrollbar == 0 || !showScrollbar) return false;
-        Scrollbar scrollbar = draggingScrollbar == 1 ? verticalScrollbar() : horizontalScrollbar();
-        scrollFromPointer(scrollbar, x, y);
+        Scrollbar scrollbar = scrollbar(draggingScrollbar == 1);
+        if (scrollbar != null) scrollFromPointer(scrollbar, x, y);
         return true;
     }
 
@@ -327,47 +315,37 @@ public class ScrollView extends UiNode {
         UiRect visible = context.visibleBounds();
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
-        paintScrollbar(canvas, visible, theme, verticalScrollbar());
-        paintScrollbar(canvas, visible, theme, horizontalScrollbar());
+        paintScrollbar(canvas, visible, theme, scrollbar(true));
+        paintScrollbar(canvas, visible, theme, scrollbar(false));
     }
 
-    private void paintScrollbar(PaintCanvas canvas, UiRect visible, UiTheme theme, Scrollbar scrollbar) {
-        if (scrollbar.track().isEmpty()) return;
-        fillClipped(canvas, scrollbar.track(), visible, theme.scrollbarTrack());
-        fillClipped(canvas, scrollbar.thumb(), visible, theme.scrollbarThumb());
+    private static void paintScrollbar(PaintCanvas canvas, UiRect visible, UiTheme theme, Scrollbar scrollbar) {
+        if (scrollbar == null) return;
+        UiRect track = scrollbar.track();
+        UiRect thumb = scrollbar.thumb();
+        fillClipped(canvas, visible, track.left(), track.top(), track.right(), track.bottom(), theme.scrollbarTrack());
+        fillClipped(canvas, visible, thumb.left(), thumb.top(), thumb.right(), thumb.bottom(), theme.scrollbarThumb());
     }
 
-    private static void fillClipped(PaintCanvas canvas, UiRect rect, UiRect clip, int color) {
-        UiRect clipped = rect.intersect(clip);
-        if (!clipped.isEmpty()) canvas.fillRect(clipped.left(), clipped.top(), clipped.right(), clipped.bottom(), color);
-    }
-
-    private Scrollbar verticalScrollbar() {
-        if (!showScrollbar || !scrollVertical || maxScrollY() <= 0f) return Scrollbar.EMPTY_VERTICAL;
+    private Scrollbar scrollbar(boolean vertical) {
+        float maxScroll = vertical ? maxScrollY() : maxScrollX();
+        if (!showScrollbar || !(vertical ? scrollVertical : scrollHorizontal) || maxScroll <= 0f) return null;
         UiRect inner = innerViewport();
-        int length = inner.height();
-        if (length <= 0) return Scrollbar.EMPTY_VERTICAL;
-        int thumb = Math.min(length, Math.max(Math.min(12, length), Math.round(length * (float) length / Math.max(1, contentHeight))));
+        int length = vertical ? inner.height() : inner.width();
+        if (length <= 0) return null;
+        int content = vertical ? contentHeight : contentWidth;
+        int thumb = Math.min(length, Math.max(Math.min(12, length), Math.round(length * (float) length / Math.max(1, content))));
         int travel = length - thumb;
-        int start = inner.top() + Math.round(scrollY / maxScrollY() * travel);
-        int thickness = Math.min(SCROLLBAR_THICKNESS, inner.width());
-        UiRect track = new UiRect(inner.right() - thickness, inner.top(), inner.right(), inner.bottom());
-        UiRect thumbRect = new UiRect(track.left(), start, track.right(), start + thumb);
-        return new Scrollbar(true, track, thumbRect, inner.top(), length, thumb, maxScrollY());
-    }
-
-    private Scrollbar horizontalScrollbar() {
-        if (!showScrollbar || !scrollHorizontal || maxScrollX() <= 0f) return Scrollbar.EMPTY_HORIZONTAL;
-        UiRect inner = innerViewport();
-        int length = inner.width();
-        if (length <= 0) return Scrollbar.EMPTY_HORIZONTAL;
-        int thumb = Math.min(length, Math.max(Math.min(12, length), Math.round(length * (float) length / Math.max(1, contentWidth))));
-        int travel = length - thumb;
-        int start = inner.left() + Math.round(scrollX / maxScrollX() * travel);
-        int thickness = Math.min(SCROLLBAR_THICKNESS, inner.height());
-        UiRect track = new UiRect(inner.left(), inner.bottom() - thickness, inner.right(), inner.bottom());
-        UiRect thumbRect = new UiRect(start, track.top(), start + thumb, track.bottom());
-        return new Scrollbar(false, track, thumbRect, inner.left(), length, thumb, maxScrollX());
+        int trackStart = vertical ? inner.top() : inner.left();
+        int start = trackStart + Math.round((vertical ? scrollY : scrollX) / maxScroll * travel);
+        int thickness = Math.min(SCROLLBAR_THICKNESS, vertical ? inner.width() : inner.height());
+        UiRect track = vertical
+            ? new UiRect(inner.right() - thickness, inner.top(), inner.right(), inner.bottom())
+            : new UiRect(inner.left(), inner.bottom() - thickness, inner.right(), inner.bottom());
+        UiRect thumbRect = vertical
+            ? new UiRect(track.left(), start, track.right(), start + thumb)
+            : new UiRect(start, track.top(), start + thumb, track.bottom());
+        return new Scrollbar(vertical, track, thumbRect, trackStart, length, thumb, maxScroll);
     }
 
     private UiRect innerViewport() {
@@ -393,8 +371,5 @@ public class ScrollView extends UiNode {
     }
 
     private record Scrollbar(boolean vertical, UiRect track, UiRect thumb, int trackStart,
-                             int trackLength, int thumbLength, float maxScroll) {
-        private static final Scrollbar EMPTY_VERTICAL = new Scrollbar(true, UiRect.EMPTY, UiRect.EMPTY, 0, 0, 0, 0);
-        private static final Scrollbar EMPTY_HORIZONTAL = new Scrollbar(false, UiRect.EMPTY, UiRect.EMPTY, 0, 0, 0, 0);
-    }
+                             int trackLength, int thumbLength, float maxScroll) { }
 }

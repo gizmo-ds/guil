@@ -19,19 +19,11 @@ public interface TextMeasurer {
         return measure(span.text());
     }
 
-    /** Wraps a styled run; plain spans retain legacy plain-text overrides, styled spans measure styled prefixes. */
+    /** Wraps a styled run; plain spans delegate to {@link #wrapLines(String, float)}. */
     default List<String> wrapLines(TextSpan span, float maxWidth) {
         Objects.requireNonNull(span, "span must not be null");
-        if (span.color() == null && !span.bold() && !span.italic()
-            && !span.underline() && !span.strikethrough()) {
-            return wrapLines(span.text(), maxWidth);
-        }
-        return wrapLinesUsing(span.text(), maxWidth,
-            candidate -> measure(withText(span, candidate)).width());
-    }
-
-    private static TextSpan withText(TextSpan span, String text) {
-        return new TextSpan(text, span.color(), span.bold(), span.italic(), span.underline(), span.strikethrough());
+        if (span.isPlain()) return wrapLines(span.text(), maxWidth);
+        return wrapLinesUsing(span.text(), maxWidth, candidate -> measure(span.withText(candidate)).width());
     }
 
     default float lineHeight() {
@@ -47,13 +39,7 @@ public interface TextMeasurer {
         return wrapLinesUsing(text, maxWidth, candidate -> measure(candidate).width());
     }
 
-    private static List<String> wrapLinesUsing(
-        String text,
-        float maxWidth,
-        ToDoubleFunction<String> measureWidth
-    ) {
-        Objects.requireNonNull(text, "text must not be null");
-        Objects.requireNonNull(measureWidth, "measureWidth must not be null");
+    private static List<String> wrapLinesUsing(String text, float maxWidth, ToDoubleFunction<String> measureWidth) {
         String[] paragraphs = text.split("\n", -1);
         boolean wrap = Float.isFinite(maxWidth) && maxWidth > 0f;
         List<String> lines = new ArrayList<>(paragraphs.length);
@@ -65,35 +51,30 @@ public interface TextMeasurer {
             int start = 0;
             int len = paragraph.length();
             while (start < len) {
-                int end = TextPrefixFit.fit(paragraph, start, len, maxWidth,
-                    measureWidth).end();
+                int end = TextNode.fitPrefix(paragraph, start, len, maxWidth, measureWidth);
                 if (end == len) {
                     lines.add(paragraph.substring(start, end));
                     break;
                 }
                 int lastSpace = -1;
-                int cursor = end;
-                while (cursor > start) {
-                    int codePoint = paragraph.codePointBefore(cursor);
-                    int codePointStart = cursor - Character.charCount(codePoint);
-                    if (Character.isWhitespace(codePoint)) {
-                        lastSpace = codePointStart;
+                for (int cursor = end; cursor > start; ) {
+                    int cp = paragraph.codePointBefore(cursor);
+                    int cpStart = cursor - Character.charCount(cp);
+                    if (Character.isWhitespace(cp)) {
+                        lastSpace = cpStart;
                         break;
                     }
-                    cursor = codePointStart;
+                    cursor = cpStart;
                 }
                 if (lastSpace > start) {
                     lines.add(paragraph.substring(start, lastSpace));
                     start = lastSpace + Character.charCount(paragraph.codePointAt(lastSpace));
-                    while (start < len && paragraph.charAt(start) == ' ') {
-                        start++;
-                    }
                 } else {
                     int cut = end == start ? start + Character.charCount(paragraph.codePointAt(start)) : end;
                     lines.add(paragraph.substring(start, cut));
                     start = cut;
-                    while (start < len && paragraph.charAt(start) == ' ') start++;
                 }
+                while (start < len && paragraph.charAt(start) == ' ') start++;
             }
         }
         return lines;
@@ -102,13 +83,9 @@ public interface TextMeasurer {
     /** Measures {@code text} wrapped to {@code maxWidth} (unconstrained when non-finite). */
     default Size measure(String text, float maxWidth) {
         Objects.requireNonNull(text, "text must not be null");
-        if (!Float.isFinite(maxWidth) && text.indexOf('\n') < 0) {
-            return measure(text);
-        }
+        if (!Float.isFinite(maxWidth) && text.indexOf('\n') < 0) return measure(text);
         List<String> lines = wrapLines(text, maxWidth);
-        if (lines.isEmpty()) {
-            return Size.ZERO;
-        }
+        if (lines.isEmpty()) return Size.ZERO;
         float maxW = 0f;
         float totalH = 0f;
         float defaultH = lineHeight();

@@ -1,6 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.Layout;
 import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Node;
 import dev.aika.guil.Size;
@@ -13,17 +12,11 @@ import java.util.function.Consumer;
 public final class HostTextNode extends UiNode {
     private HostText text;
     private boolean wrap;
-    private TextHorizontalAlign align;
+    private TextHorizontalAlign align = TextHorizontalAlign.START;
 
     HostTextNode(HostText text) {
-        this(text, false, TextHorizontalAlign.START);
-    }
-
-    HostTextNode(HostText text, boolean wrap, TextHorizontalAlign align) {
         super(Node.leaf(), List.of(), false);
         this.text = Objects.requireNonNull(text, "text must not be null");
-        this.wrap = wrap;
-        this.align = Objects.requireNonNull(align, "align must not be null");
         layout.measure(this::measureContent);
     }
 
@@ -51,7 +44,6 @@ public final class HostTextNode extends UiNode {
     public HostTextNode align(TextHorizontalAlign align) {
         Objects.requireNonNull(align, "align must not be null");
         if (runtime != null) runtime.checkUserMutation();
-        if (this.align == align) return this;
         this.align = align;
         return this;
     }
@@ -82,7 +74,7 @@ public final class HostTextNode extends UiNode {
 
     @Override
     void onInvalidateTextMetrics() {
-        invalidateMeasure();
+        layout.invalidateMeasure();
     }
 
     @Override
@@ -95,16 +87,9 @@ public final class HostTextNode extends UiNode {
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
         if (context.visibleBounds().isEmpty()) return;
-        UiRect bounds = context.bounds();
-        Layout l = layout.layout();
-        int left = bounds.left() + Math.round(l.border().left() + l.padding().left());
-        int top = bounds.top() + Math.round(l.border().top() + l.padding().top());
-        int width = Math.max(0, bounds.width()
-            - Math.round(l.border().left() + l.border().right() + l.padding().left() + l.padding().right()));
-        int height = Math.max(0, bounds.height()
-            - Math.round(l.border().top() + l.border().bottom() + l.padding().top() + l.padding().bottom()));
-        if (width == 0 || height == 0) return;
-        text.paint(context, new UiRect(left, top, left + width, top + height), wrap, align);
+        UiRect content = contentBounds();
+        if (content.isEmpty()) return;
+        text.paint(context, content, wrap, align);
     }
 
     private Size measureContent(MeasureInput input) {

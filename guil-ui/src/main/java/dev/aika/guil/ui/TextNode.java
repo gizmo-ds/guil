@@ -1,6 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.Layout;
 import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Node;
 import dev.aika.guil.Size;
@@ -10,23 +9,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
 
 /** Retained text leaf supporting plain or {@link RichText} spans and optional width-constrained wrapping. */
 public final class TextNode extends UiNode {
     private RichText richText;
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
-    private List<List<TextSpan>> cachedLines;
-    private float cachedWidth;
-    private long contentRevision;
-    private long cachedRevision = -1;
-    private long paintMeasureRevision = -1;
-    private float paintMeasureConstraint;
-    private float paintedHeight;
-    private Size cachedMeasuredSize;
-    private float cachedLineHeight = Float.NaN;
-    private List<List<Integer>> cachedLineWidths;
-    private List<Integer> cachedLineWidthsTotal;
+    private Prepared prepared;
 
     TextNode(RichText richText, boolean wrap) {
         super(Node.leaf(), List.of(), false);
@@ -54,11 +44,8 @@ public final class TextNode extends UiNode {
     }
 
     public String text() { return richText.plainText(); }
-
     public RichText richText() { return richText; }
-
     public boolean wrap() { return wrap; }
-
     public TextHorizontalAlign align() { return align; }
 
     public TextNode text(String value) {
@@ -70,13 +57,7 @@ public final class TextNode extends UiNode {
         if (runtime != null) runtime.checkUserMutation();
         if (richText.equals(value)) return this;
         richText = value;
-        contentRevision++;
-        cachedLines = null;
-        paintMeasureRevision = -1;
-        cachedLineHeight = Float.NaN;
-        cachedMeasuredSize = null;
-        layout.invalidateMeasure();
-        if (runtime != null) runtime.markLayoutDirty();
+        invalidate();
         return this;
     }
 
@@ -84,13 +65,7 @@ public final class TextNode extends UiNode {
         if (runtime != null) runtime.checkUserMutation();
         if (this.wrap == wrap) return this;
         this.wrap = wrap;
-        contentRevision++;
-        cachedLines = null;
-        paintMeasureRevision = -1;
-        cachedLineHeight = Float.NaN;
-        cachedMeasuredSize = null;
-        layout.invalidateMeasure();
-        if (runtime != null) runtime.markLayoutDirty();
+        invalidate();
         return this;
     }
 
@@ -133,53 +108,85 @@ public final class TextNode extends UiNode {
 
     @Override
     void onInvalidateTextMetrics() {
-        cachedLines = null;
-        paintMeasureRevision = -1;
-        cachedLineHeight = Float.NaN;
-        cachedMeasuredSize = null;
+        prepared = null;
         layout.invalidateMeasure();
+    }
+
+    private void invalidate() {
+        onInvalidateTextMetrics();
+        if (runtime != null) runtime.markLayoutDirty();
     }
 
     private Size measureContent(MeasureInput input) {
         if (runtime == null) throw new IllegalStateException("Text node has not been mounted");
-        TextMeasurer measurer = runtime.textMeasurer();
-        String plain = richText.plainText();
-        TextSpan measurementSpan = richText.spans().size() == 1 ? richText.spans().get(0) : TextSpan.of(plain);
-        boolean styled = richText.spans().stream().anyMatch(span -> !isPlainStyle(span));
-        Size measured;
-        if (wrap) {
-            float maxWidth = input.resolvedWidthOr(Float.POSITIVE_INFINITY);
-            if (styled) {
-                List<List<TextSpan>> lines = wrapRichSpans(richText.spans(), maxWidth, measurer);
-                float width = 0f;
-                float height = 0f;
-                for (List<TextSpan> line : lines) {
-                    float lineWidth = 0f;
-                    for (TextSpan span : line) lineWidth += measurer.measure(span).width();
-                    width = Math.max(width, lineWidth);
-                    height += measurer.lineHeight();
-                }
-                measured = new Size(width, height);
-            } else measured = measurer.measure(plain, maxWidth);
-        } else {
-            if (richText.spans().size() <= 1) measured = measurer.measure(measurementSpan);
-            else {
-                float width = 0f;
-                float height = 0f;
-                for (TextSpan span : richText.spans()) {
-                    Size spanSize = measurer.measure(span);
-                    width += spanSize.width();
-                    height = Math.max(height, spanSize.height());
-                }
-                measured = new Size(width, height);
-            }
+        float maxWidth = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) : Float.NaN;
+        return prepare(runtime.textMeasurer(), maxWidth).size;
+    }
+
+    private Prepared prepare(TextMeasurer measurer, float maxWidth) {
+        if (prepared != null && Float.floatToIntBits(prepared.maxWidth) == Float.floatToIntBits(maxWidth)) {
+            return prepared;
         }
+        List<TextSpan> spans = richText.spans();
+        if (spans.isEmpty()) {
+            Size s = validateSize(measurer.measure(""));
+            prepared = new Prepared(maxWidth, List.of(), s, s.height());
+            return prepared;
+        }
+        if (!wrap) {
+            if (spans.size() == 1) {
+                Size s = validateSize(measurer.measure(spans.get(0)));
+                int w = Math.round(s.width());
+                prepared = new Prepared(maxWidth, List.of(new Line(spans, new int[]{w}, w)), s, s.height());
+                return prepared;
+            }
+            int[] widths = new int[spans.size()];
+            float totalW = 0f;
+            float maxH = 0f;
+            int lineW = 0;
+            for (int i = 0; i < spans.size(); i++) {
+                Size s = validateSize(measurer.measure(spans.get(i)));
+                totalW += s.width();
+                maxH = Math.max(maxH, s.height());
+                widths[i] = Math.round(s.width());
+                lineW += widths[i];
+            }
+            prepared = new Prepared(maxWidth, List.of(new Line(spans, widths, lineW)), new Size(totalW, maxH), maxH);
+            return prepared;
+        }
+
+        List<List<TextSpan>> wrapped = wrapRichSpans(spans, maxWidth, measurer);
+        boolean plainSingle = spans.size() == 1 && spans.get(0).isPlain();
+        float lineH = measurer.lineHeight();
+        List<Line> lines = new ArrayList<>(wrapped.size());
+        float maxW = 0f;
+        float totalH = 0f;
+        for (List<TextSpan> lineSpans : wrapped) {
+            int[] widths = new int[lineSpans.size()];
+            float lineWf = 0f;
+            float lineMeasuredH = 0f;
+            int lineWi = 0;
+            for (int i = 0; i < lineSpans.size(); i++) {
+                Size s = validateSize(measurer.measure(lineSpans.get(i)));
+                lineWf += s.width();
+                lineMeasuredH = Math.max(lineMeasuredH, s.height());
+                widths[i] = Math.round(s.width());
+                lineWi += widths[i];
+            }
+            maxW = Math.max(maxW, lineWf);
+            totalH += plainSingle && lineMeasuredH > 0f ? lineMeasuredH : lineH;
+            lines.add(new Line(lineSpans, widths, lineWi));
+        }
+        prepared = new Prepared(maxWidth, lines, new Size(maxW, totalH), lineH);
+        return prepared;
+    }
+
+    private static Size validateSize(Size measured) {
         Objects.requireNonNull(measured, "TextMeasurer returned null");
-        if (!Float.isFinite(measured.width()) || measured.width() < 0
-            || !Float.isFinite(measured.height()) || measured.height() < 0) {
+        if (!Float.isFinite(measured.width()) || measured.width() < 0f
+            || !Float.isFinite(measured.height()) || measured.height() < 0f) {
             throw new IllegalArgumentException("TextMeasurer must return a finite non-negative size");
         }
-        cachedMeasuredSize = measured;
         return measured;
     }
 
@@ -187,115 +194,53 @@ public final class TextNode extends UiNode {
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
         if (context.visibleBounds().isEmpty() || richText.isEmpty()) return;
-        PaintCanvas canvas = context.canvas();
-        UiRect visible = context.visibleBounds();
-        Layout l = layout.layout();
-        int startX = bounds.left() + Math.round(l.border().left() + l.padding().left());
-        int startY = bounds.top() + Math.round(l.border().top() + l.padding().top());
-        int contentWidth = Math.max(0, bounds.width()
-            - Math.round(l.border().left() + l.border().right() + l.padding().left() + l.padding().right()));
-        TextMeasurer measurer = runtime.textMeasurer();
-        int fallbackColor = context.textColor();
 
-        float maxW = contentWidth > 0 ? contentWidth : Float.POSITIVE_INFINITY;
-        List<List<TextSpan>> wrappedLines = null;
-        if (wrap) {
-            if (cachedLines != null && cachedRevision == contentRevision && cachedWidth == maxW) {
-                wrappedLines = cachedLines;
-            } else {
-                wrappedLines = wrapRichSpans(richText.spans(), maxW, measurer);
-                cachedLines = wrappedLines;
-                cachedWidth = maxW;
-                cachedRevision = contentRevision;
-            }
-        }
-        if (paintMeasureRevision != contentRevision || paintMeasureConstraint != (wrap ? maxW : -1f)) {
-            cachedLineWidths = new ArrayList<>();
-            cachedLineWidthsTotal = new ArrayList<>();
-            if (!wrap && richText.spans().size() == 1 && cachedMeasuredSize != null) {
-                paintedHeight = cachedMeasuredSize.height();
-                cachedLineWidths.add(List.of(Math.round(cachedMeasuredSize.width())));
-                cachedLineWidthsTotal.add(Math.round(cachedMeasuredSize.width()));
-            } else {
-                List<List<TextSpan>> lines = wrap ? wrappedLines : List.of(richText.spans());
-                for (List<TextSpan> line : lines) {
-                    int lineWidth = 0;
-                    List<Integer> widths = new ArrayList<>(line.size());
-                    for (TextSpan span : line) {
-                        int spanWidth = Math.round(measurer.measure(span).width());
-                        widths.add(spanWidth);
-                        lineWidth += spanWidth;
-                    }
-                    cachedLineWidths.add(widths);
-                    cachedLineWidthsTotal.add(lineWidth);
-                }
-                float lineHeight = lineHeight(measurer);
-                int lineCount = wrap ? wrappedLines.size() : Math.max(1, richText.plainText().split("\n", -1).length);
-                paintedHeight = (lineCount - 1) * Math.round(lineHeight) + lineHeight;
-            }
-            paintMeasureRevision = contentRevision;
-            paintMeasureConstraint = wrap ? maxW : -1f;
-        }
-        int paintedLeft = Integer.MAX_VALUE;
-        int paintedRight = Integer.MIN_VALUE;
-        for (int i = 0; i < cachedLineWidthsTotal.size(); i++) {
-            int lineWidth = cachedLineWidthsTotal.get(i);
-            int lineX = startX + alignmentOffset(lineWidth, contentWidth);
+        UiRect content = contentBounds();
+        int startX = content.left();
+        int startY = content.top();
+        int contentWidth = content.width();
+        float maxW = wrap ? (contentWidth > 0 ? contentWidth : Float.POSITIVE_INFINITY) : Float.NaN;
+        Prepared p = prepare(runtime.textMeasurer(), maxW);
+
+        int paintedLeft = p.lines.isEmpty() ? startX : Integer.MAX_VALUE;
+        int paintedRight = p.lines.isEmpty() ? startX : Integer.MIN_VALUE;
+        for (Line line : p.lines) {
+            int lineX = startX + alignmentOffset(line.width, contentWidth);
             paintedLeft = Math.min(paintedLeft, lineX);
-            paintedRight = Math.max(paintedRight, lineX + lineWidth);
+            paintedRight = Math.max(paintedRight, lineX + line.width);
         }
-        if (cachedLineWidthsTotal.isEmpty()) {
-            paintedLeft = startX;
-            paintedRight = startX;
-        }
+        float paintedHeight = p.lines.size() <= 1
+            ? p.size.height()
+            : (p.lines.size() - 1) * Math.round(p.lineHeight) + p.lineHeight;
+
+        UiRect visible = context.visibleBounds();
         boolean needsClip = visible.left() > paintedLeft || visible.top() > startY
             || paintedRight > visible.right()
             || startY + Math.ceil(paintedHeight) > visible.bottom();
+        PaintCanvas canvas = context.canvas();
         if (needsClip) canvas.pushClip(visible.left(), visible.top(), visible.right(), visible.bottom());
         try {
-            if (!wrap && richText.spans().size() == 1 && richText.spans().get(0).color() == null
-                && !richText.spans().get(0).bold() && !richText.spans().get(0).italic()
-                && !richText.spans().get(0).underline() && !richText.spans().get(0).strikethrough()) {
-                int lineWidth = cachedLineWidthsTotal.get(0);
-                canvas.drawText(richText.plainText(), startX + alignmentOffset(lineWidth, contentWidth), startY,
-                    fallbackColor, context.textShadow());
+            int fallbackColor = context.textColor();
+            boolean shadow = context.textShadow();
+            if (!wrap && richText.spans().size() == 1 && richText.spans().get(0).isPlain()) {
+                int x = startX + alignmentOffset(p.lines.get(0).width, contentWidth);
+                canvas.drawText(richText.plainText(), x, startY, fallbackColor, shadow);
                 return;
             }
-            if (!wrap) {
-                int lineWidth = cachedLineWidthsTotal.get(0);
-                drawRichLine(canvas, richText.spans(), cachedLineWidths.get(0),
-                    startX, startY, fallbackColor, context.textShadow(), alignmentOffset(lineWidth, contentWidth));
-                return;
-            }
-            float lineH = lineHeight(measurer);
             int y = startY;
-            for (int lineIndex = 0; lineIndex < wrappedLines.size(); lineIndex++) {
-                int lineWidth = cachedLineWidthsTotal.get(lineIndex);
-                drawRichLine(canvas, wrappedLines.get(lineIndex), cachedLineWidths.get(lineIndex), startX, y,
-                    fallbackColor, context.textShadow(), alignmentOffset(lineWidth, contentWidth));
-                y += Math.round(lineH);
+            int stepY = Math.round(p.lineHeight);
+            for (Line line : p.lines) {
+                int x = startX + alignmentOffset(line.width, contentWidth);
+                for (int i = 0; i < line.spans.size(); i++) {
+                    TextSpan span = line.spans.get(i);
+                    if (span.text().isEmpty()) continue;
+                    canvas.drawSpan(span, x, y, fallbackColor, shadow);
+                    x += line.spanWidths[i];
+                }
+                y += stepY;
             }
         } finally {
             if (needsClip) canvas.popClip();
-        }
-    }
-
-    private static void drawRichLine(
-        PaintCanvas canvas,
-        List<TextSpan> spans,
-        List<Integer> widths,
-        int startX,
-        int y,
-        int fallbackColor,
-        boolean shadow,
-        int offsetX
-    ) {
-        int x = startX + offsetX;
-        for (int i = 0; i < spans.size(); i++) {
-            TextSpan span = spans.get(i);
-            if (span.text().isEmpty()) continue;
-            canvas.drawSpan(span, x, y, fallbackColor, shadow);
-            x += widths.get(i);
         }
     }
 
@@ -308,9 +253,32 @@ public final class TextNode extends UiNode {
         };
     }
 
-    private float lineHeight(TextMeasurer measurer) {
-        if (Float.isNaN(cachedLineHeight)) cachedLineHeight = measurer.lineHeight();
-        return cachedLineHeight;
+    static int fitPrefix(String text, int start, int limit, float maxWidth, ToDoubleFunction<String> measure) {
+        int lowCount = 0;
+        int highCount = 1;
+        int scannedCount = 0;
+        int scannedOffset = start;
+        while (true) {
+            while (scannedCount < highCount && scannedOffset < limit) {
+                scannedOffset += Character.charCount(text.codePointAt(scannedOffset));
+                scannedCount++;
+            }
+            if (measure.applyAsDouble(text.substring(start, scannedOffset)) > maxWidth) {
+                int upper = scannedCount - 1;
+                while (lowCount < upper) {
+                    int mid = (lowCount + upper + 1) >>> 1;
+                    if (measure.applyAsDouble(text.substring(start, text.offsetByCodePoints(start, mid))) <= maxWidth) {
+                        lowCount = mid;
+                    } else {
+                        upper = mid - 1;
+                    }
+                }
+                return text.offsetByCodePoints(start, lowCount);
+            }
+            lowCount = scannedCount;
+            if (scannedOffset == limit) return limit;
+            highCount = highCount > Integer.MAX_VALUE / 2 ? Integer.MAX_VALUE : highCount * 2;
+        }
     }
 
     private static List<List<TextSpan>> wrapRichSpans(List<TextSpan> spans, float maxWidth, TextMeasurer measurer) {
@@ -318,10 +286,9 @@ public final class TextNode extends UiNode {
             TextSpan only = spans.get(0);
             List<String> lines = measurer.wrapLines(only, maxWidth);
             List<List<TextSpan>> result = new ArrayList<>(lines.size());
-            for (String line : lines) result.add(List.of(copyWithText(only, line)));
+            for (String line : lines) result.add(List.of(only.withText(line)));
             return result;
         }
-        // Multi-span wrapping: split spans at newlines and greedy-wrap tokens across span boundaries
         List<List<TextSpan>> result = new ArrayList<>();
         List<TextSpan> currentLine = new ArrayList<>();
         float currentWidth = 0f;
@@ -340,20 +307,20 @@ public final class TextNode extends UiNode {
                 int pos = 0;
                 while (pos < segment.length()) {
                     if (!doWrap) {
-                        TextSpan remainder = copyWithText(span, segment.substring(pos));
+                        TextSpan remainder = span.withText(segment.substring(pos));
                         currentWidth += measurer.measure(remainder).width();
                         currentLine.add(remainder);
                         break;
                     }
                     float remaining = Math.max(0f, maxWidth - currentWidth);
-                    TextPrefixFit.Result fit = TextPrefixFit.fit(segment, pos, segment.length(), remaining,
-                        candidate -> measurer.measure(copyWithText(span, candidate)).width());
-                    if (fit.complete()) {
-                        currentLine.add(copyWithText(span, segment.substring(pos, fit.end())));
-                        currentWidth += (float) fit.width();
+                    int cut = fitPrefix(segment, pos, segment.length(), remaining,
+                        candidate -> measurer.measure(span.withText(candidate)).width());
+                    if (cut == segment.length()) {
+                        TextSpan tail = span.withText(segment.substring(pos));
+                        currentLine.add(tail);
+                        currentWidth += measurer.measure(tail).width();
                         break;
                     }
-                    int cut = fit.end();
                     if (cut == pos && !currentLine.isEmpty()) {
                         result.add(currentLine);
                         currentLine = new ArrayList<>();
@@ -362,18 +329,16 @@ public final class TextNode extends UiNode {
                     }
                     if (cut == pos) cut += Character.charCount(segment.codePointAt(pos));
                     int nextPos = cut;
-                    int space = cut;
-                    while (space > pos) {
-                        int codePoint = segment.codePointBefore(space);
-                        if (Character.isWhitespace(codePoint)) {
-                            cut = space - Character.charCount(codePoint);
+                    for (int space = cut; space > pos; ) {
+                        int cp = segment.codePointBefore(space);
+                        if (Character.isWhitespace(cp)) {
+                            cut = space - Character.charCount(cp);
                             nextPos = space;
                             break;
                         }
-                        space -= Character.charCount(codePoint);
+                        space -= Character.charCount(cp);
                     }
-                    String head = segment.substring(pos, cut);
-                    currentLine.add(copyWithText(span, head));
+                    currentLine.add(span.withText(segment.substring(pos, cut)));
                     result.add(currentLine);
                     currentLine = new ArrayList<>();
                     currentWidth = 0f;
@@ -385,12 +350,6 @@ public final class TextNode extends UiNode {
         return result;
     }
 
-    private static boolean isPlainStyle(TextSpan span) {
-        return span.color() == null && !span.bold() && !span.italic()
-            && !span.underline() && !span.strikethrough();
-    }
-
-    private static TextSpan copyWithText(TextSpan span, String text) {
-        return new TextSpan(text, span.color(), span.bold(), span.italic(), span.underline(), span.strikethrough());
-    }
+    private record Line(List<TextSpan> spans, int[] spanWidths, int width) { }
+    private record Prepared(float maxWidth, List<Line> lines, Size size, float lineHeight) { }
 }

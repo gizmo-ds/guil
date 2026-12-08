@@ -4,17 +4,11 @@ import dev.aika.guil.Display;
 import dev.aika.guil.GridPlacement;
 import dev.aika.guil.Measure;
 import dev.aika.guil.Node;
-import dev.aika.guil.Size;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
@@ -32,15 +26,7 @@ public final class Ui {
 
     /** Layers children in one shared grid cell, sized to their maximum intrinsic width and height. */
     public static UiNode stack(UiNode... children) {
-        Objects.requireNonNull(children, "children must not be null");
-        Set<UiNode> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (UiNode child : children) {
-            Objects.requireNonNull(child, "child must not be null");
-            if (!seen.add(child)) throw new IllegalArgumentException("Duplicate child node in stack()");
-            if (child.parent != null || child.runtime != null) {
-                throw new IllegalArgumentException("UiNode already has a parent");
-            }
-        }
+        UiNode.validateDetachedChildren(children);
         UiNode[] cells = new UiNode[children.length];
         for (int i = 0; i < children.length; i++) {
             UiNode child = children[i];
@@ -54,17 +40,17 @@ public final class Ui {
 
     /** Flexible empty space for use in a row or column. */
     public static UiNode spacer() {
-        return custom(input -> new Size(0, 0), null).style(style -> style.flexGrow(1));
+        return new UiNode(Node.leaf().flexGrow(1), List.of(), false);
     }
 
     /** Creates a fixed-size square spacer. */
     public static UiNode spacer(float size) {
-        return custom(input -> new Size(size, size), null).style(style -> style.size(size, size));
+        return new UiNode(Node.leaf().size(size, size), List.of(), false);
     }
 
     /** Creates a one-pixel horizontal divider painted with the active theme's control border color. */
     public static CustomNode divider() {
-        return custom(input -> new Size(0, 1), context -> {
+        return custom(context -> {
             UiRect visible = context.visibleBounds();
             if (!visible.isEmpty()) {
                 context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
@@ -197,21 +183,19 @@ public final class Ui {
                 retained.clear();
                 return;
             }
-            List<K> keys = new ArrayList<>(values.size());
-            Set<K> unique = new HashSet<>();
+            Map<K, T> keyed = new LinkedHashMap<>(values.size());
             for (T value : values) {
                 K itemKey = Objects.requireNonNull(key.apply(value), "list item key must not be null");
-                if (!unique.add(itemKey)) throw new IllegalArgumentException("Duplicate list item key: " + itemKey);
-                keys.add(itemKey);
+                if (keyed.putIfAbsent(itemKey, value) != null) {
+                    throw new IllegalArgumentException("Duplicate list item key: " + itemKey);
+                }
             }
-            Map<K, UiNode> next = new LinkedHashMap<>();
-            for (int index = 0; index < values.size(); index++) {
-                T value = values.get(index);
-                K itemKey = keys.get(index);
-                UiNode node = retained.get(itemKey);
-                if (node == null) node = Objects.requireNonNull(itemBuilder.apply(value), "itemBuilder returned null");
-                else itemUpdater.accept(value, node);
-                next.put(itemKey, node);
+            Map<K, UiNode> next = new LinkedHashMap<>(keyed.size());
+            for (Map.Entry<K, T> entry : keyed.entrySet()) {
+                UiNode node = retained.get(entry.getKey());
+                if (node == null) node = Objects.requireNonNull(itemBuilder.apply(entry.getValue()), "itemBuilder returned null");
+                else itemUpdater.accept(entry.getValue(), node);
+                next.put(entry.getKey(), node);
             }
             container.setChildren(List.copyOf(next.values()));
             retained.clear();

@@ -2,12 +2,9 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Node;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -34,35 +31,16 @@ public final class Button extends UiNode {
     }
 
     Button(UiNode... content) {
-        this(contentList(content), null, true);
+        this(validateDetachedChildren(content), Arrays.asList(content), null, true);
     }
 
     private Button(TextNode labelNode, boolean acceptsChildren) {
-        this(List.of(labelNode), labelNode, acceptsChildren);
+        this(new Node[]{labelNode.layout}, List.of(labelNode), labelNode, acceptsChildren);
     }
 
-    private Button(List<UiNode> content, TextNode labelNode, boolean acceptsChildren) {
-        super(Node.row(content.stream().map(node -> node.layout).toArray(Node[]::new)).center().padding(4, 8), content,
-            acceptsChildren);
+    private Button(Node[] layoutChildren, List<UiNode> content, TextNode labelNode, boolean acceptsChildren) {
+        super(Node.row(layoutChildren).center().padding(4, 8), content, acceptsChildren);
         this.labelNode = labelNode;
-        UiStyle.Builder buttonStyle = style.toBuilder();
-        buttonStyle.padding(4, 8).center();
-        applyStyle(buttonStyle.build());
-    }
-
-    private static List<UiNode> contentList(UiNode[] content) {
-        Objects.requireNonNull(content, "content must not be null");
-        List<UiNode> result = new ArrayList<>(content.length);
-        Set<UiNode> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (UiNode child : content) {
-            Objects.requireNonNull(child, "content node must not be null");
-            if (!seen.add(child)) throw new IllegalArgumentException("Duplicate child node in button()");
-            if (child.parent != null || child.runtime != null) {
-                throw new IllegalArgumentException("UiNode already has a parent");
-            }
-            result.add(child);
-        }
-        return result;
     }
 
     public Button onClick(Runnable action) {
@@ -157,7 +135,7 @@ public final class Button extends UiNode {
     }
 
     @Override
-    boolean onKeyDown(UiKey key, boolean shift) {
+    boolean onKeyDown(UiKey key, int modifiers) {
         if (!disabled && (key == UiKey.ENTER || key == UiKey.SPACE)) {
             if (runtime != null) runtime.feedback(UiHost.Feedback.BUTTON_CLICK, this);
             onClick.run();

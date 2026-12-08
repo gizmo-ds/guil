@@ -49,15 +49,7 @@ public final class UiOverlay implements AutoCloseable {
         if (closeListeners == null) return;
         List<Runnable> listeners = closeListeners;
         closeListeners = null;
-        Throwable failure = null;
-        for (Runnable listener : listeners) {
-            try {
-                listener.run();
-            } catch (RuntimeException | Error error) {
-                failure = RuntimeScope.combine(failure, error);
-            }
-        }
-        RuntimeScope.rethrow(failure);
+        for (Runnable listener : listeners) listener.run();
     }
 
     /** Configures whether an unhandled Escape key dismisses this modal. Enabled by default. */

@@ -26,7 +26,6 @@ public final class TextField extends UiNode {
 
     TextField() {
         super(Node.leaf().minWidth(80).height(20).padding(4, 6), List.of(), false);
-        applyStyle(style.toBuilder().minWidth(80).height(20).padding(4, 6).build());
     }
 
     public String text() { return text; }
@@ -160,7 +159,7 @@ public final class TextField extends UiNode {
     }
 
     private int cursorAt(double x) {
-        UiRect content = contentRect(layout.layout());
+        UiRect content = contentBounds();
         TextMeasurer measurer = runtime.textMeasurer();
         updateScrollOffset(measurer, content.width(), caretOffset(measurer));
         double localX = x - content.left() + scrollOffset;
@@ -187,9 +186,7 @@ public final class TextField extends UiNode {
 
     @Override
     boolean onCharTyped(int codePoint) {
-        if (disabled || !Character.isValidCodePoint(codePoint)
-            || (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE)
-            || Character.isISOControl(codePoint)) return false;
+        if (disabled || Character.isISOControl(codePoint)) return false;
         replaceSelection(new String(Character.toChars(codePoint)));
         return true;
     }
@@ -327,15 +324,6 @@ public final class TextField extends UiNode {
         }
         return i;
     }
-    private UiRect contentRect(Layout l) {
-        int left = Math.round(l.border().left() + l.padding().left());
-        int right = Math.round(l.border().right() + l.padding().right());
-        int top = Math.round(l.border().top() + l.padding().top());
-        int bottom = Math.round(l.border().bottom() + l.padding().bottom());
-        return new UiRect(bounds.left() + left, bounds.top() + top,
-            bounds.right() - right, bounds.bottom() - bottom);
-    }
-
     private int caretOffset(TextMeasurer measurer) {
         return cursor == 0 ? 0 : Math.round(measurer.measure(text.substring(0, cursor)).width());
     }
@@ -378,7 +366,7 @@ public final class TextField extends UiNode {
         drawOutline(canvas, context.bounds(), visible, borderColor);
 
         Layout l = layout.layout();
-        UiRect content = contentRect(l);
+        UiRect content = contentBounds();
         UiRect inner = content.intersect(visible);
         if (inner.isEmpty()) return;
 

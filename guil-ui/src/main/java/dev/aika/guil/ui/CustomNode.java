@@ -82,7 +82,7 @@ public final class CustomNode extends UiNode {
     }
 
     public CustomNode disabled(State<Boolean> state) {
-        bind(state, value -> disabled(Boolean.TRUE.equals(value)));
+        bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
         return this;
     }
 

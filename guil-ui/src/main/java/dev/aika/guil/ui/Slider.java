@@ -31,7 +31,6 @@ public final class Slider extends UiNode {
         this.min = min;
         this.max = max;
         this.value = min;
-        applyStyle(style.toBuilder().minWidth(80).height(18).build());
     }
 
     public double min() { return min; }
@@ -187,7 +186,7 @@ public final class Slider extends UiNode {
     }
 
     @Override
-    boolean onKeyDown(UiKey key, boolean shift) {
+    boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
         double delta = step > 0.0 ? step : (max - min) * 0.05;
         return switch (key) {
