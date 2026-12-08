@@ -22,6 +22,14 @@ dependencies {
 }
 ```
 
+## Java2D Demo
+
+Run the example with JDK 17 in a desktop session. It renders `guil-ui` with Java2D and forwards Swing input events to the UI runtime.
+
+```bash
+./gradlew :examples:java2d:run
+```
+
 ## UI Runtime (`guil-ui`)
 
 ```java

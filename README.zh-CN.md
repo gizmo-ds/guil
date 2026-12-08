@@ -22,6 +22,14 @@ dependencies {
 }
 ```
 
+## Java2D 示例
+
+在桌面环境中使用 JDK 17 运行示例。它使用 Java2D 绘制 `guil-ui` 界面，并将 Swing 输入事件转发给 UI 运行时。
+
+```bash
+./gradlew :examples:java2d:run
+```
+
 ## UI 运行时（`guil-ui`）
 
 ```java
