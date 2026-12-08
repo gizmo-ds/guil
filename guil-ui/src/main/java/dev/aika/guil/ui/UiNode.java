@@ -390,7 +390,7 @@ public class UiNode {
     boolean forcesChildClip() { return style.clips(); }
 
     UiRect clipChildrenTo(UiRect inheritedClip) {
-        LayoutStyle layoutStyle = style.layoutStyle();
+        LayoutStyle layoutStyle = layout.style();
         Overflow x = layoutStyle.overflowX();
         Overflow y = layoutStyle.overflowY();
         boolean forceClip = forcesChildClip();

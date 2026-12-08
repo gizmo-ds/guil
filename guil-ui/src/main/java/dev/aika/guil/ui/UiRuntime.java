@@ -180,6 +180,9 @@ public final class UiRuntime implements AutoCloseable {
             return true;
         }
         if (phase == Phase.IDLE) ensureGeometryReady();
+        // If we're mid-event (e.g., a button click that opened a modal), ensure geometry
+        // so the new node's bounds are computed before checking if it's focusable.
+        if (phase != Phase.IDLE) ensureGeometryReady();
         if (node.runtime != this || !canFocus(node)) return false;
         focused = node;
         return true;
