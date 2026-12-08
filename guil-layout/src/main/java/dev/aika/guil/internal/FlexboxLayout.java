@@ -822,40 +822,10 @@ public final class FlexboxLayout {
         float outerMainSize = constants.nodeOuterMain();
         if (Float.isNaN(outerMainSize)) {
             if (availMain instanceof AvailableSpace.Definite d) {
-                float longest = 0.0f;
-                for (int l = 0; l < lines.size(); l++) {
-                    FlexLine line = lines.get(l);
-                    float lineGap = sumAxisGaps(constants.gapMain(), line.end - line.start);
-                    float sum = 0.0f;
-                    for (int i = line.start; i < line.end; i++) {
-                        FlexItem child = items.get(i);
-                        float pb = child.paddingBorderMainSum(isRow);
-                        sum += FloatMath.f32Max(
-                            FloatMath.maybeMax(child.flexBasis, child.minMain(isRow)) + child.marginMainSum(isRow),
-                            pb
-                        );
-                    }
-                    longest = FloatMath.f32Max(longest, sum + lineGap);
-                }
-                float size = longest + mainInset;
+                float size = longestLineMainSize(items, lines, constants) + mainInset;
                 outerMainSize = lines.size() > 1 ? FloatMath.f32Max(size, d.value()) : size;
             } else if (availMain == AvailableSpace.Intrinsic.MIN_CONTENT && constants.isWrap) {
-                float longest = 0.0f;
-                for (int l = 0; l < lines.size(); l++) {
-                    FlexLine line = lines.get(l);
-                    float lineGap = sumAxisGaps(constants.gapMain(), line.end - line.start);
-                    float sum = 0.0f;
-                    for (int i = line.start; i < line.end; i++) {
-                        FlexItem child = items.get(i);
-                        float pb = child.paddingBorderMainSum(isRow);
-                        sum += FloatMath.f32Max(
-                            FloatMath.maybeMax(child.flexBasis, child.minMain(isRow)) + child.marginMainSum(isRow),
-                            pb
-                        );
-                    }
-                    longest = FloatMath.f32Max(longest, sum + lineGap);
-                }
-                outerMainSize = longest + mainInset;
+                outerMainSize = longestLineMainSize(items, lines, constants) + mainInset;
             } else {
                 float mainSize = 0.0f;
                 for (int l = 0; l < lines.size(); l++) {
@@ -972,6 +942,27 @@ public final class FlexboxLayout {
         constants.setContainerMain(outerMainSize);
         constants.setInnerContainerMain(innerMainSize);
         constants.setNodeInnerMain(innerMainSize);
+    }
+
+    private static float longestLineMainSize(
+        ArrayList<FlexItem> items, ArrayList<FlexLine> lines, AlgoConstants constants
+    ) {
+        boolean isRow = constants.isRow;
+        float longest = 0.0f;
+        for (int l = 0; l < lines.size(); l++) {
+            FlexLine line = lines.get(l);
+            float lineGap = sumAxisGaps(constants.gapMain(), line.end - line.start);
+            float lineMainSize = 0.0f;
+            for (int i = line.start; i < line.end; i++) {
+                FlexItem child = items.get(i);
+                lineMainSize += FloatMath.f32Max(
+                    FloatMath.maybeMax(child.flexBasis, child.minMain(isRow)) + child.marginMainSum(isRow),
+                    child.paddingBorderMainSum(isRow)
+                );
+            }
+            longest = FloatMath.f32Max(longest, lineMainSize + lineGap);
+        }
+        return longest;
     }
 
     private static void resolveFlexibleLengths(ArrayList<FlexItem> items, FlexLine line, AlgoConstants constants) {

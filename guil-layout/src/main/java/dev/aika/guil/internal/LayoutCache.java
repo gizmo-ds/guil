@@ -40,22 +40,7 @@ public final class LayoutCache {
             this.measureEpoch = measureEpoch;
         }
 
-        boolean matchesFinal(CacheKey other) {
-            return sizingMode == other.sizingMode
-                && axis == other.axis
-                && knownWidthBits == other.knownWidthBits
-                && knownHeightBits == other.knownHeightBits
-                && parentWidthBits == other.parentWidthBits
-                && parentHeightBits == other.parentHeightBits
-                && availableWidth.equals(other.availableWidth)
-                && availableHeight.equals(other.availableHeight)
-                && resolvedDirection == other.resolvedDirection
-                && topCollapsible == other.topCollapsible
-                && bottomCollapsible == other.bottomCollapsible
-                && measureEpoch == other.measureEpoch;
-        }
-
-        boolean matchesMeasure(CacheKey other) {
+        private boolean matches(CacheKey other) {
             return sizingMode == other.sizingMode
                 && axis == other.axis
                 && knownWidthBits == other.knownWidthBits
@@ -91,14 +76,14 @@ public final class LayoutCache {
         }
         CacheKey lookup = new CacheKey(input, measureEpoch);
         if (input.runMode == LayoutInput.RunMode.PERFORM_LAYOUT) {
-            if (finalLayoutEntry != null && finalLayoutEntry.key.matchesFinal(lookup)) {
+            if (finalLayoutEntry != null && finalLayoutEntry.key.matches(lookup)) {
                 return finalLayoutEntry.output;
             }
             return null;
         }
         for (int i = 0; i < MEASURE_CACHE_SIZE; i++) {
             Entry entry = measureEntries[i];
-            if (entry != null && entry.key.matchesMeasure(lookup)) {
+            if (entry != null && entry.key.matches(lookup)) {
                 return LayoutOutput.fromOuterSize(entry.output.width, entry.output.height);
             }
         }
