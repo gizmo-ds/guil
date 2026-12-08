@@ -15,7 +15,7 @@ class KeyedListTest {
     void keyedItemsKeepTheirNodesAcrossReorderingAndUpdate() {
         AtomicReference<State<List<Item>>> state = new AtomicReference<>();
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<List<Item>> items = scope.useState(List.of(new Item(1, "one"), new Item(2, "two")));
+            State<List<Item>> items = scope.state(List.of(new Item(1, "one"), new Item(2, "two")));
             state.set(items);
             return Ui.list(items, Item::id, item -> Ui.button(item.label()),
                 (item, node) -> ((Button) node).label(item.label()));

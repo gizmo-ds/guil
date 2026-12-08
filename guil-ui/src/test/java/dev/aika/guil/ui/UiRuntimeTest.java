@@ -280,7 +280,7 @@ class UiRuntimeTest {
         RecordingHost host = new RecordingHost();
         AtomicReference<State<Integer>> count = new AtomicReference<>();
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<Integer> value = scope.useState(9);
+            State<Integer> value = scope.state(9);
             count.set(value);
             return Ui.text(value, current -> "Count: " + current);
         }, host, 100, 30);
@@ -451,7 +451,7 @@ class UiRuntimeTest {
     void textStateFromAnotherRuntimeIsRejectedBeforeObserverRegistration() {
         AtomicReference<State<Integer>> foreignState = new AtomicReference<>();
         UiRuntime owner = new UiRuntime(scope -> {
-            foreignState.set(scope.useState(1));
+            foreignState.set(scope.state(1));
             return Ui.text("owner");
         }, new RecordingHost(), 40, 20);
         assertThrows(IllegalArgumentException.class, () -> new UiRuntime(
@@ -673,10 +673,10 @@ class UiRuntimeTest {
         AtomicReference<Button> actionRef = new AtomicReference<>();
 
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<List<String>> items = scope.useState(List.of("A", "B"));
-            State<Boolean> shown = scope.useState(true);
-            State<Boolean> off = scope.useState(false);
-            State<Integer> counter = scope.useState(0);
+            State<List<String>> items = scope.state(List.of("A", "B"));
+            State<Boolean> shown = scope.state(true);
+            State<Boolean> off = scope.state(false);
+            State<Integer> counter = scope.state(0);
             itemsRef.set(items);
             visibleRef.set(shown);
             disabledRef.set(off);
@@ -764,9 +764,9 @@ class UiRuntimeTest {
         AtomicReference<TextField> fieldRef = new AtomicReference<>();
 
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<Boolean> cbVal = scope.useState(false);
-            State<Double> sVal = scope.useState(0.0);
-            State<String> tVal = scope.useState("");
+            State<Boolean> cbVal = scope.state(false);
+            State<Double> sVal = scope.state(0.0);
+            State<String> tVal = scope.state("");
             checkedState.set(cbVal);
             sliderState.set(sVal);
             textState.set(tVal);

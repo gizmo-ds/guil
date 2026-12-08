@@ -15,8 +15,8 @@ class StateBatchTest {
         AtomicReference<State<Integer>> second = new AtomicReference<>();
         List<Integer> received = new ArrayList<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            first.set(scope.useState(0));
-            second.set(scope.useState(0));
+            first.set(scope.state(0));
+            second.set(scope.state(0));
             return Ui.custom().bind(first.get(), value -> second.get().set(value * 2))
                 .bind(second.get(), received::add);
         }, new TestHost(), 50, 20)) {
@@ -36,8 +36,8 @@ class StateBatchTest {
         List<Integer> derivedValuesSeenByOtherObserver = new ArrayList<>();
 
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<Integer> source = scope.useState(0);
-            State<Integer> other = scope.useState(0);
+            State<Integer> source = scope.state(0);
+            State<Integer> other = scope.state(0);
             sourceRef.set(source);
             otherRef.set(other);
             State<Integer> first = scope.derived(source, value -> value * 10);
@@ -79,7 +79,7 @@ class StateBatchTest {
         AtomicReference<State<Integer>> stateRef = new AtomicReference<>();
         List<Integer> values = new ArrayList<>();
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<Integer> state = scope.useState(1);
+            State<Integer> state = scope.state(1);
             stateRef.set(state);
             return Ui.custom().bind(state, values::add);
         }, new TestHost(), 50, 20);
@@ -100,7 +100,7 @@ class StateBatchTest {
         AtomicReference<State<Integer>> sourceRef = new AtomicReference<>();
         List<Integer> readsFromSourceObserver = new ArrayList<>();
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<Integer> source = scope.useState(0);
+            State<Integer> source = scope.state(0);
             sourceRef.set(source);
             State<Integer> derived = scope.derived(source, value -> value + 1);
             return Ui.custom().bind(source, ignored -> readsFromSourceObserver.add(derived.get()));
@@ -133,7 +133,7 @@ class StateBatchTest {
     void derivedStateRejectsForeignRuntimeSources() {
         AtomicReference<State<Integer>> foreignRef = new AtomicReference<>();
         UiRuntime owner = new UiRuntime(scope -> {
-            foreignRef.set(scope.useState(1));
+            foreignRef.set(scope.state(1));
             return Ui.custom();
         }, new TestHost(), 20, 20);
 

@@ -124,7 +124,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
 
     private Element buildRoot() {
         return scope -> {
-            State<Integer> count = scope.useState(0);
+            State<Integer> count = scope.state(0);
             return Ui.column(
                 Ui.row(
                     Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),

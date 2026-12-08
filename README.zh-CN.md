@@ -39,7 +39,7 @@ import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiRuntime;
 
 Element counter = scope -> {
-    var count = scope.useState(0);
+    var count = scope.state(0);
     return Ui.column(
         Ui.text(count, v -> "Count: " + v),
         Ui.button("Increment").onClick(() -> count.set(count.get() + 1))

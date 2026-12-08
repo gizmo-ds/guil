@@ -167,7 +167,7 @@ public class UiNode {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(onChange, "onChange must not be null");
         if (!(state instanceof StateImpl<T> impl)) {
-            throw new IllegalArgumentException("State must be created by UiScope.useState()");
+            throw new IllegalArgumentException("State must be created by UiScope");
         }
         if (runtime != null) {
             runtime.checkUserMutation();

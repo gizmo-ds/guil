@@ -14,8 +14,8 @@ class ControlBindingTest {
         AtomicReference<State<Boolean>> second = new AtomicReference<>();
         AtomicReference<Checkbox> checkboxRef = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            first.set(scope.useState(false));
-            second.set(scope.useState(true));
+            first.set(scope.state(false));
+            second.set(scope.state(true));
             Checkbox checkbox = Ui.checkbox("check", first.get());
             checkboxRef.set(checkbox);
             return checkbox;
@@ -41,8 +41,8 @@ class ControlBindingTest {
         AtomicReference<State<Double>> second = new AtomicReference<>();
         AtomicReference<Slider> sliderRef = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            first.set(scope.useState(1.0));
-            second.set(scope.useState(8.0));
+            first.set(scope.state(1.0));
+            second.set(scope.state(8.0));
             Slider slider = Ui.slider(0, 10, first.get());
             sliderRef.set(slider);
             return slider;
@@ -66,8 +66,8 @@ class ControlBindingTest {
         AtomicReference<State<String>> second = new AtomicReference<>();
         AtomicReference<TextField> fieldRef = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            first.set(scope.useState("first"));
-            second.set(scope.useState("second"));
+            first.set(scope.state("first"));
+            second.set(scope.state("second"));
             TextField field = Ui.textField(first.get());
             fieldRef.set(field);
             return field;
@@ -91,8 +91,8 @@ class ControlBindingTest {
         AtomicReference<State<Boolean>> second = new AtomicReference<>();
         AtomicReference<CustomNode> nodeRef = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            first.set(scope.useState(false));
-            second.set(scope.useState(true));
+            first.set(scope.state(false));
+            second.set(scope.state(true));
             CustomNode node = Ui.custom().disabled(first.get());
             nodeRef.set(node);
             return node;

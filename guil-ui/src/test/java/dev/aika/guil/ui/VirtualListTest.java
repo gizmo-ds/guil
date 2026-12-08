@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class VirtualListTest {
     @Test
     void mountsASingleRowWhenViewportBecomesVisible() {
-        try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(scope.useState(List.of(7)), 10,
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(scope.state(List.of(7)), 10,
             value -> value, value -> Ui.text(value.toString()), (value, node) -> { })
             .style(style -> style.size(40, 20)), () -> text -> new Size(8, 10), 40, 0)) {
             assertEquals(2, runtime.root().children().size());
@@ -30,7 +30,7 @@ class VirtualListTest {
     @Test
     void nestedAncestorClipUsesRenderedChildOriginForWindow() {
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<List<Integer>> values = scope.useState(IntStream.range(0, 100).boxed().toList());
+            State<List<Integer>> values = scope.state(IntStream.range(0, 100).boxed().toList());
             ScrollView inner = Ui.virtualList(values, 10, value -> value,
                 value -> Ui.text(Integer.toString(value)),
                 (value, node) -> ((TextNode) node).text(Integer.toString(value)))
@@ -52,7 +52,7 @@ class VirtualListTest {
     void mountsBoundedRowsAndTracksScrollAndResize() {
         AtomicReference<State<List<Integer>>> state = new AtomicReference<>();
         UiRuntime runtime = new UiRuntime(scope -> {
-            State<List<Integer>> values = scope.useState(IntStream.range(0, 2_000).boxed().toList());
+            State<List<Integer>> values = scope.state(IntStream.range(0, 2_000).boxed().toList());
             state.set(values);
             return Ui.virtualList(values, 10, value -> value,
                 value -> Ui.text(Integer.toString(value)),
@@ -89,7 +89,7 @@ class VirtualListTest {
     @Test
     void preservesPaddingAndVerticalGapInVirtualGeometry() {
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(
-            scope.useState(IntStream.range(0, 100).boxed().toList()), 10,
+            scope.state(IntStream.range(0, 100).boxed().toList()), 10,
             value -> value, value -> Ui.text(Integer.toString(value)), (value, node) -> { })
             .style(style -> style.size(40, 25).padding(5, 0, 7, 0).gapY(3)),
             () -> text -> new Size(8, 10), 40, 25)) {
@@ -110,7 +110,7 @@ class VirtualListTest {
     void retainsKeysAcrossShrinkUntilTheClampedWindowIsRebuilt() {
         AtomicReference<State<List<Integer>>> state = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            state.set(scope.useState(IntStream.range(0, 200).boxed().toList()));
+            state.set(scope.state(IntStream.range(0, 200).boxed().toList()));
             return Ui.virtualList(state.get(), 10, value -> value,
                 value -> Ui.textField().text(value.toString()).style(style -> style.size(40, 10).minSize(0, 0).padding(0)),
                 (value, node) -> ((TextField) node).text(value.toString()))
@@ -139,7 +139,7 @@ class VirtualListTest {
     @Test
     void fractionalPercentGapUpdatesSpacersWhenViewportWidthChanges() {
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(
-            scope.useState(IntStream.range(0, 10).boxed().toList()), 10,
+            scope.state(IntStream.range(0, 10).boxed().toList()), 10,
             value -> value, value -> Ui.text(Integer.toString(value)), (value, node) -> { })
             .style(style -> style.height(30).fillWidth().padding(5, 0, 7, 0).gapY(Length.percent(12.5f))),
             () -> text -> new Size(8, 10), 35, 30)) {
@@ -157,7 +157,7 @@ class VirtualListTest {
     @Test
     void rejectsTotalExtentThatOverflowsOnceRowGapsAreIncluded() {
         assertThrows(IllegalArgumentException.class, () -> new UiRuntime(scope -> Ui.virtualList(
-            scope.useState(IntStream.range(0, 80_000).boxed().toList()), 20_000,
+            scope.state(IntStream.range(0, 80_000).boxed().toList()), 20_000,
             value -> value, value -> Ui.text(Integer.toString(value)), (value, node) -> { })
             .style(style -> style.size(40, 20).gapY(10_000)),
             () -> text -> new Size(8, 10), 40, 20));

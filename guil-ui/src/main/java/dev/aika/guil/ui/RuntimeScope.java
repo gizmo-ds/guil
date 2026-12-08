@@ -22,9 +22,9 @@ final class RuntimeScope implements UiScope {
     RuntimeScope(UiRuntime runtime) { this.runtime = runtime; }
 
     @Override
-    public <T> State<T> useState(T initialValue) {
+    public <T> State<T> state(T initialValue) {
         runtime.checkThread();
-        if (!mounting) throw new IllegalStateException("useState() is only available while mounting");
+        if (!mounting) throw new IllegalStateException("state() is only available during Element.mount()");
         StateImpl<T> state = new StateImpl<>(this, runtime, initialValue);
         states.add(state);
         return state;
