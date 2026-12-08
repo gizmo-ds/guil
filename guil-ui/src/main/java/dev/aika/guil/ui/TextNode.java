@@ -15,17 +15,18 @@ import java.util.function.Function;
 public final class TextNode extends UiNode {
     private RichText richText;
     private boolean wrap;
+    private TextHorizontalAlign align = TextHorizontalAlign.START;
     private List<List<TextSpan>> cachedLines;
     private float cachedWidth;
     private long contentRevision;
     private long cachedRevision = -1;
     private long paintMeasureRevision = -1;
     private float paintMeasureConstraint;
-    private float paintedWidth;
     private float paintedHeight;
     private Size cachedMeasuredSize;
     private float cachedLineHeight = Float.NaN;
     private List<List<Integer>> cachedLineWidths;
+    private List<Integer> cachedLineWidthsTotal;
 
     TextNode(RichText richText, boolean wrap) {
         super(Node.leaf(), List.of(), false);
@@ -57,6 +58,8 @@ public final class TextNode extends UiNode {
     public RichText richText() { return richText; }
 
     public boolean wrap() { return wrap; }
+
+    public TextHorizontalAlign align() { return align; }
 
     public TextNode text(String value) {
         return richText(RichText.plain(Objects.requireNonNull(value, "text must not be null")));
@@ -91,9 +94,22 @@ public final class TextNode extends UiNode {
         return this;
     }
 
+    public TextNode align(TextHorizontalAlign align) {
+        Objects.requireNonNull(align, "align must not be null");
+        if (runtime != null) runtime.checkUserMutation();
+        this.align = align;
+        return this;
+    }
+
     @Override
     public TextNode style(Consumer<UiStyle.Builder> editor) {
         super.style(editor);
+        return this;
+    }
+
+    @Override
+    public TextNode style(UiStyle style) {
+        super.style(style);
         return this;
     }
 
@@ -194,16 +210,16 @@ public final class TextNode extends UiNode {
             }
         }
         if (paintMeasureRevision != contentRevision || paintMeasureConstraint != (wrap ? maxW : -1f)) {
-            paintedWidth = 0f;
             cachedLineWidths = new ArrayList<>();
+            cachedLineWidthsTotal = new ArrayList<>();
             if (!wrap && richText.spans().size() == 1 && cachedMeasuredSize != null) {
-                paintedWidth = Math.round(cachedMeasuredSize.width());
                 paintedHeight = cachedMeasuredSize.height();
                 cachedLineWidths.add(List.of(Math.round(cachedMeasuredSize.width())));
+                cachedLineWidthsTotal.add(Math.round(cachedMeasuredSize.width()));
             } else {
                 List<List<TextSpan>> lines = wrap ? wrappedLines : List.of(richText.spans());
                 for (List<TextSpan> line : lines) {
-                    float lineWidth = 0f;
+                    int lineWidth = 0;
                     List<Integer> widths = new ArrayList<>(line.size());
                     for (TextSpan span : line) {
                         int spanWidth = Math.round(measurer.measure(span).width());
@@ -211,7 +227,7 @@ public final class TextNode extends UiNode {
                         lineWidth += spanWidth;
                     }
                     cachedLineWidths.add(widths);
-                    paintedWidth = Math.max(paintedWidth, lineWidth);
+                    cachedLineWidthsTotal.add(lineWidth);
                 }
                 float lineHeight = lineHeight(measurer);
                 int lineCount = wrap ? wrappedLines.size() : Math.max(1, richText.plainText().split("\n", -1).length);
@@ -220,25 +236,43 @@ public final class TextNode extends UiNode {
             paintMeasureRevision = contentRevision;
             paintMeasureConstraint = wrap ? maxW : -1f;
         }
-        boolean needsClip = visible.left() > startX || visible.top() > startY
-            || startX + Math.ceil(paintedWidth) > visible.right()
+        int paintedLeft = Integer.MAX_VALUE;
+        int paintedRight = Integer.MIN_VALUE;
+        for (int i = 0; i < cachedLineWidthsTotal.size(); i++) {
+            int lineWidth = cachedLineWidthsTotal.get(i);
+            int lineX = startX + alignmentOffset(lineWidth, contentWidth);
+            paintedLeft = Math.min(paintedLeft, lineX);
+            paintedRight = Math.max(paintedRight, lineX + lineWidth);
+        }
+        if (cachedLineWidthsTotal.isEmpty()) {
+            paintedLeft = startX;
+            paintedRight = startX;
+        }
+        boolean needsClip = visible.left() > paintedLeft || visible.top() > startY
+            || paintedRight > visible.right()
             || startY + Math.ceil(paintedHeight) > visible.bottom();
         if (needsClip) canvas.pushClip(visible.left(), visible.top(), visible.right(), visible.bottom());
         try {
             if (!wrap && richText.spans().size() == 1 && richText.spans().get(0).color() == null
                 && !richText.spans().get(0).bold() && !richText.spans().get(0).italic()
                 && !richText.spans().get(0).underline() && !richText.spans().get(0).strikethrough()) {
-                canvas.drawText(richText.plainText(), startX, startY, fallbackColor);
+                int lineWidth = cachedLineWidthsTotal.get(0);
+                canvas.drawText(richText.plainText(), startX + alignmentOffset(lineWidth, contentWidth), startY,
+                    fallbackColor, context.textShadow());
                 return;
             }
             if (!wrap) {
-                drawRichLine(canvas, richText.spans(), cachedLineWidths.get(0), startX, startY, fallbackColor);
+                int lineWidth = cachedLineWidthsTotal.get(0);
+                drawRichLine(canvas, richText.spans(), cachedLineWidths.get(0),
+                    startX, startY, fallbackColor, context.textShadow(), alignmentOffset(lineWidth, contentWidth));
                 return;
             }
             float lineH = lineHeight(measurer);
             int y = startY;
             for (int lineIndex = 0; lineIndex < wrappedLines.size(); lineIndex++) {
-                drawRichLine(canvas, wrappedLines.get(lineIndex), cachedLineWidths.get(lineIndex), startX, y, fallbackColor);
+                int lineWidth = cachedLineWidthsTotal.get(lineIndex);
+                drawRichLine(canvas, wrappedLines.get(lineIndex), cachedLineWidths.get(lineIndex), startX, y,
+                    fallbackColor, context.textShadow(), alignmentOffset(lineWidth, contentWidth));
                 y += Math.round(lineH);
             }
         } finally {
@@ -252,15 +286,26 @@ public final class TextNode extends UiNode {
         List<Integer> widths,
         int startX,
         int y,
-        int fallbackColor
+        int fallbackColor,
+        boolean shadow,
+        int offsetX
     ) {
-        int x = startX;
+        int x = startX + offsetX;
         for (int i = 0; i < spans.size(); i++) {
             TextSpan span = spans.get(i);
             if (span.text().isEmpty()) continue;
-            canvas.drawSpan(span, x, y, fallbackColor);
+            canvas.drawSpan(span, x, y, fallbackColor, shadow);
             x += widths.get(i);
         }
+    }
+
+    private int alignmentOffset(int lineWidth, int contentWidth) {
+        int spare = Math.max(0, contentWidth - lineWidth);
+        return switch (align) {
+            case START -> 0;
+            case CENTER -> spare / 2;
+            case END -> spare;
+        };
     }
 
     private float lineHeight(TextMeasurer measurer) {

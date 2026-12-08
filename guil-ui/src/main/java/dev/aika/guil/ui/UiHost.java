@@ -1,8 +1,18 @@
 package dev.aika.guil.ui;
 
 /** Host services required by the portable UI runtime. */
+@FunctionalInterface
 public interface UiHost {
+    enum Feedback {
+        BUTTON_CLICK,
+        CHECKBOX_TOGGLE,
+        SLIDER_STEP
+    }
+
     TextMeasurer textMeasurer();
+
+    /** Receives semantic interaction feedback events from built-in controls. */
+    default void onFeedback(Feedback feedback, UiNode node) { }
 
     /** Host clipboard text, or {@code null} when unsupported (the runtime then uses its local clipboard). */
     default String clipboardText() { return null; }

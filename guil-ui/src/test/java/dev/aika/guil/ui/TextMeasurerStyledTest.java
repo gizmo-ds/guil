@@ -131,6 +131,58 @@ class TextMeasurerStyledTest {
     }
 
     @Test
+    void styledDefaultWrappingExactlyMatchesPlainWhitespaceBreaks() {
+        TextMeasurer measurer = new TextMeasurer() {
+            @Override public Size measure(String text) {
+                return new Size(text.codePointCount(0, text.length()), 8);
+            }
+            @Override public Size measure(TextSpan span) {
+                return measure(span.text());
+            }
+        };
+        List<String> samples = List.of(
+            "one  two three",
+            "  leading",
+            "    ",
+            "\t\talpha beta",
+            "alpha \t beta",
+            "a\n  b\t c"
+        );
+        float[] widths = { -1f, 0f, 1f, 2f, 3f, 5f, Float.POSITIVE_INFINITY };
+
+        for (String sample : samples) {
+            for (float width : widths) {
+                assertEquals(measurer.wrapLines(sample, width),
+                    measurer.wrapLines(TextSpan.of(sample).withBold(true), width),
+                    "styled and plain output differ for " + sample + " at width " + width);
+            }
+        }
+    }
+
+    @Test
+    void textHorizontalAlignmentOffsetsEachPaintedLine() {
+        assertEquals(List.of(0, 0), paintedLineX(TextHorizontalAlign.START));
+        assertEquals(List.of(3, 4), paintedLineX(TextHorizontalAlign.CENTER));
+        assertEquals(List.of(7, 9), paintedLineX(TextHorizontalAlign.END));
+    }
+
+    private static List<Integer> paintedLineX(TextHorizontalAlign align) {
+        TextNode node = Ui.multilineText("abc\nd").align(align).style(style -> style.width(10).height(16));
+        List<Integer> xPositions = new ArrayList<>();
+        PaintCanvas canvas = new PaintCanvas() {
+            @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
+            @Override public void drawText(String text, int x, int y, int argb) { xPositions.add(x); }
+            @Override public void pushClip(int left, int top, int right, int bottom) { }
+            @Override public void popClip() { }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> node,
+            () -> text -> new Size(text.codePointCount(0, text.length()), 8), 10, 16)) {
+            runtime.render(canvas, -1, -1);
+        }
+        return xPositions;
+    }
+
+    @Test
     void richWrappingPreservesSpacesAcrossPaintedLines() {
         TextNode node = Ui.richText(RichText.builder()
                 .append(TextSpan.of("abc "))

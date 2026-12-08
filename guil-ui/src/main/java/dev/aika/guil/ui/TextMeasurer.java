@@ -5,6 +5,7 @@ import dev.aika.guil.Size;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToDoubleFunction;
 
 /** Measures text in the host's active font, with default newline and greedy word/character wrapping. */
 @FunctionalInterface
@@ -25,42 +26,8 @@ public interface TextMeasurer {
             && !span.underline() && !span.strikethrough()) {
             return wrapLines(span.text(), maxWidth);
         }
-        String[] paragraphs = span.text().split("\n", -1);
-        boolean wrap = Float.isFinite(maxWidth) && maxWidth > 0f;
-        List<String> lines = new ArrayList<>(paragraphs.length);
-        for (String paragraph : paragraphs) {
-            if (!wrap || paragraph.isEmpty()) {
-                lines.add(paragraph);
-                continue;
-            }
-            int start = 0;
-            while (start < paragraph.length()) {
-                TextPrefixFit.Result fit = TextPrefixFit.fit(paragraph, start, paragraph.length(), maxWidth,
-                    candidate -> measure(withText(span, candidate)).width());
-                int cut = fit.end();
-                if (fit.complete()) {
-                    lines.add(paragraph.substring(start, cut));
-                    break;
-                }
-                if (cut == start) {
-                    cut += Character.charCount(paragraph.codePointAt(start));
-                } else {
-                    int whitespace = -1;
-                    for (int cursor = cut; cursor > start;) {
-                        int codePoint = paragraph.codePointBefore(cursor);
-                        cursor -= Character.charCount(codePoint);
-                        if (Character.isWhitespace(codePoint) && cursor > start) {
-                            whitespace = cursor;
-                            break;
-                        }
-                    }
-                    if (whitespace > start) cut = whitespace;
-                }
-                lines.add(paragraph.substring(start, cut));
-                start = cut;
-            }
-        }
-        return lines;
+        return wrapLinesUsing(span.text(), maxWidth,
+            candidate -> measure(withText(span, candidate)).width());
     }
 
     private static TextSpan withText(TextSpan span, String text) {
@@ -77,11 +44,21 @@ public interface TextMeasurer {
     /** Splits {@code text} on {@code '\n'} and wraps lines to {@code maxWidth} when finite and positive. */
     default List<String> wrapLines(String text, float maxWidth) {
         Objects.requireNonNull(text, "text must not be null");
+        return wrapLinesUsing(text, maxWidth, candidate -> measure(candidate).width());
+    }
+
+    private static List<String> wrapLinesUsing(
+        String text,
+        float maxWidth,
+        ToDoubleFunction<String> measureWidth
+    ) {
+        Objects.requireNonNull(text, "text must not be null");
+        Objects.requireNonNull(measureWidth, "measureWidth must not be null");
         String[] paragraphs = text.split("\n", -1);
         boolean wrap = Float.isFinite(maxWidth) && maxWidth > 0f;
         List<String> lines = new ArrayList<>(paragraphs.length);
         for (String paragraph : paragraphs) {
-            if (!wrap || paragraph.isEmpty() || measure(paragraph).width() <= maxWidth) {
+            if (!wrap || paragraph.isEmpty() || measureWidth.applyAsDouble(paragraph) <= maxWidth) {
                 lines.add(paragraph);
                 continue;
             }
@@ -89,7 +66,7 @@ public interface TextMeasurer {
             int len = paragraph.length();
             while (start < len) {
                 int end = TextPrefixFit.fit(paragraph, start, len, maxWidth,
-                    candidate -> measure(candidate).width()).end();
+                    measureWidth).end();
                 if (end == len) {
                     lines.add(paragraph.substring(start, end));
                     break;

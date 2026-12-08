@@ -1,5 +1,9 @@
 package dev.aika.guil.ui;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 /** A viewport-relative layer above the runtime's main UI tree. */
 public final class UiOverlay implements AutoCloseable {
     final UiRuntime runtime;
@@ -12,6 +16,7 @@ public final class UiOverlay implements AutoCloseable {
     boolean closed;
     boolean dismissOnEscape = true;
     boolean dismissOnBackdropClick;
+    private List<Runnable> closeListeners;
 
     UiOverlay(UiRuntime runtime, UiNode root, int x, int y, boolean modal, boolean interactive, UiNode previousFocus) {
         this.runtime = runtime;
@@ -24,6 +29,36 @@ public final class UiOverlay implements AutoCloseable {
     }
 
     public UiNode root() { return root; }
+
+    public boolean isClosed() {
+        runtime.checkThread();
+        return closed;
+    }
+
+    /** Registers a listener for closure by any route. Register while the overlay is open. */
+    public UiOverlay onClose(Runnable listener) {
+        runtime.checkUserMutation();
+        if (closed) throw new IllegalStateException("Overlay is closed");
+        Objects.requireNonNull(listener, "listener must not be null");
+        if (closeListeners == null) closeListeners = new ArrayList<>();
+        closeListeners.add(listener);
+        return this;
+    }
+
+    void notifyClosed() {
+        if (closeListeners == null) return;
+        List<Runnable> listeners = closeListeners;
+        closeListeners = null;
+        Throwable failure = null;
+        for (Runnable listener : listeners) {
+            try {
+                listener.run();
+            } catch (RuntimeException | Error error) {
+                failure = RuntimeScope.combine(failure, error);
+            }
+        }
+        RuntimeScope.rethrow(failure);
+    }
 
     /** Configures whether an unhandled Escape key dismisses this modal. Enabled by default. */
     public UiOverlay dismissOnEscape(boolean enabled) {

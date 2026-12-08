@@ -89,6 +89,12 @@ public final class Checkbox extends UiNode {
     }
 
     @Override
+    public Checkbox style(UiStyle style) {
+        super.style(style);
+        return this;
+    }
+
+    @Override
     public Checkbox visible(boolean visible) {
         super.visible(visible);
         return this;
@@ -107,6 +113,7 @@ public final class Checkbox extends UiNode {
         if (boundState != null) {
             boundState.set(next);
         }
+        if (runtime != null) runtime.feedback(UiHost.Feedback.CHECKBOX_TOGGLE, this);
         onChange.accept(next);
     }
 

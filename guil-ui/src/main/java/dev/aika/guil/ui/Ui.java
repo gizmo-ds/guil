@@ -1,9 +1,15 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Display;
+import dev.aika.guil.GridPlacement;
 import dev.aika.guil.Measure;
+import dev.aika.guil.Node;
+import dev.aika.guil.Size;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +24,54 @@ public final class Ui {
 
     public static UiNode column(UiNode... children) { return UiNode.container(false, children); }
     public static UiNode row(UiNode... children) { return UiNode.container(true, children); }
+
+    /** Creates a grid container using the layout engine's automatic grid placement. */
+    public static UiNode grid(UiNode... children) {
+        return column(children).style(style -> style.display(Display.GRID));
+    }
+
+    /** Layers children in one shared grid cell, sized to their maximum intrinsic width and height. */
+    public static UiNode stack(UiNode... children) {
+        Objects.requireNonNull(children, "children must not be null");
+        Set<UiNode> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (UiNode child : children) {
+            Objects.requireNonNull(child, "child must not be null");
+            if (!seen.add(child)) throw new IllegalArgumentException("Duplicate child node in stack()");
+            if (child.parent != null || child.runtime != null) {
+                throw new IllegalArgumentException("UiNode already has a parent");
+            }
+        }
+        UiNode[] cells = new UiNode[children.length];
+        for (int i = 0; i < children.length; i++) {
+            UiNode child = children[i];
+            Node cellLayout = Node.grid(child.layout).editStyle(style -> style
+                .gridColumn(GridPlacement.line(1), GridPlacement.line(2))
+                .gridRow(GridPlacement.line(1), GridPlacement.line(2)));
+            cells[i] = new UiNode(cellLayout, List.of(child));
+        }
+        return grid(cells);
+    }
+
+    /** Flexible empty space for use in a row or column. */
+    public static UiNode spacer() {
+        return custom(input -> new Size(0, 0), null).style(style -> style.flexGrow(1));
+    }
+
+    /** Creates a fixed-size square spacer. */
+    public static UiNode spacer(float size) {
+        return custom(input -> new Size(size, size), null).style(style -> style.size(size, size));
+    }
+
+    /** Creates a one-pixel horizontal divider painted with the active theme's control border color. */
+    public static CustomNode divider() {
+        return custom(input -> new Size(0, 1), context -> {
+            UiRect visible = context.visibleBounds();
+            if (!visible.isEmpty()) {
+                context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
+                    context.theme().controlBorder());
+            }
+        }).style(style -> style.fillWidth().height(1));
+    }
 
     public static TextNode text(String text) { return TextNode.plain(text, false); }
 
@@ -37,8 +91,33 @@ public final class Ui {
         return TextNode.rich(state, formatter, false);
     }
 
+    /** Creates a text node whose content is supplied by the active UI host. */
+    public static HostTextNode hostText(HostText text) {
+        return new HostTextNode(Objects.requireNonNull(text, "text must not be null"));
+    }
+
+    /** Creates host text from reactive state, applying the formatter initially and on each update. */
+    public static <T> HostTextNode hostText(State<T> state, Function<T, HostText> formatter) {
+        Objects.requireNonNull(state, "state must not be null");
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        HostTextNode node = new HostTextNode(Objects.requireNonNull(formatter.apply(state.get()),
+            "formatted host text must not be null"));
+        node.bind(state, value -> node.text(Objects.requireNonNull(formatter.apply(value),
+            "formatted host text must not be null")));
+        return node;
+    }
+
     public static Button button(String label) {
         return new Button(Objects.requireNonNull(label, "label must not be null"));
+    }
+
+    public static Button button(RichText label) {
+        return new Button(Objects.requireNonNull(label, "label must not be null"));
+    }
+
+    /** Creates a button with arbitrary retained child content. */
+    public static Button button(UiNode... content) {
+        return new Button(content);
     }
 
     public static Checkbox checkbox(String label) {

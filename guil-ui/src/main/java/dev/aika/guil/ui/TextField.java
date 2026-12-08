@@ -113,6 +113,12 @@ public final class TextField extends UiNode {
     }
 
     @Override
+    public TextField style(UiStyle style) {
+        super.style(style);
+        return this;
+    }
+
+    @Override
     public TextField visible(boolean visible) {
         super.visible(visible);
         return this;
@@ -388,17 +394,17 @@ public final class TextField extends UiNode {
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
             if (text.isEmpty() && !placeholder.isEmpty()) {
-                canvas.drawText(placeholder, content.left(), textY, theme.placeholderColor());
+                canvas.drawText(placeholder, content.left(), textY, theme.placeholderColor(), context.textShadow());
             } else if (!text.isEmpty()) {
                 if (hasSelection()) {
                     int left = content.left() + Math.round(measurer.measure(text.substring(0, selectionStart())).width()) - scrollOffset;
                     int right = content.left() + Math.round(measurer.measure(text.substring(0, selectionEnd())).width()) - scrollOffset;
                     canvas.fillRect(left, inner.top(), right, inner.bottom(), theme.accentColor());
                 }
-                canvas.drawText(text, content.left() - scrollOffset, textY, color);
+                canvas.drawText(text, content.left() - scrollOffset, textY, color, context.textShadow());
             }
             if (context.focused() && !context.disabled()) {
-                long elapsed = runtime.nanoTime() - lastEditNanos;
+                long elapsed = context.nanoTime() - lastEditNanos;
                 if (elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0) {
                     int caretX = content.left() + caretOffset - scrollOffset;
                     canvas.fillRect(caretX, inner.top(), caretX + 1, inner.bottom(), color);

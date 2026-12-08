@@ -18,7 +18,10 @@ public final class Slider extends UiNode {
     private boolean disabled;
     private State<Double> boundState;
     private DoubleConsumer onChange = v -> { };
+    private DoubleConsumer onCommit = v -> { };
     private CustomPainter painter;
+    private boolean pointerGestureActive;
+    private boolean pointerGestureChanged;
 
     Slider(double min, double max) {
         super(Node.leaf().minWidth(80).height(18), List.of(), false);
@@ -68,10 +71,22 @@ public final class Slider extends UiNode {
         return this;
     }
 
+    /** Called once when a pointer gesture commits, or immediately after an actual keyboard adjustment. */
+    public Slider onCommit(DoubleConsumer listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        if (runtime != null) runtime.checkUserMutation();
+        this.onCommit = listener;
+        return this;
+    }
+
     public Slider disabled(boolean disabled) {
         if (runtime != null) runtime.checkUserMutation();
         if (this.disabled == disabled) return this;
         this.disabled = disabled;
+        if (disabled) {
+            pointerGestureActive = false;
+            pointerGestureChanged = false;
+        }
         if (runtime != null) runtime.nodeAvailabilityChanged(this);
         return this;
     }
@@ -92,6 +107,12 @@ public final class Slider extends UiNode {
     @Override
     public Slider style(Consumer<UiStyle.Builder> editor) {
         super.style(editor);
+        return this;
+    }
+
+    @Override
+    public Slider style(UiStyle style) {
+        super.style(style);
         return this;
     }
 
@@ -117,14 +138,16 @@ public final class Slider extends UiNode {
         return clamped;
     }
 
-    private void updateFromUser(double nextRaw) {
+    private boolean updateFromUser(double nextRaw) {
         double next = clampAndSnap(nextRaw);
-        if (Double.doubleToLongBits(next) == Double.doubleToLongBits(value)) return;
+        if (Double.doubleToLongBits(next) == Double.doubleToLongBits(value)) return false;
         value = next;
+        if (pointerGestureActive) pointerGestureChanged = true;
         if (boundState != null) {
             boundState.set(next);
         }
         onChange.accept(next);
+        return true;
     }
 
     private void updateFromPointer(double x) {
@@ -140,6 +163,8 @@ public final class Slider extends UiNode {
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || disabled) return false;
+        pointerGestureActive = true;
+        pointerGestureChanged = false;
         updateFromPointer(x);
         return true;
     }
@@ -153,7 +178,12 @@ public final class Slider extends UiNode {
 
     @Override
     boolean onMouseUp(double x, double y, int button, boolean inside) {
-        return button == 0;
+        if (button != 0) return false;
+        boolean commit = pointerGestureActive && pointerGestureChanged;
+        pointerGestureActive = false;
+        pointerGestureChanged = false;
+        if (commit) onCommit.accept(value);
+        return true;
     }
 
     @Override
@@ -161,12 +191,19 @@ public final class Slider extends UiNode {
         if (disabled) return false;
         double delta = step > 0.0 ? step : (max - min) * 0.05;
         return switch (key) {
-            case LEFT, DOWN -> { updateFromUser(value - delta); yield true; }
-            case RIGHT, UP -> { updateFromUser(value + delta); yield true; }
-            case HOME -> { updateFromUser(min); yield true; }
-            case END -> { updateFromUser(max); yield true; }
+            case LEFT, DOWN -> commitKeyboardAdjustment(value - delta);
+            case RIGHT, UP -> commitKeyboardAdjustment(value + delta);
+            case HOME -> commitKeyboardAdjustment(min);
+            case END -> commitKeyboardAdjustment(max);
             default -> false;
         };
+    }
+
+    private boolean commitKeyboardAdjustment(double next) {
+        if (!updateFromUser(next)) return true;
+        if (runtime != null) runtime.feedback(UiHost.Feedback.SLIDER_STEP, this);
+        onCommit.accept(value);
+        return true;
     }
 
     @Override
