@@ -53,6 +53,15 @@ try (var runtime = new UiRuntime(counter, host, width, height)) {
 - Custom painters draw within `PaintContext.visibleBounds()`. Use `CustomPainter.clipped(painter)` to have GUIL apply a local clip around a painter that may draw outside those bounds.
 - Use `Ui.list(items, key, builder, updater)` to reuse nodes when item order changes. `Ui.virtualList(items, rowHeight, key, builder, updater)` returns a vertical scroll view that mounts a small window of fixed-height rows. Give it a constrained height and use unique, stable keys. State kept only in a row can be discarded when it leaves the window.
 
+### Embedded panels and host rendering
+
+- Set the panel rectangle with `runtime.setViewport(x, y, width, height)`. Drawing, pointer coordinates, and `hitTest` use host logical pixels. Overlay positions are relative to the viewport. Use `capturesPointerAt` when deciding whether to forward a pointer press to the host, and `focus(field)` to focus a control programmatically. HUDs can call `render(canvas)` without a cursor.
+- Use `overlay.onClose(listener)` to synchronize application state when any dismissal route closes an overlay. `overlay.isClosed()` is already true when the listener runs.
+- Override the shadow-aware `PaintCanvas` methods to draw text shadows, and override `unwrap(Class<T>)` to expose a typed host drawing context. `UiTheme.textShadow` sets the default, `UiStyle.textShadow` overrides it, and painters can read one `PaintContext.nanoTime()` value per frame.
+- Use `Ui.hostText(...)` to delegate measurement and drawing of native text to the host. For GUIL text, set per-line paragraph alignment with `TextNode.align(...)`. Call `invalidateTextMetrics()` when the host font changes.
+- Use `Ui.grid` for automatic grid placement and `Ui.stack` for overlapping children. `Ui.spacer()` expands in a flex container; `Ui.spacer(size)` and `Ui.divider()` provide fixed space and a one-pixel rule. Buttons accept rich text or child nodes. Use `Slider.onCommit` for actions that should run when a drag finishes or a key adjusts the value.
+- Wrap related state updates in `runtime.batch(...)` to defer their notifications until the outermost batch finishes. `scope.derived(source, mapper)` exposes a computed state. Standalone layout nodes can carry application metadata through `Node.userData(...)`.
+
 ### CSS Styling
 
 ```css
