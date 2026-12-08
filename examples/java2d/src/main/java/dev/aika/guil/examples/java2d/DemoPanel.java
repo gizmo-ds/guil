@@ -101,16 +101,39 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         addMouseMotionListener(pointer);
 
         addKeyListener(new KeyAdapter() {
+            private char highSurrogate;
+
             @Override
             public void keyPressed(KeyEvent event) {
                 UiKey key = switch (event.getKeyCode()) {
                     case KeyEvent.VK_TAB -> UiKey.TAB;
                     case KeyEvent.VK_ENTER -> UiKey.ENTER;
                     case KeyEvent.VK_SPACE -> UiKey.SPACE;
+                    case KeyEvent.VK_BACK_SPACE -> UiKey.BACKSPACE;
+                    case KeyEvent.VK_DELETE -> UiKey.DELETE;
+                    case KeyEvent.VK_LEFT -> UiKey.LEFT;
+                    case KeyEvent.VK_RIGHT -> UiKey.RIGHT;
                     default -> null;
                 };
                 if (key == null) return;
                 if (runtime.keyDown(key, event.isShiftDown())) {
+                    event.consume();
+                    repaint();
+                }
+            }
+
+            @Override
+            public void keyTyped(KeyEvent event) {
+                char typed = event.getKeyChar();
+                if (Character.isHighSurrogate(typed)) {
+                    highSurrogate = typed;
+                    return;
+                }
+                int codePoint = Character.isSurrogatePair(highSurrogate, typed)
+                    ? Character.toCodePoint(highSurrogate, typed)
+                    : typed;
+                highSurrogate = 0;
+                if (typed != KeyEvent.CHAR_UNDEFINED && runtime.charTyped(codePoint)) {
                     event.consume();
                     repaint();
                 }
@@ -131,6 +154,8 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                     Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
                     Ui.text(count, value -> "Count: " + value)
                 ).style(style -> style.gap(10).alignItems(Align.CENTER)),
+                Ui.textField().placeholder("Type here to test text input")
+                    .style(style -> style.height(28)),
                 Ui.custom(CustomPainter.clipped(context -> paintShape(context, count)))
                     .style(style -> style.grow(1).fillHeight().backgroundColor(SURFACE))
             ).style(style -> style.padding(16).gap(12).fill().backgroundColor(BACKGROUND));
