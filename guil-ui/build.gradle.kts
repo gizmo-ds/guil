@@ -1,3 +1,8 @@
+plugins {
+    `java-library`
+    `maven-publish`
+}
+
 dependencies {
     api(project(":guil-layout"))
 

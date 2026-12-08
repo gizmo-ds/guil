@@ -1,3 +1,8 @@
+plugins {
+    `java-library`
+    `maven-publish`
+}
+
 val generator = sourceSets.create("generator") {
     java.srcDir("src/generator/java")
     compileClasspath += sourceSets["main"].output

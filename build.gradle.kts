@@ -1,15 +1,15 @@
+@file:Suppress("SpellCheckingInspection")
+
 plugins {
     base
     `maven-publish`
 }
 
 group = "dev.aika"
-version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
+val baseVersion = providers.gradleProperty("releaseVersion").getOrElse("0.1.0")
+version = "${baseVersion.removeSuffix("-SNAPSHOT")}-SNAPSHOT"
 
 subprojects {
-    apply(plugin = "java-library")
-    apply(plugin = "maven-publish")
-
     group = rootProject.group
     version = rootProject.version
 
@@ -17,10 +17,12 @@ subprojects {
         mavenCentral()
     }
 
-    extensions.configure<JavaPluginExtension> {
-        toolchain.languageVersion.set(JavaLanguageVersion.of(17))
-        withJavadocJar()
-        withSourcesJar()
+    pluginManager.withPlugin("java-library") {
+        extensions.configure<JavaPluginExtension> {
+            toolchain.languageVersion.set(JavaLanguageVersion.of(17))
+            withJavadocJar()
+            withSourcesJar()
+        }
     }
 
     tasks.withType<JavaCompile>().configureEach {
@@ -37,20 +39,23 @@ subprojects {
         }
     }
 
-    extensions.configure<PublishingExtension> {
-        publications {
-            create<MavenPublication>("mavenJava") {
-                from(components["java"])
+    pluginManager.withPlugin("maven-publish") {
+        extensions.configure<PublishingExtension> {
+            publications {
+                create<MavenPublication>("mavenJava") {
+                    from(components["java"])
+                }
             }
-        }
 
-        repositories {
-            maven {
-                name = "aikaReleases"
-                url = uri("https://maven.aika.dev/releases")
-                credentials(HttpHeaderCredentials::class)
-                authentication {
-                    create<HttpHeaderAuthentication>("header")
+            repositories {
+                maven {
+                    // Keep the repository name for existing HTTP header credential properties.
+                    name = "aikaReleases"
+                    url = uri("https://maven.aika.dev/snapshots")
+                    credentials(HttpHeaderCredentials::class)
+                    authentication {
+                        create<HttpHeaderAuthentication>("header")
+                    }
                 }
             }
         }
