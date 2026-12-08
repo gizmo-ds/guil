@@ -8,8 +8,6 @@ import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
 
 import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Clipped scrollable viewport supporting vertical and/or horizontal scrolling without relayout on scroll. */

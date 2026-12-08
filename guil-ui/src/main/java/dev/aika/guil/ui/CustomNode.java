@@ -4,7 +4,6 @@ import dev.aika.guil.Measure;
 import dev.aika.guil.Node;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Extensible UI node with custom measurement, painting, post-layout callbacks, and input hooks. */
