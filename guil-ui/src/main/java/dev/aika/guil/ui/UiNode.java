@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Display;
+import dev.aika.guil.Edges;
 import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Node;
@@ -404,12 +405,13 @@ public class UiNode {
         boolean clipX = clipBoth || x == Overflow.CLIP;
         boolean clipY = clipBoth || y == Overflow.CLIP;
         Layout l = layout.layout();
-        return inheritedClip.intersect(new UiRect(
-            clipX ? bounds.left() + Math.round(l.border().left()) : inheritedClip.left(),
-            clipY ? bounds.top() + Math.round(l.border().top()) : inheritedClip.top(),
-            clipX ? bounds.right() - Math.round(l.border().right()) : inheritedClip.right(),
-            clipY ? bounds.bottom() - Math.round(l.border().bottom()) : inheritedClip.bottom()
-        ));
+        // Use floor to ensure clip edges are fully inside the content area.
+        // This avoids 1px gaps when multiple adjacent nodes each round their borders.
+        int clipLeft = clipX ? bounds.left() + (int)Math.floor(l.border().left()) : inheritedClip.left();
+        int clipTop = clipY ? bounds.top() + (int)Math.floor(l.border().top()) : inheritedClip.top();
+        int clipRight = clipX ? bounds.right() - (int)Math.floor(l.border().right()) : inheritedClip.right();
+        int clipBottom = clipY ? bounds.bottom() - (int)Math.floor(l.border().bottom()) : inheritedClip.bottom();
+        return inheritedClip.intersect(new UiRect(clipLeft, clipTop, clipRight, clipBottom));
     }
 
     void beforeChildBounds() { }
