@@ -138,6 +138,16 @@ root.computeLayout(AvailableSpace.available(120), AvailableSpace.maxContent());
 ./gradlew check
 ```
 
+## 发布到 Maven
+
+两个仓库均通过 Gradle 属性 `aikaReleasesAuthHeaderName` 和 `aikaReleasesAuthHeaderValue` 配置 HTTP 请求头认证。
+
+```bash
+./gradlew publish                                  # 0.1.0-SNAPSHOT → /snapshots
+./gradlew publish -PreleaseVersion=0.1.1-SNAPSHOT   # 0.1.1-SNAPSHOT → /snapshots
+./gradlew publish -PreleaseVersion=0.1.1            # 0.1.1 → /releases
+```
+
 ## 许可证
 
 [MIT](LICENSE)

@@ -138,6 +138,16 @@ Requires JDK 17:
 ./gradlew check
 ```
 
+## Publish to Maven
+
+Both repositories use the `aikaReleasesAuthHeaderName` and `aikaReleasesAuthHeaderValue` Gradle properties for HTTP header authentication.
+
+```bash
+./gradlew publish                                  # 0.1.0-SNAPSHOT → /snapshots
+./gradlew publish -PreleaseVersion=0.1.1-SNAPSHOT   # 0.1.1-SNAPSHOT → /snapshots
+./gradlew publish -PreleaseVersion=0.1.1            # 0.1.1 → /releases
+```
+
 ## License
 
 [MIT](LICENSE)

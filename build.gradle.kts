@@ -6,8 +6,9 @@ plugins {
 }
 
 group = "dev.aika"
-val baseVersion = providers.gradleProperty("releaseVersion").getOrElse("0.1.0")
-version = "${baseVersion.removeSuffix("-SNAPSHOT")}-SNAPSHOT"
+val publicationVersion = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
+version = publicationVersion
+val repositoryPath = if (publicationVersion.endsWith("-SNAPSHOT")) "snapshots" else "releases"
 
 subprojects {
     group = rootProject.group
@@ -51,7 +52,7 @@ subprojects {
                 maven {
                     // Keep the repository name for existing HTTP header credential properties.
                     name = "aikaReleases"
-                    url = uri("https://maven.aika.dev/snapshots")
+                    url = uri("https://maven.aika.dev/$repositoryPath")
                     credentials(HttpHeaderCredentials::class)
                     authentication {
                         create<HttpHeaderAuthentication>("header")
