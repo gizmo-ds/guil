@@ -45,6 +45,8 @@ public final class LayoutInput {
     public final RequestedAxis axis;
     public final float knownWidth;
     public final float knownHeight;
+    /** A height assigned after measuring content can still be indefinite for percentage resolution. */
+    public final boolean knownHeightIsDefinite;
     public final float parentWidth;
     public final float parentHeight;
     public final AvailableSpace availableWidth;
@@ -67,11 +69,32 @@ public final class LayoutInput {
         boolean verticalMarginBottomCollapsible,
         Direction resolvedDirection
     ) {
+        this(runMode, sizingMode, axis, knownWidth, knownHeight, parentWidth, parentHeight,
+            availableWidth, availableHeight, verticalMarginTopCollapsible, verticalMarginBottomCollapsible,
+            resolvedDirection, FloatMath.isDefined(knownHeight));
+    }
+
+    public LayoutInput(
+        RunMode runMode,
+        SizingMode sizingMode,
+        RequestedAxis axis,
+        float knownWidth,
+        float knownHeight,
+        float parentWidth,
+        float parentHeight,
+        AvailableSpace availableWidth,
+        AvailableSpace availableHeight,
+        boolean verticalMarginTopCollapsible,
+        boolean verticalMarginBottomCollapsible,
+        Direction resolvedDirection,
+        boolean knownHeightIsDefinite
+    ) {
         this.runMode = runMode;
         this.sizingMode = sizingMode;
         this.axis = axis;
         this.knownWidth = knownWidth;
         this.knownHeight = knownHeight;
+        this.knownHeightIsDefinite = knownHeightIsDefinite;
         this.parentWidth = parentWidth;
         this.parentHeight = parentHeight;
         this.availableWidth = availableWidth;

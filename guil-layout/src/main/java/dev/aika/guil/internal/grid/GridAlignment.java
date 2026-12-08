@@ -156,6 +156,7 @@ public final class GridAlignment {
         Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
         AvailableSpace availW = AvailableSpace.available(minusMarginsW);
         AvailableSpace availH = AvailableSpace.available(minusMarginsH);
+        boolean definiteHeight = FloatMath.isDefined(h);
 
         if (pos == Position.ABSOLUTE && (Float.isNaN(w) || Float.isNaN(h))) {
             LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
@@ -172,14 +173,14 @@ public final class GridAlignment {
             LayoutInput.RunMode.PERFORM_LAYOUT,
             LayoutInput.SizingMode.INHERENT_SIZE,
             LayoutInput.RequestedAxis.BOTH,
-            w, h, areaW, areaH, availW, availH, false, false, childDir
+            w, h, areaW, areaH, availW, availH, false, false, childDir, definiteHeight
         ));
 
         float finalW = FloatMath.maybeClamp(FloatMath.unwrapOr(w, out.width), minW, maxW);
         float finalH = FloatMath.maybeClamp(FloatMath.unwrapOr(h, out.height), minH, maxH);
 
-        float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR, mLeft, mRight, 0.0f, direction);
-        float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB, mTop, mBottom, baselineShim, Direction.LTR);
+        float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR, mLeft, mRight, 0.0f, direction, false);
+        float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB, mTop, mBottom, baselineShim, Direction.LTR, true);
 
         float x = xRes[0];
         float y = yRes[0];
@@ -212,7 +213,8 @@ public final class GridAlignment {
         float mStart,
         float mEnd,
         float baselineShim,
-        Direction direction
+        Direction direction,
+        boolean verticalAxis
     ) {
         float nonAutoStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
         float nonAutoEnd = FloatMath.unwrapOr(mEnd, 0.0f);
@@ -244,10 +246,12 @@ public final class GridAlignment {
             boolean endDefinite = FloatMath.isDefined(insetEnd);
             if (startDefinite && endDefinite) {
                 // Both insets are definite: auto margins absorb the remaining space
-                // (CSS2.1 §10.3.7). Negative space zeroes the leading margin in LTR and
-                // the trailing margin in RTL instead of being shared.
+                // (CSS2.1 §10.3.7 / §10.6.4). On the inline axis negative space zeroes
+                // the physical left margin in LTR and the physical right margin in RTL
+                // instead of being shared; the block axis splits it equally between the
+                // two auto margins, matching Chromium.
                 float insetFreeSpace = areaSize - insetStart - insetEnd - resolvedSize - baselineShim;
-                if (autoCount == 2 && insetFreeSpace < 0.0f) {
+                if (!verticalAxis && autoCount == 2 && insetFreeSpace < 0.0f) {
                     boolean rtl = direction == Direction.RTL;
                     resStart = (rtl ? insetFreeSpace : 0.0f) + baselineShim;
                     resEnd = rtl ? 0.0f : insetFreeSpace;

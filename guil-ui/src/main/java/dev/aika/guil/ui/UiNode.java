@@ -32,6 +32,7 @@ public class UiNode {
     boolean visible = true;
     UiRect bounds = UiRect.EMPTY;
     UiRect visibleBounds = UiRect.EMPTY;
+    UiRect childClip = UiRect.EMPTY;
 
     UiNode(Node layout, List<UiNode> initialChildren) {
         this(layout, initialChildren, true);
@@ -386,25 +387,29 @@ public class UiNode {
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
 
-    boolean clipsChildren() {
-        if (style.clips()) return true;
-        LayoutStyle layoutStyle = style.layoutStyle();
-        // CSS resolves a visible axis paired with a non-visible one to auto, which clips too.
-        return layoutStyle.overflowX() != Overflow.VISIBLE || layoutStyle.overflowY() != Overflow.VISIBLE;
-    }
+    boolean forcesChildClip() { return style.clips(); }
 
-    /** Box used to clip descendants: explicit {@link #clip()} uses the border box, CSS overflow the padding box. */
-    UiRect childClipBounds() {
+    UiRect clipChildrenTo(UiRect inheritedClip) {
         LayoutStyle layoutStyle = style.layoutStyle();
-        if (style.clips() && layoutStyle.overflowX() == Overflow.VISIBLE
-            && layoutStyle.overflowY() == Overflow.VISIBLE) return bounds;
+        Overflow x = layoutStyle.overflowX();
+        Overflow y = layoutStyle.overflowY();
+        boolean forceClip = forcesChildClip();
+        if (x == Overflow.VISIBLE && y == Overflow.VISIBLE) {
+            return forceClip ? inheritedClip.intersect(bounds) : inheritedClip;
+        }
+
+        // A scrollable overflow value also clips the other axis. A clip/visible pair does not.
+        boolean clipBoth = forceClip || x == Overflow.HIDDEN || x == Overflow.SCROLL
+            || y == Overflow.HIDDEN || y == Overflow.SCROLL;
+        boolean clipX = clipBoth || x == Overflow.CLIP;
+        boolean clipY = clipBoth || y == Overflow.CLIP;
         Layout l = layout.layout();
-        return new UiRect(
-            bounds.left() + Math.round(l.border().left()),
-            bounds.top() + Math.round(l.border().top()),
-            bounds.right() - Math.round(l.border().right()),
-            bounds.bottom() - Math.round(l.border().bottom())
-        );
+        return inheritedClip.intersect(new UiRect(
+            clipX ? bounds.left() + Math.round(l.border().left()) : inheritedClip.left(),
+            clipY ? bounds.top() + Math.round(l.border().top()) : inheritedClip.top(),
+            clipX ? bounds.right() - Math.round(l.border().right()) : inheritedClip.right(),
+            clipY ? bounds.bottom() - Math.round(l.border().bottom()) : inheritedClip.bottom()
+        ));
     }
 
     void beforeChildBounds() { }

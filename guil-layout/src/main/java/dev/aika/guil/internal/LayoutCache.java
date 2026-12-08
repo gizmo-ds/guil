@@ -18,6 +18,7 @@ public final class LayoutCache {
         final LayoutInput.RequestedAxis axis;
         final int knownWidthBits;
         final int knownHeightBits;
+        final boolean knownHeightIsDefinite;
         final int parentWidthBits;
         final int parentHeightBits;
         final AvailableSpace availableWidth;
@@ -32,6 +33,7 @@ public final class LayoutCache {
             this.axis = input.axis;
             this.knownWidthBits = Float.floatToIntBits(input.knownWidth);
             this.knownHeightBits = Float.floatToIntBits(input.knownHeight);
+            this.knownHeightIsDefinite = input.knownHeightIsDefinite;
             this.parentWidthBits = Float.floatToIntBits(input.parentWidth);
             this.parentHeightBits = Float.floatToIntBits(input.parentHeight);
             this.availableWidth = input.availableWidth;
@@ -47,6 +49,7 @@ public final class LayoutCache {
                 && axis == other.axis
                 && knownWidthBits == other.knownWidthBits
                 && knownHeightBits == other.knownHeightBits
+                && knownHeightIsDefinite == other.knownHeightIsDefinite
                 && parentWidthBits == other.parentWidthBits
                 && parentHeightBits == other.parentHeightBits
                 && availableWidth.equals(other.availableWidth)

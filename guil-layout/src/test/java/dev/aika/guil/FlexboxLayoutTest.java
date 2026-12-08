@@ -19,6 +19,157 @@ class FlexboxLayoutTest {
     }
 
     @Test
+    void percentageRowGapRequiresDefiniteHeight() {
+        Node first = Node.leaf().size(50, 50);
+        Node second = Node.leaf().size(50, 50);
+        Node column = Node.column(first, second).gapY(Length.percent(10));
+
+        column.computeLayout(100, 200);
+        assertEquals(100f, column.layout().height());
+        assertEquals(50f, second.layout().y());
+
+        column.minHeight(150).maxHeight(150).computeLayout(100, 200);
+        assertEquals(150f, column.layout().height());
+        assertEquals(50f, second.layout().y());
+
+        column.height(150).computeLayout(100, 200);
+        assertEquals(65f, second.layout().y());
+    }
+
+    @Test
+    void percentageRowGapUsesDefiniteFlexItemHeight() {
+        Node first = Node.leaf().size(50, 50);
+        Node second = Node.leaf().size(50, 50);
+        Node column = Node.column(first, second).gapY(Length.percent(10)).flexGrow(1);
+        Node parent = Node.column(column).minHeight(150);
+
+        parent.computeLayout(100, 200);
+        assertEquals(150f, column.layout().height());
+        assertEquals(50f, second.layout().y());
+
+        parent.height(150).computeLayout(100, 200);
+        assertEquals(150f, column.layout().height());
+        assertEquals(65f, second.layout().y());
+
+        column.width(150).aspectRatio(1);
+        parent.height(Length.AUTO).minHeight(Length.AUTO).computeLayout(200, 200);
+        assertEquals(150f, column.layout().height());
+        assertEquals(65f, second.layout().y());
+
+        Node fixedBasisFirst = Node.leaf().size(50, 50);
+        Node fixedBasisSecond = Node.leaf().size(50, 50);
+        Node fixedBasisColumn = Node.column(fixedBasisFirst, fixedBasisSecond)
+            .gapY(Length.percent(10))
+            .flexBasis(Length.px(150));
+        Node autoParent = Node.column(fixedBasisColumn);
+        autoParent.computeLayout(100, 200);
+        assertEquals(150f, fixedBasisColumn.layout().height());
+        assertEquals(65f, fixedBasisSecond.layout().y());
+    }
+
+    @Test
+    void percentageRowGapRespectsDefiniteHeightDuringCrossMeasureAndBaseline() {
+        Node wrapFirst = Node.leaf().size(50, 50);
+        Node wrapSecond = Node.leaf().size(50, 50);
+        Node wrapping = Node.column(wrapFirst, wrapSecond)
+            .flexWrap(FlexWrap.WRAP)
+            .gapY(Length.percent(10))
+            .flexGrow(1);
+        Node colParent = Node.column(wrapping).minHeight(100).alignItems(Align.START);
+
+        colParent.computeLayout(200, 200);
+        assertEquals(50f, wrapping.layout().width());
+        assertEquals(50f, wrapSecond.layout().y());
+
+        colParent.height(100).computeLayout(200, 200);
+        assertEquals(100f, wrapping.layout().width());
+        assertEquals(50f, wrapSecond.layout().x());
+
+        Node baseFirst = Node.leaf().size(50, 50);
+        Node baseSecond = Node.leaf().size(50, 50);
+        Node baseColumn = Node.column(baseFirst, baseSecond).gapY(Length.percent(10));
+        Node baselineRow = Node.row(baseColumn, Node.leaf().size(20, 20)).alignItems(Align.BASELINE);
+
+        baselineRow.computeLayout(200, 200);
+        assertEquals(50f, baseSecond.layout().y());
+    }
+
+    @Test
+    void percentageRowGapUsesStretchedFlexItemHeight() {
+        Node first = Node.leaf().size(50, 50).flexShrink(0);
+        Node second = Node.leaf().size(50, 50).flexShrink(0);
+        Node column = Node.column(first, second).gapY(Length.percent(10));
+        Node parent = Node.row(column);
+
+        parent.computeLayout(100, 200);
+        assertEquals(100f, column.layout().height());
+        assertEquals(60f, second.layout().y());
+
+        column.heightPercent(100);
+        parent.computeLayout(100, 200);
+        assertEquals(100f, column.layout().height());
+        assertEquals(50f, second.layout().y());
+
+        parent.height(100).computeLayout(100, 200);
+        assertEquals(60f, second.layout().y());
+
+        column.height(Length.AUTO);
+        parent.height(Length.AUTO).alignItems(Align.START).computeLayout(100, 200);
+        assertEquals(100f, column.layout().height());
+        assertEquals(50f, second.layout().y());
+    }
+
+    @Test
+    void percentageRowGapUsesAspectRatioWithStretchedWidth() {
+        Node first = Node.leaf().size(50, 50).flexShrink(0);
+        Node second = Node.leaf().size(50, 50).flexShrink(0);
+        Node column = Node.column(first, second).aspectRatio(1).gapY(Length.percent(10));
+        Node parent = Node.column(column).width(100);
+
+        parent.computeLayout(100, 200);
+        assertEquals(100f, column.layout().width());
+        assertEquals(100f, column.layout().height());
+        assertEquals(60f, second.layout().y());
+    }
+
+    @Test
+    void percentageRowGapUsesPercentageFlexBasisOnlyWithDefiniteParentHeight() {
+        Node first = Node.leaf().size(50, 50).flexShrink(0);
+        Node second = Node.leaf().size(50, 50).flexShrink(0);
+        Node column = Node.column(first, second).height(100).flexBasis(Length.percent(100))
+            .gapY(Length.percent(10));
+        Node parent = Node.column(column).width(100);
+
+        parent.computeLayout(100, 200);
+        assertEquals(100f, column.layout().height());
+        assertEquals(50f, second.layout().y());
+
+        parent.minHeight(100).maxHeight(100).computeLayout(100, 200);
+        assertEquals(50f, second.layout().y());
+
+        parent.height(100).computeLayout(100, 200);
+        assertEquals(100f, column.layout().height());
+        assertEquals(60f, second.layout().y());
+    }
+
+    @Test
+    void percentageRowGapInAbsoluteFlexboxRequiresDefiniteHeight() {
+        for (Display parentDisplay : new Display[]{Display.BLOCK, Display.FLEX, Display.GRID}) {
+            Node first = Node.leaf().size(50, 50);
+            Node second = Node.leaf().size(50, 50);
+            Node column = Node.column(first, second).position(Position.ABSOLUTE).top(0).gapY(Length.percent(10));
+            Node parent = Node.column(column).display(parentDisplay).size(100, 150);
+
+            parent.computeLayout(100, 150);
+            assertEquals(50f, second.layout().y(), parentDisplay.name());
+
+            column.bottom(0);
+            parent.computeLayout(100, 150);
+            assertEquals(65f, second.layout().y(), parentDisplay.name());
+        }
+    }
+
+    @Test
     void rowStretchesAutoHeightChildrenAndAllowsExplicitCentering() {
         Node auto = Node.leaf().width(10);
         Node fixed = Node.leaf().size(10, 10);

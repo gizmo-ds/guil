@@ -35,6 +35,7 @@ public final class FlexboxLayout {
 
         float flexBasis;
         float innerFlexBasis;
+        boolean heightIsDefinite;
         float violation;
         boolean frozen;
         float contentFlexFraction;
@@ -110,6 +111,11 @@ public final class FlexboxLayout {
         float minCross(boolean isRow) { return isRow ? minH : minW; }
         float maxMain(boolean isRow) { return isRow ? maxW : maxH; }
         float maxCross(boolean isRow) { return isRow ? maxH : maxW; }
+
+        boolean stretchesCross(boolean isRow) {
+            return alignSelf == Align.STRETCH && !marginAutoCrossStart(isRow) && !marginAutoCrossEnd(isRow)
+                && (isRow ? node.style.height : node.style.width).isAuto();
+        }
 
         float marginMainSum(boolean isRow) { return isRow ? (marginLeft + marginRight) : (marginTop + marginBottom); }
         float marginCrossSum(boolean isRow) { return isRow ? (marginTop + marginBottom) : (marginLeft + marginRight); }
@@ -225,7 +231,9 @@ public final class FlexboxLayout {
         final float borderTop, borderRight, borderBottom, borderLeft;
         final float insetTop, insetRight, insetBottom, insetLeft;
         final float scrollGutterX, scrollGutterY;
-        float gapX, gapY;
+        float gapX;
+        final float gapY;
+        final boolean definiteHeight;
         final Align alignItems;
         final Justify alignContent;
         final Justify justifyContent;
@@ -247,6 +255,7 @@ public final class FlexboxLayout {
             float insetTop, float insetRight, float insetBottom, float insetLeft,
             float scrollGutterX, float scrollGutterY,
             float gapX, float gapY,
+            boolean definiteHeight,
             Align alignItems,
             Justify alignContent,
             Justify justifyContent,
@@ -280,6 +289,7 @@ public final class FlexboxLayout {
             this.scrollGutterY = scrollGutterY;
             this.gapX = gapX;
             this.gapY = gapY;
+            this.definiteHeight = definiteHeight;
             this.alignItems = alignItems;
             this.alignContent = alignContent;
             this.justifyContent = justifyContent;
@@ -300,7 +310,6 @@ public final class FlexboxLayout {
         float scrollGutterCross() { return isRow ? scrollGutterY : scrollGutterX; }
         float gapMain() { return isRow ? gapX : gapY; }
         float gapCross() { return isRow ? gapY : gapX; }
-        void setGapMain(float v) { if (isRow) gapX = v; else gapY = v; }
 
         float nodeOuterMain() { return isRow ? nodeOuterW : nodeOuterH; }
         float nodeInnerMain() { return isRow ? nodeInnerW : nodeInnerH; }
@@ -408,7 +417,9 @@ public final class FlexboxLayout {
             }
         }
 
-        return computePreliminary(tx, node, inputs, styledKnownW, styledKnownH);
+        boolean definiteHeight = FloatMath.isDefined(inputs.knownHeight)
+            ? inputs.knownHeightIsDefinite : FloatMath.isDefined(clampedStyleH);
+        return computePreliminary(tx, node, inputs, styledKnownW, styledKnownH, definiteHeight);
     }
 
     private static LayoutOutput computePreliminary(
@@ -416,12 +427,14 @@ public final class FlexboxLayout {
         NodeState node,
         LayoutInput inputs,
         float knownW,
-        float knownH
+        float knownH,
+        boolean definiteHeight
     ) {
         MutableStyle style = node.style;
         Direction layoutDirection = inputs.resolvedDirection;
 
-        AlgoConstants constants = computeConstants(style, layoutDirection, knownW, knownH, inputs.parentWidth, inputs.parentHeight);
+        AlgoConstants constants = computeConstants(
+            style, layoutDirection, knownW, knownH, inputs.parentWidth, inputs.parentHeight, definiteHeight);
         ArrayList<FlexItem> flexItems = generateAnonymousFlexItems(node, constants);
 
         AvailableSpace availW = FloatMath.isDefined(knownW)
@@ -443,11 +456,10 @@ public final class FlexboxLayout {
             constants.setNodeInnerMain(constants.innerContainerMain());
             constants.setNodeOuterMain(constants.containerMain());
 
-            float newGap = FloatMath.resolveOrZero(
-                constants.isRow ? style.gapX : style.gapY,
-                constants.innerContainerMain()
-            );
-            constants.setGapMain(newGap);
+            // Chromium resolves the horizontal gap here, while a cyclic vertical gap stays zero.
+            if (constants.isRow) {
+                constants.gapX = FloatMath.resolveOrZero(style.gapX, constants.innerContainerW);
+            }
         }
 
         for (FlexLine line : flexLines) {
@@ -526,7 +538,8 @@ public final class FlexboxLayout {
         float knownW,
         float knownH,
         float parentW,
-        float parentH
+        float parentH,
+        boolean definiteHeight
     ) {
         FlexDirection dir = style.flexDirection;
         boolean isWrap = style.flexWrap == FlexWrap.WRAP || style.flexWrap == FlexWrap.WRAP_REVERSE;
@@ -565,7 +578,7 @@ public final class FlexboxLayout {
         float nodeInnerH = FloatMath.maybeSub(knownH, insetTop + insetBottom);
 
         float gapX = FloatMath.resolveOrZero(style.gapX, FloatMath.unwrapOr(nodeInnerW, 0.0f));
-        float gapY = FloatMath.resolveOrZero(style.gapY, FloatMath.unwrapOr(nodeInnerH, 0.0f));
+        float gapY = FloatMath.resolveOrZero(style.gapY, definiteHeight ? nodeInnerH : 0.0f);
 
         Align alignItems = style.alignItems == Align.AUTO ? Align.STRETCH : style.alignItems;
         Justify alignContent = style.alignContent == Justify.AUTO ? Justify.STRETCH : style.alignContent;
@@ -577,7 +590,7 @@ public final class FlexboxLayout {
             margin, border,
             insetTop, insetRight, insetBottom, insetLeft,
             scrollGutterX, scrollGutterY,
-            gapX, gapY,
+            gapX, gapY, definiteHeight,
             alignItems, alignContent, justifyContent,
             knownW, knownH, nodeInnerW, nodeInnerH
         );
@@ -691,6 +704,17 @@ public final class FlexboxLayout {
 
             float boxSizingAdj = cs.boxSizing == BoxSizing.CONTENT_BOX ? child.paddingBorderMainSum(isRow) : 0.0f;
             float resolvedFlexBasis = FloatMath.maybeAdd(FloatMath.maybeResolve(cs.flexBasis, containerInnerMain), boxSizingAdj);
+
+            if (!isRow) {
+                child.heightIsDefinite = constants.definiteHeight || cs.flexBasis.isPx();
+                if (cs.flexBasis.isAuto() && !child.heightIsDefinite) {
+                    // Only auto flex-basis takes its definiteness from the preferred size.
+                    float width = child.stretchesCross(false) && FloatMath.isDefined(crossAxisParentSize)
+                        ? knownChildW : FloatMath.maybeResolve(cs.width, crossAxisParentSize);
+                    float height = FloatMath.maybeResolve(cs.height, Float.NaN);
+                    child.heightIsDefinite = FloatMath.isDefined(FloatMath.applyAspectRatioHeight(width, height, cs.aspectRatio));
+                }
+            }
 
             float mainSize = child.sizeMain(isRow);
             float basis = FloatMath.or(resolvedFlexBasis, mainSize);
@@ -1093,6 +1117,12 @@ public final class FlexboxLayout {
 
         for (int i = line.start; i < line.end; i++) {
             FlexItem child = items.get(i);
+            if (isRow) {
+                MutableStyle cs = child.node.style;
+                float width = FloatMath.maybeResolve(cs.width, constants.nodeInnerW);
+                float height = FloatMath.maybeResolve(cs.height, constants.definiteHeight ? constants.nodeInnerH : Float.NaN);
+                child.heightIsDefinite = FloatMath.isDefined(FloatMath.applyAspectRatioHeight(width, height, cs.aspectRatio));
+            }
             float pbCross = child.paddingBorderCrossSum(isRow);
             float minCross = child.minCross(isRow);
             float maxCross = child.maxCross(isRow);
@@ -1115,7 +1145,8 @@ public final class FlexboxLayout {
                     isRow ? childAvailCross : childKnownMain,
                     false,
                     false,
-                    child.node.style.direction == Direction.INHERIT ? constants.layoutDirection : child.node.style.direction
+                    child.node.style.direction == Direction.INHERIT ? constants.layoutDirection : child.node.style.direction,
+                    !isRow && child.heightIsDefinite
                 ));
                 float measured = isRow ? out.height : out.width;
                 childInnerCross = FloatMath.f32Max(FloatMath.maybeClamp(measured, minCross, maxCross), pbCross);
@@ -1165,7 +1196,8 @@ public final class FlexboxLayout {
                     FloatMath.maybeSet(availH, nodeH),
                     false,
                     false,
-                    child.node.style.direction == Direction.INHERIT ? constants.layoutDirection : child.node.style.direction
+                    child.node.style.direction == Direction.INHERIT ? constants.layoutDirection : child.node.style.direction,
+                    child.heightIsDefinite
                 ));
                 float baseline = FloatMath.unwrapOr(out.firstBaselineY, out.height);
                 child.baseline = baseline + child.marginTop;
@@ -1252,12 +1284,9 @@ public final class FlexboxLayout {
             for (int i = line.start; i < line.end; i++) {
                 FlexItem child = items.get(i);
                 MutableStyle cs = child.node.style;
-                Length crossStyleLen = isRow ? cs.height : cs.width;
                 float targetCross;
-                if (child.alignSelf == Align.STRETCH
-                    && !child.marginAutoCrossStart(isRow)
-                    && !child.marginAutoCrossEnd(isRow)
-                    && crossStyleLen.isAuto()) {
+                if (child.stretchesCross(isRow)) {
+                    if (isRow) child.heightIsDefinite = true;
                     float boxAdj = cs.boxSizing == BoxSizing.CONTENT_BOX ? child.paddingBorderCrossSum(isRow) : 0.0f;
                     float maxIgnoringAr = FloatMath.maybeAdd(
                         FloatMath.maybeResolve(isRow ? cs.maxHeight : cs.maxWidth, isRow ? constants.nodeInnerH : constants.nodeInnerW),
@@ -1479,7 +1508,8 @@ public final class FlexboxLayout {
                     AvailableSpace.available(constants.containerH),
                     false,
                     false,
-                    item.node.style.direction == Direction.INHERIT ? constants.layoutDirection : item.node.style.direction
+                    item.node.style.direction == Direction.INHERIT ? constants.layoutDirection : item.node.style.direction,
+                    item.heightIsDefinite
                 ));
 
                 float mainRelInset = isRtlRow
@@ -1651,7 +1681,7 @@ public final class FlexboxLayout {
                 finalW, finalH,
                 constants.nodeInnerW, constants.nodeInnerH,
                 childAvailW, childAvailH,
-                false, false, childDir
+                false, false, childDir, FloatMath.isDefined(knownH)
             ));
 
             float nonAutoW = FloatMath.unwrapOr(mLeft, 0.0f) + FloatMath.unwrapOr(mRight, 0.0f);

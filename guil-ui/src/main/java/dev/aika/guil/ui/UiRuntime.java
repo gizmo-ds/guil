@@ -624,12 +624,11 @@ public final class UiRuntime implements AutoCloseable {
         }
         if (relayout) node.paintOrder = sortedChildren(node.children);
         node.beforeChildBounds();
-        UiRect childClip = hidden ? UiRect.EMPTY
-            : node.clipsChildren() ? inheritedClip.intersect(node.childClipBounds()) : inheritedClip;
+        node.childClip = hidden ? UiRect.EMPTY : node.clipChildrenTo(inheritedClip);
         int childOriginX = left + node.childOriginOffsetX();
         int childOriginY = top + node.childOriginOffsetY();
         for (UiNode child : orderedChildren(node)) {
-            updateBounds(child, childOriginX, childOriginY, childClip, viewport, relayout);
+            updateBounds(child, childOriginX, childOriginY, node.childClip, viewport, relayout);
         }
         node.onAfterLayout();
     }
@@ -646,7 +645,6 @@ public final class UiRuntime implements AutoCloseable {
         double mouseX,
         double mouseY
     ) {
-        boolean hidden = !node.isEffectivelyVisible();
         UiRect visible = node.visibleBounds;
         int textColor = node.style.textColor() == null ? inheritedTextColor : node.style.textColor();
         Integer disabledTextColor = inheritedDisabledTextColor;
@@ -681,8 +679,7 @@ public final class UiRuntime implements AutoCloseable {
 
         node.paintSelf(context);
 
-        UiRect childClip = hidden ? UiRect.EMPTY
-            : node.clipsChildren() ? node.childClipBounds().intersect(visible) : inheritedClip;
+        UiRect childClip = node.childClip;
         if (!childClip.isEmpty()) {
             boolean clipped = !childClip.equals(inheritedClip);
             if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
@@ -701,23 +698,25 @@ public final class UiRuntime implements AutoCloseable {
 
     private UiNode hitInteractive(UiNode node, double x, double y) {
         if (!node.isEffectivelyVisible()) return null;
-        if (node.clipsChildren() && !node.visibleBounds.contains(x, y)) return null;
         if (node.isEnabled() && node.visibleBounds.contains(x, y) && node.interceptsPointer(x, y)) return node;
-        List<UiNode> children = orderedChildren(node);
-        for (int i = children.size() - 1; i >= 0; i--) {
-            UiNode childHit = hitInteractive(children.get(i), x, y);
-            if (childHit != null) return childHit;
+        if (node.childClip.contains(x, y)) {
+            List<UiNode> children = orderedChildren(node);
+            for (int i = children.size() - 1; i >= 0; i--) {
+                UiNode childHit = hitInteractive(children.get(i), x, y);
+                if (childHit != null) return childHit;
+            }
         }
         return node.isInteractiveHit() && isInteractiveValid(node) && node.visibleBounds.contains(x, y) ? node : null;
     }
 
     private UiNode hitDeepest(UiNode node, double x, double y) {
         if (!node.isEffectivelyVisible()) return null;
-        if (node.clipsChildren() && !node.visibleBounds.contains(x, y)) return null;
-        List<UiNode> children = orderedChildren(node);
-        for (int i = children.size() - 1; i >= 0; i--) {
-            UiNode childHit = hitDeepest(children.get(i), x, y);
-            if (childHit != null) return childHit;
+        if (node.childClip.contains(x, y)) {
+            List<UiNode> children = orderedChildren(node);
+            for (int i = children.size() - 1; i >= 0; i--) {
+                UiNode childHit = hitDeepest(children.get(i), x, y);
+                if (childHit != null) return childHit;
+            }
         }
         return node.visibleBounds.contains(x, y) ? node : null;
     }

@@ -61,6 +61,30 @@ class GridLayoutTest {
     }
 
     @Test
+    void absoluteItemSplitsVerticalNegativeSpaceEquallyBetweenAutoMargins() {
+        // Chromium: a 120px item inside a 100px area with both insets zero and both
+        // vertical margins auto gets -10px on each margin, so it starts 10px above
+        // the area top instead of zeroing the leading margin.
+        var tall = Node.leaf().size(20, 120).absolute().top(0).bottom(0)
+            .marginTop(Length.auto()).marginBottom(Length.auto());
+        var grid = Node.grid(tall).width(100).height(100);
+        grid.computeLayout(100, 100);
+
+        assertEquals(-10f, tall.layout().y());
+        assertEquals(-10f, tall.layout().margin().top());
+        assertEquals(-10f, tall.layout().margin().bottom());
+
+        // Positive vertical space still splits evenly.
+        var shortChild = Node.leaf().size(20, 20).absolute().top(0).bottom(0)
+            .marginTop(Length.auto()).marginBottom(Length.auto());
+        var shortGrid = Node.grid(shortChild).width(100).height(100);
+        shortGrid.computeLayout(100, 100);
+        assertEquals(40f, shortChild.layout().y());
+        assertEquals(40f, shortChild.layout().margin().top());
+        assertEquals(40f, shortChild.layout().margin().bottom());
+    }
+
+    @Test
     void autoWidthGridResolvesPercentageColumnGapAgainstUsedSize() {
         var first = Node.leaf().size(50, 40);
         var second = Node.leaf().size(50, 40);

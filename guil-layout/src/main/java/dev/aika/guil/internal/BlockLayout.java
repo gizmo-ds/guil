@@ -729,7 +729,7 @@ public final class BlockLayout {
                 LayoutInput.RunMode.PERFORM_LAYOUT,
                 LayoutInput.SizingMode.INHERENT_SIZE,
                 LayoutInput.RequestedAxis.BOTH,
-                finalW, finalH, areaW, areaH, availW, availH, false, false, childDir
+                finalW, finalH, areaW, areaH, availW, availH, false, false, childDir, FloatMath.isDefined(knownH)
             ));
 
             float nonAutoL = FloatMath.isDefined(left) ? FloatMath.unwrapOr(mLeft, 0.0f) : 0.0f;

@@ -139,7 +139,7 @@ public class ScrollView extends UiNode {
     }
 
     @Override
-    boolean clipsChildren() {
+    boolean forcesChildClip() {
         return true;
     }
 

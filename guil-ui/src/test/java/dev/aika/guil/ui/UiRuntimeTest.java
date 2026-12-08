@@ -359,8 +359,9 @@ class UiRuntimeTest {
         AtomicInteger clicks = new AtomicInteger();
         Button overflowing = Ui.button("overflow").onClick(clicks::incrementAndGet)
             .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18));
-        UiRuntime unclipped = new UiRuntime(scope -> Ui.column(overflowing)
-            .style(style -> style.size(10, 20)), new RecordingHost(), 60, 30);
+        UiNode inputParent = Ui.custom().onInput(new CustomInputHandler() {})
+            .style(style -> style.size(10, 20)).add(overflowing);
+        UiRuntime unclipped = new UiRuntime(scope -> inputParent, new RecordingHost(), 60, 30);
         RecordingCanvas canvas = new RecordingCanvas();
         unclipped.render(canvas, 0, 0);
         assertTrue(canvas.fills.stream().anyMatch(rect -> rect.left == 20));
@@ -427,6 +428,37 @@ class UiRuntimeTest {
             assertFalse(runtime.mouseDown(5, 30, 0),
                 "a visible axis paired with a hidden one still clips, matching CSS overflow resolution");
             assertEquals(0, clicks.get());
+        }
+    }
+
+    @Test
+    void clipOverflowPreservesTheVisibleAxisForPaintingAndPointerHits() {
+        for (boolean clipX : new boolean[]{true, false}) {
+            AtomicInteger clicks = new AtomicInteger();
+            Button button = Ui.button("overflow").onClick(clicks::incrementAndGet)
+                .style(style -> style.size(40, 40).flexShrink(0));
+            UiNode container = Ui.row(button).style(style -> style.size(20, 20).border(2)
+                .overflow(clipX ? Overflow.CLIP : Overflow.VISIBLE, clipX ? Overflow.VISIBLE : Overflow.CLIP));
+
+            try (UiRuntime runtime = new UiRuntime(scope -> container, new RecordingHost(), 60, 60)) {
+                RecordingCanvas canvas = new RecordingCanvas();
+                runtime.render(canvas, -1, -1);
+
+                UiRect painted = clipX ? new UiRect(2, 2, 18, 42) : new UiRect(2, 2, 42, 18);
+                assertEquals(painted, button.visibleBounds());
+                assertTrue(canvas.fills.contains(new Clip(painted.left(), painted.top(), painted.right(), painted.bottom())));
+                assertTrue(canvas.clips.contains(clipX ? new Clip(2, 0, 18, 60) : new Clip(0, 2, 60, 18)));
+
+                int visibleX = clipX ? 5 : 30;
+                int visibleY = clipX ? 30 : 5;
+                assertSame(button, runtime.hitTest(visibleX, visibleY));
+                assertTrue(runtime.mouseDown(visibleX, visibleY, 0));
+                assertTrue(runtime.mouseUp(visibleX, visibleY, 0));
+                assertEquals(1, clicks.get());
+
+                assertNull(runtime.hitTest(visibleY, visibleX));
+                assertFalse(runtime.mouseDown(visibleY, visibleX, 0));
+            }
         }
     }
 
