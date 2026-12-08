@@ -30,6 +30,19 @@ dependencies {
 ./gradlew :examples:java2d:run
 ```
 
+## Web 示例
+
+使用 JDK 17 构建示例，再通过 HTTP 提供生成的静态页面。TeaVM 将 GUIL 编译成 WebAssembly GC，示例使用 Canvas 2D 绘制界面和测量文本。
+
+```bash
+./gradlew :examples:web:assemble
+python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/web/build/site
+```
+
+点击 **Increment** 可填充网格，在输入框中输入文字后按 **Enter** 即可提交。使用输入法时，浏览器会将上屏文本转发给 GUIL 文本框。请用支持 WebAssembly GC 的浏览器打开 [127.0.0.1:8000](http://127.0.0.1:8000)。
+
+控件下方展示 Flexbox 换行、Grid 跨列，以及带百分比宽度的 Block 流式布局。调整浏览器宽度即可观察 Flexbox 重新排布。
+
 ## UI 运行时（`guil-ui`）
 
 ```java

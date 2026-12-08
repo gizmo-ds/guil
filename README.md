@@ -30,6 +30,19 @@ Run the example with JDK 17 in a desktop session. It renders `guil-ui` with Java
 ./gradlew :examples:java2d:run
 ```
 
+## Web Demo
+
+Build the example with JDK 17, then serve the generated site over HTTP. TeaVM compiles GUIL to WebAssembly GC, and the example uses Canvas 2D for drawing and text measurement.
+
+```bash
+./gradlew :examples:web:assemble
+python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/web/build/site
+```
+
+Click **Increment** to fill the grid or type in the field and press **Enter** to submit. Browser input methods deliver committed text to the GUIL field. Open the demo in a browser with WebAssembly GC support at [127.0.0.1:8000](http://127.0.0.1:8000).
+
+Below the controls, the layout examples show Flexbox wrapping, Grid column spans, and Block flow with percentage widths. Resize the browser to see the Flexbox items reflow.
+
 ## UI Runtime (`guil-ui`)
 
 ```java
