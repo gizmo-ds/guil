@@ -3,6 +3,7 @@ package dev.aika.guil.ui;
 import dev.aika.guil.Align;
 import dev.aika.guil.Display;
 import dev.aika.guil.Justify;
+import dev.aika.guil.Overflow;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
@@ -330,7 +331,7 @@ class UiRuntimeTest {
         assertTrue(runtime.keyDown(UiKey.TAB, true));
         assertTrue(runtime.keyDown(UiKey.SPACE, false));
         assertEquals(2, firstClicks.get());
-        assertEquals(canvas.clipDepth, 0);
+        assertEquals(0, canvas.clipDepth);
         runtime.close();
     }
 
@@ -378,6 +379,55 @@ class UiRuntimeTest {
         assertFalse(clipped.mouseDown(21, 2, 0));
         assertFalse(clipped.keyDown(UiKey.TAB, false), "fully clipped controls are not focusable");
         clipped.close();
+    }
+
+    @Test
+    void hiddenOverflowClipsPaintingVisibleBoundsAndPointerHits() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button button = Ui.button("wide").onClick(clicks::incrementAndGet)
+            .style(style -> style.width(150).height(20).flexShrink(0));
+        UiNode row = Ui.row(button).style(style -> style.width(80).height(30).overflow(Overflow.HIDDEN));
+        try (UiRuntime runtime = new UiRuntime(scope -> row, new RecordingHost(), 250, 60)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+
+            assertEquals(new UiRect(0, 0, 80, 30), row.visibleBounds(),
+                "a clipped element is not clipped by its own overflow");
+            assertEquals(new UiRect(0, 0, 80, 20), button.visibleBounds());
+            assertFalse(canvas.fills.stream().anyMatch(rect -> rect.right() > 80),
+                "descendants paint only inside the overflow clip");
+
+            assertTrue(runtime.mouseDown(79, 5, 0));
+            assertTrue(runtime.mouseUp(79, 5, 0));
+            assertEquals(1, clicks.get());
+
+            assertFalse(runtime.mouseDown(100, 5, 0), "pointer hits outside overflow:hidden are rejected");
+            assertFalse(runtime.mouseUp(100, 5, 0));
+            assertEquals(1, clicks.get());
+        }
+    }
+
+    @Test
+    void hiddenOverflowClipsToThePaddingBoxAndAcrossAxes() {
+        UiNode padded = Ui.row(Ui.button("child").style(style -> style.size(20, 10)))
+            .style(style -> style.size(40, 20).border(2).padding(5).clip().overflow(Overflow.HIDDEN));
+        try (UiRuntime runtime = new UiRuntime(scope -> padded, new RecordingHost(), 60, 30)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertTrue(canvas.clips.contains(new Clip(2, 2, 38, 18)),
+                "overflow clips at the padding edge, inside the border");
+        }
+
+        AtomicInteger clicks = new AtomicInteger();
+        Button button = Ui.button("tall").onClick(clicks::incrementAndGet)
+            .style(style -> style.width(20).height(40).flexShrink(0));
+        UiNode mixed = Ui.row(button).style(style -> style.width(40).height(20)
+            .overflowX(Overflow.HIDDEN).overflowY(Overflow.VISIBLE));
+        try (UiRuntime runtime = new UiRuntime(scope -> mixed, new RecordingHost(), 80, 60)) {
+            assertFalse(runtime.mouseDown(5, 30, 0),
+                "a visible axis paired with a hidden one still clips, matching CSS overflow resolution");
+            assertEquals(0, clicks.get());
+        }
     }
 
     @Test

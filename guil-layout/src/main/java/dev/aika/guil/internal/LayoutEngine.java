@@ -152,8 +152,8 @@ public final class LayoutEngine {
             0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
             Edges.ZERO, Edges.ZERO, Edges.ZERO
         ));
-        for (int i = 0; i < node.children.size(); i++) {
-            performChildLayout(tx, node.children.get(i), LayoutInput.HIDDEN);
+        for (NodeState child : node.children) {
+            performChildLayout(tx, child, LayoutInput.HIDDEN);
         }
         return LayoutOutput.HIDDEN;
     }

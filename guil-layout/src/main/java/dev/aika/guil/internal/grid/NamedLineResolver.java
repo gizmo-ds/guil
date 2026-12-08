@@ -46,8 +46,7 @@ public final class NamedLineResolver {
     public NamedLineResolver(MutableStyle style, int columnAutoRepetitions, int rowAutoRepetitions) {
         int areaCols = 0;
         int areaRows = 0;
-        for (int i = 0; i < style.gridAreas.size(); i++) {
-            GridArea area = style.gridAreas.get(i);
+        for (GridArea area : style.gridAreas) {
             areaCols = Math.max(areaCols, Math.max(area.columnEnd(), 1) - 1);
             areaRows = Math.max(areaRows, Math.max(area.rowEnd(), 1) - 1);
             upsert(columnLines, area.name() + "-start", area.columnStart());
@@ -75,12 +74,11 @@ public final class NamedLineResolver {
         }
         int currentLine = 1;
         List<GridTemplate.Entry> entries = template.entries();
-        for (int i = 0; i < entries.size(); i++) {
-            GridTemplate.Entry entry = entries.get(i);
+        for (GridTemplate.Entry entry : entries) {
             if (entry instanceof GridTemplate.LineEntry le) {
                 List<String> names = le.names();
-                for (int j = 0; j < names.size(); j++) {
-                    upsert(target, names.get(j), currentLine);
+                for (String name : names) {
+                    upsert(target, name, currentLine);
                 }
             } else if (entry instanceof GridTemplate.TrackEntry) {
                 currentLine += 1;
@@ -88,12 +86,11 @@ public final class NamedLineResolver {
                 int count = re.mode() == GridTemplate.RepeatMode.COUNT ? re.count() : autoRepetitions;
                 List<GridTemplate.Entry> sub = re.template().entries();
                 for (int r = 0; r < count; r++) {
-                    for (int s = 0; s < sub.size(); s++) {
-                        GridTemplate.Entry se = sub.get(s);
+                    for (GridTemplate.Entry se : sub) {
                         if (se instanceof GridTemplate.LineEntry le) {
                             List<String> names = le.names();
-                            for (int j = 0; j < names.size(); j++) {
-                                upsert(target, names.get(j), currentLine);
+                            for (String name : names) {
+                                upsert(target, name, currentLine);
                             }
                         } else if (se instanceof GridTemplate.TrackEntry) {
                             currentLine += 1;

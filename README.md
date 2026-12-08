@@ -135,6 +135,7 @@ label.invalidateMeasure();
 root.computeLayout(AvailableSpace.available(120), AvailableSpace.maxContent());
 ```
 
+- `Node.row()`, `Node.flex()`, and `Node.column()` stretch auto-sized items along the cross axis by default. `Ui.row()` and `Ui.column()` use the same default. Set `alignItems(Align.CENTER)` to center items along that axis.
 - `computeLayout` runs on a root node (`parent() == null`) and commits immutable `Layout` snapshots across the tree.
 - `node.layout()` returns parent-relative border-box geometry; `node.absoluteBounds()` returns root-relative `Rect` bounds. `Node` trees are single-threaded.
 

@@ -3,6 +3,8 @@ package dev.aika.guil.internal;
 import dev.aika.guil.AvailableSpace;
 import dev.aika.guil.Direction;
 
+import java.util.Arrays;
+
 /**
  * Per-node layout cache matching Taffy's 1 final entry + 9 measure slots,
  * extended with resolved direction, sizing mode, collapsibility, and measure epoch.
@@ -111,9 +113,7 @@ public final class LayoutCache {
         }
         empty = true;
         finalLayoutEntry = null;
-        for (int i = 0; i < MEASURE_CACHE_SIZE; i++) {
-            measureEntries[i] = null;
-        }
+        Arrays.fill(measureEntries, null);
         return true;
     }
 

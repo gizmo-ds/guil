@@ -189,19 +189,18 @@ public final class Slider extends UiNode {
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
         double delta = step > 0.0 ? step : (max - min) * 0.05;
-        return switch (key) {
-            case LEFT, DOWN -> commitKeyboardAdjustment(value - delta);
-            case RIGHT, UP -> commitKeyboardAdjustment(value + delta);
-            case HOME -> commitKeyboardAdjustment(min);
-            case END -> commitKeyboardAdjustment(max);
-            default -> false;
-        };
-    }
-
-    private boolean commitKeyboardAdjustment(double next) {
-        if (!updateFromUser(next)) return true;
-        if (runtime != null) runtime.feedback(UiHost.Feedback.SLIDER_STEP, this);
-        onCommit.accept(value);
+        double next;
+        switch (key) {
+            case LEFT, DOWN -> next = value - delta;
+            case RIGHT, UP -> next = value + delta;
+            case HOME -> next = min;
+            case END -> next = max;
+            default -> { return false; }
+        }
+        if (updateFromUser(next)) {
+            if (runtime != null) runtime.feedback(UiHost.Feedback.SLIDER_STEP, this);
+            onCommit.accept(value);
+        }
         return true;
     }
 

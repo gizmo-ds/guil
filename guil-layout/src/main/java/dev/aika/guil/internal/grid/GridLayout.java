@@ -138,8 +138,8 @@ public final class GridLayout {
         GridTrackSizing.determineIfItemCrossesFlexibleOrIntrinsicTracks(items, columns, rows);
 
         boolean hasBaselineItem = false;
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).alignSelf == Align.BASELINE) {
+        for (GridItem item : items) {
+            if (item.alignSelf == Align.BASELINE) {
                 hasBaselineItem = true;
                 break;
             }
@@ -155,8 +155,8 @@ public final class GridLayout {
         float initialColSum = sumTrackBaseSizes(columns);
         if (Float.isNaN(innerW)) innerW = initialColSum;
 
-        for (int i = 0; i < items.size(); i++) {
-            items.get(i).hasGridAreaCache = false;
+        for (GridItem item : items) {
+            item.hasGridAreaCache = false;
         }
 
         GridTrackSizing.trackSizingAlgorithm(
@@ -185,16 +185,14 @@ public final class GridLayout {
         }
 
         if (!(availGridW instanceof AvailableSpace.Definite)) {
-            for (int i = 0; i < columns.size(); i++) {
-                GridTrack c = columns.get(i);
+            for (GridTrack c : columns) {
                 float min = c.minResolvedPercentageSize(contentBoxW);
                 float max = c.maxResolvedPercentageSize(contentBoxW);
                 c.baseSize = FloatMath.maybeClamp(c.baseSize, min, max);
             }
         }
         if (!(availGridH instanceof AvailableSpace.Definite)) {
-            for (int i = 0; i < rows.size(); i++) {
-                GridTrack r = rows.get(i);
+            for (GridTrack r : rows) {
                 float min = r.minResolvedPercentageSize(contentBoxH);
                 float max = r.maxResolvedPercentageSize(contentBoxH);
                 r.baseSize = FloatMath.maybeClamp(r.baseSize, min, max);
@@ -208,8 +206,7 @@ public final class GridLayout {
         boolean intrinsicColChanged = false;
 
         if (!rerunCol) {
-            for (int i = 0; i < items.size(); i++) {
-                GridItem item = items.get(i);
+            for (GridItem item : items) {
                 if (!item.crossesIntrinsicColumn) continue;
                 item.hasGridAreaCache = false;
                 item.computeGridAreaSizeCached(false, columns, rows, innerW, innerH, (t, av) -> t.baseSize);
@@ -224,8 +221,7 @@ public final class GridLayout {
             }
             rerunCol = intrinsicColChanged;
         } else {
-            for (int i = 0; i < items.size(); i++) {
-                GridItem item = items.get(i);
+            for (GridItem item : items) {
                 item.hasGridAreaCache = false;
                 item.cachedMinContentW = Float.NaN;
                 item.cachedMaxContentW = Float.NaN;
@@ -246,8 +242,7 @@ public final class GridLayout {
             boolean parentHIndef = !(inputs.availableHeight instanceof AvailableSpace.Definite);
             boolean rerunRow = parentHIndef && hasPctRow;
             if (!rerunRow) {
-                for (int i = 0; i < items.size(); i++) {
-                    GridItem item = items.get(i);
+                for (GridItem item : items) {
                     if (!item.crossesIntrinsicColumn) continue;
                     item.hasGridAreaCache = false;
                     item.computeGridAreaSizeCached(true, rows, columns, innerW, innerH, (t, av) -> t.baseSize);
@@ -262,8 +257,7 @@ public final class GridLayout {
                 }
                 rerunRow = intrinsicRowChanged;
             } else {
-                for (int i = 0; i < items.size(); i++) {
-                    GridItem item = items.get(i);
+                for (GridItem item : items) {
                     item.hasGridAreaCache = false;
                     item.cachedMinContentH = Float.NaN;
                     item.cachedMaxContentH = Float.NaN;
@@ -302,6 +296,12 @@ public final class GridLayout {
         if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
             return LayoutOutput.fromOuterSize(containerW, containerH);
         }
+
+        // Percentage gaps are cyclic: they contribute nothing to intrinsic sizing but
+        // resolve against the used content box size once the container size is known.
+        // This matters when the container is auto-sized within a definite available space.
+        resolvePercentageGutters(columns, contentBoxW);
+        resolvePercentageGutters(rows, contentBoxH);
 
         float inlineWithoutScroll = FloatMath.f32Max(containerW - pbW, 0.0f);
         float inlineGutterAlign = FloatMath.f32Min(scrollGutterX, inlineWithoutScroll);
@@ -342,8 +342,7 @@ public final class GridLayout {
         }
 
         int order = items.size();
-        for (int i = 0; i < node.children.size(); i++) {
-            NodeState child = node.children.get(i);
+        for (NodeState child : node.children) {
             MutableStyle cs = child.style;
             if (cs.display == Display.NONE) {
                 tx.stageUnrounded(child, new Layout(
@@ -411,15 +410,24 @@ public final class GridLayout {
 
     private static float sumTrackBaseSizes(ArrayList<GridTrack> tracks) {
         float sum = 0.0f;
-        for (int i = 0; i < tracks.size(); i++) {
-            sum += tracks.get(i).baseSize;
+        for (GridTrack track : tracks) {
+            sum += track.baseSize;
         }
         return sum;
     }
 
+    private static void resolvePercentageGutters(ArrayList<GridTrack> tracks, float contentBoxSize) {
+        for (GridTrack track : tracks) {
+            if (track.kind != GridTrack.Kind.GUTTER || !track.usesPercentage()) continue;
+            float min = track.minResolvedPercentageSize(contentBoxSize);
+            float max = track.maxResolvedPercentageSize(contentBoxSize);
+            track.baseSize = FloatMath.maybeClamp(track.baseSize, min, max);
+        }
+    }
+
     private static boolean anyUsesPercentage(ArrayList<GridTrack> tracks) {
-        for (int i = 0; i < tracks.size(); i++) {
-            if (tracks.get(i).usesPercentage()) return true;
+        for (GridTrack track : tracks) {
+            if (track.usesPercentage()) return true;
         }
         return false;
     }

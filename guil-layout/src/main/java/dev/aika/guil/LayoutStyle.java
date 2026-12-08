@@ -677,11 +677,10 @@ public final class LayoutStyle {
         public Builder center() {
             if (m.display == Display.GRID) {
                 m.justifyItems = Align.CENTER;
-                m.alignItems = Align.CENTER;
             } else {
                 m.justifyContent = Justify.CENTER;
-                m.alignItems = Align.CENTER;
             }
+            m.alignItems = Align.CENTER;
             return this;
         }
 

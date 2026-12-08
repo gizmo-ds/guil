@@ -35,12 +35,12 @@ public final class Node {
         return new Node(measure);
     }
 
-    /** Flexbox row container ({@code alignItems = CENTER}). */
+    /** Flexbox row container ({@code alignItems = STRETCH}). */
     public static Node row(Node... children) {
         Node node = new Node();
         node.state.style.display = Display.FLEX;
         node.state.style.flexDirection = FlexDirection.ROW;
-        node.state.style.alignItems = Align.CENTER;
+        node.state.style.alignItems = Align.STRETCH;
         return node.add(children);
     }
 
@@ -53,13 +53,9 @@ public final class Node {
         return node.add(children);
     }
 
-    /** Flexbox row container ({@code alignItems = STRETCH}). */
+    /** Alias for {@link #row(Node...)}. */
     public static Node flex(Node... children) {
-        Node node = new Node();
-        node.state.style.display = Display.FLEX;
-        node.state.style.flexDirection = FlexDirection.ROW;
-        node.state.style.alignItems = Align.STRETCH;
-        return node.add(children);
+        return row(children);
     }
 
     public static Node grid(Node... children) {
@@ -118,8 +114,7 @@ public final class Node {
             }
             validateNewChild(child, true);
         }
-        for (int i = 0; i < state.children.size(); i++) {
-            NodeState oldChild = state.children.get(i);
+        for (NodeState oldChild : state.children) {
             Node oldNode = (Node) oldChild.owner;
             if (!seen.contains(oldNode)) {
                 oldChild.parent = null;

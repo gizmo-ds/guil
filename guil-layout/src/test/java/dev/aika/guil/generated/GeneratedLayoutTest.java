@@ -368,10 +368,11 @@ class GeneratedLayoutTest {
 
     private static Track parseSingleTrack(String tok) {
         tok = tok.trim();
-        if ("auto".equals(tok)) return Track.auto();
-        if ("min-content".equals(tok)) return Track.minContent();
-        if ("max-content".equals(tok)) return Track.maxContent();
-        if (tok.endsWith("fr")) return Track.fr(Float.parseFloat(tok.substring(0, tok.length() - 2)));
+        switch (tok) {
+            case "auto" -> { return Track.auto(); }
+            case "min-content" -> { return Track.minContent(); }
+            case "max-content" -> { return Track.maxContent(); }
+        }
         if (tok.startsWith("fit-content(") && tok.endsWith(")")) {
             return Track.fitContent(parseLength(tok.substring(12, tok.length() - 1)));
         }
@@ -383,7 +384,11 @@ class GeneratedLayoutTest {
             return Track.minmax(min, max);
         }
         if (tok.endsWith("%")) return Track.percent(Float.parseFloat(tok.substring(0, tok.length() - 1)));
-        if (tok.endsWith("px")) return Track.px(Float.parseFloat(tok.substring(0, tok.length() - 2)));
+        boolean fractional = tok.endsWith("fr");
+        if (fractional || tok.endsWith("px")) {
+            float value = Float.parseFloat(tok.substring(0, tok.length() - 2));
+            return fractional ? Track.fr(value) : Track.px(value);
+        }
         return Track.px(Float.parseFloat(tok));
     }
 
@@ -400,7 +405,7 @@ class GeneratedLayoutTest {
             else if (c == ']') inBracket = false;
 
             if (Character.isWhitespace(c) && depth == 0 && !inBracket) {
-                if (cur.length() > 0) {
+                if (!cur.isEmpty()) {
                     tokens.add(cur.toString());
                     cur.setLength(0);
                 }
@@ -408,7 +413,7 @@ class GeneratedLayoutTest {
                 cur.append(c);
             }
         }
-        if (cur.length() > 0) {
+        if (!cur.isEmpty()) {
             tokens.add(cur.toString());
         }
         return tokens;

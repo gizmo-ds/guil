@@ -62,15 +62,13 @@ public final class GridTrack {
 
     public static GridTrack gutter(Length size) {
         Track.MinKind minK = switch (size.kind()) {
-            case PX -> Track.MinKind.PX;
+            case PX, CALC -> Track.MinKind.PX; // calc is handled via length
             case PERCENT -> Track.MinKind.PERCENT;
-            case CALC -> Track.MinKind.PX; // handled via length
             case AUTO -> Track.MinKind.AUTO;
         };
         Track.MaxKind maxK = switch (size.kind()) {
-            case PX -> Track.MaxKind.PX;
+            case PX, CALC -> Track.MaxKind.PX;
             case PERCENT -> Track.MaxKind.PERCENT;
-            case CALC -> Track.MaxKind.PX;
             case AUTO -> Track.MaxKind.AUTO;
         };
         return new GridTrack(Kind.GUTTER, minK, size, maxK, size, 0.0f);

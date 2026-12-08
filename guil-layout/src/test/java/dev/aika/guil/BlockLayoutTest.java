@@ -24,6 +24,32 @@ class BlockLayoutTest {
     }
 
     @Test
+    void relativeVerticalInsetsUseTheContainingBlocksContentHeight() {
+        Node down = Node.leaf().size(20, 20).top(Length.percent(50));
+        Node up = Node.leaf().size(20, 20).bottom(Length.percent(25));
+        Node sibling = Node.leaf().size(20, 20);
+        Node root = Node.block(down, up, sibling).size(200, 200).padding(20).border(5);
+
+        root.computeLayout(
+            AvailableSpace.available(200), AvailableSpace.available(200), LayoutOptions.UNROUNDED);
+
+        assertEquals(100f, down.layout().y());
+        assertEquals(7.5f, up.layout().y());
+        assertEquals(65f, sibling.layout().y());
+    }
+
+    @Test
+    void relativeVerticalPercentageInsetDoesNotResolveAgainstMinHeightAlone() {
+        Node child = Node.leaf().size(20, 20).top(Length.percent(50));
+        Node root = Node.block(child).width(200).minHeight(200);
+
+        root.computeLayout(200, 200);
+
+        assertEquals(200f, root.layout().height());
+        assertEquals(0f, child.layout().y());
+    }
+
+    @Test
     void blockAlignContentCentersStack() {
         var c1 = Node.block().height(50);
         var root = Node.block(c1).height(200).editStyle(b -> b.alignContent(Justify.CENTER));

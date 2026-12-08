@@ -309,11 +309,10 @@ public final class GridItem {
 
         float rw = FloatMath.maybeResolve(cs.width, gridAreaW);
         float rh = FloatMath.maybeResolve(cs.height, gridAreaH);
-        float sizeAxis = isRowAxis
+        float val = isRowAxis
             ? FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rw, rh, ar), adjH)
             : FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rw, rh, ar), adjW);
 
-        float val = sizeAxis;
         if (Float.isNaN(val)) {
             float rminW = FloatMath.maybeResolve(cs.minWidth, gridAreaW);
             float rminH = FloatMath.maybeResolve(cs.minHeight, gridAreaH);
@@ -328,8 +327,7 @@ public final class GridItem {
             int itemTrackCount = (idxEnd(isRowAxis) - (idxStart(isRowAxis) + 1));
             boolean spansAutoMin = false;
             boolean spansFlexible = false;
-            for (int i = 0; i < axisTracks.size(); i++) {
-                GridTrack t = axisTracks.get(i);
+            for (GridTrack t : axisTracks) {
                 if (t.minKind == Track.MinKind.AUTO) spansAutoMin = true;
                 if (t.maxKind == Track.MaxKind.FR) spansFlexible = true;
             }

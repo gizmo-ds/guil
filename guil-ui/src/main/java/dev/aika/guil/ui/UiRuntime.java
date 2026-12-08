@@ -271,8 +271,8 @@ public final class UiRuntime implements AutoCloseable {
                 long frameTime = nanoTime();
                 renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), frameTime,
                     currentHover, mouseX, mouseY);
-                for (int i = 0; i < overlays.size(); i++) {
-                    renderNode(overlays.get(i).root, canvas, viewport, theme.textColor(), null, theme.textShadow(),
+                for (UiOverlay overlay : overlays) {
+                    renderNode(overlay.root, canvas, viewport, theme.textColor(), null, theme.textShadow(),
                         frameTime, currentHover, mouseX, mouseY);
                 }
             } finally {
@@ -625,7 +625,7 @@ public final class UiRuntime implements AutoCloseable {
         if (relayout) node.paintOrder = sortedChildren(node.children);
         node.beforeChildBounds();
         UiRect childClip = hidden ? UiRect.EMPTY
-            : node.clipsChildren() ? inheritedClip.intersect(node.bounds) : inheritedClip;
+            : node.clipsChildren() ? inheritedClip.intersect(node.childClipBounds()) : inheritedClip;
         int childOriginX = left + node.childOriginOffsetX();
         int childOriginY = top + node.childOriginOffsetY();
         for (UiNode child : orderedChildren(node)) {
@@ -681,7 +681,8 @@ public final class UiRuntime implements AutoCloseable {
 
         node.paintSelf(context);
 
-        UiRect childClip = hidden ? UiRect.EMPTY : node.clipsChildren() ? visible : inheritedClip;
+        UiRect childClip = hidden ? UiRect.EMPTY
+            : node.clipsChildren() ? node.childClipBounds().intersect(visible) : inheritedClip;
         if (!childClip.isEmpty()) {
             boolean clipped = !childClip.equals(inheritedClip);
             if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());

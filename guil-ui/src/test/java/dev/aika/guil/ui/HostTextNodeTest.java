@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -153,7 +154,7 @@ class HostTextNodeTest {
         BackendCanvas canvas = new BackendCanvas();
         assertSame(canvas, canvas.unwrap(BackendCanvas.class));
         assertSame(canvas, canvas.unwrap(PaintCanvas.class));
-        assertEquals(null, canvas.unwrap(String.class));
+        assertNull(canvas.unwrap(String.class));
     }
 
     private static final class TestHost implements UiHost {

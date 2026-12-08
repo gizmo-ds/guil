@@ -4,6 +4,7 @@ import dev.aika.guil.Display;
 import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Node;
+import dev.aika.guil.Overflow;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -384,7 +385,28 @@ public class UiNode {
 
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
-    boolean clipsChildren() { return style.clips(); }
+
+    boolean clipsChildren() {
+        if (style.clips()) return true;
+        LayoutStyle layoutStyle = style.layoutStyle();
+        // CSS resolves a visible axis paired with a non-visible one to auto, which clips too.
+        return layoutStyle.overflowX() != Overflow.VISIBLE || layoutStyle.overflowY() != Overflow.VISIBLE;
+    }
+
+    /** Box used to clip descendants: explicit {@link #clip()} uses the border box, CSS overflow the padding box. */
+    UiRect childClipBounds() {
+        LayoutStyle layoutStyle = style.layoutStyle();
+        if (style.clips() && layoutStyle.overflowX() == Overflow.VISIBLE
+            && layoutStyle.overflowY() == Overflow.VISIBLE) return bounds;
+        Layout l = layout.layout();
+        return new UiRect(
+            bounds.left() + Math.round(l.border().left()),
+            bounds.top() + Math.round(l.border().top()),
+            bounds.right() - Math.round(l.border().right()),
+            bounds.bottom() - Math.round(l.border().bottom())
+        );
+    }
+
     void beforeChildBounds() { }
     void onAfterLayout() { }
 

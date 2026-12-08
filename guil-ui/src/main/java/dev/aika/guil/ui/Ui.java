@@ -16,7 +16,10 @@ import java.util.function.Function;
 public final class Ui {
     private Ui() { }
 
+    /** Creates a vertical flex container with cross-axis stretch by default. */
     public static UiNode column(UiNode... children) { return UiNode.container(false, children); }
+
+    /** Creates a horizontal flex container with cross-axis stretch by default. */
     public static UiNode row(UiNode... children) { return UiNode.container(true, children); }
 
     /** Creates a grid container using the layout engine's automatic grid placement. */

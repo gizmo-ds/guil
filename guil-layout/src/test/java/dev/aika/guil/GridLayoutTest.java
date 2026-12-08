@@ -9,6 +9,86 @@ import static org.junit.jupiter.api.Assertions.*;
 class GridLayoutTest {
 
     @Test
+    void absoluteItemSplitsBothInsetsBetweenAutoMargins() {
+        var child = Node.leaf().size(20, 20).absolute().left(0).right(0)
+            .marginLeft(Length.auto()).marginRight(Length.auto());
+        var grid = Node.grid(child).width(100).height(40);
+        grid.computeLayout(100, 40);
+
+        assertEquals(40f, child.layout().x());
+        assertEquals(20f, child.layout().width());
+        assertEquals(40f, child.layout().margin().left());
+        assertEquals(40f, child.layout().margin().right());
+
+        var rtlChild = Node.leaf().size(20, 20).absolute().left(0).right(0)
+            .marginLeft(Length.auto()).marginRight(Length.auto());
+        var rtlGrid = Node.grid(rtlChild).width(100).height(40)
+            .editStyle(b -> b.direction(Direction.RTL));
+        rtlGrid.computeLayout(100, 40);
+
+        assertEquals(40f, rtlChild.layout().x());
+    }
+
+    @Test
+    void absoluteItemHandlesAsymmetricInsetsAndNegativeSpace() {
+        // left 10 + right 30 leaves 40px for two auto margins -> 20px each.
+        var child = Node.leaf().size(20, 20).absolute().left(10).right(30)
+            .marginLeft(Length.auto()).marginRight(Length.auto());
+        var grid = Node.grid(child).width(100).height(40);
+        grid.computeLayout(100, 40);
+        assertEquals(30f, child.layout().x());
+
+        // One auto margin absorbs the space left after the definite margin.
+        var oneAuto = Node.leaf().size(20, 20).absolute().left(0).right(0)
+            .marginLeft(Length.auto()).marginRight(10);
+        var oneAutoGrid = Node.grid(oneAuto).width(100).height(40);
+        oneAutoGrid.computeLayout(100, 40);
+        assertEquals(70f, oneAuto.layout().x());
+
+        // Width exceeds the area: LTR zeroes the leading margin, RTL the trailing one.
+        var wide = Node.leaf().size(120, 20).absolute().left(0).right(0)
+            .marginLeft(Length.auto()).marginRight(Length.auto());
+        var ltrGrid = Node.grid(wide).width(100).height(40);
+        ltrGrid.computeLayout(100, 40);
+        assertEquals(0f, wide.layout().x());
+
+        var wideRtl = Node.leaf().size(120, 20).absolute().left(0).right(0)
+            .marginLeft(Length.auto()).marginRight(Length.auto());
+        var rtlGrid = Node.grid(wideRtl).width(100).height(40)
+            .editStyle(b -> b.direction(Direction.RTL));
+        rtlGrid.computeLayout(100, 40);
+        assertEquals(-20f, wideRtl.layout().x());
+    }
+
+    @Test
+    void autoWidthGridResolvesPercentageColumnGapAgainstUsedSize() {
+        var first = Node.leaf().size(50, 40);
+        var second = Node.leaf().size(50, 40);
+        var grid = Node.grid(first, second).columns(2).gapX(Length.percent(10));
+
+        grid.computeLayout(200, 100);
+
+        // Percentage gaps contribute nothing to intrinsic width: container stays 100.
+        assertEquals(100f, grid.layout().width());
+        assertEquals(0f, first.layout().x());
+        assertEquals(60f, second.layout().x());
+    }
+
+    @Test
+    void autoHeightGridResolvesPercentageRowGapAgainstUsedSize() {
+        var first = Node.leaf().size(50, 50);
+        var second = Node.leaf().size(50, 50);
+        var grid = Node.grid(first, second).columns(1).gapY(Length.percent(10));
+
+        grid.computeLayout(100, 200);
+
+        // Percentage gaps contribute nothing to intrinsic height: container stays 100.
+        assertEquals(100f, grid.layout().height());
+        assertEquals(0f, first.layout().y());
+        assertEquals(60f, second.layout().y());
+    }
+
+    @Test
     void specExample2SidebarAndContent() {
         var sidebar = Node.leaf().height(40);
         var content = Node.leaf().height(40);

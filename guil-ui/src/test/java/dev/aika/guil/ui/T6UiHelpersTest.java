@@ -1,6 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.Align;
 import dev.aika.guil.Display;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
@@ -103,7 +102,7 @@ class T6UiHelpersTest {
             column.style(style -> style.size(50, 40));
             UiNode squareInRow = Ui.spacer(9);
             UiNode row = Ui.row(squareInRow);
-            row.style(style -> style.size(50, 40).alignItems(Align.STRETCH));
+            row.style(style -> style.size(50, 40));
             fixedColumn.set(squareInColumn);
             fixedRow.set(squareInRow);
             return Ui.column(column, row).style(style -> style.size(50, 80));
@@ -112,6 +111,7 @@ class T6UiHelpersTest {
             assertEquals(9, fixedColumn.get().bounds().height());
             assertEquals(9, fixedRow.get().bounds().width());
             assertEquals(9, fixedRow.get().bounds().height());
+            assertEquals(40, fixedRow.get().bounds().top());
         }
     }
 

@@ -240,8 +240,8 @@ public final class CellOccupancyMatrix {
         if (rowStartOz >= rowEndOz || colStartOz >= colEndOz) {
             return true;
         }
-        for (int i = 0; i < sparseAreas.size(); i++) {
-            if (sparseAreas.get(i).intersects(rowStartOz, rowEndOz, colStartOz, colEndOz)) {
+        for (OccupiedArea area : sparseAreas) {
+            if (area.intersects(rowStartOz, rowEndOz, colStartOz, colEndOz)) {
                 return false;
             }
         }
@@ -258,8 +258,7 @@ public final class CellOccupancyMatrix {
             return false;
         }
         int rowOz = rows.trackToPrevOzLine(rowIndex);
-        for (int i = 0; i < sparseAreas.size(); i++) {
-            OccupiedArea area = sparseAreas.get(i);
+        for (OccupiedArea area : sparseAreas) {
             if (area.rowStart <= rowOz && rowOz < area.rowEnd) return true;
         }
         return false;
@@ -274,8 +273,7 @@ public final class CellOccupancyMatrix {
             return false;
         }
         int colOz = columns.trackToPrevOzLine(colIndex);
-        for (int i = 0; i < sparseAreas.size(); i++) {
-            OccupiedArea area = sparseAreas.get(i);
+        for (OccupiedArea area : sparseAreas) {
             if (area.colStart <= colOz && colOz < area.colEnd) return true;
         }
         return false;
@@ -352,8 +350,7 @@ public final class CellOccupancyMatrix {
     private int sparseLineEdgeOfType(boolean rowAxis, int lineOz, byte kind, boolean fromEnd) {
         GridTrackCounts searchCounts = trackCounts(!rowAxis);
         int found = -1;
-        for (int i = 0; i < sparseAreas.size(); i++) {
-            OccupiedArea area = sparseAreas.get(i);
+        for (OccupiedArea area : sparseAreas) {
             if (area.kind != kind) continue;
             int candidateOz;
             if (rowAxis) {

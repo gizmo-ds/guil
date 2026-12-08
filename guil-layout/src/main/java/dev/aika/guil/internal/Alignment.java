@@ -56,11 +56,10 @@ public final class Alignment {
 
     public static Justify reversedForRtl(Justify justify) {
         return switch (justify) {
-            case START -> Justify.END;
+            case START, STRETCH -> Justify.END;
             case END -> Justify.START;
             case FLEX_START -> Justify.FLEX_END;
             case FLEX_END -> Justify.FLEX_START;
-            case STRETCH -> Justify.END;
             default -> justify;
         };
     }
@@ -101,7 +100,6 @@ public final class Alignment {
     ) {
         if (isFirst) {
             return switch (alignmentMode) {
-                case START, STRETCH, SPACE_BETWEEN -> 0.0f;
                 case FLEX_START -> layoutIsFlexReversed ? freeSpace : 0.0f;
                 case END -> freeSpace;
                 case FLEX_END -> layoutIsFlexReversed ? 0.0f : freeSpace;

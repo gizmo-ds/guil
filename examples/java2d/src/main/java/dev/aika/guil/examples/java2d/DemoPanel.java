@@ -1,5 +1,6 @@
 package dev.aika.guil.examples.java2d;
 
+import dev.aika.guil.Align;
 import dev.aika.guil.Size;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
@@ -129,7 +130,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                 Ui.row(
                     Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
                     Ui.text(count, value -> "Count: " + value)
-                ).style(style -> style.gap(10)),
+                ).style(style -> style.gap(10).alignItems(Align.CENTER)),
                 Ui.custom(CustomPainter.clipped(context -> paintShape(context, count)))
                     .style(style -> style.grow(1).fillHeight().backgroundColor(SURFACE))
             ).style(style -> style.padding(16).gap(12).fill().backgroundColor(BACKGROUND));

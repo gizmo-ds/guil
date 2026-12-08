@@ -450,12 +450,12 @@ public final class FlexboxLayout {
             constants.setGapMain(newGap);
         }
 
-        for (int i = 0; i < flexLines.size(); i++) {
-            resolveFlexibleLengths(flexItems, flexLines.get(i), constants);
+        for (FlexLine line : flexLines) {
+            resolveFlexibleLengths(flexItems, line, constants);
         }
 
-        for (int i = 0; i < flexLines.size(); i++) {
-            determineHypotheticalCrossSize(tx, flexItems, flexLines.get(i), constants, availW, availH);
+        for (FlexLine line : flexLines) {
+            determineHypotheticalCrossSize(tx, flexItems, line, constants, availW, availH);
         }
 
         calculateChildrenBaselines(tx, knownW, knownH, availW, availH, flexItems, flexLines, constants);
@@ -659,8 +659,7 @@ public final class FlexboxLayout {
         AvailableSpace containerAvailMain = isRow ? availW : availH;
         AvailableSpace containerAvailCross = isRow ? availH : availW;
 
-        for (int i = 0; i < items.size(); i++) {
-            FlexItem child = items.get(i);
+        for (FlexItem child : items) {
             MutableStyle cs = child.node.style;
 
             float childMinCross = FloatMath.maybeAdd(child.minCross(isRow), containerCrossMarginSum);
@@ -828,8 +827,7 @@ public final class FlexboxLayout {
                 outerMainSize = longestLineMainSize(items, lines, constants) + mainInset;
             } else {
                 float mainSize = 0.0f;
-                for (int l = 0; l < lines.size(); l++) {
-                    FlexLine line = lines.get(l);
+                for (FlexLine line : lines) {
                     for (int i = line.start; i < line.end; i++) {
                         FlexItem item = items.get(i);
                         float styleMin = item.minMain(isRow);
@@ -949,8 +947,7 @@ public final class FlexboxLayout {
     ) {
         boolean isRow = constants.isRow;
         float longest = 0.0f;
-        for (int l = 0; l < lines.size(); l++) {
-            FlexLine line = lines.get(l);
+        for (FlexLine line : lines) {
             float lineGap = sumAxisGaps(constants.gapMain(), line.end - line.start);
             float lineMainSize = 0.0f;
             for (int i = line.start; i < line.end; i++) {
@@ -1141,8 +1138,7 @@ public final class FlexboxLayout {
         if (!constants.isRow) {
             return;
         }
-        for (int l = 0; l < lines.size(); l++) {
-            FlexLine line = lines.get(l);
+        for (FlexLine line : lines) {
             int baselineCount = 0;
             for (int i = line.start; i < line.end; i++) {
                 if (items.get(i).alignSelf == Align.BASELINE) {
@@ -1189,8 +1185,7 @@ public final class FlexboxLayout {
             float clamped = FloatMath.maybeClamp(nodeCrossSize, constants.minCross(), constants.maxCross());
             lines.get(0).crossSize = FloatMath.f32Max(clamped - pbCross, 0.0f);
         } else {
-            for (int l = 0; l < lines.size(); l++) {
-                FlexLine line = lines.get(l);
+            for (FlexLine line : lines) {
                 float maxBaseline = 0.0f;
                 for (int i = line.start; i < line.end; i++) {
                     maxBaseline = Math.max(maxBaseline, items.get(i).baseline);
@@ -1233,15 +1228,14 @@ public final class FlexboxLayout {
             float clamped = FloatMath.maybeClamp(base, minCross, maxCross);
             float containerMinInnerCross = Float.isNaN(clamped) ? 0.0f : FloatMath.f32Max(clamped - pbCross, 0.0f);
 
-            float totalGap = sumAxisGaps(constants.gapCross(), lines.size());
-            float linesTotal = totalGap;
-            for (int i = 0; i < lines.size(); i++) {
-                linesTotal += lines.get(i).crossSize;
+            float linesTotal = sumAxisGaps(constants.gapCross(), lines.size());
+            for (FlexLine line : lines) {
+                linesTotal += line.crossSize;
             }
             if (linesTotal < containerMinInnerCross) {
                 float add = (containerMinInnerCross - linesTotal) / lines.size();
-                for (int i = 0; i < lines.size(); i++) {
-                    lines.get(i).crossSize += add;
+                for (FlexLine line : lines) {
+                    line.crossSize += add;
                 }
             }
         }
@@ -1253,8 +1247,7 @@ public final class FlexboxLayout {
         AlgoConstants constants
     ) {
         boolean isRow = constants.isRow;
-        for (int l = 0; l < lines.size(); l++) {
-            FlexLine line = lines.get(l);
+        for (FlexLine line : lines) {
             float lineCross = line.crossSize;
             for (int i = line.start; i < line.end; i++) {
                 FlexItem child = items.get(i);
@@ -1291,11 +1284,9 @@ public final class FlexboxLayout {
     ) {
         boolean isRow = constants.isRow;
         FlexDirection dir = constants.dir;
-        for (int l = 0; l < lines.size(); l++) {
-            FlexLine line = lines.get(l);
+        for (FlexLine line : lines) {
             int numItems = line.end - line.start;
-            float totalGap = sumAxisGaps(constants.gapMain(), numItems);
-            float usedSpace = totalGap;
+            float usedSpace = sumAxisGaps(constants.gapMain(), numItems);
             int numAutoMargins = 0;
             for (int i = line.start; i < line.end; i++) {
                 FlexItem child = items.get(i);
@@ -1340,8 +1331,7 @@ public final class FlexboxLayout {
         AlgoConstants constants
     ) {
         boolean isRow = constants.isRow;
-        for (int l = 0; l < lines.size(); l++) {
-            FlexLine line = lines.get(l);
+        for (FlexLine line : lines) {
             float lineCross = line.crossSize;
             float maxBaseline = 0.0f;
             for (int i = line.start; i < line.end; i++) {
@@ -1381,7 +1371,7 @@ public final class FlexboxLayout {
         Align kw = Alignment.resolveSelfAlignmentSafety(child.alignSelf, freeSpace < 0.0f);
         return switch (kw) {
             case START -> crossShouldReverse ? freeSpace : 0.0f;
-            case FLEX_START -> (constants.isWrapReverse ^ crossShouldReverse) ? freeSpace : 0.0f;
+            case FLEX_START, STRETCH -> (constants.isWrapReverse ^ crossShouldReverse) ? freeSpace : 0.0f;
             case END -> crossShouldReverse ? 0.0f : freeSpace;
             case FLEX_END -> (constants.isWrapReverse ^ crossShouldReverse) ? 0.0f : freeSpace;
             case CENTER -> freeSpace / 2.0f;
@@ -1393,7 +1383,6 @@ public final class FlexboxLayout {
                     yield (constants.isWrapReverse ^ baselineColRev) ? freeSpace : 0.0f;
                 }
             }
-            case STRETCH -> (constants.isWrapReverse ^ crossShouldReverse) ? freeSpace : 0.0f;
             default -> 0.0f;
         };
     }
@@ -1405,8 +1394,8 @@ public final class FlexboxLayout {
     ) {
         float totalGap = sumAxisGaps(constants.gapCross(), lines.size());
         float totalLineCross = 0.0f;
-        for (int i = 0; i < lines.size(); i++) {
-            totalLineCross += lines.get(i).crossSize;
+        for (FlexLine line : lines) {
+            totalLineCross += line.crossSize;
         }
         float pbCross = constants.insetCrossSum();
         float gutterCross = constants.scrollGutterCross();
@@ -1724,17 +1713,10 @@ public final class FlexboxLayout {
             } else {
                 Justify jk = Alignment.bareKeyword(constants.justifyContent == Justify.AUTO ? Justify.START : constants.justifyContent);
                 offsetMain = switch (jk) {
-                    case SPACE_BETWEEN -> constants.insetMainStart() + resMMainStart;
-                    case STRETCH, FLEX_START -> mainFlexStartRev
+                    case START, STRETCH, FLEX_START -> mainFlexStartRev
                         ? (constants.containerMain() - constants.insetMainEnd() - finalMain - resMMainEnd)
                         : (constants.insetMainStart() + resMMainStart);
-                    case FLEX_END -> mainFlexStartRev
-                        ? (constants.insetMainStart() + resMMainStart)
-                        : (constants.containerMain() - constants.insetMainEnd() - finalMain - resMMainEnd);
-                    case START -> mainFlexStartRev
-                        ? (constants.containerMain() - constants.insetMainEnd() - finalMain - resMMainEnd)
-                        : (constants.insetMainStart() + resMMainStart);
-                    case END -> mainFlexStartRev
+                    case END, FLEX_END -> mainFlexStartRev
                         ? (constants.insetMainStart() + resMMainStart)
                         : (constants.containerMain() - constants.insetMainEnd() - finalMain - resMMainEnd);
                     case SPACE_EVENLY, SPACE_AROUND, CENTER -> (constants.containerMain()
@@ -1758,16 +1740,10 @@ public final class FlexboxLayout {
                 boolean crossOverflows = finalCross + resMCrossStart + resMCrossEnd > containerCross - constants.insetCrossSum();
                 Align ck = Alignment.resolveSelfAlignmentSafety(alignSelf, crossOverflows);
                 offsetCross = switch (ck) {
-                    case START -> crossFlexStartRev
+                    case START, BASELINE, STRETCH, FLEX_START -> crossFlexStartRev
                         ? (containerCross - constants.insetCrossEnd() - finalCross - resMCrossEnd)
                         : (constants.insetCrossStart() + resMCrossStart);
-                    case END -> crossFlexStartRev
-                        ? (constants.insetCrossStart() + resMCrossStart)
-                        : (containerCross - constants.insetCrossEnd() - finalCross - resMCrossEnd);
-                    case BASELINE, STRETCH, FLEX_START -> crossFlexStartRev
-                        ? (containerCross - constants.insetCrossEnd() - finalCross - resMCrossEnd)
-                        : (constants.insetCrossStart() + resMCrossStart);
-                    case FLEX_END -> crossFlexStartRev
+                    case END, FLEX_END -> crossFlexStartRev
                         ? (constants.insetCrossStart() + resMCrossStart)
                         : (containerCross - constants.insetCrossEnd() - finalCross - resMCrossEnd);
                     case CENTER -> (containerCross

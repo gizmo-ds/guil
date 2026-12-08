@@ -24,8 +24,8 @@ public final class GridAlignment {
         boolean axisIsReversed
     ) {
         float usedSize = 0.0f;
-        for (int i = 0; i < tracks.size(); i++) {
-            usedSize += tracks.get(i).baseSize;
+        for (GridTrack track : tracks) {
+            usedSize += track.baseSize;
         }
         float freeSpace = containerContentSize - usedSize;
         float origin = padStart + borderStart;
@@ -240,14 +240,38 @@ public final class GridAlignment {
 
         float offsetWithin;
         if (pos == Position.ABSOLUTE) {
-            if (FloatMath.isDefined(insetStart) && FloatMath.isDefined(insetEnd)) {
+            boolean startDefinite = FloatMath.isDefined(insetStart);
+            boolean endDefinite = FloatMath.isDefined(insetEnd);
+            if (startDefinite && endDefinite) {
+                // Both insets are definite: auto margins absorb the remaining space
+                // (CSS2.1 §10.3.7). Negative space zeroes the leading margin in LTR and
+                // the trailing margin in RTL instead of being shared.
+                float insetFreeSpace = areaSize - insetStart - insetEnd - resolvedSize - baselineShim;
+                if (autoCount == 2 && insetFreeSpace < 0.0f) {
+                    boolean rtl = direction == Direction.RTL;
+                    resStart = (rtl ? insetFreeSpace : 0.0f) + baselineShim;
+                    resEnd = rtl ? 0.0f : insetFreeSpace;
+                } else if (autoCount > 0) {
+                    float definiteMargins = FloatMath.unwrapOr(mStart, 0.0f) + FloatMath.unwrapOr(mEnd, 0.0f);
+                    float autoMargin = (insetFreeSpace - definiteMargins) / autoCount;
+                    resStart = FloatMath.unwrapOr(mStart, autoMargin) + baselineShim;
+                    resEnd = FloatMath.unwrapOr(mEnd, autoMargin);
+                } else {
+                    resStart = mStart + baselineShim;
+                    resEnd = mEnd;
+                }
                 offsetWithin = direction == Direction.RTL
-                    ? (areaSize - insetEnd - resolvedSize - nonAutoEnd)
-                    : (insetStart + nonAutoStart);
-            } else if (FloatMath.isDefined(insetStart)) {
-                offsetWithin = insetStart + nonAutoStart;
-            } else if (FloatMath.isDefined(insetEnd)) {
-                offsetWithin = areaSize - insetEnd - resolvedSize - nonAutoEnd;
+                    ? (areaSize - insetEnd - resolvedSize - resEnd)
+                    : (insetStart + resStart);
+            } else if (startDefinite) {
+                // A lone inset resolves the position; auto margins are treated as zero.
+                resStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
+                resEnd = FloatMath.unwrapOr(mEnd, 0.0f);
+                offsetWithin = insetStart + resStart;
+            } else if (endDefinite) {
+                resStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
+                resEnd = FloatMath.unwrapOr(mEnd, 0.0f);
+                offsetWithin = areaSize - insetEnd - resolvedSize - resEnd;
             } else {
                 offsetWithin = alignOffset;
             }

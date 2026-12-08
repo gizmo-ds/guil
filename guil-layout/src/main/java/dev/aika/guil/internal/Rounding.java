@@ -22,8 +22,8 @@ public final class Rounding {
     private static void publishUnroundedInner(LayoutTransaction tx, NodeState node) {
         Layout unrounded = tx.getUnroundedForRounding(node);
         tx.stageFinal(node, unrounded);
-        for (int i = 0; i < node.children.size(); i++) {
-            publishUnroundedInner(tx, node.children.get(i));
+        for (NodeState child : node.children) {
+            publishUnroundedInner(tx, child);
         }
     }
 
@@ -74,8 +74,8 @@ public final class Rounding {
         );
         tx.stageFinal(node, rounded);
 
-        for (int i = 0; i < node.children.size(); i++) {
-            roundInner(tx, node.children.get(i), cumX, cumY);
+        for (NodeState child : node.children) {
+            roundInner(tx, child, cumX, cumY);
         }
     }
 }

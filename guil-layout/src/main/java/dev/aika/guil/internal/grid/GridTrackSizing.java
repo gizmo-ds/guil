@@ -30,8 +30,7 @@ public final class GridTrackSizing {
         GridTrackCounts colCounts,
         GridTrackCounts rowCounts
     ) {
-        for (int i = 0; i < items.size(); i++) {
-            GridItem item = items.get(i);
+        for (GridItem item : items) {
             item.colIdxStart = GridCoordinates.originZeroToTrackVecIndex(item.colStart, colCounts);
             item.colIdxEnd = GridCoordinates.originZeroToTrackVecIndex(item.colEnd, colCounts);
             item.rowIdxStart = GridCoordinates.originZeroToTrackVecIndex(item.rowStart, rowCounts);
@@ -44,8 +43,7 @@ public final class GridTrackSizing {
         List<GridTrack> columns,
         List<GridTrack> rows
     ) {
-        for (int i = 0; i < items.size(); i++) {
-            GridItem item = items.get(i);
+        for (GridItem item : items) {
             item.crossesFlexibleColumn = false;
             item.crossesIntrinsicColumn = false;
             for (int c = item.colIdxStart + 1; c < item.colIdxEnd; c++) {
@@ -90,8 +88,7 @@ public final class GridTrackSizing {
         }
 
         boolean allEqual = true;
-        for (int i = 0; i < axisTracks.size(); i++) {
-            GridTrack t = axisTracks.get(i);
+        for (GridTrack t : axisTracks) {
             if (t.baseSize != t.growthLimit) {
                 allEqual = false;
                 break;
@@ -134,8 +131,7 @@ public final class GridTrackSizing {
     }
 
     private static void initializeTrackSizes(List<GridTrack> tracks, float percentageBasis) {
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             t.baseSize = FloatMath.unwrapOr(t.minDefiniteValue(percentageBasis), 0.0f);
             t.growthLimit = FloatMath.unwrapOr(t.maxDefiniteValue(percentageBasis), Float.POSITIVE_INFINITY);
             if (t.growthLimit < t.baseSize) {
@@ -168,8 +164,8 @@ public final class GridTrackSizing {
         }
 
         float sum = 0.0f;
-        for (int i = 0; i < tracks.size(); i++) {
-            float est = estimateFn.estimate(tracks.get(i), axisInnerNodeSize);
+        for (GridTrack track : tracks) {
+            float est = estimateFn.estimate(track, axisInnerNodeSize);
             if (Float.isNaN(est)) {
                 sum = Float.NaN;
                 break;
@@ -254,8 +250,8 @@ public final class GridTrackSizing {
 
         float axisInner = isRowAxis ? innerNodeH : innerNodeW;
         float flexFactorSum = 0.0f;
-        for (int i = 0; i < axisTracks.size(); i++) {
-            flexFactorSum += axisTracks.get(i).flexFactor();
+        for (GridTrack track : axisTracks) {
+            flexFactorSum += track.flexFactor();
         }
 
         int idx = 0;
@@ -328,8 +324,7 @@ public final class GridTrackSizing {
                     }
                 }
 
-                for (int tIdx = 0; tIdx < axisTracks.size(); tIdx++) {
-                    GridTrack t = axisTracks.get(tIdx);
+                for (GridTrack t : axisTracks) {
                     if (t.growthLimitPlannedIncrease > 0.0f) {
                         t.growthLimit = Float.isInfinite(t.growthLimit)
                             ? t.growthLimitPlannedIncrease
@@ -399,8 +394,8 @@ public final class GridTrackSizing {
                     if (space > 0.0f) {
                         List<GridTrack> sub = axisTracks.subList(item.idxStart(isRowAxis) + 1, item.idxEnd(isRowAxis));
                         boolean anyMaxContentMin = false;
-                        for (int s = 0; s < sub.size(); s++) {
-                            if (sub.get(s).minKind == Track.MinKind.MAX_CONTENT) {
+                        for (GridTrack track : sub) {
+                            if (track.minKind == Track.MinKind.MAX_CONTENT) {
                                 anyMaxContentMin = true;
                                 break;
                             }
@@ -431,8 +426,7 @@ public final class GridTrackSizing {
             }
             flushPlannedBase(axisTracks);
 
-            for (int tIdx = 0; tIdx < axisTracks.size(); tIdx++) {
-                GridTrack t = axisTracks.get(tIdx);
+            for (GridTrack t : axisTracks) {
                 if (t.growthLimit < t.baseSize) {
                     t.growthLimit = t.baseSize;
                 }
@@ -465,8 +459,7 @@ public final class GridTrackSizing {
             idx = batchEnd;
         }
 
-        for (int i = 0; i < axisTracks.size(); i++) {
-            GridTrack t = axisTracks.get(i);
+        for (GridTrack t : axisTracks) {
             if (Float.isInfinite(t.growthLimit)) {
                 t.growthLimit = t.baseSize;
             }
@@ -536,16 +529,14 @@ public final class GridTrackSizing {
     }
 
     private static void flushPlannedBase(List<GridTrack> tracks) {
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             t.baseSize += t.baseSizePlannedIncrease;
             t.baseSizePlannedIncrease = 0.0f;
         }
     }
 
     private static void flushPlannedGrowthLimit(List<GridTrack> tracks, boolean setInfinitelyGrowable) {
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             if (t.growthLimitPlannedIncrease > 0.0f) {
                 t.growthLimit = Float.isInfinite(t.growthLimit)
                     ? (t.baseSize + t.growthLimitPlannedIncrease)
@@ -572,8 +563,7 @@ public final class GridTrackSizing {
 
         boolean anyAffected = false;
         float trackSizes = 0.0f;
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             trackSizes += t.baseSize;
             if (affected.test(t)) anyAffected = true;
         }
@@ -586,13 +576,12 @@ public final class GridTrackSizing {
 
         if (extraSpace > 0.000001f) {
             TrackPredicate beyondFilter = isMinimumType
-                ? (t -> t.maxIsIntrinsic())
+                ? GridTrack::maxIsIntrinsic
                 : (t -> t.minKind == Track.MinKind.MAX_CONTENT
                     || t.maxKind == Track.MaxKind.MAX_CONTENT
                     || t.maxKind == Track.MaxKind.FIT_CONTENT);
             int count = 0;
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (affected.test(t) && beyondFilter.test(t)) {
                     count++;
                 }
@@ -603,8 +592,7 @@ public final class GridTrackSizing {
             distributeSpaceUpToLimits(extraSpace, tracks, beyondFilter, proportion, t -> t.baseSize, trackLimit);
         }
 
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             if (t.itemIncurredIncrease > t.baseSizePlannedIncrease) {
                 t.baseSizePlannedIncrease = t.itemIncurredIncrease;
             }
@@ -622,8 +610,7 @@ public final class GridTrackSizing {
         boolean anyAffected = false;
         float trackSizes = 0.0f;
         int growableCount = 0;
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             trackSizes += Float.isInfinite(t.growthLimit) ? t.baseSize : t.growthLimit;
             if (trackIsAffected.test(t)) {
                 anyAffected = true;
@@ -637,8 +624,7 @@ public final class GridTrackSizing {
         float extraSpace = FloatMath.f32Max(0.0f, space - trackSizes);
         if (growableCount > 0) {
             float inc = extraSpace / growableCount;
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (trackIsAffected.test(t)
                     && (t.infinitelyGrowable || Float.isInfinite(t.fitContentLimitedGrowthLimit(axisInner)))) {
                     t.itemIncurredIncrease = inc;
@@ -655,8 +641,7 @@ public final class GridTrackSizing {
             );
         }
 
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             if (t.itemIncurredIncrease > t.growthLimitPlannedIncrease) {
                 t.growthLimitPlannedIncrease = t.itemIncurredIncrease;
             }
@@ -666,8 +651,8 @@ public final class GridTrackSizing {
 
     private static void maximiseTracks(List<GridTrack> tracks, float axisInner, AvailableSpace availGridSpace) {
         float usedSpace = 0.0f;
-        for (int i = 0; i < tracks.size(); i++) {
-            usedSpace += tracks.get(i).baseSize;
+        for (GridTrack track : tracks) {
+            usedSpace += track.baseSize;
         }
         float freeSpace;
         if (availGridSpace instanceof AvailableSpace.Definite d) {
@@ -677,8 +662,7 @@ public final class GridTrackSizing {
         }
 
         if (Float.isInfinite(freeSpace) && freeSpace > 0.0f) {
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 t.baseSize = t.growthLimit;
             }
         } else if (freeSpace > 0.0f) {
@@ -690,8 +674,7 @@ public final class GridTrackSizing {
                 t -> t.baseSize,
                 t -> t.fitContentLimitedGrowthLimit(axisInner)
             );
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 t.baseSize += t.itemIncurredIncrease;
                 t.itemIncurredIncrease = 0.0f;
             }
@@ -711,8 +694,8 @@ public final class GridTrackSizing {
         float flexFraction;
         if (expansionAvail instanceof AvailableSpace.Definite d) {
             float used = 0.0f;
-            for (int i = 0; i < axisTracks.size(); i++) {
-                used += axisTracks.get(i).baseSize;
+            for (GridTrack track : axisTracks) {
+                used += track.baseSize;
             }
             float free = d.value() - used;
             flexFraction = free <= 0.0f ? 0.0f : findSizeOfFr(axisTracks, d.value());
@@ -720,8 +703,7 @@ public final class GridTrackSizing {
             flexFraction = 0.0f;
         } else {
             float maxTrackFrac = 0.0f;
-            for (int i = 0; i < axisTracks.size(); i++) {
-                GridTrack t = axisTracks.get(i);
+            for (GridTrack t : axisTracks) {
                 if (t.isFlexible()) {
                     float ff = t.flexFactor();
                     float v = ff > 1.0f ? (t.baseSize / ff) : t.baseSize;
@@ -729,8 +711,7 @@ public final class GridTrackSizing {
                 }
             }
             float maxItemFrac = 0.0f;
-            for (int i = 0; i < items.size(); i++) {
-                GridItem item = items.get(i);
+            for (GridItem item : items) {
                 if (!item.crossesFlexibleTrack(isRowAxis)) continue;
                 List<GridTrack> sub = axisTracks.subList(item.idxStart(isRowAxis) + 1, item.idxEnd(isRowAxis));
                 float maxContentC = item.maxContentContributionCached(tx, isRowAxis, Float.NaN, Float.NaN, Float.NaN, Float.NaN, parentDir);
@@ -740,8 +721,7 @@ public final class GridTrackSizing {
             flexFraction = FloatMath.f32Max(maxTrackFrac, maxItemFrac);
 
             float hypotheticalSize = 0.0f;
-            for (int i = 0; i < axisTracks.size(); i++) {
-                GridTrack t = axisTracks.get(i);
+            for (GridTrack t : axisTracks) {
                 if (t.isFlexible()) {
                     hypotheticalSize += FloatMath.f32Max(t.baseSize, t.flexFactor() * flexFraction);
                 } else {
@@ -757,8 +737,7 @@ public final class GridTrackSizing {
             }
         }
 
-        for (int i = 0; i < axisTracks.size(); i++) {
-            GridTrack t = axisTracks.get(i);
+        for (GridTrack t : axisTracks) {
             if (t.isFlexible()) {
                 t.baseSize = FloatMath.f32Max(t.baseSize, t.flexFactor() * flexFraction);
             }
@@ -774,8 +753,7 @@ public final class GridTrackSizing {
         while (true) {
             float usedSpace = 0.0f;
             float naiveSum = 0.0f;
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (t.isFlexible() && t.flexFactor() * hypotheticalFr >= t.baseSize) {
                     naiveSum += t.flexFactor();
                 } else {
@@ -788,8 +766,7 @@ public final class GridTrackSizing {
             hypotheticalFr = leftover / flexFactor;
 
             boolean valid = true;
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (t.isFlexible()) {
                     float ff = t.flexFactor();
                     if (!(ff * hypotheticalFr >= t.baseSize || ff * prevHypotheticalFr < t.baseSize)) {
@@ -812,8 +789,7 @@ public final class GridTrackSizing {
     ) {
         int numAuto = 0;
         float usedSpace = 0.0f;
-        for (int i = 0; i < tracks.size(); i++) {
-            GridTrack t = tracks.get(i);
+        for (GridTrack t : tracks) {
             usedSpace += t.baseSize;
             if (t.maxKind == Track.MaxKind.AUTO) {
                 numAuto++;
@@ -831,8 +807,7 @@ public final class GridTrackSizing {
         }
         if (freeSpace > 0.0f) {
             float extra = freeSpace / numAuto;
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (t.maxKind == Track.MaxKind.AUTO) {
                     t.baseSize += extra;
                 }
@@ -852,8 +827,7 @@ public final class GridTrackSizing {
         while (spaceToDistribute > threshold) {
             float propSum = 0.0f;
             float minIncreaseLimit = Float.POSITIVE_INFINITY;
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (!trackIsAffected.test(t)) continue;
                 float propVal = propertyFn.apply(t);
                 float lim = limitFn.apply(t);
@@ -867,8 +841,7 @@ public final class GridTrackSizing {
                 break;
             }
             float iterInc = FloatMath.f32Min(minIncreaseLimit, spaceToDistribute / propSum);
-            for (int i = 0; i < tracks.size(); i++) {
-                GridTrack t = tracks.get(i);
+            for (GridTrack t : tracks) {
                 if (!trackIsAffected.test(t)) continue;
                 float inc = iterInc * proportionFn.apply(t);
                 if (inc > 0.0f && propertyFn.apply(t) + inc <= limitFn.apply(t) + threshold) {

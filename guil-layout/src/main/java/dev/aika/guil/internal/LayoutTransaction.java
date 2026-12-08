@@ -51,8 +51,7 @@ public final class LayoutTransaction {
     }
 
     public void commit() {
-        for (int i = 0; i < touchedLayouts.size(); i++) {
-            NodeState node = touchedLayouts.get(i);
+        for (NodeState node : touchedLayouts) {
             if (node != root) {
                 node.rootClean = false;
             }
@@ -73,8 +72,8 @@ public final class LayoutTransaction {
             }
             node.inTouchedLayoutList = false;
         }
-        for (int i = 0; i < touchedCaches.size(); i++) {
-            touchedCaches.get(i).inTouchedCacheList = false;
+        for (NodeState cache : touchedCaches) {
+            cache.inTouchedCacheList = false;
         }
         touchedLayouts.clear();
         touchedCaches.clear();
@@ -82,14 +81,12 @@ public final class LayoutTransaction {
     }
 
     public void rollback() {
-        for (int i = 0; i < touchedLayouts.size(); i++) {
-            NodeState node = touchedLayouts.get(i);
+        for (NodeState node : touchedLayouts) {
             node.stagedUnrounded = null;
             node.stagedFinal = null;
             node.inTouchedLayoutList = false;
         }
-        for (int i = 0; i < touchedCaches.size(); i++) {
-            NodeState node = touchedCaches.get(i);
+        for (NodeState node : touchedCaches) {
             node.inTouchedCacheList = false;
             node.invalidateAncestors();
         }

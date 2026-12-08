@@ -49,12 +49,11 @@ class TextFieldTest {
             @Override public void clipboardText(String value) { clipboard.set(value); }
         };
         AtomicReference<TextField> fieldRef = new AtomicReference<>();
-        UiRuntime runtime = new UiRuntime(scope -> {
+        try (UiRuntime runtime = new UiRuntime(scope -> {
             TextField field = Ui.textField().text("one two");
             fieldRef.set(field);
             return field;
-        }, host, 120, 30);
-        try {
+        }, host, 120, 30)) {
             TextField field = fieldRef.get();
             UiRect bounds = field.bounds();
             assertTrue(runtime.mouseDown(bounds.left() + 2, bounds.top() + 2, 0));
@@ -70,8 +69,6 @@ class TextFieldTest {
             clipboard.set("\n\u0001");
             assertTrue(runtime.keyDown(UiKey.V, KeyModifiers.CONTROL));
             assertEquals("abc", field.text(), "filtered-only paste must preserve the selection and text");
-        } finally {
-            runtime.close();
         }
     }
 
@@ -93,7 +90,7 @@ class TextFieldTest {
             @Override public void pushClip(int left, int top, int right, int bottom) { }
             @Override public void popClip() { }
         };
-        try {
+        try (runtime) {
             UiRect clipBounds = clipRef.get().bounds();
             UiRect fieldBounds = fieldRef.get().bounds();
             double x = clipBounds.right() - 1;
@@ -107,8 +104,6 @@ class TextFieldTest {
             assertTrue(runtime.mouseDown(x, y, 0));
             assertEquals(cursorAfterPaint, fieldRef.get().cursor(), "paint clipping must not change the click mapping");
             assertTrue(cursorAfterPaint < fieldRef.get().text().length(), "the clipped right edge maps within the visible overflow portion");
-        } finally {
-            runtime.close();
         }
     }
 }

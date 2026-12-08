@@ -23,8 +23,7 @@ public final class ImplicitGrid {
         int colMin = 0, colMax = 0, colMaxSpan = 0;
         int rowMin = 0, rowMax = 0, rowMaxSpan = 0;
 
-        for (int i = 0; i < children.size(); i++) {
-            NodeState child = children.get(i);
+        for (NodeState child : children) {
             MutableStyle cs = child.style;
             if (cs.display == Display.NONE || cs.position == Position.ABSOLUTE) {
                 continue;

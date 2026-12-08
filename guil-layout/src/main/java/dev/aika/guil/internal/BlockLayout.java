@@ -234,6 +234,8 @@ public final class BlockLayout {
         // Pass in-flow layout
         float containerInnerW = containerOuterW - (resInsetLeft + resInsetRight);
         float parentPctH = FloatMath.maybeSub(containerPctResH, resInsetTop + resInsetBottom);
+        float relativeInsetHeight = FloatMath.maybeMax(
+            FloatMath.maybeSub(knownH, resInsetTop + resInsetBottom), 0.0f);
 
         float inflowContentW = 0.0f;
         float inflowContentH = 0.0f;
@@ -243,8 +245,7 @@ public final class BlockLayout {
         CollapsibleMarginSet activeMargin = CollapsibleMarginSet.ZERO;
         boolean collapsingWithFirst = true;
 
-        for (int i = 0; i < items.size(); i++) {
-            BlockItem item = items.get(i);
+        for (BlockItem item : items) {
             MutableStyle cs = item.node.style;
             if (item.position == Position.ABSOLUTE) {
                 item.staticX = direction == Direction.LTR ? resInsetLeft : (containerOuterW - resInsetRight);
@@ -326,8 +327,8 @@ public final class BlockLayout {
 
             float insetL = FloatMath.maybeResolve(cs.insetLeft, containerInnerW);
             float insetR = FloatMath.maybeResolve(cs.insetRight, containerInnerW);
-            float insetT = FloatMath.maybeResolve(cs.insetTop, 0.0f);
-            float insetB = FloatMath.maybeResolve(cs.insetBottom, 0.0f);
+            float insetT = FloatMath.maybeResolve(cs.insetTop, relativeInsetHeight);
+            float insetB = FloatMath.maybeResolve(cs.insetBottom, relativeInsetHeight);
             float insetOffX = direction == Direction.RTL
                 ? FloatMath.unwrapOr(FloatMath.or(-insetR, insetL), 0.0f)
                 : FloatMath.unwrapOr(FloatMath.or(insetL, -insetR), 0.0f);
@@ -437,8 +438,8 @@ public final class BlockLayout {
             float inflowH = intrinsicOuterH - (resInsetTop + resInsetBottom);
             float freeSpace = innerH - inflowH;
             boolean anyInFlow = false;
-            for (int i = 0; i < items.size(); i++) {
-                if (items.get(i).pendingLayout != null) {
+            for (BlockItem item : items) {
+                if (item.pendingLayout != null) {
                     anyInFlow = true;
                     break;
                 }
@@ -448,8 +449,7 @@ public final class BlockLayout {
                 float groupOffset = Alignment.computeAlignmentOffset(freeSpace, 1, 0.0f, kw, false, true);
                 inflowContentW = 0.0f;
                 inflowContentH = 0.0f;
-                for (int i = 0; i < items.size(); i++) {
-                    BlockItem item = items.get(i);
+                for (BlockItem item : items) {
                     if (item.pendingLayout != null) {
                         Layout l = item.pendingLayout;
                         Layout shifted = new Layout(
@@ -472,8 +472,7 @@ public final class BlockLayout {
         }
 
         boolean allCollapseThrough = true;
-        for (int i = 0; i < items.size(); i++) {
-            BlockItem item = items.get(i);
+        for (BlockItem item : items) {
             if (item.position != Position.ABSOLUTE && !item.canBeCollapsedThrough) {
                 allCollapseThrough = false;
                 break;
@@ -495,8 +494,7 @@ public final class BlockLayout {
             );
         }
 
-        for (int i = 0; i < items.size(); i++) {
-            BlockItem item = items.get(i);
+        for (BlockItem item : items) {
             if (item.pendingLayout != null) {
                 tx.stageUnrounded(item.node, item.pendingLayout);
             }
@@ -558,8 +556,7 @@ public final class BlockLayout {
     private static ArrayList<BlockItem> generateItemList(NodeState node, float innerW, float innerH) {
         ArrayList<BlockItem> items = new ArrayList<>(node.children.size());
         int order = 0;
-        for (int i = 0; i < node.children.size(); i++) {
-            NodeState child = node.children.get(i);
+        for (NodeState child : node.children) {
             MutableStyle cs = child.style;
             if (cs.display == Display.NONE) {
                 continue;
@@ -609,8 +606,7 @@ public final class BlockLayout {
     ) {
         float availWOpt = FloatMath.intoOption(availW);
         float maxChildW = 0.0f;
-        for (int i = 0; i < items.size(); i++) {
-            BlockItem item = items.get(i);
+        for (BlockItem item : items) {
             if (item.position == Position.ABSOLUTE) {
                 continue;
             }
@@ -657,8 +653,7 @@ public final class BlockLayout {
         float absContentW = 0.0f;
         float absContentH = 0.0f;
 
-        for (int i = 0; i < items.size(); i++) {
-            BlockItem item = items.get(i);
+        for (BlockItem item : items) {
             if (item.position != Position.ABSOLUTE) {
                 continue;
             }

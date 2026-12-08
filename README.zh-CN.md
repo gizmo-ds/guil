@@ -135,6 +135,7 @@ label.invalidateMeasure();
 root.computeLayout(AvailableSpace.available(120), AvailableSpace.maxContent());
 ```
 
+- `Node.row()`、`Node.flex()` 和 `Node.column()` 默认沿交叉轴拉伸尺寸为自动的子项。`Ui.row()` 和 `Ui.column()` 使用相同的默认值。要沿交叉轴居中，可显式设置 `alignItems(Align.CENTER)`。
 - `computeLayout` 在根节点（`parent() == null`）上运行，并向整棵树提交不可变的 `Layout` 快照。
 - `node.layout()` 返回相对于父节点的 border-box 几何信息；`node.absoluteBounds()` 返回相对于根节点的 `Rect` 边界。`Node` 树为单线程模型。
 

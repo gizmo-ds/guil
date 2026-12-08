@@ -19,6 +19,21 @@ class FlexboxLayoutTest {
     }
 
     @Test
+    void rowStretchesAutoHeightChildrenAndAllowsExplicitCentering() {
+        Node auto = Node.leaf().width(10);
+        Node fixed = Node.leaf().size(10, 10);
+        Node row = Node.row(auto, fixed).size(40, 40);
+
+        row.computeLayout(40, 40);
+        assertEquals(40f, auto.layout().height());
+        assertEquals(10f, fixed.layout().height());
+        assertEquals(0f, fixed.layout().y());
+
+        row.alignItems(Align.CENTER).computeLayout(40, 40);
+        assertEquals(15f, fixed.layout().y());
+    }
+
+    @Test
     void specGrowVsFlexGrow() {
         var a1 = Node.leaf().width(50).grow(1);
         var b1 = Node.leaf().width(100).grow(1);

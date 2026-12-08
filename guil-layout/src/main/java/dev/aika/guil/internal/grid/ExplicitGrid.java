@@ -44,8 +44,7 @@ public final class ExplicitGrid {
         boolean allHaveFixedComponent = true;
         GridTemplate.RepeatEntry autoRepeatEntry = null;
 
-        for (int i = 0; i < entries.size(); i++) {
-            GridTemplate.Entry entry = entries.get(i);
+        for (GridTemplate.Entry entry : entries) {
             if (entry instanceof GridTemplate.TrackEntry te) {
                 nonAutoRepeatingCount += 1;
                 if (!hasFixedComponent(te.track())) {
@@ -63,8 +62,8 @@ public final class ExplicitGrid {
                     autoRepeatEntry = re;
                 }
                 List<GridTemplate.Entry> sub = re.template().entries();
-                for (int j = 0; j < sub.size(); j++) {
-                    if (sub.get(j) instanceof GridTemplate.TrackEntry ste && !hasFixedComponent(ste.track())) {
+                for (GridTemplate.Entry subEntry : sub) {
+                    if (subEntry instanceof GridTemplate.TrackEntry ste && !hasFixedComponent(ste.track())) {
                         allHaveFixedComponent = false;
                     }
                 }
@@ -84,18 +83,16 @@ public final class ExplicitGrid {
         if (Float.isNaN(autoFitContainerSize)) {
             numRepetitions = 1;
         } else {
-            float innerSize = autoFitContainerSize;
             float nonRepeatingUsed = 0.0f;
-            for (int i = 0; i < entries.size(); i++) {
-                GridTemplate.Entry entry = entries.get(i);
+            for (GridTemplate.Entry entry : entries) {
                 if (entry instanceof GridTemplate.TrackEntry te) {
-                    nonRepeatingUsed += trackDefiniteValue(te.track(), innerSize);
+                    nonRepeatingUsed += trackDefiniteValue(te.track(), autoFitContainerSize);
                 } else if (entry instanceof GridTemplate.RepeatEntry re && re.mode() == GridTemplate.RepeatMode.COUNT) {
                     float sum = 0.0f;
                     List<GridTemplate.Entry> sub = re.template().entries();
-                    for (int j = 0; j < sub.size(); j++) {
-                        if (sub.get(j) instanceof GridTemplate.TrackEntry ste) {
-                            sum += trackDefiniteValue(ste.track(), innerSize);
+                    for (GridTemplate.Entry subEntry : sub) {
+                        if (subEntry instanceof GridTemplate.TrackEntry ste) {
+                            sum += trackDefiniteValue(ste.track(), autoFitContainerSize);
                         }
                     }
                     nonRepeatingUsed += sum * re.count();
@@ -103,23 +100,23 @@ public final class ExplicitGrid {
             }
 
             Length gapLen = isRowAxis ? style.gapY : style.gapX;
-            float gapSize = FloatMath.resolveOrZero(gapLen, innerSize);
+            float gapSize = FloatMath.resolveOrZero(gapLen, autoFitContainerSize);
 
             float perRepetitionTrackUsed = 0.0f;
             List<GridTemplate.Entry> repSub = autoRepeatEntry.template().entries();
-            for (int j = 0; j < repSub.size(); j++) {
-                if (repSub.get(j) instanceof GridTemplate.TrackEntry ste) {
-                    perRepetitionTrackUsed += trackDefiniteValue(ste.track(), innerSize);
+            for (GridTemplate.Entry repEntry : repSub) {
+                if (repEntry instanceof GridTemplate.TrackEntry ste) {
+                    perRepetitionTrackUsed += trackDefiniteValue(ste.track(), autoFitContainerSize);
                 }
             }
 
             int firstGapCount = Math.max(nonAutoRepeatingCount + repetitionTrackCount - 1, 0);
             float firstRepUsed = nonRepeatingUsed + perRepetitionTrackUsed + (firstGapCount * gapSize);
-            if (firstRepUsed > innerSize) {
+            if (firstRepUsed > autoFitContainerSize) {
                 numRepetitions = 1;
             } else {
                 float perRepUsed = perRepetitionTrackUsed + (repetitionTrackCount * gapSize);
-                float fitCount = (innerSize - firstRepUsed) / perRepUsed;
+                float fitCount = (autoFitContainerSize - firstRepUsed) / perRepUsed;
                 numRepetitions = strategy == AutoRepeatStrategy.MAX_REPETITIONS_THAT_DO_NOT_OVERFLOW
                     ? ((int) Math.floor(fitCount)) + 1
                     : ((int) Math.ceil(fitCount)) + 1;
@@ -132,8 +129,8 @@ public final class ExplicitGrid {
     private static int countTracks(GridTemplate template) {
         int count = 0;
         List<GridTemplate.Entry> entries = template.entries();
-        for (int i = 0; i < entries.size(); i++) {
-            if (entries.get(i) instanceof GridTemplate.TrackEntry) {
+        for (GridTemplate.Entry entry : entries) {
+            if (entry instanceof GridTemplate.TrackEntry) {
                 count++;
             }
         }
@@ -173,8 +170,7 @@ public final class ExplicitGrid {
         int nonAutoRepeatingCount = 0;
         if (template != null && !template.isEmpty()) {
             List<GridTemplate.Entry> entries = template.entries();
-            for (int i = 0; i < entries.size(); i++) {
-                GridTemplate.Entry entry = entries.get(i);
+            for (GridTemplate.Entry entry : entries) {
                 if (entry instanceof GridTemplate.TrackEntry) {
                     nonAutoRepeatingCount += 1;
                 } else if (entry instanceof GridTemplate.RepeatEntry re && re.mode() == GridTemplate.RepeatMode.COUNT) {
@@ -203,8 +199,7 @@ public final class ExplicitGrid {
 
         if (counts.explicit > 0 && template != null && !template.isEmpty()) {
             List<GridTemplate.Entry> entries = template.entries();
-            for (int i = 0; i < entries.size(); i++) {
-                GridTemplate.Entry entry = entries.get(i);
+            for (GridTemplate.Entry entry : entries) {
                 if (entry instanceof GridTemplate.TrackEntry te) {
                     tracks.add(GridTrack.of(te.track()));
                     tracks.add(GridTrack.gutter(gap));
@@ -212,8 +207,8 @@ public final class ExplicitGrid {
                 } else if (entry instanceof GridTemplate.RepeatEntry re) {
                     ArrayList<Track> subTracks = new ArrayList<>();
                     List<GridTemplate.Entry> sub = re.template().entries();
-                    for (int j = 0; j < sub.size(); j++) {
-                        if (sub.get(j) instanceof GridTemplate.TrackEntry ste) {
+                    for (GridTemplate.Entry subEntry : sub) {
+                        if (subEntry instanceof GridTemplate.TrackEntry ste) {
                             subTracks.add(ste.track());
                         }
                     }

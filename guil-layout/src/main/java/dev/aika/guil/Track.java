@@ -169,13 +169,7 @@ public final class Track {
             return "fit-content(" + maxLength + ")";
         }
         if (!explicitMinMax) {
-            return switch (minKind) {
-                case PX -> minLength.toString();
-                case PERCENT -> minLength.toString();
-                case AUTO -> "auto";
-                case MIN_CONTENT -> "min-content";
-                case MAX_CONTENT -> "max-content";
-            };
+            return minToString();
         }
         return "minmax(" + minToString() + ", " + maxToString() + ")";
     }

@@ -42,10 +42,9 @@ class StateBatchTest {
             otherRef.set(other);
             ReadOnlyState<Integer> first = scope.derived(source, value -> value * 10);
             ReadOnlyState<Integer> second = scope.derived(first, value -> value + 1);
-            UiNode observer = Ui.custom()
+            return Ui.custom()
                 .bind(other, ignored -> derivedValuesSeenByOtherObserver.add(second.get()))
                 .bind(second, derivedValues::add);
-            return observer;
         }, new TestHost(), 50, 20);
 
         assertEquals(List.of(1), derivedValues);
@@ -56,9 +55,7 @@ class StateBatchTest {
             otherRef.get().set(2);
             sourceRef.get().set(1);
             sourceRef.get().set(2);
-            runtime.batch(() -> {
-                otherRef.get().set(1);
-            });
+            runtime.batch(() -> otherRef.get().set(1));
             sourceRef.get().set(3);
         });
 
