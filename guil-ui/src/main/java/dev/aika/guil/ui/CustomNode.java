@@ -95,6 +95,12 @@ public final class CustomNode extends UiNode {
     }
 
     @Override
+    public CustomNode style(UiStyle style) {
+        super.style(style);
+        return this;
+    }
+
+    @Override
     public CustomNode visible(boolean visible) {
         super.visible(visible);
         return this;

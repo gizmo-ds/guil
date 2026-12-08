@@ -96,6 +96,13 @@ public class UiNode {
         return this;
     }
 
+    /** Replaces this node's style with an immutable style snapshot. */
+    public UiNode style(UiStyle style) {
+        if (runtime != null) runtime.checkUserMutation();
+        applyStyle(Objects.requireNonNull(style, "style must not be null"));
+        return this;
+    }
+
     public UiNode clip() {
         return style(UiStyle.Builder::clip);
     }

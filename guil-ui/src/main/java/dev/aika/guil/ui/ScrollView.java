@@ -132,6 +132,12 @@ public class ScrollView extends UiNode {
     }
 
     @Override
+    public ScrollView style(UiStyle style) {
+        super.style(style);
+        return this;
+    }
+
+    @Override
     public ScrollView visible(boolean visible) {
         super.visible(visible);
         return this;

@@ -13,5 +13,26 @@ public record PaintContext(
     double mouseX,
     double mouseY,
     int textColor,
+    boolean textShadow,
+    long nanoTime,
     UiTheme theme
-) { }
+) {
+    /** Compatibility constructor for callers using the original 12-component context. */
+    public PaintContext(
+        PaintCanvas canvas,
+        UiNode node,
+        UiRect bounds,
+        UiRect visibleBounds,
+        boolean hovered,
+        boolean focused,
+        boolean pressed,
+        boolean disabled,
+        double mouseX,
+        double mouseY,
+        int textColor,
+        UiTheme theme
+    ) {
+        this(canvas, node, bounds, visibleBounds, hovered, focused, pressed, disabled,
+            mouseX, mouseY, textColor, theme.textShadow(), 0L, theme);
+    }
+}

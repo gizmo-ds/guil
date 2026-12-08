@@ -99,6 +99,11 @@ final class CssProperties {
             if (argb == null) style.inheritTextColor();
             else style.textColor(argb);
         });
+        css.registerBuiltIn("text-shadow", value -> value.equalsIgnoreCase("inherit") ? null : bool(value),
+            (style, shadow) -> {
+                if (shadow == null) style.inheritTextShadow();
+                else style.textShadow(shadow);
+            });
         css.registerBuiltIn("clip", CssProperties::bool, UiStyle.Builder::clip);
     }
 

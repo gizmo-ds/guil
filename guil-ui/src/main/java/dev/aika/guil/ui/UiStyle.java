@@ -25,6 +25,7 @@ public final class UiStyle {
 
     private final LayoutStyle layout;
     private final Integer textColor;
+    private final Boolean textShadow;
     private final Integer disabledTextColor;
     private final Integer background;
     private final Integer hoverBackground;
@@ -38,6 +39,7 @@ public final class UiStyle {
     private UiStyle(Builder builder) {
         layout = builder.layout.build();
         textColor = builder.textColor;
+        textShadow = builder.textShadow;
         disabledTextColor = builder.disabledTextColor;
         background = builder.background;
         hoverBackground = builder.hoverBackground;
@@ -59,6 +61,7 @@ public final class UiStyle {
 
     public LayoutStyle layoutStyle() { return layout; }
     public Integer textColor() { return textColor; }
+    public Boolean textShadow() { return textShadow; }
     public Integer disabledTextColor() { return disabledTextColor; }
     public Integer background() { return background; }
     public Integer hoverBackground() { return hoverBackground; }
@@ -79,6 +82,7 @@ public final class UiStyle {
     public static final class Builder {
         private final LayoutStyle.Builder layout;
         private Integer textColor;
+        private Boolean textShadow;
         private Integer disabledTextColor;
         private Integer background;
         private Integer hoverBackground;
@@ -96,6 +100,7 @@ public final class UiStyle {
         private Builder(UiStyle source) {
             layout = source.layout.toBuilder();
             textColor = source.textColor;
+            textShadow = source.textShadow;
             disabledTextColor = source.disabledTextColor;
             background = source.background;
             hoverBackground = source.hoverBackground;
@@ -259,6 +264,18 @@ public final class UiStyle {
 
         public Builder inheritTextColor() {
             textColor = null;
+            return this;
+        }
+
+        /** Sets whether host-native text rendering should draw a shadow. */
+        public Builder textShadow(boolean shadow) {
+            textShadow = shadow;
+            return this;
+        }
+
+        /** Inherits the text-shadow setting from the host theme. */
+        public Builder inheritTextShadow() {
+            textShadow = null;
             return this;
         }
 

@@ -5,6 +5,7 @@ public final class UiTheme {
     public static final UiTheme DEFAULT = builder().build();
 
     private final int textColor;
+    private final boolean textShadow;
     private final int disabledTextColor;
     private final int focusOutlineColor;
     private final int buttonBackground;
@@ -25,6 +26,7 @@ public final class UiTheme {
 
     private UiTheme(Builder b) {
         this.textColor = b.textColor;
+        this.textShadow = b.textShadow;
         this.disabledTextColor = b.disabledTextColor;
         this.focusOutlineColor = b.focusOutlineColor;
         this.buttonBackground = b.buttonBackground;
@@ -48,6 +50,7 @@ public final class UiTheme {
     public Builder toBuilder() { return new Builder(this); }
 
     public int textColor() { return textColor; }
+    public boolean textShadow() { return textShadow; }
     public int disabledTextColor() { return disabledTextColor; }
     public int focusOutlineColor() { return focusOutlineColor; }
     public int buttonBackground() { return buttonBackground; }
@@ -68,6 +71,7 @@ public final class UiTheme {
 
     public static final class Builder {
         private int textColor = 0xFFFFFFFF;
+        private boolean textShadow;
         private int disabledTextColor = 0xFFB7C0CA;
         private int focusOutlineColor = 0xFFFFD166;
         private int buttonBackground = 0xFF3C4654;
@@ -90,6 +94,7 @@ public final class UiTheme {
 
         private Builder(UiTheme t) {
             this.textColor = t.textColor;
+            this.textShadow = t.textShadow;
             this.disabledTextColor = t.disabledTextColor;
             this.focusOutlineColor = t.focusOutlineColor;
             this.buttonBackground = t.buttonBackground;
@@ -110,6 +115,7 @@ public final class UiTheme {
         }
 
         public Builder textColor(int argb) { this.textColor = argb; return this; }
+        public Builder textShadow(boolean shadow) { this.textShadow = shadow; return this; }
         public Builder disabledTextColor(int argb) { this.disabledTextColor = argb; return this; }
         public Builder focusOutlineColor(int argb) { this.focusOutlineColor = argb; return this; }
         public Builder buttonBackground(int argb) { this.buttonBackground = argb; return this; }
