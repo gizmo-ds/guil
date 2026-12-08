@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 public final class Node {
 
     private final NodeState state;
+    private Object userData;
 
     private Node() {
         this.state = new NodeState(this);
@@ -194,6 +195,17 @@ public final class Node {
             result[i] = (Node) state.children.get(i).owner;
         }
         return List.of(result);
+    }
+
+    /** Returns application metadata attached to this node, or {@code null} when unset. */
+    public Object userData() {
+        return userData;
+    }
+
+    /** Sets application metadata without invalidating layout or changing the node's style. */
+    public Node userData(Object userData) {
+        this.userData = userData;
+        return this;
     }
 
     private void validateNewChild(Node child, boolean allowAlreadyOwnChild) {
