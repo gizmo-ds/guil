@@ -1,5 +1,11 @@
 pluginManagement {
     repositories {
+        maven("https://maven.fabricmc.net/") {
+            content {
+                includeGroup("fabric-loom")
+                includeGroupByRegex("net\\.fabricmc(\\..+)?")
+            }
+        }
         gradlePluginPortal()
         mavenCentral()
     }
@@ -7,4 +13,4 @@ pluginManagement {
 
 rootProject.name = "guil"
 
-include(":guil-layout", ":guil-ui", ":examples:java2d", ":examples:web")
+include(":guil-layout", ":guil-ui", ":examples:java2d", ":examples:web", ":examples:minecraft-fabric")

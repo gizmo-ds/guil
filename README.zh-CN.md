@@ -43,6 +43,16 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/web/build/site
 
 控件下方展示 Flexbox 换行、Grid 跨列，以及带百分比宽度的 Block 流式布局。调整浏览器宽度即可观察 Flexbox 重新排布。
 
+## Minecraft Fabric 示例
+
+将 `JAVA_HOME` 指向 JDK 17，在桌面环境中运行 Minecraft 1.20.1 示例。
+
+```bash
+./gradlew :examples:minecraft-fabric:runClient
+```
+
+从标题画面打开 **GUIL Example**。**Flexbox**、**Grid** 和 **Block** 分别打开独立的画面，展示行换行、跨列和带百分比宽度的垂直流式布局。在 **Counter** 中点击 **Increment** 即可增加计数，也可以按 **Tab** 聚焦后用 **Enter** 或 **空格** 激活。按 **Esc** 返回示例菜单。
+
 ## UI 运行时（`guil-ui`）
 
 ```java

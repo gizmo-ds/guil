@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "guil_example",
+  "version": "1.0.0",
+  "name": "GUIL Example",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.aika.guil.examples.fabric.FabricDemo"]
+  },
+  "depends": {
+    "fabricloader": "*",
+    "fabric-screen-api-v1": "*",
+    "minecraft": "1.20.1",
+    "java": ">=17"
+  }
+}

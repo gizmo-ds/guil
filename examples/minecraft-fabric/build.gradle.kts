@@ -1,0 +1,24 @@
+plugins {
+    id("fabric-loom") version "1.10.5"
+}
+
+java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(17))
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:1.20.1")
+    mappings(loom.officialMojangMappings())
+    modImplementation("net.fabricmc:fabric-loader:0.20.1")
+    modImplementation(fabricApi.module("fabric-screen-api-v1", "0.92.13+1.20.1"))
+
+    implementation(project(":guil-ui"))
+    include(project(":guil-ui"))
+    include(project(":guil-layout"))
+}
+
+loom {
+    runs.named("client") {
+        runDir("build/run-1.20.1")
+    }
+}

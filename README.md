@@ -43,6 +43,16 @@ Click **Increment** to fill the grid or type in the field and press **Enter** to
 
 Below the controls, the layout examples show Flexbox wrapping, Grid column spans, and Block flow with percentage widths. Resize the browser to see the Flexbox items reflow.
 
+## Minecraft Fabric Demo
+
+Run the Minecraft 1.20.1 example in a desktop session with `JAVA_HOME` pointing to JDK 17.
+
+```bash
+./gradlew :examples:minecraft-fabric:runClient
+```
+
+Open **GUIL Example** from the title screen. **Flexbox**, **Grid**, and **Block** open separate screens showing row wrapping, column spans, and vertical flow with percentage widths. The **Counter** screen has an **Increment** button you can click or activate with **Tab** followed by **Enter** or **Space**. Press **Esc** to return to the example menu.
+
 ## UI Runtime (`guil-ui`)
 
 ```java
