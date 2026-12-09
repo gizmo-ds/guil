@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f1e8">
-  <meta name="description" content="Try GUIL's Java UI controls in your browser with TeaVM and WebAssembly GC.">
+  <meta name="description" content="Try GUIL's Java UI examples in your browser with TeaVM and WebAssembly GC.">
   <title>GUIL — Java UI, running on the web</title>
   <style>
     :root {
@@ -71,6 +71,7 @@
 
     .demo-shell {
       width: min(100%, 700px);
+      max-width: 100%;
       margin-top: 40px;
       padding: 20px;
       border: 1px solid var(--line);
@@ -81,13 +82,12 @@
 
     .demo-heading {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       margin-bottom: 16px;
     }
-
-    .layouts-shell { margin-top: 32px; }
 
     .demo-heading h2 {
       margin: 0;
@@ -98,6 +98,15 @@
       text-transform: uppercase;
     }
 
+    #example {
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      color: var(--ink);
+      background: var(--panel);
+      font: inherit;
+    }
+
     canvas {
       display: block;
       width: 100%;
@@ -106,7 +115,7 @@
       border-radius: 2px;
       outline: 3px solid transparent;
       outline-offset: 4px;
-      background: #fff;
+      background: #242b35;
     }
 
     #demo {
@@ -119,18 +128,40 @@
       outline-color: var(--accent);
     }
 
-    #layouts { height: 460px; }
+    .demo-stage {
+      position: relative;
+      min-width: 0;
+    }
 
-    .sr-only {
+    #resize-demo {
       position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+      right: 5px;
+      bottom: 5px;
+      z-index: 1;
+      width: 32px;
+      height: 32px;
+      padding: 5px;
       border: 0;
+      border-radius: 2px;
+      color: #f3f1e8;
+      background: #173c3580;
+      cursor: nwse-resize;
+      touch-action: none;
+    }
+
+    #resize-demo::before {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%, transparent 70%, currentColor 70%, currentColor 80%, transparent 80%);
+      content: "";
+    }
+
+    #resize-demo:hover { background: #173c35cc; }
+
+    #resize-demo:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
 
     .demo-footer {
@@ -213,37 +244,30 @@
   <main>
     <header>
       <h1>Gizmo's UI Library<span>.</span></h1>
-      <p class="intro">Java UI controls in your browser, compiled with TeaVM and WebAssembly GC.</p>
+      <p class="intro">Java UI examples in your browser, compiled with TeaVM and WebAssembly GC.</p>
     </header>
 
     <section class="demo-shell" aria-labelledby="demo-title">
       <div class="demo-heading">
-        <h2 id="demo-title">Try the controls</h2>
+        <h2 id="demo-title">GUIL Examples</h2>
+        <select id="example" aria-label="Example" disabled>
+          <option>Counter</option>
+          <option>Flexbox</option>
+          <option>Grid</option>
+          <option>Block</option>
+        </select>
       </div>
 
-      <canvas id="demo" tabindex="0" width="660" height="340"
-        aria-label="Interactive GUIL controls"
-        aria-describedby="demo-help">
-        Your browser needs Canvas 2D and WebAssembly GC support to run this demo.
-      </canvas>
+      <div class="demo-stage">
+        <canvas id="demo" width="660" height="340" aria-label="GUIL example">
+          Your browser needs Canvas 2D and WebAssembly GC support to run this demo.
+        </canvas>
+      </div>
 
       <div class="demo-footer">
-        <p id="demo-help">Select Increment to fill the grid. Press Tab to move between controls, and Enter to submit the text.</p>
+        <p id="demo-help">In Counter, click Increment or focus the canvas and press Enter or Space.<br>Drag the bottom-right corner to resize, or focus it and use the arrow keys.</p>
         <p id="status" role="status" aria-live="polite" aria-atomic="true" data-state="loading">Loading demo…</p>
       </div>
-    </section>
-
-    <section class="demo-shell layouts-shell" aria-labelledby="layouts-title">
-      <div class="demo-heading">
-        <h2 id="layouts-title">Explore the layouts</h2>
-      </div>
-
-      <canvas id="layouts" width="660" height="458" role="img"
-        aria-label="GUIL layout examples"
-        aria-describedby="layouts-description">
-        Three static GUIL examples illustrate Flexbox wrapping, Grid spanning, and Block flow.
-      </canvas>
-      <p id="layouts-description" class="sr-only">Flexbox wrapping arranges items across multiple rows. Grid spanning shows items occupying multiple grid tracks. Block flow stacks content vertically.</p>
     </section>
 
     <noscript><p role="alert">JavaScript is required to load this WebAssembly demo.</p></noscript>
@@ -253,6 +277,76 @@
   <script type="module">
     const status = document.getElementById("status");
     const canvas = document.getElementById("demo");
+    const example = document.getElementById("example");
+    const shell = document.querySelector(".demo-shell");
+    const stage = document.querySelector(".demo-stage");
+
+    if (window.PointerEvent) {
+      const resize = document.createElement("button");
+      resize.id = "resize-demo";
+      resize.type = "button";
+      resize.title = "Resize demo (arrow keys)";
+      resize.setAttribute("aria-label", "Resize demo. Drag or use arrow keys.");
+      resize.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown");
+      resize.setAttribute("aria-describedby", "demo-help");
+      stage.append(resize);
+
+      const getBounds = () => {
+        const maxWidth = shell.parentElement.clientWidth;
+        return {
+          minWidth: Math.min(240 + shell.offsetWidth - canvas.clientWidth, maxWidth),
+          maxWidth,
+          minHeight: 200
+        };
+      };
+
+      const resizeDemo = (width, height) => {
+        const bounds = getBounds();
+        shell.style.width = `${Math.min(bounds.maxWidth, Math.max(bounds.minWidth, width))}px`;
+        canvas.style.height = `${Math.max(bounds.minHeight, height)}px`;
+      };
+
+      let drag = null;
+      resize.addEventListener("pointerdown", event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, width: shell.getBoundingClientRect().width, height: canvas.getBoundingClientRect().height };
+        resize.setPointerCapture(event.pointerId);
+        resize.focus({ preventScroll: true });
+      });
+
+      resize.addEventListener("pointermove", event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        resizeDemo(drag.width + event.clientX - drag.x, drag.height + event.clientY - drag.y);
+      });
+
+      const stopResize = event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (resize.hasPointerCapture(event.pointerId)) resize.releasePointerCapture(event.pointerId);
+        drag = null;
+      };
+      resize.addEventListener("pointerup", stopResize);
+      resize.addEventListener("pointercancel", stopResize);
+      resize.addEventListener("lostpointercapture", () => { drag = null; });
+      resize.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      resize.addEventListener("keydown", event => {
+        const directions = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+        if (!directions[event.key]) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const [dx, dy] = directions[event.key];
+        const multiplier = event.shiftKey ? 4 : 1;
+        resizeDemo(shell.getBoundingClientRect().width + dx * multiplier, canvas.getBoundingClientRect().height + dy * multiplier);
+      });
+    }
 
     try {
       if (typeof WebAssembly === "undefined") {
@@ -260,9 +354,10 @@
       }
 
       const { load } = await import("./wasm-gc/demo.wasm-runtime.js");
-      status.textContent = "Initializing controls…";
+      status.textContent = "Initializing demo…";
       const teavm = await load("./wasm-gc/demo.wasm");
       await teavm.exports.main([]);
+      example.disabled = false;
       status.textContent = "Ready";
       status.dataset.state = "ready";
     } catch (error) {

@@ -6,6 +6,12 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(17))
 }
 
+sourceSets {
+    main {
+        java.srcDir("../shared/src/main/java")
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:1.20.1")
     mappings(loom.officialMojangMappings())

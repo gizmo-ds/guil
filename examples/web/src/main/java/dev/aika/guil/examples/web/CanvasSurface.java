@@ -9,7 +9,7 @@ import org.teavm.jso.canvas.TextMetrics;
 import org.teavm.jso.dom.html.HTMLCanvasElement;
 
 final class CanvasSurface implements PaintCanvas, TextMeasurer {
-    private static final String FONT = "15px system-ui, sans-serif";
+    private static final String FONT = "13px system-ui, sans-serif";
 
     private final HTMLCanvasElement canvas;
     private final CanvasRenderingContext2D context;
@@ -33,6 +33,7 @@ final class CanvasSurface implements PaintCanvas, TextMeasurer {
         if (canvas.getWidth() != pixelsWide) canvas.setWidth(pixelsWide);
         if (canvas.getHeight() != pixelsHigh) canvas.setHeight(pixelsHigh);
         context.setTransform((double) pixelsWide / width, 0, 0, (double) pixelsHigh / height, 0, 0);
+        context.clearRect(0, 0, width, height);
         context.setFont(FONT);
     }
 

@@ -10,6 +10,12 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(17))
 }
 
+sourceSets {
+    main {
+        java.srcDir("../shared/src/main/java")
+    }
+}
+
 val teavm = extensions.getByType<TeaVMExtension>()
 
 dependencies {
