@@ -1,4 +1,3 @@
-import org.gradle.api.tasks.Sync
 import org.teavm.gradle.api.OptimizationLevel
 import org.teavm.gradle.api.TeaVMExtension
 

@@ -1,7 +1,6 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Display;
-import dev.aika.guil.Edges;
 import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Node;
