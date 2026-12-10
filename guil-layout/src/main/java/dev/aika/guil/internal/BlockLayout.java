@@ -127,13 +127,15 @@ public final class BlockLayout {
         float containerContentW = FloatMath.maybeSub(knownW, insetLeft + insetRight);
         float containerContentH = heightMeasuredFromContent ? Float.NaN : FloatMath.maybeSub(knownH, insetTop + insetBottom);
 
-        boolean ownCollapseStart = inputs.verticalMarginTopCollapsible
+        // Whether a child's margins could collapse through each block-axis edge of this box
+        boolean childrenAdjoinTop = inputs.verticalMarginTopCollapsible
             && !isScrollContainer && style.position == Position.RELATIVE
             && padding.top() == 0.0f && border.top() == 0.0f;
-        boolean ownCollapseEnd = inputs.verticalMarginBottomCollapsible
+        boolean childrenAdjoinBottom = inputs.verticalMarginBottomCollapsible
             && !isScrollContainer && style.position == Position.RELATIVE
-            && padding.bottom() == 0.0f && border.bottom() == 0.0f
-            && Float.isNaN(sizeH);
+            && padding.bottom() == 0.0f && border.bottom() == 0.0f;
+        boolean ownCollapseStart = childrenAdjoinTop;
+        boolean ownCollapseEnd = childrenAdjoinBottom && Float.isNaN(sizeH);
 
         boolean preventsCollapse =
             style.display != Display.BLOCK || effectiveBfcRoot || isScrollContainer
@@ -210,11 +212,23 @@ public final class BlockLayout {
 
             Align justifySelf = cs.justifySelf == Align.AUTO ? style.justifyItems : cs.justifySelf;
             boolean stretch = Alignment.usesStretchSize(justifySelf);
-            float childKnownW = cs.itemIsTable && justifySelf != Align.STRETCH ? Float.NaN
-                : FloatMath.maybeClamp(FloatMath.or(item.sizeW, stretch ? stretchWidth : Float.NaN), item.minW, item.maxW);
-            float childKnownH = cs.itemIsTable ? Float.NaN : FloatMath.maybeClamp(item.sizeH, item.minH, item.maxH);
-
             Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
+            float childKnownW;
+            float childKnownH;
+            if (cs.itemIsTable && justifySelf != Align.STRETCH) {
+                // Tables resolve their own sizes unless stretched
+                childKnownW = Float.NaN;
+                childKnownH = Float.NaN;
+            } else {
+                childKnownW = FloatMath.maybeClamp(
+                    FloatMath.or(FloatMath.or(item.sizeW, resolveKeywordWidth(
+                        tx, item, justifySelf, stretchWidth, containerInnerW, parentPctH, childDir)), stretchWidth),
+                    item.minW, item.maxW);
+                childKnownH = cs.itemIsTable ? Float.NaN
+                    : FloatMath.maybeClamp(FloatMath.or(item.sizeH, resolveStretchHeight(
+                        cs, parentPctH, nonAutoMTop, FloatMath.or(mBottom, 0.0f),
+                        childrenAdjoinTop, childrenAdjoinBottom)), item.minH, item.maxH);
+            }
             LayoutInput childInput = new LayoutInput(
                 inputs.runMode, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
                 childKnownW, childKnownH, containerInnerW, parentPctH,
@@ -387,6 +401,60 @@ public final class BlockLayout {
         );
     }
 
+    /**
+     * Resolve the known width contributed by a sizing keyword on an in-flow block-level item, either
+     * directly ({@code stretch}) or by measuring the item under the keyword's available space.
+     * Returns {@code NaN} when the width style is not a resolvable sizing keyword.
+     */
+    private static float resolveKeywordWidth(
+        LayoutTransaction tx, BlockItem item, Align justifySelf, float stretchWidth,
+        float containerInnerWidth, float containerPercentResolutionHeight, Direction childDir
+    ) {
+        MutableStyle cs = item.node.style;
+        Length widthStyle = cs.width;
+        // The automatic width of a box whose justify-self is neither normal nor stretch behaves as fit-content
+        if (widthStyle.isAuto() && justifySelf != Align.AUTO && justifySelf != Align.STRETCH) {
+            widthStyle = Length.fitContent();
+        }
+        if (widthStyle.kind() == Length.Kind.STRETCH) {
+            return stretchWidth;
+        }
+        AvailableSpace space = SizingKeywords.measureSpace(widthStyle, stretchWidth, containerInnerWidth);
+        if (space == null) {
+            return Float.NaN;
+        }
+        return LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
+            LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_HORIZONTAL,
+            Float.NaN, Float.NaN, containerInnerWidth, containerPercentResolutionHeight,
+            space, AvailableSpace.maxContent(),
+            item.isInSameBfc, item.isInSameBfc, childDir
+        )).width;
+    }
+
+    /**
+     * Resolve a {@code height: stretch} item's height against the container's inner height. A block-axis
+     * margin that could collapse through the corresponding edge of the containing block is treated as zero.
+     */
+    private static float resolveStretchHeight(
+        MutableStyle cs, float containerInnerHeight, float marginTop, float marginBottom,
+        boolean childrenAdjoinTop, boolean childrenAdjoinBottom
+    ) {
+        if (cs.height.kind() != Length.Kind.STRETCH) {
+            return Float.NaN;
+        }
+        if (Float.isNaN(containerInnerHeight)) {
+            return Float.NaN;
+        }
+        float height = containerInnerHeight;
+        if (!childrenAdjoinTop) {
+            height -= marginTop;
+        }
+        if (!childrenAdjoinBottom) {
+            height -= marginBottom;
+        }
+        return height;
+    }
+
     private static float determineContentBasedContainerWidth(
         LayoutTransaction tx, ArrayList<BlockItem> items, AvailableSpace availW, Direction parentDirection
     ) {
@@ -401,10 +469,17 @@ public final class BlockLayout {
             float w = knownW;
             if (Float.isNaN(w)) {
                 Direction childDir = cs.direction == Direction.INHERIT ? parentDirection : cs.direction;
+                AvailableSpace itemAvailableWidth = FloatMath.maybeSub(availW, xMarginSum);
+                // A sizing keyword resolves by measuring the item under the corresponding
+                // available space constraint instead of the space left by its margins.
+                AvailableSpace keywordSpace = SizingKeywords.measureSpace(cs.width, Float.NaN, Float.NaN);
+                if (keywordSpace != null) {
+                    itemAvailableWidth = keywordSpace;
+                }
                 w = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
                     LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_HORIZONTAL,
                     knownW, knownH, Float.NaN, Float.NaN,
-                    FloatMath.maybeSub(availW, xMarginSum), AvailableSpace.minContent(),
+                    itemAvailableWidth, AvailableSpace.minContent(),
                     true, true, childDir
                 )).width;
             }

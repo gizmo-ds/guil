@@ -271,10 +271,14 @@ class GeneratedLayoutTest {
             case "auto" -> {
                 return Length.auto();
             }
-            // GUIL Length has no intrinsic/stretch sizing: surface these instead of a NumberFormatException
-            // so fixtures that must be excluded by the generator are identifiable.
-            case "max-content", "min-content", "fit-content", "stretch", "content" ->
-                throw new IllegalArgumentException("Unsupported length value: " + v);
+            case "max-content" -> { return Length.maxContent(); }
+            case "min-content" -> { return Length.minContent(); }
+            case "fit-content" -> { return Length.fitContent(); }
+            case "stretch" -> { return Length.stretch(); }
+            case "content" -> { return Length.content(); }
+        }
+        if (v.startsWith("fit-content(") && v.endsWith(")")) {
+            return Length.fitContent(parseLength(v.substring(12, v.length() - 1)));
         }
         if (v.endsWith("%")) return Length.percent(Float.parseFloat(v.substring(0, v.length() - 1)));
         if (v.endsWith("px")) return Length.px(Float.parseFloat(v.substring(0, v.length() - 2)));

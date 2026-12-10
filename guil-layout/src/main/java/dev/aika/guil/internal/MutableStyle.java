@@ -151,14 +151,14 @@ public final class MutableStyle implements Cloneable {
     }
 
     public boolean setWidth(Length v) {
-        StyleValidator.requireLengthAllowAutoNonNegative(v, "width");
+        StyleValidator.requireSize(v, "width");
         if (width.equals(v)) return false;
         width = v;
         return true;
     }
 
     public boolean setHeight(Length v) {
-        StyleValidator.requireLengthAllowAutoNonNegative(v, "height");
+        StyleValidator.requireSize(v, "height");
         if (height.equals(v)) return false;
         height = v;
         return true;
@@ -266,10 +266,10 @@ public final class MutableStyle implements Cloneable {
     }
 
     public boolean setMargin(Length top, Length right, Length bottom, Length left) {
-        StyleValidator.nonNull(top, "marginTop");
-        StyleValidator.nonNull(right, "marginRight");
-        StyleValidator.nonNull(bottom, "marginBottom");
-        StyleValidator.nonNull(left, "marginLeft");
+        StyleValidator.requireLengthAllowAuto(top, "marginTop");
+        StyleValidator.requireLengthAllowAuto(right, "marginRight");
+        StyleValidator.requireLengthAllowAuto(bottom, "marginBottom");
+        StyleValidator.requireLengthAllowAuto(left, "marginLeft");
         if (marginTop.equals(top) && marginRight.equals(right)
             && marginBottom.equals(bottom) && marginLeft.equals(left)) return false;
         marginTop = top;
@@ -280,7 +280,7 @@ public final class MutableStyle implements Cloneable {
     }
 
     public boolean setMargin(int side, Length v) {
-        StyleValidator.nonNull(v, "margin");
+        StyleValidator.requireLengthAllowAuto(v, "margin");
         if (side == 0) { if (marginTop.equals(v)) return false; marginTop = v; }
         else if (side == 1) { if (marginRight.equals(v)) return false; marginRight = v; }
         else if (side == 2) { if (marginBottom.equals(v)) return false; marginBottom = v; }
@@ -289,10 +289,10 @@ public final class MutableStyle implements Cloneable {
     }
 
     public boolean setInset(Length top, Length right, Length bottom, Length left) {
-        StyleValidator.nonNull(top, "top");
-        StyleValidator.nonNull(right, "right");
-        StyleValidator.nonNull(bottom, "bottom");
-        StyleValidator.nonNull(left, "left");
+        StyleValidator.requireLengthAllowAuto(top, "top");
+        StyleValidator.requireLengthAllowAuto(right, "right");
+        StyleValidator.requireLengthAllowAuto(bottom, "bottom");
+        StyleValidator.requireLengthAllowAuto(left, "left");
         if (insetTop.equals(top) && insetRight.equals(right)
             && insetBottom.equals(bottom) && insetLeft.equals(left)) return false;
         insetTop = top;
@@ -303,7 +303,7 @@ public final class MutableStyle implements Cloneable {
     }
 
     public boolean setInset(int side, Length v) {
-        StyleValidator.nonNull(v, "inset");
+        StyleValidator.requireLengthAllowAuto(v, "inset");
         if (side == 0) { if (insetTop.equals(v)) return false; insetTop = v; }
         else if (side == 1) { if (insetRight.equals(v)) return false; insetRight = v; }
         else if (side == 2) { if (insetBottom.equals(v)) return false; insetBottom = v; }
@@ -420,7 +420,7 @@ public final class MutableStyle implements Cloneable {
     }
 
     public boolean setFlexBasis(Length v) {
-        StyleValidator.requireLengthAllowAutoNonNegative(v, "flexBasis");
+        StyleValidator.requireNonNegativeLength(v, "flexBasis");
         if (flexBasis.equals(v)) return false;
         flexBasis = v;
         return true;

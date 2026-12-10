@@ -10,6 +10,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CssParserTest {
     @Test
+    void parsesBoxSizingKeywordsAndContentFlexBasis() {
+        CssParser parser = new CssParser();
+        UiStyle.Builder builder = UiStyle.builder();
+        parser.parseDeclarations("width: fit-content(30%); height: stretch; flex-basis: content").accept(builder);
+        var style = builder.build().layoutStyle();
+
+        assertEquals(Length.fitContent(Length.percent(30)), style.width());
+        assertEquals(Length.stretch(), style.height());
+        assertEquals(Length.content(), style.flexBasis());
+        assertEquals(Length.minContent(), CssParser.parseLength("min-content"));
+        assertEquals("fit-content(0.0%)", CssParser.parseLength("fit-content(0%)").toString());
+        assertThrows(IllegalArgumentException.class, () -> parser.parseDeclarations("width: content"));
+        assertThrows(IllegalArgumentException.class, () -> parser.parseDeclarations("margin: min-content"));
+    }
+
+    @Test
     void parsesBalancedFlexWrappingAndLineCount() {
         CssParser parser = new CssParser();
         UiStyle.Builder builder = UiStyle.builder();

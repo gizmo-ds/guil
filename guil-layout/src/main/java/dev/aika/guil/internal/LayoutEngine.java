@@ -58,8 +58,28 @@ public final class LayoutEngine {
             float minMaxDefW = (FloatMath.isDefined(minW) && FloatMath.isDefined(maxW) && maxW <= minW) ? minW : Float.NaN;
             float minMaxDefH = (FloatMath.isDefined(minH) && FloatMath.isDefined(maxH) && maxH <= minH) ? minH : Float.NaN;
 
-            knownW = FloatMath.maybeMax(FloatMath.or(minMaxDefW, FloatMath.or(clampedW, FloatMath.maybeSub(parentW, margin.horizontalSum()))), pbW);
+            float fillWidth = rootStyle.width.isSizingKeyword() ? Float.NaN : FloatMath.maybeSub(parentW, margin.horizontalSum());
+            knownW = FloatMath.maybeMax(FloatMath.or(minMaxDefW, FloatMath.or(clampedW, fillWidth)), pbW);
             knownH = FloatMath.maybeMax(FloatMath.or(minMaxDefH, clampedH), pbH);
+        }
+
+        if (rootStyle.width.isSizingKeyword()) {
+            float fill = FloatMath.maybeSub(parentW, margin.horizontalSum());
+            if (rootStyle.width.kind() == Length.Kind.STRETCH && FloatMath.isDefined(fill)) {
+                knownW = Math.max(0.0f, fill);
+            } else {
+                AvailableSpace space = SizingKeywords.measureSpace(rootStyle.width, fill, parentW);
+                if (space != null) availableWidth = FloatMath.maybeAdd(space, margin.horizontalSum());
+            }
+        }
+        if (rootStyle.height.isSizingKeyword()) {
+            float fill = FloatMath.maybeSub(parentH, margin.verticalSum());
+            if (rootStyle.height.kind() == Length.Kind.STRETCH && FloatMath.isDefined(fill)) {
+                knownH = Math.max(0.0f, fill);
+            } else {
+                AvailableSpace space = SizingKeywords.measureSpace(rootStyle.height, fill, parentH);
+                if (space != null) availableHeight = FloatMath.maybeAdd(space, margin.verticalSum());
+            }
         }
 
         Direction rootDirection = root.resolveDirection();
@@ -191,13 +211,15 @@ public final class LayoutEngine {
         float knownW = FloatMath.maybeClamp(styleW, minW, maxW);
         float knownH = FloatMath.maybeClamp(styleH, minH, maxH);
 
-        if (Float.isNaN(knownW) && Alignment.usesStretchSize(cs.justifySelf)
+        boolean keywordW = cs.width.isSizingKeyword();
+        boolean keywordH = cs.height.isSizingKeyword();
+        if (Float.isNaN(knownW) && !keywordW && Alignment.usesStretchSize(cs.justifySelf)
             && FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
             knownW = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelW, mLeft), mRight) - left - right, 0.0f);
             knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
             knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
         }
-        if (Float.isNaN(knownH) && Alignment.usesStretchSize(cs.alignSelf)
+        if (Float.isNaN(knownH) && !keywordH && Alignment.usesStretchSize(cs.alignSelf)
             && FloatMath.isDefined(top) && FloatMath.isDefined(bottom)) {
             knownH = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelH, mTop), mBottom) - top - bottom, 0.0f);
             knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
@@ -208,6 +230,27 @@ public final class LayoutEngine {
         float insetAvailH = FloatMath.maybeSub(FloatMath.maybeSub(availBaseH, top), bottom);
         AvailableSpace availW = AvailableSpace.available(FloatMath.maybeClamp(insetAvailW, minW, maxW));
         AvailableSpace availH = AvailableSpace.available(FloatMath.maybeClamp(insetAvailH, minH, maxH));
+
+        if (keywordW && Float.isNaN(knownW)) {
+            float margins = FloatMath.or(mLeft, 0.0f) + FloatMath.or(mRight, 0.0f);
+            float stretch = Math.max(0.0f, insetRelW - margins - FloatMath.or(left, 0.0f) - FloatMath.or(right, 0.0f));
+            if (cs.width.kind() == Length.Kind.STRETCH) {
+                knownW = FloatMath.maybeClamp(stretch, minW, maxW);
+            } else {
+                AvailableSpace space = SizingKeywords.measureSpace(cs.width, stretch, insetRelW);
+                if (space != null) availW = FloatMath.maybeAdd(space, margins);
+            }
+        }
+        if (keywordH && Float.isNaN(knownH)) {
+            float margins = FloatMath.or(mTop, 0.0f) + FloatMath.or(mBottom, 0.0f);
+            float stretch = Math.max(0.0f, insetRelH - margins - FloatMath.or(top, 0.0f) - FloatMath.or(bottom, 0.0f));
+            if (cs.height.kind() == Length.Kind.STRETCH) {
+                knownH = FloatMath.maybeClamp(stretch, minH, maxH);
+            } else {
+                AvailableSpace space = SizingKeywords.measureSpace(cs.height, stretch, insetRelH);
+                if (space != null) availH = FloatMath.maybeAdd(space, margins);
+            }
+        }
 
         float finalW = knownW;
         float finalH = knownH;

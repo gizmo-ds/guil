@@ -99,6 +99,9 @@ public final class Track {
         if (limit.isAuto()) {
             throw new IllegalArgumentException("Track.fitContent limit cannot be auto");
         }
+        if (limit.isSizingKeyword()) {
+            throw new IllegalArgumentException("Track.fitContent limit must be a length: " + limit);
+        }
         if (limit.isPx() && limit.pixels() < 0.0f) {
             throw new IllegalArgumentException("Track.fitContent pixel limit must be non-negative: " + limit.pixels());
         }

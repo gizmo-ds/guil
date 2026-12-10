@@ -2,18 +2,30 @@ package dev.aika.guil;
 
 import java.util.Objects;
 
-/** Immutable CSS length: pixels, percentage ({@code 50} means {@code 50%}), {@code auto}, or {@code calc(pixels + percent%)}. */
+/** Immutable CSS length or box sizing keyword. */
 public final class Length {
 
     public enum Kind {
         PX,
         PERCENT,
         AUTO,
-        CALC
+        CALC,
+        MIN_CONTENT,
+        MAX_CONTENT,
+        FIT_CONTENT,
+        FIT_CONTENT_PX,
+        FIT_CONTENT_PERCENT,
+        STRETCH,
+        CONTENT
     }
 
     public static final Length ZERO = new Length(Kind.PX, 0.0f, 0.0f);
     public static final Length AUTO = new Length(Kind.AUTO, 0.0f, 0.0f);
+    private static final Length MIN_CONTENT = new Length(Kind.MIN_CONTENT, 0.0f, 0.0f);
+    private static final Length MAX_CONTENT = new Length(Kind.MAX_CONTENT, 0.0f, 0.0f);
+    private static final Length FIT_CONTENT = new Length(Kind.FIT_CONTENT, 0.0f, 0.0f);
+    private static final Length STRETCH = new Length(Kind.STRETCH, 0.0f, 0.0f);
+    private static final Length CONTENT = new Length(Kind.CONTENT, 0.0f, 0.0f);
 
     private final Kind kind;
     private final float pixels;
@@ -47,6 +59,23 @@ public final class Length {
         return AUTO;
     }
 
+    public static Length minContent() { return MIN_CONTENT; }
+    public static Length maxContent() { return MAX_CONTENT; }
+    public static Length fitContent() { return FIT_CONTENT; }
+    public static Length stretch() { return STRETCH; }
+
+    /** Content-based flex basis independent of the item's preferred main size. */
+    public static Length content() { return CONTENT; }
+
+    /** {@code fit-content(limit)} with a non-negative pixel or percentage limit. */
+    public static Length fitContent(Length limit) {
+        Objects.requireNonNull(limit, "limit must not be null");
+        if ((!limit.isPx() && !limit.isPercent()) || limit.pixels < 0.0f || limit.percent < 0.0f) {
+            throw new IllegalArgumentException("Length.fitContent requires a non-negative pixel or percentage limit: " + limit);
+        }
+        return new Length(limit.isPx() ? Kind.FIT_CONTENT_PX : Kind.FIT_CONTENT_PERCENT, limit.pixels, limit.percent);
+    }
+
     /** Linear combination {@code calc(pixels + percent%)} where {@code 50} means {@code 50%}. */
     public static Length calc(float pixels, float percent) {
         if (!Float.isFinite(pixels) || !Float.isFinite(percent)) {
@@ -76,6 +105,13 @@ public final class Length {
         return kind == Kind.CALC;
     }
 
+    public boolean isSizingKeyword() {
+        return switch (kind) {
+            case MIN_CONTENT, MAX_CONTENT, FIT_CONTENT, FIT_CONTENT_PX, FIT_CONTENT_PERCENT, STRETCH, CONTENT -> true;
+            default -> false;
+        };
+    }
+
     public float pixels() {
         return pixels;
     }
@@ -100,9 +136,18 @@ public final class Length {
 
     @Override
     public String toString() {
-        if (kind == Kind.PX) return pixels + "px";
-        if (kind == Kind.PERCENT) return percent + "%";
-        if (kind == Kind.AUTO) return "auto";
-        return "calc(" + pixels + "px + " + percent + "%)";
+        return switch (kind) {
+            case PX -> pixels + "px";
+            case PERCENT -> percent + "%";
+            case AUTO -> "auto";
+            case CALC -> "calc(" + pixels + "px + " + percent + "%)";
+            case MIN_CONTENT -> "min-content";
+            case MAX_CONTENT -> "max-content";
+            case FIT_CONTENT -> "fit-content";
+            case FIT_CONTENT_PX -> "fit-content(" + pixels + "px)";
+            case FIT_CONTENT_PERCENT -> "fit-content(" + percent + "%)";
+            case STRETCH -> "stretch";
+            case CONTENT -> "content";
+        };
     }
 }

@@ -90,9 +90,9 @@ public final class CssParser {
         return color(value.strip());
     }
 
-    /** Decodes {@code px}, {@code %}, unitless zero, or {@code auto}. */
+    /** Decodes a pixel or percentage length, unitless zero, or a box sizing keyword. */
     public static Length parseLength(String value) {
-        return length(value.strip());
+        return dimension(value.strip());
     }
 
     List<Consumer<UiStyle.Builder>> readDeclarations(CssSource source, boolean inRule) {
@@ -180,11 +180,12 @@ public final class CssParser {
             case "align-content", "justify-content" -> value.equalsIgnoreCase("normal") ? Justify.AUTO : keyword(Justify.class, value);
             case "overflow-x", "overflow-y" -> keyword(Overflow.class, value);
             case "overflow" -> overflow(value);
-            case "width", "height", "min-width", "min-height", "max-width", "max-height",
+            case "width", "height", "flex-basis" -> dimension(value);
+            case "min-width", "min-height", "max-width", "max-height",
                  "top", "right", "bottom", "left",
                  "margin-top", "margin-right", "margin-bottom", "margin-left",
                  "padding-top", "padding-right", "padding-bottom", "padding-left",
-                 "row-gap", "column-gap", "flex-basis" -> length(value);
+                 "row-gap", "column-gap" -> length(value);
             case "inset", "margin", "padding", "border-width" -> edges(value);
             case "gap" -> lengths(value, 2);
             case "flex-grow", "flex-shrink" -> number(value);
@@ -284,6 +285,20 @@ public final class CssParser {
         if (unit.endsWith("%")) return Length.percent(number(unit.substring(0, unit.length() - 1)));
         if (NUMBER.matcher(unit).matches() && number(unit) == 0) return Length.ZERO;
         throw new IllegalArgumentException("Expected a length in px or %: " + value);
+    }
+
+    private static Length dimension(String value) {
+        String unit = value.toLowerCase(Locale.ROOT);
+        return switch (unit) {
+            case "min-content" -> Length.minContent();
+            case "max-content" -> Length.maxContent();
+            case "fit-content" -> Length.fitContent();
+            case "stretch" -> Length.stretch();
+            case "content" -> Length.content();
+            default -> unit.startsWith("fit-content(") && unit.endsWith(")")
+                ? Length.fitContent(length(unit.substring(12, unit.length() - 1).strip()))
+                : length(value);
+        };
     }
 
     private static Length[] lengths(String value, int max) {

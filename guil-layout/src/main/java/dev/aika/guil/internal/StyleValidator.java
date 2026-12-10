@@ -39,6 +39,27 @@ public final class StyleValidator {
     }
 
     public static Length requireLengthAllowAutoNonNegative(Length value, String name) {
+        requireLengthAllowAuto(value, name);
+        return requireNonNegativeLength(value, name);
+    }
+
+    public static Length requireLengthAllowAuto(Length value, String name) {
+        nonNull(value, name);
+        if (value.isSizingKeyword()) {
+            throw new IllegalArgumentException(name + " does not allow sizing keyword: " + value);
+        }
+        return value;
+    }
+
+    public static Length requireSize(Length value, String name) {
+        nonNull(value, name);
+        if (value.kind() == Length.Kind.CONTENT) {
+            throw new IllegalArgumentException(name + " does not allow content");
+        }
+        return requireNonNegativeLength(value, name);
+    }
+
+    static Length requireNonNegativeLength(Length value, String name) {
         nonNull(value, name);
         if ((value.isPx() && value.pixels() < 0.0f) || (value.isPercent() && value.percent() < 0.0f)) {
             throw new IllegalArgumentException(name + " must be non-negative: " + value);
