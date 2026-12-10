@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 
 /** Single-threaded retained UI runtime with cached layout, paint, focus, scroll, and pointer capture. */
 public final class UiRuntime implements AutoCloseable {
-    private static final long TOOLTIP_DELAY_NANOS = 500_000_000L;
     private static final int TOOLTIP_CURSOR_OFFSET_Y = 12;
     private static final int PHASE_IDLE = 0, PHASE_MEASURE = 1, PHASE_UPDATE = 2, PHASE_PAINT = 3, PHASE_INPUT = 4;
 
@@ -45,7 +44,7 @@ public final class UiRuntime implements AutoCloseable {
     private boolean needsViewportClip;
     private boolean transforms;
     private UiNode tooltipAnchor;
-    private Supplier<UiNode> tooltipContent;
+    private Object tooltipContent;
     private UiOverlay hoverTooltip;
     private long tooltipSince;
     private String localClipboard = "";
@@ -275,7 +274,7 @@ public final class UiRuntime implements AutoCloseable {
             publishVisual(node);
         }
         ensureGeometryReady();
-        updateHoverTooltip(mouseX, mouseY);
+        TooltipPainter tooltipPainter = updateHoverTooltip(mouseX, mouseY, frameTime);
         ensureGeometryReady();
         phase = PHASE_PAINT;
         try {
@@ -290,6 +289,7 @@ public final class UiRuntime implements AutoCloseable {
             } finally {
                 if (needsViewportClip) canvas.popClip();
             }
+            if (tooltipPainter != null) tooltipPainter.paint(canvas, (int) mouseX, (int) mouseY);
         } finally {
             phase = PHASE_IDLE;
         }
@@ -392,6 +392,7 @@ public final class UiRuntime implements AutoCloseable {
             updatePointerHover(x, y);
             if (closed) return false;
             ensureGeometryReady();
+            trackTooltip(x, y, nanoTime());
             UiNode pointerRoot = pointerRoot(x, y);
             UiNode currentHover = hoverAt(x, y);
             if (capture != null && capture.isEnabled()) {
@@ -510,6 +511,9 @@ public final class UiRuntime implements AutoCloseable {
         hovered = null;
         pointerHover = null;
         pointerHoverListener = null;
+        tooltipAnchor = null;
+        tooltipContent = null;
+        hoverTooltip = null;
         scope.batch(this::dispose);
     }
 
@@ -856,25 +860,36 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    private void updateHoverTooltip(double x, double y) {
+    private void trackTooltip(double x, double y, long now) {
         hoverAt(x, y);
         UiNode anchor = hoverDeepest;
-        while (anchor != null && anchor.tooltip == null) anchor = anchor.parent;
-        Supplier<UiNode> content = anchor == null ? null : anchor.tooltip;
+        while (anchor != null && anchor.tooltip == null && anchor.tooltipPainter == null) anchor = anchor.parent;
+        Object content = anchor == null ? null : anchor.tooltip != null ? anchor.tooltip : anchor.tooltipPainter;
+        if (anchor == tooltipAnchor && content == tooltipContent) return;
+        if (hoverTooltip != null) hoverTooltip.close();
+        hoverTooltip = null;
+        tooltipAnchor = anchor;
+        tooltipContent = content;
+        tooltipSince = now;
+    }
+
+    private TooltipPainter updateHoverTooltip(double x, double y, long now) {
         phase = PHASE_UPDATE;
         try {
-            if (anchor != tooltipAnchor || content != tooltipContent) {
-                if (hoverTooltip != null) hoverTooltip.close();
-                hoverTooltip = null;
-                tooltipAnchor = anchor;
-                tooltipContent = content;
-                tooltipSince = nanoTime();
+            trackTooltip(x, y, now);
+            if (tooltipAnchor == null || now - tooltipSince < tooltipAnchor.tooltipDelayNanos) {
+                if (hoverTooltip != null) {
+                    hoverTooltip.close();
+                    hoverTooltip = null;
+                }
+                return null;
             }
-            if (anchor == null) return;
+            if (tooltipAnchor.tooltipPainter != null) return tooltipAnchor.tooltipPainter;
             int tipX = (int) (x - viewport.left()) + 8;
             int tipY = (int) (y - viewport.top()) + TOOLTIP_CURSOR_OFFSET_Y;
             if (hoverTooltip != null) hoverTooltip.moveTo(tipX, tipY);
-            else if (nanoTime() - tooltipSince >= TOOLTIP_DELAY_NANOS) hoverTooltip = showTooltip(content.get(), tipX, tipY);
+            else hoverTooltip = showTooltip(tooltipAnchor.tooltip.get(), tipX, tipY);
+            return null;
         } finally {
             phase = PHASE_IDLE;
         }

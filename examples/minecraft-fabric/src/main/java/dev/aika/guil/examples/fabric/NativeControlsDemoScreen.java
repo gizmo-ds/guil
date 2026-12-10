@@ -6,9 +6,12 @@ import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiTheme;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 final class NativeControlsDemoScreen extends DemoScreen {
     NativeControlsDemoScreen(Screen parent) {
@@ -24,8 +27,14 @@ final class NativeControlsDemoScreen extends DemoScreen {
     protected Element createContent(int width, int height) {
         return scope -> {
             var confirmed = scope.state(false);
+            var compass = new ItemStack(Items.COMPASS);
             return Ui.column(
                 Ui.hostText(new MinecraftText(font, title)),
+                Ui.custom(context -> {
+                    var graphics = context.canvas().unwrap(GuiGraphics.class);
+                    graphics.renderItem(compass, context.bounds().left(), context.bounds().top());
+                }).style(style -> style.size(16, 16)).tooltipDelay(250)
+                    .hostTooltip((canvas, x, y) -> canvas.unwrap(GuiGraphics.class).renderTooltip(font, compass, x, y)),
                 Ui.checkbox(new MinecraftText(font, CommonComponents.GUI_YES.copy().withStyle(ChatFormatting.YELLOW)))
                     .checked(confirmed),
                 Ui.button(new MinecraftText(font, CommonComponents.GUI_DONE))

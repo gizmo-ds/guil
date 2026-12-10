@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -29,6 +30,8 @@ public class UiNode {
     final List<UiNode> children;
     List<UiNode> paintOrder;
     Supplier<UiNode> tooltip;
+    TooltipPainter tooltipPainter;
+    long tooltipDelayNanos = 500_000_000L;
     Consumer<Boolean> hoverListener;
     private Map<Integer, Runnable> pointerClicks;
     private DragHandler dragHandler;
@@ -142,6 +145,23 @@ public class UiNode {
     public UiNode tooltip(Supplier<UiNode> content) {
         checkMutation();
         tooltip = content;
+        tooltipPainter = null;
+        return this;
+    }
+
+    /** Paints a host tooltip after hovering. Pass null to clear it. */
+    public UiNode hostTooltip(TooltipPainter painter) {
+        checkMutation();
+        tooltip = null;
+        tooltipPainter = painter;
+        return this;
+    }
+
+    /** Sets the hover delay in milliseconds. The default is 500. */
+    public UiNode tooltipDelay(long milliseconds) {
+        checkMutation();
+        if (milliseconds < 0) throw new IllegalArgumentException("Tooltip delay must be non-negative");
+        tooltipDelayNanos = TimeUnit.MILLISECONDS.toNanos(milliseconds);
         return this;
     }
 
