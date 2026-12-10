@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * An immutable keyframe description for animating a scalar value.
+ * An immutable keyframe description played by {@link Track#play}.
  *
  * <p>Usage:</p>
  * <pre>{@code

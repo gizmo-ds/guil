@@ -24,7 +24,7 @@ import java.util.Objects;
  * </ul>
  *
  * <p>Motions are value objects: two motions built with equal parameters are
- * equal, which the runtime uses to make repeated retargeting to the same
+ * equal, which {@link Track} uses to make repeated retargeting to the same
  * target idempotent.</p>
  */
 public final class Motion {
