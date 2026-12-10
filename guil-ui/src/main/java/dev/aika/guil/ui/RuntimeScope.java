@@ -8,6 +8,8 @@ import dev.aika.guil.ui.animation.Track;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -26,12 +30,15 @@ final class RuntimeScope implements UiScope {
     private final Map<StateImpl<?>, Object> pendingChanges = new LinkedHashMap<>();
     private final Set<AnimatedState> playing = new LinkedHashSet<>();
     private AnimatedState[] animationSnapshot;
+    private long nextStateIndex;
     private boolean mounting = true;
     private boolean disposed;
     private boolean flushing;
     private int batchDepth;
 
     RuntimeScope(UiRuntime runtime) { this.runtime = runtime; }
+
+    long nextStateIndex() { return nextStateIndex++; }
 
     private void checkMount(String what) {
         runtime.checkThread();
@@ -49,14 +56,45 @@ final class RuntimeScope implements UiScope {
     @Override
     public <A, B> ReadOnlyState<B> derived(ReadOnlyState<A> source, Function<A, B> derive) {
         checkMount("derived()");
-        Objects.requireNonNull(source, "source must not be null");
+        StateImpl<A> first = sourceOf(source);
         Objects.requireNonNull(derive, "derive must not be null");
-        if (!(source instanceof StateImpl<A> sourceState) || !sourceState.belongsTo(runtime)) {
-            throw new IllegalArgumentException("Source state must belong to this UiRuntime");
-        }
-        StateImpl<B> result = new StateImpl<>(this, derive.apply(sourceState.get()));
+        return derived(List.of(first), () -> derive.apply(first.get()));
+    }
+
+    @Override
+    public <A, B, C> ReadOnlyState<C> derived(
+        ReadOnlyState<A> first, ReadOnlyState<B> second, BiFunction<A, B, C> derive
+    ) {
+        checkMount("derived()");
+        Objects.requireNonNull(derive, "derive must not be null");
+        StateImpl<A> a = sourceOf(first);
+        StateImpl<B> b = sourceOf(second);
+        return derived(List.of(a, b), () -> derive.apply(a.get(), b.get()));
+    }
+
+    @Override
+    public <A, B, C, D> ReadOnlyState<D> derived(
+        ReadOnlyState<A> first, ReadOnlyState<B> second, ReadOnlyState<C> third,
+        TriFunction<A, B, C, D> derive
+    ) {
+        checkMount("derived()");
+        Objects.requireNonNull(derive, "derive must not be null");
+        StateImpl<A> a = sourceOf(first);
+        StateImpl<B> b = sourceOf(second);
+        StateImpl<C> c = sourceOf(third);
+        return derived(List.of(a, b, c), () -> derive.apply(a.get(), b.get(), c.get()));
+    }
+
+    private <T> StateImpl<T> sourceOf(ReadOnlyState<T> source) {
+        Objects.requireNonNull(source, "source must not be null");
+        if (source instanceof StateImpl<T> state && state.belongsTo(runtime)) return state;
+        throw new IllegalArgumentException("Source state must belong to this UiRuntime");
+    }
+
+    private <T> ReadOnlyState<T> derived(List<StateImpl<?>> sources, Supplier<T> compute) {
+        StateImpl<T> result = new StateImpl<>(this, compute.get());
+        result.deriveFrom(sources, compute);
         states.add(result);
-        sourceState.depend(value -> result.update(derive.apply(value)));
         return result;
     }
 
@@ -125,12 +163,46 @@ final class RuntimeScope implements UiScope {
     }
 
     void changed(StateImpl<?> state, Object previousValue) {
-        state.updateDependents();
+        publish(state, previousValue, propagate(state));
+    }
+
+    /**
+     * Publishes the changed graph in post-order, matching the old recursive behavior:
+     * changed dependents notify in registration order before their source, and each
+     * changed derived state is published once even when a diamond reaches it twice.
+     */
+    private void publish(StateImpl<?> state, Object previousValue, Map<StateImpl<?>, Object> changed) {
+        if (!changed.isEmpty()) {
+            for (StateImpl<?> dependent : List.copyOf(state.dependents())) {
+                if (changed.containsKey(dependent)) publish(dependent, changed.remove(dependent), changed);
+            }
+        }
         if (batchDepth > 0 || flushing) {
-            pendingChanges.putIfAbsent(state, previousValue);
+            if (!pendingChanges.containsKey(state)) pendingChanges.put(state, previousValue);
         } else {
             state.notifyObservers();
         }
+    }
+
+    /**
+     * Recomputes derived states in creation order. Sources are always created before their
+     * dependents, so a diamond is computed once with every branch already up to date.
+     */
+    private Map<StateImpl<?>, Object> propagate(StateImpl<?> state) {
+        if (state.dependents().isEmpty()) return Map.of();
+        TreeSet<StateImpl<?>> dirty = new TreeSet<>(Comparator.comparingLong(derived -> derived.index));
+        dirty.addAll(state.dependents());
+        Map<StateImpl<?>, Object> changed = null;
+        StateImpl<?> next;
+        while ((next = dirty.pollFirst()) != null) {
+            Object previous = next.value();
+            if (next.refresh()) {
+                if (changed == null) changed = new HashMap<>();
+                changed.put(next, previous);
+                dirty.addAll(next.dependents());
+            }
+        }
+        return changed == null ? Map.of() : changed;
     }
 
     private void flushChanges() {
@@ -231,13 +303,16 @@ final class RuntimeScope implements UiScope {
 }
 
 class StateImpl<T> implements ReadOnlyState<T> {
+    final long index;
     private final RuntimeScope scope;
     private final List<Consumer<T>> observers = new ArrayList<>();
-    private final List<Consumer<T>> dependents = new ArrayList<>();
+    private final List<StateImpl<?>> dependents = new ArrayList<>();
+    private Supplier<T> recompute;
     private T value;
 
     StateImpl(RuntimeScope scope, T value) {
         this.scope = scope;
+        this.index = scope.nextStateIndex();
         this.value = value;
     }
 
@@ -264,12 +339,20 @@ class StateImpl<T> implements ReadOnlyState<T> {
         observers.remove(observer);
     }
 
-    void depend(Consumer<T> dependent) { dependents.add(dependent); }
+    void deriveFrom(List<StateImpl<?>> sources, Supplier<T> compute) {
+        recompute = compute;
+        for (StateImpl<?> source : sources) source.dependents.add(this);
+    }
+
+    List<StateImpl<?>> dependents() { return dependents; }
     T value() { return value; }
 
-    void updateDependents() {
-        T updatedValue = value;
-        for (Consumer<T> dependent : List.copyOf(dependents)) dependent.accept(updatedValue);
+    /** Recomputes a derived value; returns whether it changed. */
+    boolean refresh() {
+        T next = recompute.get();
+        if (Objects.equals(value, next)) return false;
+        value = next;
+        return true;
     }
 
     void notifyObservers() {
