@@ -239,9 +239,9 @@ public final class GridItem {
         float[] kd = knownDimensions(gridAreaW, gridAreaH);
         Direction childDir = node.style.direction == Direction.INHERIT ? parentDir : node.style.direction;
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
-            LayoutInput.RunMode.COMPUTE_SIZE,
-            LayoutInput.SizingMode.INHERENT_SIZE,
-            isRowAxis ? LayoutInput.RequestedAxis.VERTICAL : LayoutInput.RequestedAxis.HORIZONTAL,
+            LayoutInput.RUN_COMPUTE_SIZE,
+            LayoutInput.SIZE_INHERENT,
+            isRowAxis ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,
             kd[0], kd[1],
             gridAreaW, gridAreaH,
             Float.isNaN(availW) ? AvailableSpace.minContent() : AvailableSpace.available(availW),
@@ -269,9 +269,9 @@ public final class GridItem {
         float[] kd = knownDimensions(gridAreaW, gridAreaH);
         Direction childDir = node.style.direction == Direction.INHERIT ? parentDir : node.style.direction;
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
-            LayoutInput.RunMode.COMPUTE_SIZE,
-            LayoutInput.SizingMode.INHERENT_SIZE,
-            isRowAxis ? LayoutInput.RequestedAxis.VERTICAL : LayoutInput.RequestedAxis.HORIZONTAL,
+            LayoutInput.RUN_COMPUTE_SIZE,
+            LayoutInput.SIZE_INHERENT,
+            isRowAxis ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,
             kd[0], kd[1],
             gridAreaW, gridAreaH,
             Float.isNaN(availW) ? AvailableSpace.maxContent() : AvailableSpace.available(availW),

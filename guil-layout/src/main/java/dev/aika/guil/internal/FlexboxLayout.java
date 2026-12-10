@@ -251,7 +251,7 @@ public final class FlexboxLayout {
 
         float clampedStyleW = Float.NaN;
         float clampedStyleH = Float.NaN;
-        if (inputs.sizingMode == LayoutInput.SizingMode.INHERENT_SIZE) {
+        if (inputs.sizingMode == LayoutInput.SIZE_INHERENT) {
             float rawW = FloatMath.maybeResolve(style.width, parentW);
             float rawH = FloatMath.maybeResolve(style.height, parentH);
             clampedStyleW = FloatMath.maybeClamp(FloatMath.arAddW(rawW, rawH, ar, adjW), minW, maxW);
@@ -264,11 +264,11 @@ public final class FlexboxLayout {
         float knownW = FloatMath.or(inputs.knownWidth, FloatMath.maybeMax(FloatMath.or(minMaxDefW, clampedStyleW), pbW));
         float knownH = FloatMath.or(inputs.knownHeight, FloatMath.maybeMax(FloatMath.or(minMaxDefH, clampedStyleH), pbH));
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             if (FloatMath.isDefined(knownW) && FloatMath.isDefined(knownH)) {
                 return LayoutOutput.fromOuterSize(knownW, knownH);
             }
-            if (inputs.axis == LayoutInput.RequestedAxis.HORIZONTAL && FloatMath.isDefined(knownW)) {
+            if (inputs.axis == LayoutInput.AXIS_HORIZONTAL && FloatMath.isDefined(knownW)) {
                 return LayoutOutput.fromOuterSize(knownW, 0.0f);
             }
         }
@@ -324,7 +324,7 @@ public final class FlexboxLayout {
         resolveCrossAxisAutoMargins(items, lines, c);
 
         float totalLineCross = determineContainerCrossSize(lines, nodeCrossSize, c);
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             return LayoutOutput.fromOuterSize(c.containerW(), c.containerH());
         }
 
@@ -351,7 +351,7 @@ public final class FlexboxLayout {
         return new LayoutOutput(
             c.containerW(), c.containerH(),
             FloatMath.f32Max(inflowContent.width(), absoluteContent.width()),
-            FloatMath.f32Max(inflowContent.height(), absoluteContent.height()), Float.NaN,
+            FloatMath.f32Max(inflowContent.height(), absoluteContent.height()),
             firstBaselineY, CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO, false
         );
     }
@@ -367,7 +367,7 @@ public final class FlexboxLayout {
         float crossParent = c.nodeInnerCross;
         float childParentW = isRow ? Float.NaN : crossParent;
         float childParentH = isRow ? crossParent : Float.NaN;
-        LayoutInput.RequestedAxis mainAxis = isRow ? LayoutInput.RequestedAxis.HORIZONTAL : LayoutInput.RequestedAxis.VERTICAL;
+        byte mainAxis = isRow ? LayoutInput.AXIS_HORIZONTAL : LayoutInput.AXIS_VERTICAL;
 
         for (FlexItem child : items) {
             MutableStyle cs = child.node.style;
@@ -406,7 +406,7 @@ public final class FlexboxLayout {
             if (Float.isNaN(basis)) {
                 AvailableSpace mainAvail = availMain == AvailableSpace.Intrinsic.MIN_CONTENT ? AvailableSpace.minContent() : AvailableSpace.maxContent();
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
-                    LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.CONTENT_SIZE, mainAxis,
+                    LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT, mainAxis,
                     knownChildW, knownChildH, childParentW, childParentH,
                     isRow ? mainAvail : crossAvail, isRow ? crossAvail : mainAvail,
                     false, false, childDir(child.node, c)
@@ -422,7 +422,7 @@ public final class FlexboxLayout {
                 child.resolvedMinimumMainSize = styleMinMain;
             } else {
                 LayoutOutput minOut = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
-                    LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.CONTENT_SIZE, mainAxis,
+                    LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT, mainAxis,
                     knownChildW, knownChildH, childParentW, childParentH,
                     isRow ? AvailableSpace.minContent() : crossAvail, isRow ? crossAvail : AvailableSpace.minContent(),
                     false, false, childDir(child.node, c)
@@ -526,8 +526,8 @@ public final class FlexboxLayout {
                             }
 
                             LayoutOutput out = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
-                                LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.INHERENT_SIZE,
-                                isRow ? LayoutInput.RequestedAxis.HORIZONTAL : LayoutInput.RequestedAxis.VERTICAL,
+                                LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT,
+                                isRow ? LayoutInput.AXIS_HORIZONTAL : LayoutInput.AXIS_VERTICAL,
                                 isRow ? Float.NaN : knownCross, isRow ? knownCross : Float.NaN,
                                 c.nodeInnerW(), c.nodeInnerH(),
                                 isRow ? availMain : childCrossAvail, isRow ? childCrossAvail : availMain,
@@ -710,8 +710,8 @@ public final class FlexboxLayout {
             } else {
                 AvailableSpace childAvailCross = FloatMath.maybeMax(FloatMath.maybeClamp(containerAvailCross, child.minCross, child.maxCross), child.pbCross);
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
-                    LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.CONTENT_SIZE,
-                    isRow ? LayoutInput.RequestedAxis.VERTICAL : LayoutInput.RequestedAxis.HORIZONTAL,
+                    LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT,
+                    isRow ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,
                     isRow ? child.targetMain : childCross, isRow ? childCross : child.targetMain,
                     c.nodeInnerW(), c.nodeInnerH(),
                     isRow ? childKnownMain : childAvailCross, isRow ? childAvailCross : childKnownMain,
@@ -739,7 +739,7 @@ public final class FlexboxLayout {
                 FlexItem child = items.get(i);
                 if (child.alignSelf != Align.BASELINE) continue;
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
-                    LayoutInput.RunMode.PERFORM_LAYOUT, LayoutInput.SizingMode.CONTENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+                    LayoutInput.RUN_PERFORM_LAYOUT, LayoutInput.SIZE_CONTENT, LayoutInput.AXIS_BOTH,
                     child.targetMain, child.hypoInnerCross, c.nodeInnerMain, c.nodeInnerCross,
                     AvailableSpace.available(c.containerMain), FloatMath.maybeSet(availH, nodeH),
                     false, false, childDir(child.node, c), child.heightIsDefinite
@@ -927,7 +927,7 @@ public final class FlexboxLayout {
                 MutableStyle cs = item.node.style;
 
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
-                    LayoutInput.RunMode.PERFORM_LAYOUT, LayoutInput.SizingMode.CONTENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+                    LayoutInput.RUN_PERFORM_LAYOUT, LayoutInput.SIZE_CONTENT, LayoutInput.AXIS_BOTH,
                     isRow ? item.targetMain : item.targetCross, isRow ? item.targetCross : item.targetMain,
                     c.nodeInnerW(), c.nodeInnerH(), avW, avH,
                     false, false, childDir(item.node, c), item.heightIsDefinite

@@ -41,7 +41,7 @@ public final class GridLayout {
 
         float prefW = Float.NaN;
         float prefH = Float.NaN;
-        if (inputs.sizingMode == LayoutInput.SizingMode.INHERENT_SIZE) {
+        if (inputs.sizingMode == LayoutInput.SIZE_INHERENT) {
             float rawW = FloatMath.maybeResolve(style.width, parentW);
             float rawH = FloatMath.maybeResolve(style.height, parentH);
             prefW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rawW, rawH, ar), adjW);
@@ -76,11 +76,11 @@ public final class GridLayout {
         float innerW = FloatMath.maybeSub(outerW, insetW);
         float innerH = FloatMath.maybeSub(outerH, insetH);
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             if (FloatMath.isDefined(outerW) && FloatMath.isDefined(outerH)) {
                 return LayoutOutput.fromOuterSize(outerW, outerH);
             }
-            if (inputs.axis == LayoutInput.RequestedAxis.HORIZONTAL && FloatMath.isDefined(outerW)) {
+            if (inputs.axis == LayoutInput.AXIS_HORIZONTAL && FloatMath.isDefined(outerW)) {
                 return LayoutOutput.fromOuterSize(outerW, 0.0f);
             }
         }
@@ -170,17 +170,17 @@ public final class GridLayout {
         if (Float.isNaN(innerH)) innerH = initialRowSum;
 
         float containerW = FloatMath.f32Max(
-            FloatMath.maybeClamp(FloatMath.unwrapOr(knownOrPrefW, initialColSum + insetW), minW, maxW),
+            FloatMath.maybeClamp(FloatMath.or(knownOrPrefW, initialColSum + insetW), minW, maxW),
             pbW
         );
         float containerH = FloatMath.f32Max(
-            FloatMath.maybeClamp(FloatMath.unwrapOr(knownOrPrefH, initialRowSum + insetH), minH, maxH),
+            FloatMath.maybeClamp(FloatMath.or(knownOrPrefH, initialRowSum + insetH), minH, maxH),
             pbH
         );
         float contentBoxW = FloatMath.f32Max(0.0f, containerW - insetW);
         float contentBoxH = FloatMath.f32Max(0.0f, containerH - insetH);
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             return LayoutOutput.fromOuterSize(containerW, containerH);
         }
 
@@ -279,22 +279,18 @@ public final class GridLayout {
         if ((intrinsicColChanged && !hasPctCol) || (intrinsicRowChanged && !hasPctRow)) {
             if (intrinsicColChanged && !hasPctCol) {
                 containerW = FloatMath.f32Max(
-                    FloatMath.maybeClamp(FloatMath.unwrapOr(knownOrPrefW, sumTrackBaseSizes(columns) + insetW), minW, maxW),
+                    FloatMath.maybeClamp(FloatMath.or(knownOrPrefW, sumTrackBaseSizes(columns) + insetW), minW, maxW),
                     pbW
                 );
                 contentBoxW = FloatMath.f32Max(0.0f, containerW - insetW);
             }
             if (intrinsicRowChanged && !hasPctRow) {
                 containerH = FloatMath.f32Max(
-                    FloatMath.maybeClamp(FloatMath.unwrapOr(knownOrPrefH, sumTrackBaseSizes(rows) + insetH), minH, maxH),
+                    FloatMath.maybeClamp(FloatMath.or(knownOrPrefH, sumTrackBaseSizes(rows) + insetH), minH, maxH),
                     pbH
                 );
                 contentBoxH = FloatMath.f32Max(0.0f, containerH - insetH);
             }
-        }
-
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
-            return LayoutOutput.fromOuterSize(containerW, containerH);
         }
 
         // Percentage gaps are cyclic: they contribute nothing to intrinsic sizing but
@@ -399,11 +395,11 @@ public final class GridLayout {
         if (baselineItem == null) {
             baselineItem = items.get(0);
         }
-        float containerBaseline = baselineItem.yPosition + FloatMath.unwrapOr(baselineItem.baseline, baselineItem.height);
+        float containerBaseline = baselineItem.yPosition + FloatMath.or(baselineItem.baseline, baselineItem.height);
 
         return new LayoutOutput(
             containerW, containerH, contentW, contentH,
-            Float.NaN, containerBaseline,
+            containerBaseline,
             CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO, false
         );
     }

@@ -13,8 +13,8 @@ public final class LayoutCache {
     private static final int MEASURE_CACHE_SIZE = 9;
 
     private static final class Entry {
-        final LayoutInput.SizingMode sizingMode;
-        final LayoutInput.RequestedAxis axis;
+        final byte sizingMode;
+        final byte axis;
         final int knownWidthBits;
         final int knownHeightBits;
         final boolean knownHeightIsDefinite;
@@ -67,10 +67,10 @@ public final class LayoutCache {
     private boolean empty = true;
 
     public LayoutOutput get(LayoutInput input, long measureEpoch) {
-        if (empty || input.runMode == LayoutInput.RunMode.PERFORM_HIDDEN_LAYOUT) {
+        if (empty || input.runMode == LayoutInput.RUN_HIDDEN) {
             return null;
         }
-        if (input.runMode == LayoutInput.RunMode.PERFORM_LAYOUT) {
+        if (input.runMode == LayoutInput.RUN_PERFORM_LAYOUT) {
             return (finalLayoutEntry != null && finalLayoutEntry.matches(input, measureEpoch))
                 ? finalLayoutEntry.output : null;
         }
@@ -86,11 +86,11 @@ public final class LayoutCache {
     }
 
     public void store(LayoutInput input, long measureEpoch, LayoutOutput output) {
-        if (input.runMode == LayoutInput.RunMode.PERFORM_HIDDEN_LAYOUT) {
+        if (input.runMode == LayoutInput.RUN_HIDDEN) {
             return;
         }
         empty = false;
-        if (input.runMode == LayoutInput.RunMode.PERFORM_LAYOUT) {
+        if (input.runMode == LayoutInput.RUN_PERFORM_LAYOUT) {
             finalLayoutEntry = new Entry(input, measureEpoch, output);
         } else {
             if (measureEntries == null) {

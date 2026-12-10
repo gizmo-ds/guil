@@ -8,27 +8,21 @@ import dev.aika.guil.Direction;
  */
 public final class LayoutInput {
 
-    public enum RunMode {
-        PERFORM_LAYOUT,
-        COMPUTE_SIZE,
-        PERFORM_HIDDEN_LAYOUT
-    }
+    public static final byte RUN_PERFORM_LAYOUT = 0;
+    public static final byte RUN_COMPUTE_SIZE = 1;
+    public static final byte RUN_HIDDEN = 2;
 
-    public enum SizingMode {
-        CONTENT_SIZE,
-        INHERENT_SIZE
-    }
+    public static final byte SIZE_CONTENT = 0;
+    public static final byte SIZE_INHERENT = 1;
 
-    public enum RequestedAxis {
-        HORIZONTAL,
-        VERTICAL,
-        BOTH
-    }
+    public static final byte AXIS_HORIZONTAL = 0;
+    public static final byte AXIS_VERTICAL = 1;
+    public static final byte AXIS_BOTH = 2;
 
     public static final LayoutInput HIDDEN = new LayoutInput(
-        RunMode.PERFORM_HIDDEN_LAYOUT,
-        SizingMode.INHERENT_SIZE,
-        RequestedAxis.BOTH,
+        RUN_HIDDEN,
+        SIZE_INHERENT,
+        AXIS_BOTH,
         Float.NaN,
         Float.NaN,
         Float.NaN,
@@ -40,12 +34,11 @@ public final class LayoutInput {
         Direction.LTR
     );
 
-    public final RunMode runMode;
-    public final SizingMode sizingMode;
-    public final RequestedAxis axis;
+    public final byte runMode;
+    public final byte sizingMode;
+    public final byte axis;
     public final float knownWidth;
     public final float knownHeight;
-    /** A height assigned after measuring content can still be indefinite for percentage resolution. */
     public final boolean knownHeightIsDefinite;
     public final float parentWidth;
     public final float parentHeight;
@@ -56,9 +49,9 @@ public final class LayoutInput {
     public final Direction resolvedDirection;
 
     public LayoutInput(
-        RunMode runMode,
-        SizingMode sizingMode,
-        RequestedAxis axis,
+        byte runMode,
+        byte sizingMode,
+        byte axis,
         float knownWidth,
         float knownHeight,
         float parentWidth,
@@ -75,9 +68,9 @@ public final class LayoutInput {
     }
 
     public LayoutInput(
-        RunMode runMode,
-        SizingMode sizingMode,
-        RequestedAxis axis,
+        byte runMode,
+        byte sizingMode,
+        byte axis,
         float knownWidth,
         float knownHeight,
         float parentWidth,

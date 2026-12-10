@@ -132,8 +132,8 @@ public final class GridTrackSizing {
 
     private static void initializeTrackSizes(List<GridTrack> tracks, float percentageBasis) {
         for (GridTrack t : tracks) {
-            t.baseSize = FloatMath.unwrapOr(t.minDefiniteValue(percentageBasis), 0.0f);
-            t.growthLimit = FloatMath.unwrapOr(t.maxDefiniteValue(percentageBasis), Float.POSITIVE_INFINITY);
+            t.baseSize = FloatMath.or(t.minDefiniteValue(percentageBasis), 0.0f);
+            t.growthLimit = FloatMath.or(t.maxDefiniteValue(percentageBasis), Float.POSITIVE_INFINITY);
             if (t.growthLimit < t.baseSize) {
                 t.growthLimit = t.baseSize;
             }
@@ -205,21 +205,21 @@ public final class GridTrackSizing {
                     GridItem item = items.get(k);
                     Direction childDir = item.node.style.direction == Direction.INHERIT ? parentDir : item.node.style.direction;
                     LayoutOutput out = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
-                        LayoutInput.RunMode.PERFORM_LAYOUT,
-                        LayoutInput.SizingMode.INHERENT_SIZE,
-                        LayoutInput.RequestedAxis.BOTH,
+                        LayoutInput.RUN_PERFORM_LAYOUT,
+                        LayoutInput.SIZE_INHERENT,
+                        LayoutInput.AXIS_BOTH,
                         Float.NaN, Float.NaN, innerW, innerH,
                         AvailableSpace.minContent(), AvailableSpace.minContent(),
                         false, false, childDir
                     ));
-                    float b = FloatMath.unwrapOr(out.firstBaselineY, out.height)
+                    float b = FloatMath.or(out.firstBaselineY, out.height)
                         + FloatMath.resolveOrZero(item.node.style.marginTop, innerW);
                     item.baseline = b;
                     maxBaseline = Math.max(maxBaseline, b);
                 }
                 for (int k = i; k < end; k++) {
                     GridItem item = items.get(k);
-                    item.baselineShim = maxBaseline - FloatMath.unwrapOr(item.baseline, 0.0f);
+                    item.baselineShim = maxBaseline - FloatMath.or(item.baseline, 0.0f);
                 }
             }
             i = end;
@@ -728,8 +728,8 @@ public final class GridTrackSizing {
                     hypotheticalSize += t.baseSize;
                 }
             }
-            float minV = FloatMath.unwrapOr(axisMinSize, 0.0f);
-            float maxV = FloatMath.unwrapOr(axisMaxSize, Float.POSITIVE_INFINITY);
+            float minV = FloatMath.or(axisMinSize, 0.0f);
+            float maxV = FloatMath.or(axisMaxSize, Float.POSITIVE_INFINITY);
             if (hypotheticalSize < minV) {
                 flexFraction = findSizeOfFr(axisTracks, minV);
             } else if (hypotheticalSize > maxV) {

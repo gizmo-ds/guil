@@ -160,9 +160,9 @@ public final class GridAlignment {
 
         if (pos == Position.ABSOLUTE && (Float.isNaN(w) || Float.isNaN(h))) {
             LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
-                LayoutInput.RunMode.COMPUTE_SIZE,
-                LayoutInput.SizingMode.INHERENT_SIZE,
-                LayoutInput.RequestedAxis.BOTH,
+                LayoutInput.RUN_COMPUTE_SIZE,
+                LayoutInput.SIZE_INHERENT,
+                LayoutInput.AXIS_BOTH,
                 w, h, areaW, areaH, availW, availH, false, false, childDir
             ));
             w = measured.width;
@@ -170,14 +170,14 @@ public final class GridAlignment {
         }
 
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
-            LayoutInput.RunMode.PERFORM_LAYOUT,
-            LayoutInput.SizingMode.INHERENT_SIZE,
-            LayoutInput.RequestedAxis.BOTH,
+            LayoutInput.RUN_PERFORM_LAYOUT,
+            LayoutInput.SIZE_INHERENT,
+            LayoutInput.AXIS_BOTH,
             w, h, areaW, areaH, availW, availH, false, false, childDir, definiteHeight
         ));
 
-        float finalW = FloatMath.maybeClamp(FloatMath.unwrapOr(w, out.width), minW, maxW);
-        float finalH = FloatMath.maybeClamp(FloatMath.unwrapOr(h, out.height), minH, maxH);
+        float finalW = FloatMath.maybeClamp(FloatMath.or(w, out.width), minW, maxW);
+        float finalH = FloatMath.maybeClamp(FloatMath.or(h, out.height), minH, maxH);
 
         float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR, mLeft, mRight, 0.0f, direction, false);
         float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB, mTop, mBottom, baselineShim, Direction.LTR, true);
@@ -195,7 +195,7 @@ public final class GridAlignment {
             pad, brd, resolvedMargin
         ));
 
-        Size contrib = ContentSize.computeContentSizeContribution(
+        Size contrib = FloatMath.computeContentSizeContribution(
             x - areaLeft, y - areaTop, finalW, finalH,
             out.contentWidth, out.contentHeight, cs.overflowX, cs.overflowY
         );
@@ -216,15 +216,15 @@ public final class GridAlignment {
         Direction direction,
         boolean verticalAxis
     ) {
-        float nonAutoStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
-        float nonAutoEnd = FloatMath.unwrapOr(mEnd, 0.0f);
+        float nonAutoStart = FloatMath.or(mStart, 0.0f) + baselineShim;
+        float nonAutoEnd = FloatMath.or(mEnd, 0.0f);
         float areaSize = FloatMath.f32Max(areaEnd - areaStart, 0.0f);
         float freeSpace = FloatMath.f32Max(areaSize - resolvedSize - (nonAutoStart + nonAutoEnd), 0.0f);
 
         int autoCount = (Float.isNaN(mStart) ? 1 : 0) + (Float.isNaN(mEnd) ? 1 : 0);
         float autoSize = autoCount > 0 ? freeSpace / autoCount : 0.0f;
-        float resStart = FloatMath.unwrapOr(mStart, autoSize) + baselineShim;
-        float resEnd = FloatMath.unwrapOr(mEnd, autoSize);
+        float resStart = FloatMath.or(mStart, autoSize) + baselineShim;
+        float resEnd = FloatMath.or(mEnd, autoSize);
 
         boolean overflows = resolvedSize + nonAutoStart + nonAutoEnd > areaSize;
         Align kw = Alignment.resolveSelfAlignmentSafety(alignmentStyle, overflows);
@@ -256,10 +256,10 @@ public final class GridAlignment {
                     resStart = (rtl ? insetFreeSpace : 0.0f) + baselineShim;
                     resEnd = rtl ? 0.0f : insetFreeSpace;
                 } else if (autoCount > 0) {
-                    float definiteMargins = FloatMath.unwrapOr(mStart, 0.0f) + FloatMath.unwrapOr(mEnd, 0.0f);
+                    float definiteMargins = FloatMath.or(mStart, 0.0f) + FloatMath.or(mEnd, 0.0f);
                     float autoMargin = (insetFreeSpace - definiteMargins) / autoCount;
-                    resStart = FloatMath.unwrapOr(mStart, autoMargin) + baselineShim;
-                    resEnd = FloatMath.unwrapOr(mEnd, autoMargin);
+                    resStart = FloatMath.or(mStart, autoMargin) + baselineShim;
+                    resEnd = FloatMath.or(mEnd, autoMargin);
                 } else {
                     resStart = mStart + baselineShim;
                     resEnd = mEnd;
@@ -269,12 +269,12 @@ public final class GridAlignment {
                     : (insetStart + resStart);
             } else if (startDefinite) {
                 // A lone inset resolves the position; auto margins are treated as zero.
-                resStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
-                resEnd = FloatMath.unwrapOr(mEnd, 0.0f);
+                resStart = FloatMath.or(mStart, 0.0f) + baselineShim;
+                resEnd = FloatMath.or(mEnd, 0.0f);
                 offsetWithin = insetStart + resStart;
             } else if (endDefinite) {
-                resStart = FloatMath.unwrapOr(mStart, 0.0f) + baselineShim;
-                resEnd = FloatMath.unwrapOr(mEnd, 0.0f);
+                resStart = FloatMath.or(mStart, 0.0f) + baselineShim;
+                resEnd = FloatMath.or(mEnd, 0.0f);
                 offsetWithin = areaSize - insetEnd - resolvedSize - resEnd;
             } else {
                 offsetWithin = alignOffset;
@@ -286,8 +286,8 @@ public final class GridAlignment {
         float start = areaStart + offsetWithin;
         if (pos == Position.RELATIVE) {
             float relInset = direction == Direction.RTL
-                ? FloatMath.unwrapOr(FloatMath.or(-insetEnd, insetStart), 0.0f)
-                : FloatMath.unwrapOr(FloatMath.or(insetStart, -insetEnd), 0.0f);
+                ? FloatMath.or(FloatMath.or(-insetEnd, insetStart), 0.0f)
+                : FloatMath.or(FloatMath.or(insetStart, -insetEnd), 0.0f);
             start += relInset;
         }
         return new float[] { start, resStart, resEnd };

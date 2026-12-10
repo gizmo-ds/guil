@@ -91,8 +91,8 @@ public final class BlockLayout {
         float maxW = FloatMath.arAddW(rawMaxW, rawMaxH, ar, adjW);
         float maxH = FloatMath.arAddH(rawMaxW, rawMaxH, ar, adjH);
 
-        float clampedStyleW = inputs.sizingMode == LayoutInput.SizingMode.INHERENT_SIZE ? FloatMath.maybeClamp(sizeW, minW, maxW) : Float.NaN;
-        float clampedStyleH = inputs.sizingMode == LayoutInput.SizingMode.INHERENT_SIZE ? FloatMath.maybeClamp(sizeH, minH, maxH) : Float.NaN;
+        float clampedStyleW = inputs.sizingMode == LayoutInput.SIZE_INHERENT ? FloatMath.maybeClamp(sizeW, minW, maxW) : Float.NaN;
+        float clampedStyleH = inputs.sizingMode == LayoutInput.SIZE_INHERENT ? FloatMath.maybeClamp(sizeH, minH, maxH) : Float.NaN;
 
         float minMaxDefW = (FloatMath.isDefined(minW) && FloatMath.isDefined(maxW) && maxW <= minW) ? minW : Float.NaN;
         float minMaxDefH = (FloatMath.isDefined(minH) && FloatMath.isDefined(maxH) && maxH <= minH) ? minH : Float.NaN;
@@ -100,11 +100,11 @@ public final class BlockLayout {
         float incomingKnownW = FloatMath.maybeMax(FloatMath.or(FloatMath.or(inputs.knownWidth, minMaxDefW), clampedStyleW), pbW);
         float incomingKnownH = FloatMath.maybeMax(FloatMath.or(FloatMath.or(inputs.knownHeight, minMaxDefH), clampedStyleH), pbH);
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             if (FloatMath.isDefined(incomingKnownW) && FloatMath.isDefined(incomingKnownH)) {
                 return LayoutOutput.fromOuterSize(incomingKnownW, incomingKnownH);
             }
-            if (inputs.axis == LayoutInput.RequestedAxis.HORIZONTAL && FloatMath.isDefined(incomingKnownW)) {
+            if (inputs.axis == LayoutInput.AXIS_HORIZONTAL && FloatMath.isDefined(incomingKnownW)) {
                 return LayoutOutput.fromOuterSize(incomingKnownW, 0.0f);
             }
         }
@@ -159,11 +159,11 @@ public final class BlockLayout {
             containerOuterW = FloatMath.maybeMax(FloatMath.maybeClamp(intrinsicW, minW, maxW), pbW);
         }
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             if (FloatMath.isDefined(knownH)) {
                 return LayoutOutput.fromOuterSize(containerOuterW, knownH);
             }
-            if (inputs.axis == LayoutInput.RequestedAxis.HORIZONTAL) {
+            if (inputs.axis == LayoutInput.AXIS_HORIZONTAL) {
                 return LayoutOutput.fromOuterSize(containerOuterW, 0.0f);
             }
         }
@@ -212,7 +212,7 @@ public final class BlockLayout {
 
             Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
             LayoutInput childInput = new LayoutInput(
-                inputs.runMode, LayoutInput.SizingMode.INHERENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+                inputs.runMode, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
                 childKnownW, childKnownH, containerInnerW, parentPctH,
                 AvailableSpace.available(stretchWidth), AvailableSpace.maxContent(),
                 item.isInSameBfc, item.isInSameBfc, childDir
@@ -351,9 +351,9 @@ public final class BlockLayout {
         CollapsibleMarginSet outBottomMargin = ownCollapseEnd
             ? lastChildBottomMargin : CollapsibleMarginSet.fromMargin(FloatMath.resolveOrZero(style.marginBottom, parentW));
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE) {
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             return new LayoutOutput(
-                containerOuterW, containerOuterH, 0.0f, 0.0f, Float.NaN,
+                containerOuterW, containerOuterH, 0.0f, 0.0f,
                 Float.NaN, outTopMargin, outBottomMargin, canCollapseThrough
             );
         }
@@ -372,7 +372,7 @@ public final class BlockLayout {
 
         return new LayoutOutput(
             containerOuterW, containerOuterH,
-            FloatMath.f32Max(inflowContentW, absContent.width()), Float.NaN,
+            FloatMath.f32Max(inflowContentW, absContent.width()),
             FloatMath.f32Max(inflowContentH, absContent.height()),
             Float.NaN, outTopMargin, outBottomMargin, canCollapseThrough
         );
@@ -393,7 +393,7 @@ public final class BlockLayout {
             if (Float.isNaN(w)) {
                 Direction childDir = cs.direction == Direction.INHERIT ? parentDirection : cs.direction;
                 w = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
-                    LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.INHERENT_SIZE, LayoutInput.RequestedAxis.HORIZONTAL,
+                    LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_HORIZONTAL,
                     knownW, knownH, Float.NaN, Float.NaN,
                     FloatMath.maybeSub(availW, xMarginSum), AvailableSpace.minContent(),
                     true, true, childDir

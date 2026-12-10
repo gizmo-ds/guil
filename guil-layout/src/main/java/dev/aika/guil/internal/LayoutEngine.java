@@ -64,9 +64,9 @@ public final class LayoutEngine {
 
         Direction rootDirection = root.resolveDirection();
         LayoutInput rootInput = new LayoutInput(
-            LayoutInput.RunMode.PERFORM_LAYOUT,
-            LayoutInput.SizingMode.INHERENT_SIZE,
-            LayoutInput.RequestedAxis.BOTH,
+            LayoutInput.RUN_PERFORM_LAYOUT,
+            LayoutInput.SIZE_INHERENT,
+            LayoutInput.AXIS_BOTH,
             knownW, knownH, parentW, parentH,
             availableWidth, availableHeight,
             false, false, rootDirection
@@ -94,7 +94,7 @@ public final class LayoutEngine {
     }
 
     public static LayoutOutput performChildLayout(LayoutTransaction tx, NodeState node, LayoutInput input, boolean isBfcRoot) {
-        if (input.runMode == LayoutInput.RunMode.PERFORM_HIDDEN_LAYOUT) {
+        if (input.runMode == LayoutInput.RUN_HIDDEN) {
             return computeHiddenLayout(tx, node);
         }
 
@@ -206,7 +206,7 @@ public final class LayoutEngine {
         AvailableSpace availH = AvailableSpace.available(FloatMath.maybeClamp(availBaseH, minH, maxH));
 
         LayoutOutput measured = performChildLayout(tx, child, new LayoutInput(
-            LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.INHERENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+            LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
             knownW, knownH, parentW, parentH, availW, availH, false, false, childDir
         ));
         float finalW = FloatMath.maybeClamp(FloatMath.or(knownW, measured.width), minW, maxW);
@@ -219,7 +219,7 @@ public final class LayoutEngine {
         m[8] = styleW; m[9] = styleH; m[10] = finalW; m[11] = finalH;
 
         return performChildLayout(tx, child, new LayoutInput(
-            LayoutInput.RunMode.PERFORM_LAYOUT, LayoutInput.SizingMode.INHERENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+            LayoutInput.RUN_PERFORM_LAYOUT, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
             finalW, finalH, parentW, parentH, availW, availH, false, false, childDir, FloatMath.isDefined(knownH)
         ));
     }

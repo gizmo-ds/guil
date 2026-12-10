@@ -35,7 +35,7 @@ public final class LeafLayout {
         float maxH = Float.NaN;
         float aspectRatio = Float.NaN;
 
-        if (inputs.sizingMode != LayoutInput.SizingMode.CONTENT_SIZE) {
+        if (inputs.sizingMode != LayoutInput.SIZE_CONTENT) {
             boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
             float adjW = contentBox ? pbWidth : 0.0f;
             float adjH = contentBox ? pbHeight : 0.0f;
@@ -70,7 +70,7 @@ public final class LeafLayout {
                 || (FloatMath.isDefined(nodeH) && nodeH > 0.0f)
                 || (FloatMath.isDefined(minH) && minH > 0.0f);
 
-        if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE
             && preventsCollapse
             && FloatMath.isDefined(nodeW)
             && FloatMath.isDefined(nodeH)) {
@@ -86,7 +86,7 @@ public final class LeafLayout {
                 style.marginTop, style.marginRight, style.marginBottom, style.marginLeft, parentW);
             AvailableSpace avW = leafAvail(knownW, nodeW, inputs.availableWidth, margin.horizontalSum(), minW, maxW, contentBoxInsetX);
             AvailableSpace avH = leafAvail(knownH, nodeH, inputs.availableHeight, margin.verticalSum(), minH, maxH, contentBoxInsetY);
-            boolean isCompute = inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE;
+            boolean isCompute = inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE;
             OptionalDouble passedW = isCompute && FloatMath.isDefined(knownW) ? OptionalDouble.of(knownW) : OptionalDouble.empty();
             OptionalDouble passedH = isCompute && FloatMath.isDefined(knownH) ? OptionalDouble.of(knownH) : OptionalDouble.empty();
             measuredSize = node.measure.measure(new MeasureInput(passedW, passedH, avW, avH));
@@ -110,7 +110,7 @@ public final class LeafLayout {
             finalW,
             finalH,
             measuredSize.width() + padding.horizontalSum(),
-            measuredSize.height() + padding.verticalSum(), Float.NaN,
+            measuredSize.height() + padding.verticalSum(),
             Float.NaN,
             CollapsibleMarginSet.ZERO,
             CollapsibleMarginSet.ZERO,

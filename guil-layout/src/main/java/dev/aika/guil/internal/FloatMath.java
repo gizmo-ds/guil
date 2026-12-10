@@ -18,10 +18,6 @@ public final class FloatMath {
         return !Float.isNaN(value);
     }
 
-    public static float unwrapOr(float option, float fallback) {
-        return or(option, fallback);
-    }
-
     public static float round(float value) {
         return (float) Math.floor(value + 0.5f);
     }
