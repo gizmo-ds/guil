@@ -6,16 +6,37 @@ package dev.aika.guil.internal.grid;
  */
 public final class GridCoordinates {
 
+    /**
+     * The maximum number of tracks in each direction from the start of the explicit grid (line 0 in
+     * OriginZero coordinates), and the maximum span of a single grid item. This limits the grid to
+     * {@code 2 * MAX_GRID_TRACKS} total tracks in each axis (including explicit tracks, which count
+     * against the positive limit). Grids larger than this limit are clamped.
+     *
+     * <p>See: <a href="https://www.w3.org/TR/css-grid-1/#overlarge-grids">overlarge grids</a>.
+     */
+    public static final int MAX_GRID_TRACKS = 10_000;
+
+    /** The lowest valid grid line in OriginZero coordinates. */
+    public static final int MIN_OZ_LINE = -MAX_GRID_TRACKS;
+
+    /** The highest valid grid line in OriginZero coordinates. */
+    public static final int MAX_OZ_LINE = MAX_GRID_TRACKS;
+
     private GridCoordinates() {
     }
 
+    /**
+     * Convert into OriginZero coordinates using the specified explicit track count.
+     *
+     * <p>The result is clamped into the limited grid {@code [-MAX_GRID_TRACKS, MAX_GRID_TRACKS]}.
+     */
     public static int gridLineToOriginZero(int gridLine, int explicitTrackCount) {
         int explicitLineCount = explicitTrackCount + 1;
         if (gridLine > 0) {
-            return gridLine - 1;
+            return Math.min(gridLine - 1, MAX_OZ_LINE);
         }
         if (gridLine < 0) {
-            return gridLine + explicitLineCount;
+            return Math.max(gridLine + explicitLineCount, MIN_OZ_LINE);
         }
         throw new IllegalStateException("Grid line of 0 is invalid");
     }

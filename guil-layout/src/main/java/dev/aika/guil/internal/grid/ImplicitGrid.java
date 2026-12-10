@@ -73,12 +73,12 @@ public final class ImplicitGrid {
         int ozStartKind = start.kind() == GridPlacement.Kind.LINE ? 1 : (start.kind() == GridPlacement.Kind.SPAN ? 2 : 0);
         int ozStartVal = start.kind() == GridPlacement.Kind.LINE
             ? GridCoordinates.gridLineToOriginZero(start.value(), explicitCount)
-            : (start.kind() == GridPlacement.Kind.SPAN ? start.value() : 0);
+            : (start.kind() == GridPlacement.Kind.SPAN ? Math.min(start.value(), GridCoordinates.MAX_GRID_TRACKS) : 0);
 
         int ozEndKind = end.kind() == GridPlacement.Kind.LINE ? 1 : (end.kind() == GridPlacement.Kind.SPAN ? 2 : 0);
         int ozEndVal = end.kind() == GridPlacement.Kind.LINE
             ? GridCoordinates.gridLineToOriginZero(end.value(), explicitCount)
-            : (end.kind() == GridPlacement.Kind.SPAN ? end.value() : 0);
+            : (end.kind() == GridPlacement.Kind.SPAN ? Math.min(end.value(), GridCoordinates.MAX_GRID_TRACKS) : 0);
 
         // Named placements are ignored in initial estimate
         if (start.kind() == GridPlacement.Kind.NAMED_LINE) {
@@ -128,6 +128,10 @@ public final class ImplicitGrid {
             else span = 1;
         }
 
-        return new int[] { min, max, span };
+        return new int[] {
+            Math.max(min, GridCoordinates.MIN_OZ_LINE),
+            Math.min(max, GridCoordinates.MAX_OZ_LINE),
+            span
+        };
     }
 }

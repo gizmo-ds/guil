@@ -54,8 +54,10 @@ public final class NamedLineResolver {
             upsert(rowLines, area.name() + "-start", area.rowStart());
             upsert(rowLines, area.name() + "-end", area.rowEnd());
         }
-        this.areaColumnCount = areaCols;
-        this.areaRowCount = areaRows;
+        // The template may be larger than the extent of the named areas because trailing cells may
+        // be anonymous (`.`), so the explicit template size takes precedence when it is known.
+        this.areaColumnCount = Math.max(areaCols, style.gridTemplateAreaColumnCount);
+        this.areaRowCount = Math.max(areaRows, style.gridTemplateAreaRowCount);
 
         collectTemplateLineNames(style.columnTemplate, columnAutoRepetitions, columnLines);
         collectTemplateLineNames(style.rowTemplate, rowAutoRepetitions, rowLines);
@@ -73,8 +75,10 @@ public final class NamedLineResolver {
             return;
         }
         int currentLine = 1;
+        int lastLine = GridCoordinates.MAX_GRID_TRACKS + 1;
         List<GridTemplate.Entry> entries = template.entries();
         for (GridTemplate.Entry entry : entries) {
+            if (currentLine > lastLine) return;
             if (entry instanceof GridTemplate.LineEntry le) {
                 List<String> names = le.names();
                 for (String name : names) {
@@ -87,6 +91,7 @@ public final class NamedLineResolver {
                 List<GridTemplate.Entry> sub = re.template().entries();
                 for (int r = 0; r < count; r++) {
                     for (GridTemplate.Entry se : sub) {
+                        if (currentLine > lastLine) return;
                         if (se instanceof GridTemplate.LineEntry le) {
                             List<String> names = le.names();
                             for (String name : names) {
@@ -191,7 +196,8 @@ public final class NamedLineResolver {
         int threshold
     ) {
         int explicitCount = isRow ? explicitRowCount : explicitColumnCount;
-        int occurrence = idx == 0 ? 1 : idx;
+        int maxOccurrence = 2 * GridCoordinates.MAX_GRID_TRACKS + 1;
+        int occurrence = idx == 0 ? 1 : Math.max(-maxOccurrence, Math.min(idx, maxOccurrence));
 
         Map<String, IntArrayList> lookup = isRow ? rowLines : columnLines;
         IntArrayList lines = lookup.get(name);

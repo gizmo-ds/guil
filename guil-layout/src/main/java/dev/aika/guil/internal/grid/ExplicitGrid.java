@@ -39,14 +39,16 @@ public final class ExplicitGrid {
         }
 
         List<GridTemplate.Entry> entries = template.entries();
-        int nonAutoRepeatingCount = 0;
+        // Track count of the non-auto-repeating portion, clamped to the maximum track limit to
+        // prevent arithmetic overflow (https://www.w3.org/TR/css-grid-1/#overlarge-grids)
+        long nonAutoRepeatingCount = 0;
         int autoRepetitionCount = 0;
         boolean allHaveFixedComponent = true;
         GridTemplate.RepeatEntry autoRepeatEntry = null;
 
         for (GridTemplate.Entry entry : entries) {
             if (entry instanceof GridTemplate.TrackEntry te) {
-                nonAutoRepeatingCount += 1;
+                nonAutoRepeatingCount = Math.min(nonAutoRepeatingCount + 1, GridCoordinates.MAX_GRID_TRACKS);
                 if (!hasFixedComponent(te.track())) {
                     allHaveFixedComponent = false;
                 }
@@ -56,7 +58,10 @@ public final class ExplicitGrid {
                     return new int[] { 0, 0 };
                 }
                 if (re.mode() == GridTemplate.RepeatMode.COUNT) {
-                    nonAutoRepeatingCount += re.count() * trackCount;
+                    nonAutoRepeatingCount = Math.min(
+                        nonAutoRepeatingCount + ((long) re.count() * trackCount),
+                        GridCoordinates.MAX_GRID_TRACKS
+                    );
                 } else {
                     autoRepetitionCount++;
                     autoRepeatEntry = re;
@@ -75,7 +80,7 @@ public final class ExplicitGrid {
         }
 
         if (autoRepetitionCount == 0) {
-            return new int[] { 0, nonAutoRepeatingCount };
+            return new int[] { 0, (int) nonAutoRepeatingCount };
         }
 
         int repetitionTrackCount = countTracks(autoRepeatEntry.template());
@@ -110,20 +115,51 @@ public final class ExplicitGrid {
                 }
             }
 
-            int firstGapCount = Math.max(nonAutoRepeatingCount + repetitionTrackCount - 1, 0);
+            int firstGapCount = Math.max((int) nonAutoRepeatingCount + repetitionTrackCount - 1, 0);
             float firstRepUsed = nonRepeatingUsed + perRepetitionTrackUsed + (firstGapCount * gapSize);
             if (firstRepUsed > autoFitContainerSize) {
                 numRepetitions = 1;
             } else {
                 float perRepUsed = perRepetitionTrackUsed + (repetitionTrackCount * gapSize);
                 float fitCount = (autoFitContainerSize - firstRepUsed) / perRepUsed;
-                numRepetitions = strategy == AutoRepeatStrategy.MAX_REPETITIONS_THAT_DO_NOT_OVERFLOW
-                    ? ((int) Math.floor(fitCount)) + 1
-                    : ((int) Math.ceil(fitCount)) + 1;
+                double extraRepetitions = strategy == AutoRepeatStrategy.MAX_REPETITIONS_THAT_DO_NOT_OVERFLOW
+                    ? Math.floor(fitCount) : Math.ceil(fitCount);
+                numRepetitions = 1 + (int) Math.min(extraRepetitions, GridCoordinates.MAX_GRID_TRACKS - 1);
             }
         }
 
-        return new int[] { numRepetitions, nonAutoRepeatingCount + (repetitionTrackCount * numRepetitions) };
+        // Clamp the number of repetitions so that the total track count stays within the maximum
+        // grid track limit. The explicit track count is also capped at the same limit.
+        long autoRepeatInsertionPoint = autoRepeatInsertionPoint(entries);
+        long remainingTracks = GridCoordinates.MAX_GRID_TRACKS - autoRepeatInsertionPoint;
+        if (remainingTracks <= 0) {
+            numRepetitions = 0;
+        } else {
+            long maxRepetitions = (remainingTracks + repetitionTrackCount - 1) / repetitionTrackCount;
+            numRepetitions = (int) Math.max(1, Math.min(numRepetitions, maxRepetitions));
+        }
+
+        long trackCount = nonAutoRepeatingCount + ((long) repetitionTrackCount * numRepetitions);
+        return new int[] { numRepetitions, (int) Math.min(trackCount, GridCoordinates.MAX_GRID_TRACKS) };
+    }
+
+    /** Saturating count of tracks preceding the auto repetition definition. */
+    private static long autoRepeatInsertionPoint(List<GridTemplate.Entry> entries) {
+        long count = 0;
+        for (GridTemplate.Entry entry : entries) {
+            if (entry instanceof GridTemplate.RepeatEntry re) {
+                if (re.mode() != GridTemplate.RepeatMode.COUNT) {
+                    break;
+                }
+                count += (long) re.count() * countTracks(re.template());
+            } else if (entry instanceof GridTemplate.TrackEntry) {
+                count++;
+            }
+            if (count >= GridCoordinates.MAX_GRID_TRACKS) {
+                return GridCoordinates.MAX_GRID_TRACKS;
+            }
+        }
+        return count;
     }
 
     private static int countTracks(GridTemplate template) {
@@ -145,6 +181,7 @@ public final class ExplicitGrid {
     public static void initializeGridTracks(
         ArrayList<GridTrack> tracks,
         GridTrackCounts counts,
+        int autoRepetitionCount,
         MutableStyle style,
         boolean isRowAxis,
         TrackOccupiedPredicate trackHasItems
@@ -158,17 +195,6 @@ public final class ExplicitGrid {
         tracks.add(GridTrack.gutter(gap));
 
         int autoTrackCount = autoTracks.size();
-        int nonAutoRepeatingCount = 0;
-        if (template != null && !template.isEmpty()) {
-            List<GridTemplate.Entry> entries = template.entries();
-            for (GridTemplate.Entry entry : entries) {
-                if (entry instanceof GridTemplate.TrackEntry) {
-                    nonAutoRepeatingCount += 1;
-                } else if (entry instanceof GridTemplate.RepeatEntry re && re.mode() == GridTemplate.RepeatMode.COUNT) {
-                    nonAutoRepeatingCount += re.count() * countTracks(re.template());
-                }
-            }
-        }
 
         if (counts.negativeImplicit > 0) {
             if (autoTrackCount == 0) {
@@ -187,14 +213,18 @@ public final class ExplicitGrid {
         }
 
         int currentTrackIndex = counts.negativeImplicit;
+        // Never materialise more explicit tracks than the limited grid allows
+        int explicitTrackLimit = counts.negativeImplicit + counts.explicit;
 
         if (counts.explicit > 0 && template != null && !template.isEmpty()) {
             List<GridTemplate.Entry> entries = template.entries();
             for (GridTemplate.Entry entry : entries) {
                 if (entry instanceof GridTemplate.TrackEntry te) {
-                    tracks.add(GridTrack.of(te.track()));
-                    tracks.add(GridTrack.gutter(gap));
-                    currentTrackIndex++;
+                    if (currentTrackIndex < explicitTrackLimit) {
+                        tracks.add(GridTrack.of(te.track()));
+                        tracks.add(GridTrack.gutter(gap));
+                        currentTrackIndex++;
+                    }
                 } else if (entry instanceof GridTemplate.RepeatEntry re) {
                     ArrayList<Track> subTracks = new ArrayList<>();
                     List<GridTemplate.Entry> sub = re.template().entries();
@@ -206,15 +236,16 @@ public final class ExplicitGrid {
                     int subLen = subTracks.size();
                     if (subLen == 0) continue;
 
+                    int remaining = Math.max(explicitTrackLimit - currentTrackIndex, 0);
                     if (re.mode() == GridTemplate.RepeatMode.COUNT) {
-                        int total = subLen * re.count();
+                        int total = (int) Math.min((long) subLen * re.count(), remaining);
                         for (int k = 0; k < total; k++) {
                             tracks.add(GridTrack.of(subTracks.get(k % subLen)));
                             tracks.add(GridTrack.gutter(gap));
                             currentTrackIndex++;
                         }
                     } else {
-                        int autoRepeatedCount = counts.explicit - nonAutoRepeatingCount;
+                        int autoRepeatedCount = (int) Math.min((long) subLen * autoRepetitionCount, remaining);
                         boolean isAutoFit = re.mode() == GridTemplate.RepeatMode.AUTO_FIT;
                         for (int k = 0; k < autoRepeatedCount; k++) {
                             GridTrack track = GridTrack.of(subTracks.get(k % subLen));

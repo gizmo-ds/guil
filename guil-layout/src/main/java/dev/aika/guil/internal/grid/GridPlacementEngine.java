@@ -98,7 +98,7 @@ public final class GridPlacementEngine {
         };
         int sv = pair[0].kind == NamedLineResolver.NonNamedPlacement.Kind.LINE
             ? GridCoordinates.gridLineToOriginZero(pair[0].value, explicitCount)
-            : pair[0].value;
+            : clampSpan(pair[0].value, pair[0].kind);
         int ek = switch (pair[1].kind) {
             case AUTO -> OzPlacement.AUTO;
             case LINE -> OzPlacement.LINE;
@@ -106,8 +106,19 @@ public final class GridPlacementEngine {
         };
         int ev = pair[1].kind == NamedLineResolver.NonNamedPlacement.Kind.LINE
             ? GridCoordinates.gridLineToOriginZero(pair[1].value, explicitCount)
-            : pair[1].value;
+            : clampSpan(pair[1].value, pair[1].kind);
         return new OzPlacement(sk, sv, ek, ev);
+    }
+
+    /**
+     * An item may span at most {@link GridCoordinates#MAX_GRID_TRACKS} tracks, which keeps
+     * placement within the limited grid. See
+     * <a href="https://www.w3.org/TR/css-grid-1/#overlarge-grids">overlarge grids</a>.
+     */
+    private static int clampSpan(int value, NamedLineResolver.NonNamedPlacement.Kind kind) {
+        return kind == NamedLineResolver.NonNamedPlacement.Kind.SPAN
+            ? Math.min(value, GridCoordinates.MAX_GRID_TRACKS)
+            : value;
     }
 
     public static void placeGridItems(
@@ -155,6 +166,7 @@ public final class GridPlacementEngine {
             recordPlacement(
                 matrix, items, children.get(i), i,
                 alignItems, justifyItems, primaryIsRow,
+                direction, explicitCols,
                 pSpan[0], pSpan[1], sSpan[0], sSpan[1],
                 CellOccupancyMatrix.DEFINITELY_PLACED
             );
@@ -171,6 +183,7 @@ public final class GridPlacementEngine {
             recordPlacement(
                 matrix, items, children.get(i), i,
                 alignItems, justifyItems, primaryIsRow,
+                direction, explicitCols,
                 placed[0], placed[1], placed[2], placed[3],
                 CellOccupancyMatrix.AUTO_PLACED
             );
@@ -200,6 +213,7 @@ public final class GridPlacementEngine {
             recordPlacement(
                 matrix, items, children.get(i), i,
                 alignItems, justifyItems, primaryIsRow,
+                direction, explicitCols,
                 placed[0], placed[1], placed[2], placed[3],
                 CellOccupancyMatrix.AUTO_PLACED
             );
@@ -226,11 +240,42 @@ public final class GridPlacementEngine {
         return reversed ? new int[] { pos - span + 1, pos + 1 } : new int[] { pos, pos + span };
     }
 
-    private static int[] maybeMirror(int[] span, boolean isHorizontal, Direction dir, int explicitCols) {
+    static int[] maybeMirror(int[] span, boolean isHorizontal, Direction dir, int explicitCols) {
         if (isHorizontal && dir == Direction.RTL) {
-            return new int[] { explicitCols - span[1], explicitCols - span[0] };
+            // Clamp into the limited grid before mirroring so that placements outside of the
+            // limited grid mirror to the same tracks as their clamped equivalents
+            int[] clamped = clampSpanToLimitedGrid(span, GridCoordinates.MIN_OZ_LINE, GridCoordinates.MAX_OZ_LINE);
+            return new int[] { explicitCols - clamped[1], explicitCols - clamped[0] };
         }
         return span;
+    }
+
+    /**
+     * Clamp a placement into the limited grid, preserving a span of at least 1 track. Items placed
+     * outside of the limited grid are clamped into it.
+     *
+     * <p>See: <a href="https://www.w3.org/TR/css-grid-1/#overlarge-grids">overlarge grids</a>.
+     */
+    private static int[] clampSpanToLimitedGrid(int[] span, int minLine, int maxLine) {
+        int start = Math.max(minLine, Math.min(span[0], maxLine - 1));
+        int end = Math.max(start + 1, Math.min(span[1], maxLine));
+        return new int[] { start, end };
+    }
+
+    /**
+     * Clamps a span using bounds transformed into the axis's placement coordinates.
+     */
+    static int[] clampSpanForAxis(int[] span, boolean isHorizontal, Direction dir, int explicitCols) {
+        int minLine;
+        int maxLine;
+        if (isHorizontal && dir == Direction.RTL) {
+            minLine = explicitCols - GridCoordinates.MAX_OZ_LINE;
+            maxLine = explicitCols - GridCoordinates.MIN_OZ_LINE;
+        } else {
+            minLine = GridCoordinates.MIN_OZ_LINE;
+            maxLine = GridCoordinates.MAX_OZ_LINE;
+        }
+        return clampSpanToLimitedGrid(span, minLine, maxLine);
     }
 
     private static int[] placeDefiniteSecondary(
@@ -328,10 +373,21 @@ public final class GridPlacementEngine {
         Align alignItems,
         Align justifyItems,
         boolean primaryIsRow,
+        Direction direction,
+        int explicitCols,
         int pStart, int pEnd,
         int sStart, int sEnd,
         byte state
     ) {
+        // Clamp placements into the limited grid to prevent arithmetic overflow when growing the
+        // implicit grid (https://www.w3.org/TR/css-grid-1/#overlarge-grids)
+        int[] pSpan = clampSpanForAxis(new int[] { pStart, pEnd }, !primaryIsRow, direction, explicitCols);
+        int[] sSpan = clampSpanForAxis(new int[] { sStart, sEnd }, primaryIsRow, direction, explicitCols);
+        pStart = pSpan[0];
+        pEnd = pSpan[1];
+        sStart = sSpan[0];
+        sEnd = sSpan[1];
+
         matrix.markAreaAs(primaryIsRow, pStart, pEnd, sStart, sEnd, state);
         int colStart = primaryIsRow ? sStart : pStart;
         int colEnd = primaryIsRow ? sEnd : pEnd;

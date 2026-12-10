@@ -99,8 +99,8 @@ public final class GridLayout {
         int[] rowRes = ExplicitGrid.computeExplicitGridSizeInAxis(style, autoFitH, rowStrategy, true);
 
         NamedLineResolver nameResolver = new NamedLineResolver(style, colRes[0], rowRes[0]);
-        int explicitCols = Math.max(colRes[1], nameResolver.areaColumnCount);
-        int explicitRows = Math.max(rowRes[1], nameResolver.areaRowCount);
+        int explicitCols = Math.min(Math.max(colRes[1], nameResolver.areaColumnCount), GridCoordinates.MAX_GRID_TRACKS);
+        int explicitRows = Math.min(Math.max(rowRes[1], nameResolver.areaRowCount), GridCoordinates.MAX_GRID_TRACKS);
         nameResolver.setExplicitColumnCount(explicitCols);
         nameResolver.setExplicitRowCount(explicitRows);
 
@@ -125,11 +125,11 @@ public final class GridLayout {
             colCountsForInit.negativeImplicit = finalColCounts.positiveImplicit;
             colCountsForInit.positiveImplicit = finalColCounts.negativeImplicit;
         }
-        ExplicitGrid.initializeGridTracks(columns, colCountsForInit, style, false, colIdx -> {
+        ExplicitGrid.initializeGridTracks(columns, colCountsForInit, colRes[0], style, false, colIdx -> {
             int occIdx = direction == Direction.RTL ? rtlColOccIndex(colIdx, finalColCounts) : colIdx;
             return matrix.columnIsOccupied(occIdx);
         });
-        ExplicitGrid.initializeGridTracks(rows, finalRowCounts, style, true, matrix::rowIsOccupied);
+        ExplicitGrid.initializeGridTracks(rows, finalRowCounts, rowRes[0], style, true, matrix::rowIsOccupied);
         if (direction == Direction.RTL) {
             reverseNonGutterTracks(columns, finalColCounts);
         }

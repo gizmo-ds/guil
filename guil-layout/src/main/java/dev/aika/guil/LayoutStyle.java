@@ -97,6 +97,18 @@ public final class LayoutStyle {
     public List<Track> autoRows() { return data.autoRows; }
     public GridAutoFlow gridAutoFlow() { return data.gridAutoFlow; }
     public List<GridArea> gridAreas() { return data.gridAreas; }
+    /**
+     * Row count of the {@code grid-template-areas} template. Zero when only named areas are set.
+     * Trailing rows of the template may be anonymous ({@code .}) and therefore have no
+     * corresponding {@link GridArea}.
+     */
+    public int gridTemplateAreaRowCount() { return data.gridTemplateAreaRowCount; }
+    /**
+     * Column count of the {@code grid-template-areas} template. Zero when only named areas are set.
+     * Trailing columns of the template may be anonymous ({@code .}) and therefore have no
+     * corresponding {@link GridArea}.
+     */
+    public int gridTemplateAreaColumnCount() { return data.gridTemplateAreaColumnCount; }
     public GridPlacement gridColumnStart() { return data.gridColumnStart; }
     public GridPlacement gridColumnEnd() { return data.gridColumnEnd; }
     public GridPlacement gridRowStart() { return data.gridRowStart; }
@@ -298,6 +310,24 @@ public final class LayoutStyle {
         }
         public Builder gridAreas(GridArea... areas) {
             m.gridAreas = List.of(StyleValidator.nonNull(areas, "gridAreas"));
+            return this;
+        }
+        /**
+         * Sets the size of the {@code grid-template-areas} template. Needed when the template
+         * contains trailing anonymous ({@code .}) cells which extend beyond the named areas.
+         *
+         * @param rowCount    number of rows in the template
+         * @param columnCount number of columns in the template
+         */
+        public Builder gridTemplateAreaSize(int rowCount, int columnCount) {
+            if (rowCount < 0) {
+                throw new IllegalArgumentException("gridTemplateAreaSize rowCount must not be negative: " + rowCount);
+            }
+            if (columnCount < 0) {
+                throw new IllegalArgumentException("gridTemplateAreaSize columnCount must not be negative: " + columnCount);
+            }
+            m.gridTemplateAreaRowCount = rowCount;
+            m.gridTemplateAreaColumnCount = columnCount;
             return this;
         }
         public Builder gridArea(String name) {

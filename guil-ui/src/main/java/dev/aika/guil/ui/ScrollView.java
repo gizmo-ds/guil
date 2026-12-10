@@ -190,6 +190,7 @@ public class ScrollView extends UiNode {
                 .autoColumns(s.autoColumns().toArray(new dev.aika.guil.Track[0]))
                 .autoRows(s.autoRows().toArray(new dev.aika.guil.Track[0]))
                 .gridAutoFlow(s.gridAutoFlow())
+                .gridTemplateAreaSize(s.gridTemplateAreaRowCount(), s.gridTemplateAreaColumnCount())
                 .gridAreas(s.gridAreas().toArray(new dev.aika.guil.GridArea[0]));
         }
         if (scrollVertical && !scrollHorizontal) {

@@ -74,6 +74,13 @@ public final class MutableStyle implements Cloneable {
     public List<Track> autoRows = List.of();
     public GridAutoFlow gridAutoFlow = GridAutoFlow.ROW;
     public List<GridArea> gridAreas = List.of();
+    /**
+     * Row count of the {@code grid-template-areas} template. May exceed the extent of the named
+     * areas because trailing cells may be anonymous ({@code .}).
+     */
+    public int gridTemplateAreaRowCount = 0;
+    /** Column count of the {@code grid-template-areas} template (see {@link #gridTemplateAreaRowCount}). */
+    public int gridTemplateAreaColumnCount = 0;
 
     public GridPlacement gridColumnStart = GridPlacement.auto();
     public GridPlacement gridColumnEnd = GridPlacement.auto();
@@ -542,6 +549,8 @@ public final class MutableStyle implements Cloneable {
             && Objects.equals(autoRows, other.autoRows)
             && gridAutoFlow == other.gridAutoFlow
             && Objects.equals(gridAreas, other.gridAreas)
+            && gridTemplateAreaRowCount == other.gridTemplateAreaRowCount
+            && gridTemplateAreaColumnCount == other.gridTemplateAreaColumnCount
             && Objects.equals(gridColumnStart, other.gridColumnStart)
             && Objects.equals(gridColumnEnd, other.gridColumnEnd)
             && Objects.equals(gridRowStart, other.gridRowStart)
@@ -603,6 +612,8 @@ public final class MutableStyle implements Cloneable {
         h = 31 * h + autoRows.hashCode();
         h = 31 * h + gridAutoFlow.hashCode();
         h = 31 * h + gridAreas.hashCode();
+        h = 31 * h + gridTemplateAreaRowCount;
+        h = 31 * h + gridTemplateAreaColumnCount;
         h = 31 * h + gridColumnStart.hashCode();
         h = 31 * h + gridColumnEnd.hashCode();
         h = 31 * h + gridRowStart.hashCode();

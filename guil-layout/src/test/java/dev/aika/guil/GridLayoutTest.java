@@ -166,7 +166,7 @@ class GridLayoutTest {
     }
 
     @Test
-    void sparseGridAtLargeLineIndexesLaysOut() {
+    void sparseGridClampsLargeLineIndexes() {
         var far = Node.leaf().width(10).height(10)
             .editStyle(b -> b
                 .gridRow(GridPlacement.line(46_341), GridPlacement.line(46_342))
@@ -179,8 +179,8 @@ class GridLayoutTest {
 
         grid.computeLayout(100, 100);
 
-        assertEquals(46_340f, far.layout().x());
-        assertEquals(46_340f, far.layout().y());
+        assertEquals(9_999f, far.layout().x());
+        assertEquals(9_999f, far.layout().y());
         assertEquals(0f, near.layout().x());
         assertEquals(0f, near.layout().y());
     }
