@@ -56,16 +56,7 @@ public interface TextMeasurer {
                     lines.add(paragraph.substring(start, end));
                     break;
                 }
-                int lastSpace = -1;
-                for (int cursor = end; cursor > start; ) {
-                    int cp = paragraph.codePointBefore(cursor);
-                    int cpStart = cursor - Character.charCount(cp);
-                    if (Character.isWhitespace(cp)) {
-                        lastSpace = cpStart;
-                        break;
-                    }
-                    cursor = cpStart;
-                }
+                int lastSpace = TextNode.lastWhitespace(paragraph, start, end);
                 if (lastSpace > start) {
                     lines.add(paragraph.substring(start, lastSpace));
                     start = lastSpace + Character.charCount(paragraph.codePointAt(lastSpace));

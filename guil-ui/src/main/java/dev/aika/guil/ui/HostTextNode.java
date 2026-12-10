@@ -26,7 +26,7 @@ public final class HostTextNode extends UiNode {
 
     public HostTextNode text(HostText text) {
         Objects.requireNonNull(text, "text must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         if (this.text == text) return this;
         this.text = text;
         invalidateMeasure();
@@ -34,7 +34,7 @@ public final class HostTextNode extends UiNode {
     }
 
     public HostTextNode wrap(boolean wrap) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         if (this.wrap == wrap) return this;
         this.wrap = wrap;
         invalidateMeasure();
@@ -43,7 +43,7 @@ public final class HostTextNode extends UiNode {
 
     public HostTextNode align(TextHorizontalAlign align) {
         Objects.requireNonNull(align, "align must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.align = align;
         return this;
     }
@@ -94,16 +94,11 @@ public final class HostTextNode extends UiNode {
 
     private Size measureContent(MeasureInput input) {
         float maxWidth = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) : Float.POSITIVE_INFINITY;
-        Size measured = Objects.requireNonNull(text.measure(maxWidth, wrap), "HostText.measure returned null");
-        if (!Float.isFinite(measured.width()) || measured.width() < 0f
-            || !Float.isFinite(measured.height()) || measured.height() < 0f) {
-            throw new IllegalArgumentException("HostText.measure must return a finite non-negative size");
-        }
-        return measured;
+        return validateSize(text.measure(maxWidth, wrap), "HostText.measure");
     }
 
     private void invalidateMeasure() {
         layout.invalidateMeasure();
-        if (runtime != null) runtime.markLayoutDirty();
+        markDirty();
     }
 }
