@@ -15,20 +15,26 @@ final class DemoMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        int top = height / 2 - 48;
+        int top = menuTop();
         addDemo("Counter", scope -> DemoScenes.counter(scope), top);
-        addDemo("Flexbox", scope -> DemoScenes.flexbox(), top + 24);
-        addDemo("Grid", scope -> DemoScenes.grid(), top + 48);
-        addDemo("Block", scope -> DemoScenes.block(), top + 72);
+        addDemo("Flexbox", scope -> DemoScenes.flexbox(), top + 22);
+        addDemo("Grid", scope -> DemoScenes.grid(), top + 44);
+        addDemo("Block", scope -> DemoScenes.block(), top + 66);
+        addRenderableWidget(Button.builder(Component.literal("Animation"), button -> minecraft.setScreen(new AnimationDemoScreen(this)))
+            .bounds(width / 2 - 80, top + 88, 160, 20).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
-            .bounds(width / 2 - 80, top + 96, 160, 20).build());
+            .bounds(width / 2 - 80, top + 110, 160, 20).build());
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         renderBackground(graphics);
-        graphics.drawCenteredString(font, title, width / 2, height / 2 - 68, 0xFFFFFF);
+        graphics.drawCenteredString(font, title, width / 2, menuTop() - 16, 0xFFFFFF);
         super.render(graphics, mouseX, mouseY, delta);
+    }
+
+    private int menuTop() {
+        return Math.max(20, height / 2 - 56);
     }
 
     private void addDemo(String label, Element content, int y) {
