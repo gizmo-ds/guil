@@ -7,6 +7,7 @@ import dev.aika.guil.ui.animation.Presence;
 import dev.aika.guil.ui.animation.Track;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -24,6 +25,7 @@ final class RuntimeScope implements UiScope {
     private final List<Runnable> cleanups = new ArrayList<>();
     private final Map<StateImpl<?>, Object> pendingChanges = new LinkedHashMap<>();
     private final Set<AnimatedState> playing = new LinkedHashSet<>();
+    private AnimatedState[] animationSnapshot;
     private boolean mounting = true;
     private boolean disposed;
     private boolean flushing;
@@ -72,11 +74,18 @@ final class RuntimeScope implements UiScope {
     }
 
     void advanceAnimations(long now) {
-        if (playing.isEmpty()) return;
+        int count = playing.size();
+        if (count == 0) return;
+        if (animationSnapshot == null || animationSnapshot.length < count) {
+            animationSnapshot = new AnimatedState[count];
+        }
+        // Publishing can change which animations are playing during this frame.
+        playing.toArray(animationSnapshot);
         batchDepth++;
         Throwable failure = null;
         try {
-            for (AnimatedState state : List.copyOf(playing)) {
+            for (int i = 0; i < count; i++) {
+                AnimatedState state = animationSnapshot[i];
                 state.track.advance(now);
                 state.publish();
             }
@@ -84,6 +93,7 @@ final class RuntimeScope implements UiScope {
             failure = ex;
             throw ex;
         } finally {
+            Arrays.fill(animationSnapshot, 0, count, null);
             endBatch(failure);
         }
     }

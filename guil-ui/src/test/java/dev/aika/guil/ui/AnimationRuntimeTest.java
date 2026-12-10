@@ -48,6 +48,34 @@ class AnimationRuntimeTest {
     }
 
     @Test
+    void completingOneAnimationStillAdvancesTheRestOfTheFrame() {
+        var animations = new ArrayList<AnimatedDouble>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            animations.add(scope.animated(0, TWEEN));
+            animations.add(scope.animated(0, TWEEN));
+            return Ui.column();
+        }, host, 100, 100)) {
+            AnimatedDouble first = animations.get(0);
+            AnimatedDouble second = animations.get(1);
+            first.setTarget(10);
+            host.millis(50);
+            second.setTarget(20);
+
+            host.millis(100);
+            runtime.render(canvas);
+            assertEquals(10.0, first.get());
+            assertFalse(first.isAnimating());
+            assertEquals(10.0, second.get());
+            assertTrue(second.isAnimating());
+
+            host.millis(150);
+            runtime.render(canvas);
+            assertEquals(20.0, second.get());
+            assertFalse(second.isAnimating());
+        }
+    }
+
+    @Test
     void nestedVisualsTransformPaintClipsAndInputWithoutChangingLayout() {
         var clicks = new AtomicInteger();
         Button button = Ui.button("action").style(s -> s.size(20, 20).flexShrink(0).backgroundColor(0xFFFF0000))
