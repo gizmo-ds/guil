@@ -169,8 +169,9 @@ public final class CssParser {
             case "box-sizing" -> keyword(BoxSizing.class, value);
             case "flex-direction" -> keyword(FlexDirection.class, value);
             case "flex-wrap" -> value.equalsIgnoreCase("nowrap") ? FlexWrap.NO_WRAP : keyword(FlexWrap.class, value);
-            case "align-items", "align-self", "justify-items", "justify-self" -> keyword(Align.class, value);
-            case "align-content", "justify-content" -> keyword(Justify.class, value);
+            case "align-items", "align-self", "justify-items", "justify-self" ->
+                value.equalsIgnoreCase("normal") ? Align.AUTO : keyword(Align.class, value);
+            case "align-content", "justify-content" -> value.equalsIgnoreCase("normal") ? Justify.AUTO : keyword(Justify.class, value);
             case "overflow-x", "overflow-y" -> keyword(Overflow.class, value);
             case "overflow" -> overflow(value);
             case "width", "height", "min-width", "min-height", "max-width", "max-height",

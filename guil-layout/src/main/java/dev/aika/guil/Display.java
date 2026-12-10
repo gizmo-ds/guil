@@ -5,5 +5,7 @@ public enum Display {
     FLEX,
     GRID,
     BLOCK,
-    NONE
+    NONE,
+    /** Block layout with its own block formatting context. */
+    FLOW_ROOT
 }

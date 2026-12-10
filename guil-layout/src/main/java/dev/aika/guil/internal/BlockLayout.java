@@ -23,7 +23,7 @@ public final class BlockLayout {
         final Edges border;
         final float pbW;
 
-        float staticX, staticY;
+        float staticY;
         boolean canBeCollapsedThrough;
         Layout pendingLayout;
 
@@ -194,7 +194,6 @@ public final class BlockLayout {
         for (BlockItem item : items) {
             MutableStyle cs = item.node.style;
             if (cs.position == Position.ABSOLUTE) {
-                item.staticX = direction == Direction.LTR ? resInsetLeft : (containerOuterW - resInsetRight);
                 item.staticY = yForAbsolute;
                 continue;
             }
@@ -209,7 +208,10 @@ public final class BlockLayout {
             float yMarginOffset = (!item.isInSameBfc && (!collapsingWithFirst || !ownCollapseStart))
                 ? activeMargin.collapseWithMargin(nonAutoMTop).resolve() : 0.0f;
 
-            float childKnownW = cs.itemIsTable ? Float.NaN : FloatMath.maybeClamp(FloatMath.or(item.sizeW, stretchWidth), item.minW, item.maxW);
+            Align justifySelf = cs.justifySelf == Align.AUTO ? style.justifyItems : cs.justifySelf;
+            boolean stretch = Alignment.usesStretchSize(justifySelf);
+            float childKnownW = cs.itemIsTable && justifySelf != Align.STRETCH ? Float.NaN
+                : FloatMath.maybeClamp(FloatMath.or(item.sizeW, stretch ? stretchWidth : Float.NaN), item.minW, item.maxW);
             float childKnownH = cs.itemIsTable ? Float.NaN : FloatMath.maybeClamp(item.sizeH, item.minH, item.maxH);
 
             Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
@@ -254,7 +256,11 @@ public final class BlockLayout {
             float locY = committedY + yMarginOffset + insetOffY;
 
             float itemOuterW = itemOut.width + resolvedMargin.horizontalSum();
-            if (itemOuterW < containerInnerW) {
+            if (!stretch && autoXCount == 0) {
+                Align alignment = Alignment.resolveSelfRelative(justifySelf, childDir, direction, true);
+                locX = resInsetLeft + resolvedMargin.left() + insetOffX
+                    + Alignment.selfAlignmentOffset(alignment, containerInnerW - itemOuterW, direction == Direction.RTL);
+            } else if (stretch && itemOuterW < containerInnerW) {
                 float freeSpaceX = containerInnerW - itemOuterW;
                 TextAlign ta = style.textAlign;
                 if (ta == TextAlign.LEGACY_LEFT) {
@@ -368,7 +374,8 @@ public final class BlockLayout {
 
         float absAreaW = containerOuterW - (resBorder.horizontalSum() + scrollGutterX);
         float absAreaH = containerOuterH - (resBorder.verticalSum() + scrollGutterY);
-        Size absContent = performAbsoluteLayout(tx, items, absAreaW, absAreaH, resBorder.left() + gutterLeft, resBorder.top(), direction);
+        Size absContent = performAbsoluteLayout(tx, items, absAreaW, absAreaH, resBorder.left() + gutterLeft,
+            resBorder.top(), resInsetLeft, containerInnerW, style.justifyItems, direction);
 
         LayoutEngine.stageHiddenChildren(tx, node);
 
@@ -408,7 +415,8 @@ public final class BlockLayout {
 
     private static Size performAbsoluteLayout(
         LayoutTransaction tx, ArrayList<BlockItem> items,
-        float areaW, float areaH, float areaOffX, float areaOffY, Direction direction
+        float areaW, float areaH, float areaOffX, float areaOffY,
+        float contentLeft, float contentWidth, Align justifyItems, Direction direction
     ) {
         float absContentW = 0.0f;
         float absContentH = 0.0f;
@@ -420,6 +428,8 @@ public final class BlockLayout {
             if (cs.position != Position.ABSOLUTE || cs.display == Display.NONE) continue;
 
             Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
+            Align justifySelf = Alignment.resolveSelfRelative(cs.justifySelf, childDir, direction, true);
+            Align alignSelf = Alignment.resolveSelfRelative(cs.alignSelf, childDir, direction, false);
             LayoutOutput out = LayoutEngine.layoutAbsolute(
                 tx, item.node, childDir, areaW, areaH, areaW, areaH, areaW, areaH, padBrd, m
             );
@@ -437,22 +447,34 @@ public final class BlockLayout {
 
             float xOffset;
             if (FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
-                xOffset = direction == Direction.RTL
-                    ? (areaW - finalW - right - resolvedMargin.right()) : (left + resolvedMargin.left());
+                float free = areaW - left - right - finalW - resolvedMargin.horizontalSum();
+                Align alignment = Float.isNaN(mLeft) || Float.isNaN(mRight) ? Align.AUTO : justifySelf;
+                xOffset = left + resolvedMargin.left() + Alignment.selfAlignmentOffset(alignment, free, direction == Direction.RTL);
             } else if (FloatMath.isDefined(left)) {
                 xOffset = left + resolvedMargin.left();
             } else if (FloatMath.isDefined(right)) {
                 xOffset = areaW - finalW - right - resolvedMargin.right();
             } else {
-                xOffset = direction == Direction.RTL
-                    ? (item.staticX - finalW - resolvedMargin.right() - areaOffX)
-                    : (item.staticX + resolvedMargin.left() - areaOffX);
+                Align alignment = justifySelf == Align.AUTO
+                    ? Alignment.resolveSelfRelative(justifyItems, childDir, direction, true) : justifySelf;
+                xOffset = contentLeft - areaOffX + resolvedMargin.left() + Alignment.selfAlignmentOffset(
+                    alignment, contentWidth - finalW - resolvedMargin.horizontalSum(), direction == Direction.RTL);
             }
 
             float locX = xOffset + areaOffX;
-            float locY = FloatMath.isDefined(top) ? (top + resolvedMargin.top() + areaOffY)
-                : FloatMath.isDefined(bottom) ? (areaH - finalH - bottom - resolvedMargin.bottom() + areaOffY)
-                : (item.staticY + resolvedMargin.top());
+            float locY;
+            if (FloatMath.isDefined(top)) {
+                locY = top + resolvedMargin.top() + areaOffY;
+                if (FloatMath.isDefined(bottom) && !Float.isNaN(mTop) && !Float.isNaN(mBottom)) {
+                    locY += Alignment.selfAlignmentOffset(alignSelf,
+                        areaH - top - bottom - finalH - resolvedMargin.verticalSum(), false);
+                }
+            } else if (FloatMath.isDefined(bottom)) {
+                locY = areaH - finalH - bottom - resolvedMargin.bottom() + areaOffY;
+            } else {
+                locY = item.staticY + resolvedMargin.top() + Alignment.selfAlignmentOffset(
+                    alignSelf, -finalH - resolvedMargin.verticalSum(), false);
+            }
 
             float scrollW = cs.overflowY == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
             float scrollH = cs.overflowX == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;

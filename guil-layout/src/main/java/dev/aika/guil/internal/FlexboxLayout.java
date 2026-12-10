@@ -49,7 +49,8 @@ public final class FlexboxLayout {
             MutableStyle cs = node.style;
             this.node = node;
             this.order = order;
-            this.alignSelf = cs.alignSelf == Align.AUTO ? c.alignItems : cs.alignSelf;
+            this.alignSelf = Alignment.resolveSelfRelative(cs.alignSelf == Align.AUTO ? c.alignItems : cs.alignSelf,
+                cs.direction, c.layoutDirection, !c.isRow);
 
             float innerW = c.nodeInnerW();
             float innerH = c.percentHeight();
@@ -1028,7 +1029,10 @@ public final class FlexboxLayout {
             MutableStyle cs = child.style;
             if (cs.display == Display.NONE || cs.position != Position.ABSOLUTE) continue;
 
-            Align alignSelf = cs.alignSelf == Align.AUTO ? c.alignItems : cs.alignSelf;
+            Align alignSelf = Alignment.resolveSelfRelative(cs.alignSelf == Align.AUTO ? c.alignItems : cs.alignSelf,
+                cs.direction, c.layoutDirection, !c.isRow);
+            Align insetAlign = Alignment.resolveSelfRelative(cs.alignSelf, cs.direction, c.layoutDirection, false);
+            Align insetJustify = Alignment.resolveSelfRelative(cs.justifySelf, cs.direction, c.layoutDirection, true);
             LayoutOutput out = LayoutEngine.layoutAbsolute(
                 tx, child, childDir(child, c), insetRelW, insetRelH, containerW, containerH,
                 c.nodeInnerW(), c.nodeInnerH(), padBrd, m
@@ -1052,33 +1056,34 @@ public final class FlexboxLayout {
             boolean mainIsRtl = isRow && c.layoutDirection == Direction.RTL;
             boolean crossIsRtl = !isRow && c.layoutDirection == Direction.RTL;
 
-            float resMMainStart = isRow ? (c.isReverse ? resMRight : resMLeft) : (c.isReverse ? resMBottom : resMTop);
-            float resMMainEnd = isRow ? (c.isReverse ? resMLeft : resMRight) : (c.isReverse ? resMTop : resMBottom);
+            float resMMainStart = isRow ? resMLeft : resMTop;
+            float resMMainEnd = isRow ? resMRight : resMBottom;
             float resMCrossStart = isRow ? resMTop : resMLeft;
             float resMCrossEnd = isRow ? resMBottom : resMRight;
 
-            Justify jk = Alignment.bareKeyword(c.justifyContent == Justify.AUTO ? Justify.START : c.justifyContent);
+            Justify jk = Alignment.bareKeyword(c.justifyContent);
             int mainAlignKind = (jk == Justify.END || jk == Justify.FLEX_END) ? 2
-                : (jk == Justify.SPACE_EVENLY || jk == Justify.SPACE_AROUND || jk == Justify.CENTER) ? 1
-                : (jk == Justify.START || jk == Justify.STRETCH || jk == Justify.FLEX_START) ? 0 : -1;
+                : (jk == Justify.SPACE_EVENLY || jk == Justify.SPACE_AROUND || jk == Justify.CENTER) ? 1 : 0;
+            boolean mainStaticReverse = (jk != Justify.START && jk != Justify.END && c.isReverse) ^ mainIsRtl;
             float offsetMain = absAxisOffset(
-                isRow ? left : top, isRow ? right : bottom, mainIsRtl, c.isReverse ^ mainIsRtl,
+                isRow ? left : top, isRow ? right : bottom, mainIsRtl, mainStaticReverse,
                 c.containerMain, isRow ? finalW : finalH,
-                c.borderMainStart, c.borderMainEnd, c.scrollGutterMain,
-                c.insetMainStart, c.insetMainEnd, resMMainStart, resMMainEnd, mainAlignKind
+                c.isReverse ? c.borderMainEnd : c.borderMainStart, c.isReverse ? c.borderMainStart : c.borderMainEnd, c.scrollGutterMain,
+                c.isReverse ? c.insetMainEnd : c.insetMainStart, c.isReverse ? c.insetMainStart : c.insetMainEnd,
+                resMMainStart, resMMainEnd, mainAlignKind, isRow ? insetJustify : insetAlign, (isRow ? autoCountW : autoCountH) != 0
             );
 
             float finalCross = isRow ? finalH : finalW;
             boolean crossOverflows = finalCross + resMCrossStart + resMCrossEnd > c.containerCross - c.insetCrossSum;
             Align ck = Alignment.resolveSelfAlignmentSafety(alignSelf, crossOverflows);
-            int crossAlignKind = (ck == Align.END || ck == Align.FLEX_END) ? 2
-                : (ck == Align.CENTER) ? 1
-                : (ck == Align.START || ck == Align.BASELINE || ck == Align.STRETCH || ck == Align.FLEX_START) ? 0 : -1;
+            int crossAlignKind = (ck == Align.END || ck == Align.FLEX_END) ? 2 : ck == Align.CENTER ? 1 : 0;
+            boolean crossStaticReverse = (c.isWrapReverse && (ck == Align.STRETCH || ck == Align.FLEX_START || ck == Align.FLEX_END)) ^ crossIsRtl;
             float offsetCross = absAxisOffset(
-                isRow ? top : left, isRow ? bottom : right, crossIsRtl, c.isWrapReverse ^ crossIsRtl,
+                isRow ? top : left, isRow ? bottom : right, crossIsRtl, crossStaticReverse,
                 c.containerCross, finalCross,
                 c.borderCrossStart, c.borderCrossEnd, c.scrollGutterCross,
-                c.insetCrossStart, c.insetCrossEnd, resMCrossStart, resMCrossEnd, crossAlignKind
+                c.insetCrossStart, c.insetCrossEnd, resMCrossStart, resMCrossEnd, crossAlignKind,
+                isRow ? insetAlign : insetJustify, (isRow ? autoCountH : autoCountW) != 0
             );
 
             float locX = isRow ? offsetMain : offsetCross;
@@ -1106,8 +1111,13 @@ public final class FlexboxLayout {
         float startInset, float endInset, boolean isRtl, boolean flexStartRev,
         float containerDim, float finalDim,
         float borderStart, float borderEnd, float scrollGutter,
-        float insetStart, float insetEnd, float mStart, float mEnd, int alignKind
+        float insetStart, float insetEnd, float mStart, float mEnd, int alignKind, Align insetAlignment, boolean hasAutoMargin
     ) {
+        if (!hasAutoMargin && insetAlignment != Align.AUTO && FloatMath.isDefined(startInset) && FloatMath.isDefined(endInset)) {
+            float start = startInset + borderStart + (isRtl ? scrollGutter : 0.0f) + mStart;
+            float end = containerDim - borderEnd - (isRtl ? 0.0f : scrollGutter) - endInset - mEnd;
+            return start + Alignment.selfAlignmentOffset(insetAlignment, end - start - finalDim, isRtl);
+        }
         if (FloatMath.isDefined(startInset) || FloatMath.isDefined(endInset)) {
             if (isRtl && FloatMath.isDefined(endInset)) {
                 return containerDim - borderEnd - finalDim - endInset - mEnd;

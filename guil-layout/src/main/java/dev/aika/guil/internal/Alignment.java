@@ -1,6 +1,7 @@
 package dev.aika.guil.internal;
 
 import dev.aika.guil.Align;
+import dev.aika.guil.Direction;
 import dev.aika.guil.Justify;
 
 /**
@@ -17,7 +18,8 @@ public final class Alignment {
     }
 
     public static boolean isSafe(Align align) {
-        return align.ordinal() >= ALIGN_SAFE_START;
+        return align.ordinal() >= ALIGN_SAFE_START && align.ordinal() <= Align.SAFE_CENTER.ordinal()
+            || align == Align.SAFE_SELF_START || align == Align.SAFE_SELF_END;
     }
 
     public static boolean isSafe(Justify justify) {
@@ -26,7 +28,11 @@ public final class Alignment {
 
     public static Align bareKeyword(Align align) {
         int o = align.ordinal();
-        return o >= ALIGN_SAFE_START ? ALIGN_VALUES[o - (ALIGN_SAFE_START - 1)] : align;
+        return switch (align) {
+            case SAFE_SELF_START -> Align.SELF_START;
+            case SAFE_SELF_END -> Align.SELF_END;
+            default -> isSafe(align) ? ALIGN_VALUES[o - (ALIGN_SAFE_START - 1)] : align;
+        };
     }
 
     public static Justify bareKeyword(Justify justify) {
@@ -39,6 +45,29 @@ public final class Alignment {
             return Align.START;
         }
         return bareKeyword(alignment);
+    }
+
+    public static Align resolveSelfRelative(Align align, Direction itemDirection, Direction containerDirection, boolean inlineAxis) {
+        boolean flip = inlineAxis && itemDirection != Direction.INHERIT && itemDirection != containerDirection;
+        return switch (align) {
+            case SELF_START -> flip ? Align.END : Align.START;
+            case SELF_END -> flip ? Align.START : Align.END;
+            case SAFE_SELF_START -> flip ? Align.SAFE_END : Align.SAFE_START;
+            case SAFE_SELF_END -> flip ? Align.SAFE_START : Align.SAFE_END;
+            default -> align;
+        };
+    }
+
+    public static boolean usesStretchSize(Align align) {
+        return align == Align.AUTO || align == Align.STRETCH;
+    }
+
+    public static float selfAlignmentOffset(Align alignment, float freeSpace, boolean reverse) {
+        return switch (resolveSelfAlignmentSafety(alignment, freeSpace < 0.0f)) {
+            case CENTER -> freeSpace / 2.0f;
+            case END, FLEX_END -> reverse ? 0.0f : freeSpace;
+            default -> reverse ? freeSpace : 0.0f;
+        };
     }
 
     public static Justify reversedForRtl(Justify justify) {

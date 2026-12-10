@@ -124,6 +124,7 @@ class GeneratedLayoutTest {
             b.display(switch (v) {
                 case "none" -> Display.NONE;
                 case "block" -> Display.BLOCK;
+                case "flow-root" -> Display.FLOW_ROOT;
                 case "grid" -> Display.GRID;
                 case "flex" -> Display.FLEX;
                 default -> throw new IllegalArgumentException("Unsupported display: " + v);
@@ -286,6 +287,8 @@ class GeneratedLayoutTest {
                 case "flex-start" -> Align.SAFE_FLEX_START;
                 case "flex-end" -> Align.SAFE_FLEX_END;
                 case "center" -> Align.SAFE_CENTER;
+                case "self-start" -> Align.SAFE_SELF_START;
+                case "self-end" -> Align.SAFE_SELF_END;
                 default -> throw new IllegalArgumentException("Unknown safe align: " + v);
             };
         }
@@ -298,6 +301,8 @@ class GeneratedLayoutTest {
             case "end" -> Align.END;
             case "flex-start" -> Align.FLEX_START;
             case "flex-end" -> Align.FLEX_END;
+            case "self-start" -> Align.SELF_START;
+            case "self-end" -> Align.SELF_END;
             case "center" -> Align.CENTER;
             case "baseline" -> Align.BASELINE;
             case "stretch" -> Align.STRETCH;

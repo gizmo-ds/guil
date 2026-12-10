@@ -123,7 +123,8 @@ public final class GridTrackSizing {
                 : AvailableSpace.maxContent();
         }
 
-        expandFlexibleTracks(tx, isRowAxis, axisTracks, items, axisMinSize, axisMaxSize, expansionAvail, parentDir);
+        expandFlexibleTracks(tx, isRowAxis, axisTracks, otherAxisTracks, items,
+            axisMinSize, axisMaxSize, expansionAvail, innerNodeW, innerNodeH, estimateFn, parentDir);
 
         if (axisAlignment == Justify.STRETCH) {
             stretchAutoTracks(axisTracks, axisMinSize, expansionAvail);
@@ -709,10 +710,14 @@ public final class GridTrackSizing {
         LayoutTransaction tx,
         boolean isRowAxis,
         List<GridTrack> axisTracks,
+        List<GridTrack> otherAxisTracks,
         ArrayList<GridItem> items,
         float axisMinSize,
         float axisMaxSize,
         AvailableSpace expansionAvail,
+        float innerW,
+        float innerH,
+        GridItem.TrackEstimateFn estimateFn,
         Direction parentDir
     ) {
         float flexFraction;
@@ -738,9 +743,9 @@ public final class GridTrackSizing {
             for (GridItem item : items) {
                 if (!item.crossesFlexibleTrack(isRowAxis)) continue;
                 List<GridTrack> sub = axisTracks.subList(item.idxStart(isRowAxis) + 1, item.idxEnd(isRowAxis));
-                float maxContentC = item.maxContentContributionCached(tx, isRowAxis, Float.NaN, Float.NaN, Float.NaN, Float.NaN, parentDir);
-                float mar = isRowAxis ? item.marginsVerticalSumWithShim(Float.NaN) : item.marginsHorizontalSumWithShim(Float.NaN);
-                maxItemFrac = FloatMath.f32Max(maxItemFrac, findSizeOfFr(sub, maxContentC + mar));
+                float maxContent = itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks,
+                    innerW, innerH, estimateFn, parentDir);
+                maxItemFrac = FloatMath.f32Max(maxItemFrac, findSizeOfFr(sub, maxContent));
             }
             flexFraction = FloatMath.f32Max(maxTrackFrac, maxItemFrac);
 

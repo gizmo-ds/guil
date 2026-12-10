@@ -7,6 +7,22 @@ import static org.junit.jupiter.api.Assertions.*;
 class SafeAlignmentAndCalcTest {
 
     @Test
+    void absoluteSelfAlignmentPositionsTheChildBetweenDefiniteInsets() {
+        for (Display display : new Display[] { Display.BLOCK, Display.FLEX, Display.GRID }) {
+            Node child = Node.leaf(input -> new Size(20, 20)).absolute()
+                .left(10).right(20).top(10).bottom(20)
+                .justifySelf(Align.END).alignSelf(Align.CENTER);
+            Node parent = Node.block(child).editStyle(b -> b.display(display)).size(100, 100);
+            parent.computeLayout(100, 100);
+
+            assertEquals(20f, child.layout().width(), display.name());
+            assertEquals(20f, child.layout().height(), display.name());
+            assertEquals(60f, child.layout().x(), display.name());
+            assertEquals(35f, child.layout().y(), display.name());
+        }
+    }
+
+    @Test
     void safeCenterFallsBackToStartOnOverflow() {
         Node child = Node.leaf().size(150, 20).flexShrink(0);
         Node unsafeRoot = Node.row(child).size(100, 40).justifyContent(Justify.CENTER);

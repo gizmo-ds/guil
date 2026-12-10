@@ -120,6 +120,8 @@ public final class GridAlignment {
             : (parentJustifyItems != Align.AUTO ? parentJustifyItems : (FloatMath.isDefined(inhW) ? Align.START : Align.STRETCH));
         Align effAlign = alignSelf != Align.AUTO ? alignSelf
             : (parentAlignItems != Align.AUTO ? parentAlignItems : ((FloatMath.isDefined(inhH) || FloatMath.isDefined(ar)) ? Align.START : Align.STRETCH));
+        effJustify = Alignment.resolveSelfRelative(effJustify, cs.direction, direction, true);
+        effAlign = Alignment.resolveSelfRelative(effAlign, cs.direction, direction, false);
 
         float mTop = FloatMath.maybeResolve(cs.marginTop, areaW);
         float mRight = FloatMath.maybeResolve(cs.marginRight, areaW);
@@ -131,7 +133,8 @@ public final class GridAlignment {
 
         float w = inhW;
         if (Float.isNaN(w)) {
-            if (pos == Position.ABSOLUTE && FloatMath.isDefined(insetL) && FloatMath.isDefined(insetR)) {
+            if (pos == Position.ABSOLUTE && Alignment.usesStretchSize(justifySelf)
+                && FloatMath.isDefined(insetL) && FloatMath.isDefined(insetR)) {
                 w = FloatMath.f32Max(minusMarginsW - insetL - insetR, 0.0f);
             } else if (FloatMath.isDefined(mLeft) && FloatMath.isDefined(mRight) && effJustify == Align.STRETCH && pos != Position.ABSOLUTE) {
                 w = minusMarginsW;
@@ -141,7 +144,8 @@ public final class GridAlignment {
         float h = FloatMath.applyAspectRatioHeight(w, inhH, ar);
 
         if (Float.isNaN(h)) {
-            if (pos == Position.ABSOLUTE && FloatMath.isDefined(insetT) && FloatMath.isDefined(insetB)) {
+            if (pos == Position.ABSOLUTE && Alignment.usesStretchSize(alignSelf)
+                && FloatMath.isDefined(insetT) && FloatMath.isDefined(insetB)) {
                 h = FloatMath.f32Max(minusMarginsH - insetT - insetB, 0.0f);
             } else if (FloatMath.isDefined(mTop) && FloatMath.isDefined(mBottom) && effAlign == Align.STRETCH && pos != Position.ABSOLUTE) {
                 h = minusMarginsH;
@@ -179,8 +183,10 @@ public final class GridAlignment {
         float finalW = FloatMath.maybeClamp(FloatMath.or(w, out.width), minW, maxW);
         float finalH = FloatMath.maybeClamp(FloatMath.or(h, out.height), minH, maxH);
 
-        float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR, mLeft, mRight, 0.0f, direction, false);
-        float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB, mTop, mBottom, baselineShim, Direction.LTR, true);
+        float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR,
+            mLeft, mRight, 0.0f, direction, false, justifySelf != Align.AUTO);
+        float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB,
+            mTop, mBottom, baselineShim, Direction.LTR, true, alignSelf != Align.AUTO);
 
         float x = xRes[0];
         float y = yRes[0];
@@ -214,7 +220,8 @@ public final class GridAlignment {
         float mEnd,
         float baselineShim,
         Direction direction,
-        boolean verticalAxis
+        boolean verticalAxis,
+        boolean explicitSelfAlignment
     ) {
         float nonAutoStart = FloatMath.or(mStart, 0.0f) + baselineShim;
         float nonAutoEnd = FloatMath.or(mEnd, 0.0f);
@@ -264,9 +271,9 @@ public final class GridAlignment {
                     resStart = mStart + baselineShim;
                     resEnd = mEnd;
                 }
-                offsetWithin = direction == Direction.RTL
-                    ? (areaSize - insetEnd - resolvedSize - resEnd)
-                    : (insetStart + resStart);
+                Align alignment = explicitSelfAlignment && autoCount == 0 ? alignmentStyle : Align.AUTO;
+                float free = areaSize - insetStart - insetEnd - resolvedSize - resStart - resEnd;
+                offsetWithin = insetStart + resStart + Alignment.selfAlignmentOffset(alignment, free, direction == Direction.RTL);
             } else if (startDefinite) {
                 // A lone inset resolves the position; auto margins are treated as zero.
                 resStart = FloatMath.or(mStart, 0.0f) + baselineShim;

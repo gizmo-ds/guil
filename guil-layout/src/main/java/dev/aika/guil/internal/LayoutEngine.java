@@ -111,8 +111,8 @@ public final class LayoutEngine {
             output = LeafLayout.compute(input, node);
         } else if (display == Display.FLEX) {
             output = FlexboxLayout.compute(tx, node, input);
-        } else if (display == Display.BLOCK) {
-            output = BlockLayout.compute(tx, node, input, isBfcRoot);
+        } else if (display == Display.BLOCK || display == Display.FLOW_ROOT) {
+            output = BlockLayout.compute(tx, node, input, isBfcRoot || display == Display.FLOW_ROOT);
         } else {
             output = dev.aika.guil.internal.grid.GridLayout.compute(tx, node, input);
         }
@@ -191,12 +191,14 @@ public final class LayoutEngine {
         float knownW = FloatMath.maybeClamp(styleW, minW, maxW);
         float knownH = FloatMath.maybeClamp(styleH, minH, maxH);
 
-        if (Float.isNaN(knownW) && FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
+        if (Float.isNaN(knownW) && Alignment.usesStretchSize(cs.justifySelf)
+            && FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
             knownW = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelW, mLeft), mRight) - left - right, 0.0f);
             knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
             knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
         }
-        if (Float.isNaN(knownH) && FloatMath.isDefined(top) && FloatMath.isDefined(bottom)) {
+        if (Float.isNaN(knownH) && Alignment.usesStretchSize(cs.alignSelf)
+            && FloatMath.isDefined(top) && FloatMath.isDefined(bottom)) {
             knownH = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelH, mTop), mBottom) - top - bottom, 0.0f);
             knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
             knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);

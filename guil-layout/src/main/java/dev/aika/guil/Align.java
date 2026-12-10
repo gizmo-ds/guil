@@ -18,5 +18,9 @@ public enum Align {
     SAFE_END,
     SAFE_FLEX_START,
     SAFE_FLEX_END,
-    SAFE_CENTER
+    SAFE_CENTER,
+    SELF_START,
+    SELF_END,
+    SAFE_SELF_START,
+    SAFE_SELF_END
 }
