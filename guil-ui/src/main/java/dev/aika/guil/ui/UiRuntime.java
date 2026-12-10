@@ -262,6 +262,14 @@ public final class UiRuntime implements AutoCloseable {
         ensureIdleDispatch();
         Objects.requireNonNull(canvas, "canvas must not be null");
         if (closed) return;
+        long frameTime = nanoTime();
+        phase = Phase.UPDATE;
+        try {
+            scope.advanceAnimations(frameTime);
+        } finally {
+            phase = Phase.IDLE;
+        }
+        if (closed) return;
         ensureGeometryReady();
         updateHoverTooltip(mouseX, mouseY);
         ensureGeometryReady();
@@ -271,7 +279,6 @@ public final class UiRuntime implements AutoCloseable {
             if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
             try {
                 UiNode currentHover = hoverAt(mouseX, mouseY);
-                long frameTime = nanoTime();
                 renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), frameTime,
                     currentHover, mouseX, mouseY);
                 for (UiOverlay overlay : overlays) {

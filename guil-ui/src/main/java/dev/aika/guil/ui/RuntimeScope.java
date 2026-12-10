@@ -1,11 +1,18 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.ui.animation.AnimatedDouble;
+import dev.aika.guil.ui.animation.Keyframes;
+import dev.aika.guil.ui.animation.Motion;
+import dev.aika.guil.ui.animation.Track;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -14,6 +21,7 @@ final class RuntimeScope implements UiScope {
     private final List<StateImpl<?>> states = new ArrayList<>();
     private final List<Runnable> cleanups = new ArrayList<>();
     private final Map<StateImpl<?>, Object> pendingChanges = new LinkedHashMap<>();
+    private final Set<AnimatedState> playing = new LinkedHashSet<>();
     private boolean mounting = true;
     private boolean disposed;
     private boolean flushing;
@@ -43,6 +51,25 @@ final class RuntimeScope implements UiScope {
         states.add(result);
         sourceState.depend(value -> result.update(derive.apply(value)));
         return result;
+    }
+
+    @Override
+    public AnimatedDouble animated(double initialValue, Motion motion) {
+        runtime.checkThread();
+        if (!mounting) throw new IllegalStateException("animated() is only available during Element.mount()");
+        AnimatedState state = new AnimatedState(initialValue, motion);
+        states.add(state);
+        return state;
+    }
+
+    void advanceAnimations(long now) {
+        if (playing.isEmpty()) return;
+        batch(() -> {
+            for (AnimatedState state : List.copyOf(playing)) {
+                state.track.advance(now);
+                state.publish();
+            }
+        });
     }
 
     /** Runs a nested-safe batch and notifies each changed state once on outer completion. */
@@ -105,6 +132,7 @@ final class RuntimeScope implements UiScope {
     void dispose() {
         mounting = false;
         disposed = true;
+        playing.clear();
         pendingChanges.clear();
         for (StateImpl<?> state : states) state.clearObservers();
         Throwable failure = null;
@@ -130,6 +158,55 @@ final class RuntimeScope implements UiScope {
         @Override
         public void set(T value) {
             update(value);
+        }
+    }
+
+    private final class AnimatedState extends StateImpl<Double> implements AnimatedDouble {
+        private final Track track;
+        private final Motion motion;
+
+        AnimatedState(double initialValue, Motion motion) {
+            super(RuntimeScope.this, runtime, initialValue);
+            this.motion = Objects.requireNonNull(motion, "motion must not be null");
+            track = new Track(initialValue);
+        }
+
+        @Override
+        public void setTarget(double target) {
+            checkMutation();
+            track.retarget(target, motion, runtime.nanoTime());
+            publish();
+        }
+
+        @Override
+        public void snapTo(double value) {
+            checkMutation();
+            track.snapTo(value);
+            publish();
+        }
+
+        @Override
+        public void play(Keyframes keyframes) {
+            checkMutation();
+            track.play(Objects.requireNonNull(keyframes, "keyframes must not be null"), runtime.nanoTime());
+            publish();
+        }
+
+        @Override
+        public boolean isAnimating() {
+            runtime.checkThread();
+            return !disposed && track.active();
+        }
+
+        private void checkMutation() {
+            runtime.checkUserMutation();
+            if (disposed) throw new IllegalStateException("UiRuntime is closed");
+        }
+
+        private void publish() {
+            if (track.active()) playing.add(this);
+            else playing.remove(this);
+            update(track.value());
         }
     }
 }
