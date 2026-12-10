@@ -4,6 +4,7 @@ import dev.aika.guil.*;
 import dev.aika.guil.internal.*;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Intermediate CSS Grid item state and intrinsic size contribution calculations
@@ -87,6 +88,14 @@ public final class GridItem {
 
     public boolean crossesIntrinsicTrack(boolean isRowAxis) {
         return isRowAxis ? crossesIntrinsicRow : crossesIntrinsicColumn;
+    }
+
+    /** Whether any track spanned by this item in the specified axis satisfies {@code predicate}. */
+    public boolean spansTrackMatching(boolean isRowAxis, List<GridTrack> axisTracks, Predicate<GridTrack> predicate) {
+        for (int i = idxStart(isRowAxis) + 1; i < idxEnd(isRowAxis); i++) {
+            if (predicate.test(axisTracks.get(i))) return true;
+        }
+        return false;
     }
 
     public float spannedTrackLimit(boolean isRowAxis, List<GridTrack> axisTracks, float axisParentSize) {
@@ -198,8 +207,9 @@ public final class GridItem {
 
         float rminW = FloatMath.maybeResolve(cs.minWidth, gridAreaW);
         float rminH = FloatMath.maybeResolve(cs.minHeight, gridAreaH);
-        float minW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rminW, rminH, ar), adjW);
-        float minH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rminW, rminH, ar), adjH);
+        // The item's size is floored by its padding and border.
+        float minW = FloatMath.maybeMax(FloatMath.or(FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rminW, rminH, ar), adjW), pbW), pbW);
+        float minH = FloatMath.maybeMax(FloatMath.or(FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rminW, rminH, ar), adjH), pbH), pbH);
 
         float rmaxW = FloatMath.maybeResolve(cs.maxWidth, gridAreaW);
         float rmaxH = FloatMath.maybeResolve(cs.maxHeight, gridAreaH);
@@ -237,6 +247,12 @@ public final class GridItem {
             return cached;
         }
         float[] kd = knownDimensions(gridAreaW, gridAreaH);
+        float knownAxis = isRowAxis ? kd[1] : kd[0];
+        // If the item's size in the measured axis is already known, that size is its contribution.
+        if (FloatMath.isDefined(knownAxis)) {
+            if (isRowAxis) cachedMinContentH = knownAxis; else cachedMinContentW = knownAxis;
+            return knownAxis;
+        }
         Direction childDir = node.style.direction == Direction.INHERIT ? parentDir : node.style.direction;
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
             LayoutInput.RUN_COMPUTE_SIZE,
@@ -267,6 +283,12 @@ public final class GridItem {
             return cached;
         }
         float[] kd = knownDimensions(gridAreaW, gridAreaH);
+        float knownAxis = isRowAxis ? kd[1] : kd[0];
+        // If the item's size in the measured axis is already known, that size is its contribution.
+        if (FloatMath.isDefined(knownAxis)) {
+            if (isRowAxis) cachedMaxContentH = knownAxis; else cachedMaxContentW = knownAxis;
+            return knownAxis;
+        }
         Direction childDir = node.style.direction == Direction.INHERIT ? parentDir : node.style.direction;
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
             LayoutInput.RUN_COMPUTE_SIZE,

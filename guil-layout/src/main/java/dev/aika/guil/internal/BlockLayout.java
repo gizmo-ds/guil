@@ -123,8 +123,9 @@ public final class BlockLayout {
         float knownW = FloatMath.or(incomingKnownW, FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(incomingKnownW, incomingKnownH, ar), minW, maxW));
         float knownH = FloatMath.or(incomingKnownH, FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(incomingKnownW, incomingKnownH, ar), minH, maxH));
 
+        boolean heightMeasuredFromContent = FloatMath.isDefined(inputs.knownHeight) && !inputs.knownHeightIsDefinite;
         float containerContentW = FloatMath.maybeSub(knownW, insetLeft + insetRight);
-        float containerContentH = FloatMath.maybeSub(knownH, insetTop + insetBottom);
+        float containerContentH = heightMeasuredFromContent ? Float.NaN : FloatMath.maybeSub(knownH, insetTop + insetBottom);
 
         boolean ownCollapseStart = inputs.verticalMarginTopCollapsible
             && !isScrollContainer && style.position == Position.RELATIVE
@@ -168,7 +169,8 @@ public final class BlockLayout {
             }
         }
 
-        float containerPctResH = FloatMath.or(knownH, FloatMath.or(FloatMath.maybeMax(sizeH, minH), minH));
+        float containerPctResH = heightMeasuredFromContent ? Float.NaN
+            : FloatMath.or(knownH, FloatMath.or(FloatMath.maybeMax(sizeH, minH), minH));
 
         Edges resPadding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, containerOuterW);
         Edges resBorder = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, containerOuterW);

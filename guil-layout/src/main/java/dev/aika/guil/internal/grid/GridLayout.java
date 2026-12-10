@@ -155,6 +155,13 @@ public final class GridLayout {
         float initialColSum = sumTrackBaseSizes(columns);
         if (Float.isNaN(innerW)) innerW = initialColSum;
 
+        // Column sizing is not re-run when only the container's width is requested, so sizing rows
+        // (and thus measuring every item's height) can be skipped entirely.
+        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE && inputs.axis == LayoutInput.AXIS_HORIZONTAL) {
+            float w = FloatMath.f32Max(FloatMath.maybeClamp(initialColSum + insetW, minW, maxW), pbW);
+            return LayoutOutput.fromOuterSize(w, 0.0f);
+        }
+
         for (GridItem item : items) {
             item.hasGridAreaCache = false;
         }

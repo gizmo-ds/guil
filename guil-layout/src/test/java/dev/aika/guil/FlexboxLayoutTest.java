@@ -2,6 +2,8 @@ package dev.aika.guil;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class FlexboxLayoutTest {
@@ -228,6 +230,55 @@ class FlexboxLayoutTest {
         root.computeLayout(availableWidth, availableHeight);
         assertEquals(60f, label.layout().height());
         assertEquals(60f, label.layout().width());
+    }
+
+    @Test
+    void mainAxisOnlyQueryDoesNotMeasureItemCrossSizes() {
+        // The outer row asks the inner row for its main (horizontal) size only. Sizing the inner
+        // row's cross axis would measure the leaf's height at every width it is tried at, which is
+        // the expensive part of the query. (Without the short-circuit the leaf is measured 9 times.)
+        var calls = new AtomicInteger();
+        Node leaf = Node.leaf(countingText(calls));
+        Node root = Node.row(Node.row(leaf)).width(50);
+
+        root.computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent());
+
+        assertEquals(50f, leaf.layout().width());
+        assertEquals(20f, leaf.layout().height());
+        assertEquals(7, calls.get());
+    }
+
+    @Test
+    void stretchedItemInSingleLineWithDefiniteCrossSizeSkipsHypotheticalCrossMeasure() {
+        var stretchedCalls = new AtomicInteger();
+        Node stretchedLeaf = Node.leaf(countingText(stretchedCalls));
+        Node stretched = Node.row(stretchedLeaf).height(100.0f);
+
+        stretched.computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent());
+
+        assertEquals(80f, stretchedLeaf.layout().width());
+        assertEquals(100f, stretchedLeaf.layout().height());
+
+        var startCalls = new AtomicInteger();
+        Node startLeaf = Node.leaf(countingText(startCalls));
+        Node start = Node.row(startLeaf).height(100.0f).alignItems(Align.START);
+
+        start.computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent());
+
+        assertEquals(80f, startLeaf.layout().width());
+        assertEquals(10f, startLeaf.layout().height());
+        assertEquals(startCalls.get() - 1, stretchedCalls.get());
+    }
+
+    private static Measure countingText(AtomicInteger calls) {
+        return input -> {
+            calls.incrementAndGet();
+            AvailableSpace space = input.availableWidth();
+            float width = space instanceof AvailableSpace.Definite d ? Math.max(20, Math.min(d.value(), 80))
+                : space == AvailableSpace.Intrinsic.MIN_CONTENT ? 20 : 80;
+            float height = 10f * (float) Math.ceil(4.0 / (int) (width / 20));
+            return new Size(width, (float) input.knownHeight().orElse(height));
+        };
     }
 
     @Test

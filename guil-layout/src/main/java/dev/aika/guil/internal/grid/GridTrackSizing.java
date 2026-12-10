@@ -277,6 +277,7 @@ public final class GridTrackSizing {
                     GridItem item = items.get(k);
                     int trackIndex = item.idxStart(isRowAxis) + 1;
                     GridTrack track = axisTracks.get(trackIndex);
+                    Overflow ov = isRowAxis ? item.node.style.overflowY : item.node.style.overflowX;
 
                     float newBaseSize = track.baseSize;
                     if (track.minKind == Track.MinKind.MIN_CONTENT) {
@@ -288,7 +289,6 @@ public final class GridTrackSizing {
                     } else if (track.minKind == Track.MinKind.MAX_CONTENT) {
                         newBaseSize = FloatMath.f32Max(track.baseSize, itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir));
                     } else if (track.minKind == Track.MinKind.AUTO) {
-                        Overflow ov = isRowAxis ? item.node.style.overflowY : item.node.style.overflowX;
                         float space;
                         if ((axisAvailGridSpace == AvailableSpace.Intrinsic.MIN_CONTENT || axisAvailGridSpace == AvailableSpace.Intrinsic.MAX_CONTENT)
                             && !FloatMath.isScrollContainer(ov)) {
@@ -302,25 +302,29 @@ public final class GridTrackSizing {
                         newBaseSize = FloatMath.f32Max(track.baseSize, space);
                     }
 
-                    Overflow ov = isRowAxis ? item.node.style.overflowY : item.node.style.overflowX;
-                    float glMinContent = !FloatMath.isScrollContainer(ov)
-                        ? itemMinContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir)
-                        : Float.NaN;
-                    float glMaxContent = itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
-                    float glIntrinsicMin = itemMinContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
-
                     track.baseSize = newBaseSize;
 
+                    // Computing a contribution measures the child, so only compute the ones that are used.
+                    // The min-content contribution is still computed for every item in an intrinsic track,
+                    // because the re-run check compares each item's min-content contribution against the cache.
+                    boolean isScroll = FloatMath.isScrollContainer(ov);
+                    float minContent = track.hasIntrinsicSizingFunction()
+                        ? itemMinContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir)
+                        : Float.NaN;
+
                     if (track.maxKind == Track.MaxKind.FIT_CONTENT) {
-                        if (FloatMath.isDefined(glMinContent)) {
-                            track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease, glMinContent);
-                        }
                         float fcLimit = track.fitContentLimit(axisInner);
-                        track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease, FloatMath.f32Min(glMaxContent, fcLimit));
+                        float maxContent = FloatMath.f32Min(itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir), fcLimit);
+                        // Non-scroll items also raise the growth limit to their min-content contribution.
+                        float planned = FloatMath.isDefined(minContent) && !isScroll
+                            ? FloatMath.f32Max(minContent, maxContent)
+                            : maxContent;
+                        track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease, planned);
                     } else if (isMaxContentAlike(track) || (track.maxUsesPercentage() && Float.isNaN(axisInner))) {
-                        track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease, glMaxContent);
-                    } else if (track.maxIsIntrinsic()) {
-                        track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease, glIntrinsicMin);
+                        track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease,
+                            itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir));
+                    } else if (track.maxIsIntrinsic() && FloatMath.isDefined(minContent)) {
+                        track.growthLimitPlannedIncrease = FloatMath.f32Max(track.growthLimitPlannedIncrease, minContent);
                     }
                 }
 
@@ -371,6 +375,12 @@ public final class GridTrackSizing {
             // 2. Content-based minimums
             for (int k = idx; k < batchEnd; k++) {
                 GridItem item = items.get(k);
+                // Flexible tracks skip the intrinsic maximum steps below, so their items' min-content
+                // contributions must still be measured here to keep the re-run check's cache filled.
+                if (!isFlex && !item.spansTrackMatching(isRowAxis, axisTracks,
+                        t -> t.minKind == Track.MinKind.MIN_CONTENT || t.minKind == Track.MinKind.MAX_CONTENT)) {
+                    continue;
+                }
                 float space = itemMinContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
                 if (space > 0.0f) {
                     Overflow ov = isRowAxis ? item.node.style.overflowY : item.node.style.overflowX;
@@ -388,6 +398,12 @@ public final class GridTrackSizing {
             if (axisAvailGridSpace == AvailableSpace.Intrinsic.MAX_CONTENT) {
                 for (int k = idx; k < batchEnd; k++) {
                     GridItem item = items.get(k);
+                    // Only items that can grow a spanned track's base size in this step need measuring.
+                    if (!item.spansTrackMatching(isRowAxis, axisTracks,
+                            t -> (t.minKind == Track.MinKind.AUTO && t.maxKind != Track.MaxKind.MIN_CONTENT)
+                                || t.minKind == Track.MinKind.MAX_CONTENT)) {
+                        continue;
+                    }
                     float maxContentC = itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
                     float limit = item.spannedTrackLimit(isRowAxis, axisTracks, axisInner);
                     float space = FloatMath.maybeMin(maxContentC, limit);
@@ -416,6 +432,7 @@ public final class GridTrackSizing {
 
             for (int k = idx; k < batchEnd; k++) {
                 GridItem item = items.get(k);
+                if (!item.spansTrackMatching(isRowAxis, axisTracks, t -> t.minKind == Track.MinKind.MAX_CONTENT)) continue;
                 float space = itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
                 if (space > 0.0f) {
                     List<GridTrack> sub = axisTracks.subList(item.idxStart(isRowAxis) + 1, item.idxEnd(isRowAxis));
@@ -435,6 +452,9 @@ public final class GridTrackSizing {
             if (!isFlex) {
                 for (int k = idx; k < batchEnd; k++) {
                     GridItem item = items.get(k);
+                    if (!item.spansTrackMatching(isRowAxis, axisTracks, t -> Float.isNaN(t.maxDefiniteValue(axisInner)))) {
+                        continue;
+                    }
                     float space = itemMinContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
                     if (space > 0.0f) {
                         List<GridTrack> sub = axisTracks.subList(item.idxStart(isRowAxis) + 1, item.idxEnd(isRowAxis));
@@ -446,6 +466,10 @@ public final class GridTrackSizing {
 
                 for (int k = idx; k < batchEnd; k++) {
                     GridItem item = items.get(k);
+                    if (!item.spansTrackMatching(isRowAxis, axisTracks,
+                            t -> isMaxContentAlike(t) || (t.maxUsesPercentage() && Float.isNaN(axisInner)))) {
+                        continue;
+                    }
                     float space = itemMaxContent(tx, item, isRowAxis, axisTracks, otherAxisTracks, innerNodeW, innerNodeH, estimateFn, parentDir);
                     if (space > 0.0f) {
                         List<GridTrack> sub = axisTracks.subList(item.idxStart(isRowAxis) + 1, item.idxEnd(isRowAxis));

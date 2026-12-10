@@ -5,7 +5,7 @@ import dev.aika.guil.*;
 import java.util.OptionalDouble;
 
 /**
- * Leaf node layout computation matching Taffy v0.12.2 {@code src/compute/leaf.rs}.
+ * Leaf node layout computation based on Taffy's {@code src/compute/leaf.rs}.
  */
 public final class LeafLayout {
 
@@ -34,17 +34,19 @@ public final class LeafLayout {
         float maxW = Float.NaN;
         float maxH = Float.NaN;
         float aspectRatio = Float.NaN;
+        float adjW = 0.0f;
+        float adjH = 0.0f;
 
         if (inputs.sizingMode != LayoutInput.SIZE_CONTENT) {
             boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
-            float adjW = contentBox ? pbWidth : 0.0f;
-            float adjH = contentBox ? pbHeight : 0.0f;
+            adjW = contentBox ? pbWidth : 0.0f;
+            adjH = contentBox ? pbHeight : 0.0f;
             aspectRatio = style.aspectRatio;
 
             float rawW = FloatMath.maybeResolve(style.width, parentW);
             float rawH = FloatMath.maybeResolve(style.height, parentH);
-            nodeW = FloatMath.or(knownW, FloatMath.arAddW(rawW, rawH, aspectRatio, adjW));
-            nodeH = FloatMath.or(knownH, FloatMath.arAddH(rawW, rawH, aspectRatio, adjH));
+            nodeW = FloatMath.or(knownW, FloatMath.maybeAdd(rawW, adjW));
+            nodeH = FloatMath.or(knownH, FloatMath.maybeAdd(rawH, adjH));
 
             float rawMinW = FloatMath.maybeResolve(style.minWidth, parentW);
             float rawMinH = FloatMath.maybeResolve(style.minHeight, parentH);
@@ -53,6 +55,16 @@ public final class LeafLayout {
 
             maxW = FloatMath.maybeAdd(FloatMath.maybeResolve(style.maxWidth, parentW), adjW);
             maxH = FloatMath.maybeAdd(FloatMath.maybeResolve(style.maxHeight, parentH), adjH);
+
+            if (FloatMath.isDefined(aspectRatio)) {
+                if (Float.isNaN(nodeH) && FloatMath.isDefined(rawW)) {
+                    float width = FloatMath.f32Max(FloatMath.maybeClamp(nodeW, minW, maxW), pbWidth);
+                    nodeH = (width - adjW) / aspectRatio + adjH;
+                } else if (Float.isNaN(nodeW) && FloatMath.isDefined(rawH)) {
+                    float height = FloatMath.f32Max(FloatMath.maybeClamp(nodeH, minH, maxH), pbHeight);
+                    nodeW = (height - adjH) * aspectRatio + adjW;
+                }
+            }
         }
 
         float contentBoxInsetX = pbWidth + (style.overflowY == Overflow.SCROLL ? style.scrollbarWidth : 0.0f);
@@ -70,22 +82,17 @@ public final class LeafLayout {
                 || (FloatMath.isDefined(nodeH) && nodeH > 0.0f)
                 || (FloatMath.isDefined(minH) && minH > 0.0f);
 
-        if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE
+        boolean skipMeasure = inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE
             && preventsCollapse
             && FloatMath.isDefined(nodeW)
-            && FloatMath.isDefined(nodeH)) {
-            return LayoutOutput.fromOuterSize(
-                FloatMath.maybeMax(FloatMath.maybeClamp(nodeW, minW, maxW), pbWidth),
-                FloatMath.maybeMax(FloatMath.maybeClamp(nodeH, minH, maxH), pbHeight)
-            );
-        }
+            && FloatMath.isDefined(nodeH);
 
         Size measuredSize = Size.ZERO;
-        if (node.measure != null) {
+        if (!skipMeasure && node.measure != null) {
             Edges margin = FloatMath.resolveEdgesOrZero(
                 style.marginTop, style.marginRight, style.marginBottom, style.marginLeft, parentW);
-            AvailableSpace avW = leafAvail(knownW, nodeW, inputs.availableWidth, margin.horizontalSum(), minW, maxW, contentBoxInsetX);
-            AvailableSpace avH = leafAvail(knownH, nodeH, inputs.availableHeight, margin.verticalSum(), minH, maxH, contentBoxInsetY);
+            AvailableSpace avW = leafAvail(nodeW, inputs.availableWidth, margin.horizontalSum(), minW, maxW, contentBoxInsetX);
+            AvailableSpace avH = leafAvail(nodeH, inputs.availableHeight, margin.verticalSum(), minH, maxH, contentBoxInsetY);
             boolean isCompute = inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE;
             OptionalDouble passedW = isCompute && FloatMath.isDefined(knownW) ? OptionalDouble.of(knownW) : OptionalDouble.empty();
             OptionalDouble passedH = isCompute && FloatMath.isDefined(knownH) ? OptionalDouble.of(knownH) : OptionalDouble.empty();
@@ -99,12 +106,17 @@ public final class LeafLayout {
             }
         }
 
-        float clampedW = FloatMath.maybeClamp(FloatMath.or(FloatMath.or(knownW, nodeW), measuredSize.width() + contentBoxInsetX), minW, maxW);
-        float clampedH = FloatMath.maybeClamp(FloatMath.or(FloatMath.or(knownH, nodeH), measuredSize.height() + contentBoxInsetY), minH, maxH);
+        float width = FloatMath.or(nodeW, measuredSize.width() + contentBoxInsetX);
+        float finalW = FloatMath.f32Max(FloatMath.maybeClamp(width, minW, maxW), pbWidth);
+        float height = measuredSize.height() + contentBoxInsetY;
+        if (Float.isNaN(nodeH) && FloatMath.isDefined(aspectRatio)) {
+            height = FloatMath.f32Max(height, (finalW - adjW) / aspectRatio + adjH);
+        }
+        float finalH = FloatMath.f32Max(FloatMath.maybeClamp(FloatMath.or(nodeH, height), minH, maxH), pbHeight);
 
-        float finalW = FloatMath.maybeMax(clampedW, pbWidth);
-        float arHeight = FloatMath.isDefined(aspectRatio) ? (clampedW / aspectRatio) : 0.0f;
-        float finalH = FloatMath.maybeMax(FloatMath.f32Max(clampedH, arHeight), pbHeight);
+        if (skipMeasure) {
+            return LayoutOutput.fromOuterSize(finalW, finalH);
+        }
 
         return new LayoutOutput(
             finalW,
@@ -119,13 +131,10 @@ public final class LeafLayout {
     }
 
     private static AvailableSpace leafAvail(
-        float known, float nodeDim, AvailableSpace avail, float marginSum,
+        float nodeDim, AvailableSpace avail, float marginSum,
         float min, float max, float contentInset
     ) {
-        AvailableSpace av = FloatMath.maybeSet(
-            FloatMath.maybeSet(FloatMath.maybeSub(FloatMath.fromOption(known, avail), marginSum), known),
-            nodeDim
-        );
+        AvailableSpace av = FloatMath.maybeSet(FloatMath.maybeSub(avail, marginSum), nodeDim);
         return av instanceof AvailableSpace.Definite d
             ? AvailableSpace.available(FloatMath.maybeClamp(d.value(), min, max) - contentInset)
             : av;
