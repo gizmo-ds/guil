@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Layout;
+import dev.aika.guil.ui.animation.Presence;
 import dev.aika.guil.ui.animation.Visual;
 
 import java.util.ArrayList;
@@ -114,6 +115,33 @@ public final class UiRuntime implements AutoCloseable {
         return addOverlay(content, x, y, true, true);
     }
 
+    /** Creates a reusable modal with optional enter and exit animations. Initially closed. */
+    public AnimatedOverlay animatedModal(Supplier<UiNode> content, int x, int y, Presence presence) {
+        checkUserMutation();
+        ensureOpen();
+        return new AnimatedOverlay(this, content, x, y, presence);
+    }
+
+    void checkOverlayMutation() {
+        checkUserMutation();
+        ensureOpen();
+    }
+
+    void setOverlayExiting(UiOverlay overlay, boolean exiting) {
+        if (exiting) {
+            boolean restoreFocus = overlay == topModal();
+            overlay.exiting = true;
+            releaseOverlayInput(overlay, restoreFocus);
+        } else {
+            overlay.previousFocus = focused;
+            overlay.exiting = false;
+            overlays.remove(overlay);
+            overlays.add(overlay);
+            clearFocus();
+        }
+        invalidateHover();
+    }
+
     private UiOverlay addOverlay(UiNode content, int x, int y, boolean modal, boolean interactive) {
         checkUserMutation();
         ensureOpen();
@@ -141,18 +169,28 @@ public final class UiRuntime implements AutoCloseable {
             || (focused != null && isSameOrDescendant(focused, overlay.root));
         overlay.closed = true;
         overlays.remove(overlay);
+        if (!overlay.exiting) releaseOverlayInput(overlay, restoreFocus);
+        overlay.root.unbind();
+        markBoundsDirty();
+        overlay.notifyClosed();
+    }
+
+    private void releaseOverlayInput(UiOverlay overlay, boolean restoreFocus) {
         for (UiOverlay other : overlays) {
             if (other.previousFocus != null && isSameOrDescendant(other.previousFocus, overlay.root)) {
                 other.previousFocus = overlay.previousFocus;
             }
         }
-        overlay.root.unbind();
+        if (focused != null && isSameOrDescendant(focused, overlay.root)) focused = null;
+        if (capture != null && isSameOrDescendant(capture, overlay.root)) {
+            capture = null;
+            captureButton = -1;
+        }
         if (!closed && restoreFocus && overlay.previousFocus != null && overlay.previousFocus.runtime == this
             && canFocus(overlay.previousFocus)) {
             focused = overlay.previousFocus;
         }
-        markBoundsDirty();
-        overlay.notifyClosed();
+        invalidateHover();
     }
 
     public UiTheme theme() {
@@ -231,7 +269,9 @@ public final class UiRuntime implements AutoCloseable {
         if (closed || !Double.isFinite(x) || !Double.isFinite(y)) return null;
         if (phase == Phase.IDLE) ensureGeometryReady();
         for (int i = overlays.size() - 1; i >= 0; i--) {
-            UiNode hit = hitDeepest(overlays.get(i).root, x, y);
+            UiOverlay overlay = overlays.get(i);
+            if (overlay.exiting) continue;
+            UiNode hit = hitDeepest(overlay.root, x, y);
             if (hit != null) return hit;
         }
         return hitDeepest(root, x, y);
@@ -309,6 +349,10 @@ public final class UiRuntime implements AutoCloseable {
         phase = Phase.UPDATE;
         try {
             scope.advanceAnimations(frameTime);
+            for (int i = overlays.size() - 1; i >= 0; i--) {
+                UiOverlay overlay = overlays.get(i);
+                if (overlay.animation != null) overlay.animation.advance(frameTime);
+            }
             for (UiNode node : visualNodes) {
                 node.visuals.advance(frameTime);
                 publishVisual(node);
@@ -796,7 +840,7 @@ public final class UiRuntime implements AutoCloseable {
         boolean inFocusScope = modal == null;
         for (UiOverlay overlay : overlays) {
             if (overlay == modal) inFocusScope = true;
-            if (inFocusScope && overlay.interactive) collectFocusables(overlay.root, focusables);
+            if (inFocusScope && overlay.interactive && !overlay.exiting) collectFocusables(overlay.root, focusables);
         }
         if (focusables.isEmpty()) {
             focused = null;
@@ -829,7 +873,7 @@ public final class UiRuntime implements AutoCloseable {
         UiOverlay modal = topModal();
         for (int i = overlays.size() - 1; i >= 0; i--) {
             UiOverlay overlay = overlays.get(i);
-            if (overlay.interactive && isSameOrDescendant(node, overlay.root)) return true;
+            if (overlay.interactive && !overlay.exiting && isSameOrDescendant(node, overlay.root)) return true;
             if (overlay == modal) break;
         }
         return modal == null && isSameOrDescendant(node, root);
@@ -838,7 +882,7 @@ public final class UiRuntime implements AutoCloseable {
     private UiOverlay topModal() {
         for (int i = overlays.size() - 1; i >= 0; i--) {
             UiOverlay overlay = overlays.get(i);
-            if (overlay.modal) return overlay;
+            if (overlay.modal && !overlay.exiting) return overlay;
         }
         return null;
     }
@@ -846,6 +890,7 @@ public final class UiRuntime implements AutoCloseable {
     private UiNode pointerRoot(double x, double y) {
         for (int i = overlays.size() - 1; i >= 0; i--) {
             UiOverlay overlay = overlays.get(i);
+            if (overlay.exiting) continue;
             if (overlay.modal || (overlay.interactive && hitDeepest(overlay.root, x, y) != null)) return overlay.root;
         }
         return root;

@@ -4,6 +4,7 @@ import dev.aika.guil.Size;
 import dev.aika.guil.ui.animation.AnimatedDouble;
 import dev.aika.guil.ui.animation.Easing;
 import dev.aika.guil.ui.animation.Motion;
+import dev.aika.guil.ui.animation.Presence;
 import dev.aika.guil.ui.animation.Transition;
 import dev.aika.guil.ui.animation.UiState;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,52 @@ class AnimationRuntimeTest {
         }
     }
 
+    @Test
+    void modalExitReleasesFocusAndCaptureAndReopenReusesTheMountedContent() {
+        var mounts = new AtomicInteger();
+        var clicks = new AtomicInteger();
+        var inner = new AtomicReference<Button>();
+        Button opener = Ui.button("open").style(s -> s.size(20, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(opener), host, 100, 100)) {
+            runtime.focus(opener);
+            var modal = runtime.animatedModal(() -> {
+                mounts.incrementAndGet();
+                Button child = Ui.button("inside").style(s -> s.size(24, 20)).onClick(clicks::incrementAndGet);
+                inner.set(child);
+                return child;
+            }, 40, 40, Presence.builder().enter(TWEEN, v -> v.opacity(0)).exit(TWEEN, v -> v.opacity(0)).build());
+            modal.setOpen(true);
+            host.millis(100);
+            runtime.render(canvas);
+            assertTrue(runtime.mouseDown(45, 45, 0));
+            assertSame(inner.get(), runtime.focused());
+
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertFalse(modal.isOpen());
+            assertFalse(runtime.mouseUp(45, 45, 0));
+            assertEquals(0, clicks.get());
+            assertSame(opener, runtime.focused());
+            assertFalse(runtime.capturesPointerAt(45, 45));
+            host.millis(150);
+            canvas.opacity.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0.5), canvas.opacity);
+            assertSame(runtime, inner.get().runtime);
+
+            modal.setOpen(true);
+            canvas.opacity.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0.5), canvas.opacity);
+            assertEquals(1, mounts.get());
+            assertSame(inner.get(), runtime.hitTest(45, 45));
+
+            modal.setOpen(false);
+            host.millis(250);
+            runtime.render(canvas);
+            assertNull(inner.get().runtime);
+        }
+    }
+
     private static final class Clock implements UiHost {
         private long nanos;
 
@@ -86,6 +133,7 @@ class AnimationRuntimeTest {
     private static final class Canvas implements PaintCanvas {
         private final List<UiRect> clips = new ArrayList<>();
         private final List<Integer> colors = new ArrayList<>();
+        private final List<Double> opacity = new ArrayList<>();
         private int transformDepth;
 
         @Override public boolean supportsTransforms() { return true; }
@@ -94,6 +142,7 @@ class AnimationRuntimeTest {
         @Override public void pushClip(int l, int t, int r, int b) { clips.add(new UiRect(l, t, r, b)); }
         @Override public void popClip() { }
         @Override public void pushTransform(double x, double y, double scale, double alpha) {
+            opacity.add(alpha);
             transformDepth++;
         }
         @Override public void popTransform() { transformDepth--; }

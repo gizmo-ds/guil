@@ -10,6 +10,7 @@ import java.util.EnumMap;
 final class NodeVisuals {
     Visual base = Visual.EMPTY;
     Visual bound = Visual.EMPTY;
+    Visual presence = Visual.EMPTY;
     Transition transition = Transition.NONE;
     final EnumMap<UiState, Visual> states = new EnumMap<>(UiState.class);
     private VisualMotion track;
@@ -36,7 +37,7 @@ final class NodeVisuals {
     }
 
     boolean publish() {
-        Visual next = (track == null ? base : sampled).combine(bound);
+        Visual next = (track == null ? base : sampled).combine(bound).combine(presence);
         boolean geometryChanged = displayed.x() != next.x() || displayed.y() != next.y()
             || displayed.zoom() != next.zoom();
         displayed = next;

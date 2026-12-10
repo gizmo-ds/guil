@@ -3,6 +3,7 @@ package dev.aika.guil.ui;
 import dev.aika.guil.ui.animation.AnimatedDouble;
 import dev.aika.guil.ui.animation.Keyframes;
 import dev.aika.guil.ui.animation.Motion;
+import dev.aika.guil.ui.animation.Presence;
 import dev.aika.guil.ui.animation.Track;
 
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 final class RuntimeScope implements UiScope {
     private final UiRuntime runtime;
@@ -60,6 +62,11 @@ final class RuntimeScope implements UiScope {
         AnimatedState state = new AnimatedState(initialValue, motion);
         states.add(state);
         return state;
+    }
+
+    @Override
+    public AnimatedOverlay animatedModal(Supplier<UiNode> content, int x, int y, Presence presence) {
+        return runtime.animatedModal(content, x, y, presence);
     }
 
     void advanceAnimations(long now) {

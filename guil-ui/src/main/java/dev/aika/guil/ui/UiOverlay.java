@@ -14,6 +14,8 @@ public final class UiOverlay implements AutoCloseable {
     int x;
     int y;
     boolean closed;
+    boolean exiting;
+    AnimatedOverlay animation;
     boolean dismissOnEscape = true;
     boolean dismissOnBackdropClick;
     private List<Runnable> closeListeners;
@@ -84,6 +86,7 @@ public final class UiOverlay implements AutoCloseable {
     /** Detaches the layer and restores eligible focus when dismissing a modal layer. */
     @Override
     public void close() {
-        runtime.removeOverlay(this);
+        if (animation == null) runtime.removeOverlay(this);
+        else animation.setOpen(false);
     }
 }
