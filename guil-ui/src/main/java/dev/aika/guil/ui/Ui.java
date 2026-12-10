@@ -104,6 +104,10 @@ public final class Ui {
         return new Button(Objects.requireNonNull(label, "label must not be null"));
     }
 
+    public static Button button(HostText label) {
+        return new Button(Objects.requireNonNull(label, "label must not be null"));
+    }
+
     /** Creates a button with arbitrary retained child content. */
     public static Button button(UiNode... content) {
         return new Button(content);
@@ -115,6 +119,10 @@ public final class Ui {
 
     public static Checkbox checkbox(String label, State<Boolean> checked) {
         return checkbox(label).checked(checked);
+    }
+
+    public static Checkbox checkbox(HostText label) {
+        return new Checkbox(Objects.requireNonNull(label, "label must not be null"));
     }
 
     public static Slider slider(double min, double max) {

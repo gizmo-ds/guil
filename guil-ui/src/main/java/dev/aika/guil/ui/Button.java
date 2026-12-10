@@ -19,7 +19,7 @@ public final class Button extends UiNode {
     public static final int DISABLED_TEXT = UiTheme.DEFAULT.disabledTextColor();
     public static final int FOCUS_OUTLINE = UiTheme.DEFAULT.focusOutlineColor();
 
-    private TextNode labelNode;
+    private UiNode labelNode;
     private Runnable onClick = () -> { };
     private CustomPainter painter;
     private boolean disabled;
@@ -32,15 +32,19 @@ public final class Button extends UiNode {
         this(new TextNode(Objects.requireNonNull(label, "label must not be null"), false), false);
     }
 
+    Button(HostText label) {
+        this(new HostTextNode(Objects.requireNonNull(label, "label must not be null")), false);
+    }
+
     Button(UiNode... content) {
         this(validateDetachedChildren(content), Arrays.asList(content), null, true);
     }
 
-    private Button(TextNode labelNode, boolean acceptsChildren) {
+    private Button(UiNode labelNode, boolean acceptsChildren) {
         this(new Node[]{labelNode.layout}, List.of(labelNode), labelNode, acceptsChildren);
     }
 
-    private Button(Node[] layoutChildren, List<UiNode> content, TextNode labelNode, boolean acceptsChildren) {
+    private Button(Node[] layoutChildren, List<UiNode> content, UiNode labelNode, boolean acceptsChildren) {
         super(Node.row(layoutChildren).center().padding(4, 8), content, acceptsChildren);
         this.labelNode = labelNode;
     }
@@ -53,7 +57,12 @@ public final class Button extends UiNode {
     }
 
     public Button label(String label) {
-        ensureLabelNode().text(label);
+        Objects.requireNonNull(label, "label must not be null");
+        if (labelNode instanceof TextNode textNode) {
+            textNode.text(label);
+        } else {
+            setLabelNode(TextNode.plain(label, false));
+        }
         return this;
     }
 
@@ -64,12 +73,14 @@ public final class Button extends UiNode {
         return this;
     }
 
-    private TextNode ensureLabelNode() {
+    private void setLabelNode(UiNode next) {
+        // Only a fixed HostText label reaches the else branch, and it is the sole child.
         if (labelNode == null) {
-            labelNode = TextNode.plain("", false);
-            add(labelNode);
+            add(next);
+        } else {
+            setChildrenInternal(List.of(next));
         }
-        return labelNode;
+        labelNode = next;
     }
 
     /** Overrides the theme's surface painter for this button. */

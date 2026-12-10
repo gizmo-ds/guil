@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HostTextNodeTest {
@@ -146,6 +147,64 @@ class HostTextNodeTest {
             runtime.invalidateTextMetrics();
             runtime.render(new EmptyCanvas());
             assertEquals(16, node.bounds().width());
+        }
+    }
+
+    @Test
+    void hostTextFactoriesRetainHostLabelAndStringLabelReplacesItInPlace() {
+        HostText content = new HostText() {
+            @Override public Size measure(float maxWidth, boolean wrap) { return new Size(8, 8); }
+            @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) { }
+        };
+
+        Button button = Ui.button(content);
+        UiNode buttonHostLabel = button.children().get(0);
+        assertEquals(1, button.children().size());
+        assertSame(content, ((HostTextNode) buttonHostLabel).text());
+        assertThrows(IllegalStateException.class, () -> button.add(Ui.text("not allowed")));
+        button.label("go");
+        assertEquals(1, button.children().size());
+        assertEquals("go", ((TextNode) button.children().get(0)).text());
+        assertNull(buttonHostLabel.parent());
+
+        Checkbox checkbox = Ui.checkbox(content);
+        UiNode box = checkbox.children().get(0);
+        UiNode checkboxHostLabel = checkbox.children().get(1);
+        assertEquals(2, checkbox.children().size());
+        assertSame(content, ((HostTextNode) checkboxHostLabel).text());
+        assertThrows(IllegalStateException.class, () -> checkbox.add(Ui.text("not allowed")));
+        checkbox.label("agree");
+        assertEquals(2, checkbox.children().size());
+        assertSame(box, checkbox.children().get(0));
+        assertEquals("agree", ((TextNode) checkbox.children().get(1)).text());
+        assertNull(checkboxHostLabel.parent());
+
+        assertThrows(NullPointerException.class, () -> Ui.button((HostText) null));
+        assertThrows(NullPointerException.class, () -> Ui.checkbox((HostText) null));
+    }
+
+    @Test
+    void stringLabelReplacesMountedHostLabel() {
+        HostText content = new HostText() {
+            @Override public Size measure(float maxWidth, boolean wrap) { return new Size(8, 8); }
+            @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) { }
+        };
+        Button button = Ui.button(content);
+        try (UiRuntime runtime = new UiRuntime(scope -> button, () -> text -> new Size(text.length(), 8), 40, 20)) {
+            runtime.render(new EmptyCanvas(), -1, -1);
+            button.label("go");
+            runtime.render(new EmptyCanvas(), -1, -1);
+            assertEquals(1, button.children().size());
+            assertEquals("go", ((TextNode) button.children().get(0)).text());
+        }
+
+        Checkbox checkbox = Ui.checkbox(content);
+        try (UiRuntime runtime = new UiRuntime(scope -> checkbox, () -> text -> new Size(text.length(), 8), 40, 20)) {
+            runtime.render(new EmptyCanvas(), -1, -1);
+            checkbox.label("agree");
+            runtime.render(new EmptyCanvas(), -1, -1);
+            assertEquals(2, checkbox.children().size());
+            assertEquals("agree", ((TextNode) checkbox.children().get(1)).text());
         }
     }
 

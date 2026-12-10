@@ -46,6 +46,10 @@ Run with JDK 17. Java2D and Minecraft need a desktop session. For Minecraft Fabr
 ./gradlew :examples:minecraft-fabric:runClient
 ```
 
+Open **GUIL Example → Native Controls** to see localized `Component` labels, vanilla click sounds, and the vanilla button skin.
+
+To reserve space in JEI, REI, or EMI, give the overlay mod the nonempty `UiNode.visibleBounds()` of your visible GUIL panels after layout. The bounds already include the origin configured on `UiRuntime`. Convert them to screen coordinates if your host applies a separate offset when drawing.
+
 Build and serve the web demo, then open [127.0.0.1:8000](http://127.0.0.1:8000) in a browser with WebAssembly GC support.
 
 ```bash

@@ -12,7 +12,7 @@ public final class Checkbox extends UiNode {
     private static final int BOX_SIZE = 12;
 
     private final UiNode boxNode;
-    private final TextNode labelNode;
+    private UiNode labelNode;
     private boolean checked;
     private boolean disabled;
     private State<Boolean> boundState;
@@ -24,7 +24,12 @@ public final class Checkbox extends UiNode {
             TextNode.plain(Objects.requireNonNull(label, "label must not be null"), false));
     }
 
-    private Checkbox(UiNode boxNode, TextNode labelNode) {
+    Checkbox(HostText label) {
+        this(new UiNode(Node.leaf().size(BOX_SIZE, BOX_SIZE), List.of(), false),
+            new HostTextNode(Objects.requireNonNull(label, "label must not be null")));
+    }
+
+    private Checkbox(UiNode boxNode, UiNode labelNode) {
         super(Node.row(boxNode.layout, labelNode.layout).gap(6).alignItems(Align.CENTER).padding(2, 4),
             List.of(boxNode, labelNode), false);
         this.boxNode = boxNode;
@@ -49,7 +54,14 @@ public final class Checkbox extends UiNode {
     }
 
     public Checkbox label(String label) {
-        labelNode.text(label);
+        Objects.requireNonNull(label, "label must not be null");
+        if (labelNode instanceof TextNode textNode) {
+            textNode.text(label);
+        } else {
+            UiNode next = TextNode.plain(label, false);
+            setChildrenInternal(List.of(boxNode, next));
+            labelNode = next;
+        }
         return this;
     }
 

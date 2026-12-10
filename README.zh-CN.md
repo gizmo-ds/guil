@@ -46,6 +46,10 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 ./gradlew :examples:minecraft-fabric:runClient
 ```
 
+打开 **GUIL Example → Native Controls**，可以体验本地化 `Component` 标签、原版点击音效和原版按钮皮肤。
+
+接入 JEI、REI 或 EMI 时，可在布局后把可见 GUIL 面板的非空 `UiNode.visibleBounds()` 交给对应模组的排除区域 API。边界已包含在 `UiRuntime` 中设置的原点。如果宿主绘制时另外加了偏移，导出时需换算成界面坐标。
+
 构建并启动 Web 示例后，用支持 WebAssembly GC 的浏览器打开 [127.0.0.1:8000](http://127.0.0.1:8000)。
 
 ```bash

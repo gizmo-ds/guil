@@ -307,6 +307,12 @@ public class UiNode {
     public UiNode setChildren(List<? extends UiNode> nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         ensureAcceptsChildren();
+        return setChildrenInternal(nodes);
+    }
+
+    /** Internal child replacement for fixed label slots, preserving validation and lifecycle. */
+    UiNode setChildrenInternal(List<? extends UiNode> nodes) {
+        Objects.requireNonNull(nodes, "nodes must not be null");
         if (runtime != null) runtime.checkUserMutation();
 
         Set<UiNode> nextSet = new HashSet<>(nodes.size() * 2);

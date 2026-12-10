@@ -1,15 +1,19 @@
 package dev.aika.guil.examples.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.aika.guil.Size;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiRect;
 import dev.aika.guil.ui.UiRuntime;
+import dev.aika.guil.ui.UiTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -36,11 +40,15 @@ class DemoScreen extends Screen {
         return content;
     }
 
+    protected UiTheme theme() {
+        return UiTheme.DEFAULT;
+    }
+
     @Override
     protected void init() {
         if (runtime == null) {
             runtime = new UiRuntime(createContent(width, height),
-                () -> text -> new Size(font.width(text), font.lineHeight), width, height);
+                new MinecraftUiHost(minecraft, theme()), width, height);
         } else {
             runtime.resize(width, height);
         }
@@ -92,7 +100,7 @@ class DemoScreen extends Screen {
         }
     }
 
-    private static final class MinecraftCanvas implements PaintCanvas {
+    static final class MinecraftCanvas implements PaintCanvas {
         private final GuiGraphics graphics;
         private final Font font;
         private final Deque<Double> opacityStack = new ArrayDeque<>();
@@ -121,11 +129,37 @@ class DemoScreen extends Screen {
 
         @Override
         public void drawText(String text, int x, int y, int argb) {
+            drawText(text, x, y, argb, false);
+        }
+
+        @Override
+        public void drawText(String text, int x, int y, int argb, boolean shadow) {
+            int color = textColor(argb);
+            if ((color >>> 24) >= 4) graphics.drawString(font, text, x, y, color, shadow);
+        }
+
+        void drawText(FormattedCharSequence text, int x, int y, int argb, boolean shadow) {
+            int color = textColor(argb);
+            if ((color >>> 24) >= 4) graphics.drawString(font, text, x, y, color, shadow);
+        }
+
+        private int textColor(int argb) {
             // Vanilla Font interprets alpha below 4 as an implicit opaque color.
             if ((argb >>> 24) < 4) argb |= 0xFF000000;
-            int color = applyOpacity(argb);
-            if ((color >>> 24) < 4) return;
-            graphics.drawString(font, text, x, y, color, false);
+            return applyOpacity(argb);
+        }
+
+        void drawVanillaButton(UiRect bounds, int textureY) {
+            float[] previousColor = RenderSystem.getShaderColor().clone();
+            graphics.setColor(1.0F, 1.0F, 1.0F, (float) opacity);
+            try {
+                RenderSystem.enableBlend();
+                RenderSystem.enableDepthTest();
+                graphics.blitNineSliced(AbstractWidget.WIDGETS_LOCATION, bounds.left(), bounds.top(),
+                    bounds.width(), bounds.height(), 20, 4, 200, 20, 0, textureY);
+            } finally {
+                graphics.setColor(previousColor[0], previousColor[1], previousColor[2], previousColor[3]);
+            }
         }
 
         @Override
