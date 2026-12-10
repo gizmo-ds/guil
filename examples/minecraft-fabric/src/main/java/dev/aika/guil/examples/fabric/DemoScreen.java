@@ -38,16 +38,10 @@ class DemoScreen extends Screen {
 
     @Override
     protected void init() {
-        if (runtime != null) {
-            runtime.close();
-            runtime = null;
-        }
-        runtime = new UiRuntime(createContent(width, height), () -> text -> new Size(font.width(text), font.lineHeight), width, height);
-    }
-
-    @Override
-    protected void repositionElements() {
-        if (runtime != null) {
+        if (runtime == null) {
+            runtime = new UiRuntime(createContent(width, height),
+                () -> text -> new Size(font.width(text), font.lineHeight), width, height);
+        } else {
             runtime.resize(width, height);
         }
     }
@@ -107,6 +101,11 @@ class DemoScreen extends Screen {
         MinecraftCanvas(GuiGraphics graphics, Font font) {
             this.graphics = graphics;
             this.font = font;
+        }
+
+        @Override
+        public <T> T unwrap(Class<T> type) {
+            return type.isInstance(graphics) ? type.cast(graphics) : PaintCanvas.super.unwrap(type);
         }
 
         @Override

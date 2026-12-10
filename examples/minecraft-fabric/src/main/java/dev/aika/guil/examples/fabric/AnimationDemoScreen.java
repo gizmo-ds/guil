@@ -104,12 +104,9 @@ final class AnimationDemoScreen extends DemoScreen {
     }
 
     @Override
-    protected void repositionElements() {
-        super.repositionElements();
-        AnimatedOverlay current = overlay;
-        if (current != null && current.isOpen()) {
-            current.moveTo(panelX(), panelY());
-        }
+    protected void init() {
+        super.init();
+        overlay.moveTo(panelX(), panelY());
     }
 
     private UiNode panelContent(State<Integer> insideCount) {
