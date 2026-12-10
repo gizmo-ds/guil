@@ -24,6 +24,9 @@ subprojects {
             withJavadocJar()
             withSourcesJar()
         }
+        tasks.named<JavaCompile>("compileJava") {
+            options.debugOptions.debugLevel = "lines,source"
+        }
     }
 
     tasks.withType<JavaCompile>().configureEach {
