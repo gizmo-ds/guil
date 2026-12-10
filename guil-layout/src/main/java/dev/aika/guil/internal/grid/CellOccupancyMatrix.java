@@ -1,18 +1,9 @@
 package dev.aika.guil.internal.grid;
 
-import dev.aika.guil.internal.ByteArrayList;
-
 import java.util.ArrayList;
 
 /**
- * 2D grid cell occupancy matrix backed by a primitive {@link ByteArrayList}
- * matching Taffy v0.12.2 {@code cell_occupancy.rs}.
- *
- * <p>Ordinary grids use the dense byte matrix. Grids whose dense area would be
- * large (or whose area overflows an {@code int}) switch to immutable
- * origin-zero placement rectangles. Placement guarantees that definite items
- * are marked first and every auto-placed item is checked unoccupied before it
- * is marked, so sparse rectangles never need last-write-wins cleanup.</p>
+ * 2D grid cell occupancy matrix matching Taffy v0.12.2 {@code cell_occupancy.rs}.
  */
 public final class CellOccupancyMatrix {
 
@@ -20,10 +11,9 @@ public final class CellOccupancyMatrix {
     public static final byte DEFINITELY_PLACED = 1;
     public static final byte AUTO_PLACED = 2;
 
-    /** Maximum number of cells allocated eagerly for the dense representation. */
     private static final long DENSE_CELL_LIMIT = 1L << 20;
 
-    private ByteArrayList data;
+    private byte[] data;
     private ArrayList<OccupiedArea> sparseAreas;
     public final GridTrackCounts columns;
     public final GridTrackCounts rows;
@@ -46,8 +36,7 @@ public final class CellOccupancyMatrix {
         if (total > DENSE_CELL_LIMIT) {
             this.sparseAreas = new ArrayList<>();
         } else {
-            int totalCells = (int) total;
-            this.data = new ByteArrayList(totalCells);
+            this.data = new byte[(int) total];
         }
     }
 
@@ -56,46 +45,33 @@ public final class CellOccupancyMatrix {
     }
 
     public boolean isAreaInRange(boolean primaryIsRow, int pStart, int pEnd, int sStart, int sEnd) {
-        int pLen = trackCounts(primaryIsRow).len();
-        int sLen = trackCounts(!primaryIsRow).len();
-        return pStart >= 0 && pEnd <= pLen && sStart >= 0 && sEnd <= sLen;
+        return pStart >= 0 && pEnd <= trackCounts(primaryIsRow).len()
+            && sStart >= 0 && sEnd <= trackCounts(!primaryIsRow).len();
     }
 
-    /**
-     * Expands the matrix so the given track ranges fit. Sparse rectangles use
-     * origin-zero lines, so they stay valid when negative implicit tracks grow.
-     */
     private void expandToFitRange(int rowStart, int rowEnd, int colStart, int colEnd) {
-        long reqNegRows = Math.max(-(long) rowStart, 0);
-        long reqPosRows = Math.max((long) rowEnd - numRows, 0);
-        long reqNegCols = Math.max(-(long) colStart, 0);
-        long reqPosCols = Math.max((long) colEnd - numCols, 0);
+        long reqNegRows = Math.max(-(long) rowStart, 0L);
+        long reqPosRows = Math.max((long) rowEnd - numRows, 0L);
+        long reqNegCols = Math.max(-(long) colStart, 0L);
+        long reqPosCols = Math.max((long) colEnd - numCols, 0L);
 
         long newRows = (long) numRows + reqNegRows + reqPosRows;
         long newCols = (long) numCols + reqNegCols + reqPosCols;
         if (newRows > Integer.MAX_VALUE || newCols > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException(
-                "Grid track count overflow after expansion: " + newRows + " x " + newCols
-            );
+            throw new IllegalArgumentException("Grid track count overflow after expansion: " + newRows + " x " + newCols);
         }
         long newArea = newRows * newCols;
 
         if (data != null && newArea > DENSE_CELL_LIMIT) {
             migrateToSparse();
         }
-
         if (data != null) {
-            int area = (int) newArea;
-            ByteArrayList next = new ByteArrayList(area);
+            byte[] next = new byte[(int) newArea];
+            int nc = (int) newCols;
+            int negR = (int) reqNegRows;
+            int negC = (int) reqNegCols;
             for (int r = 0; r < numRows; r++) {
-                int srcBase = r * numCols;
-                int dstBase = (int) (r + reqNegRows) * (int) newCols + (int) reqNegCols;
-                for (int c = 0; c < numCols; c++) {
-                    byte val = data.getByte(srcBase + c);
-                    if (val != UNOCCUPIED) {
-                        next.set(dstBase + c, val);
-                    }
-                }
+                System.arraycopy(data, r * numCols, next, (r + negR) * nc + negC, numCols);
             }
             this.data = next;
         }
@@ -110,45 +86,24 @@ public final class CellOccupancyMatrix {
 
     private void migrateToSparse() {
         ArrayList<OccupiedArea> areas = new ArrayList<>();
-        if (data.isEmpty()) {
-            this.sparseAreas = areas;
-            this.data = null;
-            return;
-        }
         for (int r = 0; r < numRows; r++) {
             int rowStartOz = rows.trackToPrevOzLine(r);
             int rowEndOz = rows.trackToPrevOzLine(r + 1);
             int base = r * numCols;
             int c = 0;
             while (c < numCols) {
-                byte kind = data.getByte(base + c);
-                if (kind == UNOCCUPIED) {
-                    c++;
-                    continue;
-                }
+                byte kind = data[base + c];
+                if (kind == UNOCCUPIED) { c++; continue; }
                 int start = c;
-                do {
-                    c++;
-                } while (c < numCols && data.getByte(base + c) == kind);
-                areas.add(new OccupiedArea(
-                    rowStartOz, rowEndOz,
-                    columns.trackToPrevOzLine(start), columns.trackToPrevOzLine(c),
-                    kind
-                ));
+                do { c++; } while (c < numCols && data[base + c] == kind);
+                areas.add(new OccupiedArea(rowStartOz, rowEndOz, columns.trackToPrevOzLine(start), columns.trackToPrevOzLine(c), kind));
             }
         }
         this.sparseAreas = areas;
         this.data = null;
     }
 
-    public void markAreaAs(
-        boolean primaryIsRow,
-        int pOzStart,
-        int pOzEnd,
-        int sOzStart,
-        int sOzEnd,
-        byte value
-    ) {
+    public void markAreaAs(boolean primaryIsRow, int pOzStart, int pOzEnd, int sOzStart, int sOzEnd, byte value) {
         checkPlacementState(value);
         int rowStartOz = primaryIsRow ? pOzStart : sOzStart;
         int rowEndOz = primaryIsRow ? pOzEnd : sOzEnd;
@@ -172,7 +127,7 @@ public final class CellOccupancyMatrix {
             for (int r = rowStart; r < rowEnd; r++) {
                 int base = r * numCols;
                 for (int c = colStart; c < colEnd; c++) {
-                    data.set(base + c, value);
+                    data[base + c] = value;
                 }
             }
         } else if (rowStartOz < rowEndOz && colStartOz < colEndOz) {
@@ -180,13 +135,7 @@ public final class CellOccupancyMatrix {
         }
     }
 
-    public boolean lineAreaIsUnoccupied(
-        boolean primaryIsRow,
-        int pOzStart,
-        int pOzEnd,
-        int sOzStart,
-        int sOzEnd
-    ) {
+    public boolean lineAreaIsUnoccupied(boolean primaryIsRow, int pOzStart, int pOzEnd, int sOzStart, int sOzEnd) {
         int rowStartOz = primaryIsRow ? pOzStart : sOzStart;
         int rowEndOz = primaryIsRow ? pOzEnd : sOzEnd;
         int colStartOz = primaryIsRow ? sOzStart : pOzStart;
@@ -194,24 +143,14 @@ public final class CellOccupancyMatrix {
         if (data == null) {
             return sparseAreaIsUnoccupied(rowStartOz, rowEndOz, colStartOz, colEndOz);
         }
-        GridTrackCounts pCounts = trackCounts(primaryIsRow);
-        GridTrackCounts sCounts = trackCounts(!primaryIsRow);
         return trackAreaIsUnoccupied(
-            primaryIsRow,
-            pCounts.ozLineToNextTrack(pOzStart),
-            pCounts.ozLineToNextTrack(pOzEnd),
-            sCounts.ozLineToNextTrack(sOzStart),
-            sCounts.ozLineToNextTrack(sOzEnd)
+            false,
+            columns.ozLineToNextTrack(colStartOz), columns.ozLineToNextTrack(colEndOz),
+            rows.ozLineToNextTrack(rowStartOz), rows.ozLineToNextTrack(rowEndOz)
         );
     }
 
-    public boolean trackAreaIsUnoccupied(
-        boolean primaryIsRow,
-        int pStart,
-        int pEnd,
-        int sStart,
-        int sEnd
-    ) {
+    public boolean trackAreaIsUnoccupied(boolean primaryIsRow, int pStart, int pEnd, int sStart, int sEnd) {
         int rowStart = primaryIsRow ? pStart : sStart;
         int rowEnd = primaryIsRow ? pEnd : sEnd;
         int colStart = primaryIsRow ? sStart : pStart;
@@ -223,25 +162,22 @@ public final class CellOccupancyMatrix {
                 columns.trackToPrevOzLine(colStart), columns.trackToPrevOzLine(colEnd)
             );
         }
-        for (int r = rowStart; r < rowEnd; r++) {
-            if (r < 0 || r >= numRows) continue;
+        int r0 = Math.max(rowStart, 0), r1 = Math.min(rowEnd, numRows);
+        int c0 = Math.max(colStart, 0), c1 = Math.min(colEnd, numCols);
+        for (int r = r0; r < r1; r++) {
             int base = r * numCols;
-            for (int c = colStart; c < colEnd; c++) {
-                if (c < 0 || c >= numCols) continue;
-                if (data.getByte(base + c) != UNOCCUPIED) {
-                    return false;
-                }
+            for (int c = c0; c < c1; c++) {
+                if (data[base + c] != UNOCCUPIED) return false;
             }
         }
         return true;
     }
 
     private boolean sparseAreaIsUnoccupied(int rowStartOz, int rowEndOz, int colStartOz, int colEndOz) {
-        if (rowStartOz >= rowEndOz || colStartOz >= colEndOz) {
-            return true;
-        }
+        if (rowStartOz >= rowEndOz || colStartOz >= colEndOz) return true;
         for (OccupiedArea area : sparseAreas) {
-            if (area.intersects(rowStartOz, rowEndOz, colStartOz, colEndOz)) {
+            if (area.rowStart < rowEndOz && area.rowEnd > rowStartOz
+                && area.colStart < colEndOz && area.colEnd > colStartOz) {
                 return false;
             }
         }
@@ -253,7 +189,7 @@ public final class CellOccupancyMatrix {
         if (data != null) {
             int base = rowIndex * numCols;
             for (int c = 0; c < numCols; c++) {
-                if (data.getByte(base + c) != UNOCCUPIED) return true;
+                if (data[base + c] != UNOCCUPIED) return true;
             }
             return false;
         }
@@ -268,7 +204,7 @@ public final class CellOccupancyMatrix {
         if (colIndex < 0 || colIndex >= numCols) return false;
         if (data != null) {
             for (int r = 0; r < numRows; r++) {
-                if (data.getByte(r * numCols + colIndex) != UNOCCUPIED) return true;
+                if (data[r * numCols + colIndex] != UNOCCUPIED) return true;
             }
             return false;
         }
@@ -280,93 +216,51 @@ public final class CellOccupancyMatrix {
     }
 
     public int lastOfType(boolean trackTypeIsRow, int startAtOz, byte kind) {
-        checkPlacementState(kind);
-        // trackType == Horizontal (false) -> search in row corresponding to startAtOz
-        // trackType == Vertical (true) -> search in column corresponding to startAtOz
-        GridTrackCounts otherCounts = trackCounts(!trackTypeIsRow);
-        int idx = otherCounts.ozLineToNextTrack(startAtOz);
-        int found;
-        if (data != null) {
-            found = -1;
-            if (!trackTypeIsRow) { // Horizontal -> iterate row idx
-                if (idx >= 0 && idx < numRows) {
-                    int base = idx * numCols;
-                    for (int c = numCols - 1; c >= 0; c--) {
-                        if (data.getByte(base + c) == kind) {
-                            found = c;
-                            break;
-                        }
-                    }
-                }
-            } else { // Vertical -> iterate col idx
-                if (idx >= 0 && idx < numCols) {
-                    for (int r = numRows - 1; r >= 0; r--) {
-                        if (data.getByte(r * numCols + idx) == kind) {
-                            found = r;
-                            break;
-                        }
-                    }
-                }
-            }
-        } else {
-            found = sparseLineEdgeOfType(!trackTypeIsRow, startAtOz, kind, true);
-        }
-        return found < 0 ? Integer.MIN_VALUE : otherCounts.trackToPrevOzLine(found);
+        return edgeOfType(trackTypeIsRow, startAtOz, kind, true);
     }
 
     public int firstOfType(boolean trackTypeIsRow, int startAtOz, byte kind) {
+        return edgeOfType(trackTypeIsRow, startAtOz, kind, false);
+    }
+
+    private int edgeOfType(boolean trackTypeIsRow, int startAtOz, byte kind, boolean fromEnd) {
         checkPlacementState(kind);
         GridTrackCounts otherCounts = trackCounts(!trackTypeIsRow);
         int idx = otherCounts.ozLineToNextTrack(startAtOz);
-        int found;
+        int found = -1;
         if (data != null) {
-            found = -1;
             if (!trackTypeIsRow) {
                 if (idx >= 0 && idx < numRows) {
                     int base = idx * numCols;
-                    for (int c = 0; c < numCols; c++) {
-                        if (data.getByte(base + c) == kind) {
-                            found = c;
-                            break;
-                        }
+                    for (int c = fromEnd ? numCols - 1 : 0; fromEnd ? c >= 0 : c < numCols; c += fromEnd ? -1 : 1) {
+                        if (data[base + c] == kind) { found = c; break; }
                     }
                 }
-            } else {
-                if (idx >= 0 && idx < numCols) {
-                    for (int r = 0; r < numRows; r++) {
-                        if (data.getByte(r * numCols + idx) == kind) {
-                            found = r;
-                            break;
-                        }
-                    }
+            } else if (idx >= 0 && idx < numCols) {
+                for (int r = fromEnd ? numRows - 1 : 0; fromEnd ? r >= 0 : r < numRows; r += fromEnd ? -1 : 1) {
+                    if (data[r * numCols + idx] == kind) { found = r; break; }
                 }
             }
         } else {
-            found = sparseLineEdgeOfType(!trackTypeIsRow, startAtOz, kind, false);
+            boolean rowAxis = !trackTypeIsRow;
+            GridTrackCounts searchCounts = trackCounts(!rowAxis);
+            for (OccupiedArea area : sparseAreas) {
+                if (area.kind != kind) continue;
+                int candidateOz;
+                if (rowAxis) {
+                    if (startAtOz < area.rowStart || startAtOz >= area.rowEnd) continue;
+                    candidateOz = fromEnd ? area.colEnd - 1 : area.colStart;
+                } else {
+                    if (startAtOz < area.colStart || startAtOz >= area.colEnd) continue;
+                    candidateOz = fromEnd ? area.rowEnd - 1 : area.rowStart;
+                }
+                int candidate = searchCounts.ozLineToNextTrack(candidateOz);
+                if (candidate >= 0 && (found == -1 || (fromEnd ? candidate > found : candidate < found))) {
+                    found = candidate;
+                }
+            }
         }
         return found < 0 ? Integer.MIN_VALUE : otherCounts.trackToPrevOzLine(found);
-    }
-
-    private int sparseLineEdgeOfType(boolean rowAxis, int lineOz, byte kind, boolean fromEnd) {
-        GridTrackCounts searchCounts = trackCounts(!rowAxis);
-        int found = -1;
-        for (OccupiedArea area : sparseAreas) {
-            if (area.kind != kind) continue;
-            int candidateOz;
-            if (rowAxis) {
-                if (lineOz < area.rowStart || lineOz >= area.rowEnd) continue;
-                candidateOz = fromEnd ? area.colEnd - 1 : area.colStart;
-            } else {
-                if (lineOz < area.colStart || lineOz >= area.colEnd) continue;
-                candidateOz = fromEnd ? area.rowEnd - 1 : area.rowStart;
-            }
-            int candidate = searchCounts.ozLineToNextTrack(candidateOz);
-            if (candidate < 0) continue;
-            if (found == -1 || (fromEnd ? candidate > found : candidate < found)) {
-                found = candidate;
-            }
-        }
-        return found;
     }
 
     private static void checkPlacementState(byte state) {
@@ -375,10 +269,16 @@ public final class CellOccupancyMatrix {
         }
     }
 
-    private record OccupiedArea(int rowStart, int rowEnd, int colStart, int colEnd, byte kind) {
-        boolean intersects(int otherRowStart, int otherRowEnd, int otherColStart, int otherColEnd) {
-            return rowStart < otherRowEnd && rowEnd > otherRowStart
-                && colStart < otherColEnd && colEnd > otherColStart;
+    private static final class OccupiedArea {
+        final int rowStart, rowEnd, colStart, colEnd;
+        final byte kind;
+
+        OccupiedArea(int rowStart, int rowEnd, int colStart, int colEnd, byte kind) {
+            this.rowStart = rowStart;
+            this.rowEnd = rowEnd;
+            this.colStart = colStart;
+            this.colEnd = colEnd;
+            this.kind = kind;
         }
     }
 }
