@@ -1,0 +1,137 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Node;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * A retained header button with a collapsible content area.
+ *
+ * <p>The content node stays mounted in both states. While collapsed the content area is excluded
+ * from layout, hit testing and focus traversal, so its state survives toggling. The header is a
+ * regular {@link Button}, so it inherits primary-pointer activation, keyboard
+ * {@link UiKey#ENTER}/{@link UiKey#SPACE}, focus handling, feedback and themed painting. A textual
+ * {@code ▸}/{@code ▾} indicator shows the current state. The default state is collapsed.</p>
+ */
+public final class Collapsible extends UiNode {
+    private record Parts(Button header, UiNode contentArea, TextNode indicator) { }
+
+    private final Button header;
+    private final UiNode contentArea;
+    private final TextNode indicator;
+    private boolean expanded;
+    private State<Boolean> boundState;
+    private Consumer<Boolean> onChange;
+
+    Collapsible(String label, UiNode content) {
+        this(createParts(label, content));
+    }
+
+    private Collapsible(Parts parts) {
+        super(Node.column(parts.header.layout, parts.contentArea.layout),
+            List.of(parts.header, parts.contentArea), false);
+        this.header = parts.header;
+        this.contentArea = parts.contentArea;
+        this.indicator = parts.indicator;
+        this.header.onClick(this::toggle);
+        applyExpanded(false);
+    }
+
+    private static Parts createParts(String label, UiNode content) {
+        Objects.requireNonNull(content, "content must not be null");
+        TextNode indicator = TextNode.plain("▸", false);
+        TextNode text = TextNode.plain(label, false);
+        Button header = new Button(indicator, text);
+        UiNode contentArea = new UiNode(Node.column(content.layout).padding(4, 6, 6, 6),
+            List.of(content), false);
+        return new Parts(header, contentArea, indicator);
+    }
+
+    /** Whether the content area is currently shown. Defaults to {@code false}. */
+    public boolean expanded() { return expanded; }
+
+    /** Shows or hides the content area without notifying {@link #onChange(Consumer)}. */
+    public Collapsible expanded(boolean expanded) {
+        checkMutation();
+        if (this.expanded == expanded) return this;
+        applyExpanded(expanded);
+        return this;
+    }
+
+    /** Two-way binding to the expanded state. */
+    public Collapsible expanded(State<Boolean> state) {
+        Objects.requireNonNull(state, "state must not be null");
+        bindReplacing("expanded", state, value -> expanded(Boolean.TRUE.equals(value)));
+        this.boundState = state;
+        return this;
+    }
+
+    /** Called only when the user expands or collapses the panel by pointer or keyboard. */
+    public Collapsible onChange(Consumer<Boolean> listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        checkMutation();
+        this.onChange = listener;
+        return this;
+    }
+
+    public Collapsible disabled(boolean disabled) {
+        setDisabled(disabled);
+        header.disabled(disabled);
+        return this;
+    }
+
+    public Collapsible disabled(ReadOnlyState<Boolean> state) {
+        bindDisabled(state);
+        header.disabled(state);
+        return this;
+    }
+
+    public boolean disabled() { return disabled; }
+
+    private void applyExpanded(boolean value) {
+        expanded = value;
+        indicator.text(value ? "▾" : "▸");
+        contentArea.visible(value);
+    }
+
+    private void toggle() {
+        if (disabled) return;
+        boolean next = !expanded;
+        applyExpanded(next);
+        if (boundState != null) boundState.set(next);
+        if (onChange != null) onChange.accept(next);
+    }
+
+    @Override
+    public Collapsible style(Consumer<UiStyle.Builder> editor) {
+        super.style(editor);
+        applyHeaderFocusStyle();
+        return this;
+    }
+
+    @Override
+    public Collapsible style(UiStyle style) {
+        super.style(style);
+        applyHeaderFocusStyle();
+        return this;
+    }
+
+    private void applyHeaderFocusStyle() {
+        Integer focus = style.focusOutlineColor();
+        if (focus != null) header.style(builder -> builder.focusOutlineColor(focus));
+    }
+
+    @Override
+    public Collapsible visible(boolean visible) {
+        super.visible(visible);
+        return this;
+    }
+
+    @Override
+    public Collapsible visible(ReadOnlyState<Boolean> state) {
+        super.visible(state);
+        return this;
+    }
+}
