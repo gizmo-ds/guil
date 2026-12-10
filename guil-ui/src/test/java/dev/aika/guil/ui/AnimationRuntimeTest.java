@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -77,6 +78,97 @@ class AnimationRuntimeTest {
     }
 
     @Test
+    void animatedModalScrollViewClipsToTransformedViewportAtFractionalProgress() {
+        var insideClicks = new AtomicInteger();
+        var overflowClicks = new AtomicInteger();
+        Button inside = Ui.button().style(s -> s.size(40, 20).flexShrink(0))
+            .onClick(insideClicks::incrementAndGet);
+        Button overflow = Ui.button().style(s -> s.size(40, 20).flexShrink(0))
+            .onClick(overflowClicks::incrementAndGet);
+        ScrollView scroll = Ui.scroll(inside, overflow).showScrollbar(false)
+            .style(s -> s.size(40, 20).flexShrink(0));
+        UiNode modalRoot = Ui.column(scroll).style(s -> s.size(80, 60).flexShrink(0));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(), host, 200, 200)) {
+            var modal = runtime.animatedModal(() -> modalRoot, 40, 40,
+                Presence.builder()
+                    .enter(TWEEN, v -> v.translateX(20).translateY(10).scale(2).opacity(0))
+                    .build());
+            modal.setOpen(true);
+            host.millis(50);
+            canvas.clips.clear();
+            runtime.render(canvas);
+
+            // At 50 ms: translate (10,5), scale 1.5 about the modal centre (80,70),
+            // so the ScrollView viewport (40,40,80,60) maps to screen (30,30,90,60).
+            // Point (60,75) is the overflow button's centre, inside the modal but below that clip.
+            assertEquals(new UiRect(40, 40, 120, 100), modalRoot.bounds());
+            assertEquals(new UiRect(40, 40, 80, 60), scroll.bounds());
+            assertEquals(new UiRect(30, 30, 90, 60), scroll.visibleBounds());
+            assertTrue(canvas.clips.contains(new UiRect(30, 30, 90, 60)));
+            assertEquals(new UiRect(40, 60, 80, 80), overflow.bounds());
+            assertTrue(overflow.visibleBounds().isEmpty());
+
+            assertSame(inside, runtime.hitTest(60, 45));
+            assertSame(modalRoot, runtime.hitTest(60, 75));
+
+            runtime.mouseDown(60, 75, 0);
+            runtime.mouseUp(60, 75, 0);
+            assertEquals(0, overflowClicks.get());
+
+            assertTrue(runtime.mouseDown(60, 45, 0));
+            assertTrue(runtime.mouseUp(60, 45, 0));
+            assertEquals(1, insideClicks.get());
+        }
+    }
+
+    @Test
+    void paintContextOpacityMultipliesAncestorsAndResetsForIndependentSibling() {
+        var painted = new HashMap<UiNode, Double>();
+        CustomPainter painter = ctx -> painted.put(ctx.node(), ctx.opacity());
+        var animated = new AtomicReference<AnimatedDouble>();
+        CustomNode leaf = Ui.custom(painter).style(s -> s.size(20, 20).flexShrink(0));
+        leaf.visual(v -> v.opacity(0.5));
+        CustomNode sibling = Ui.custom(painter).style(s -> s.size(20, 20).flexShrink(0));
+        UiNode staticParent = Ui.column(leaf).style(s -> s.size(20, 20).flexShrink(0));
+        staticParent.visual(v -> v.opacity(0.4));
+        UiNode animatedParent = Ui.column(staticParent).style(s -> s.size(20, 20).flexShrink(0));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            AnimatedDouble value = scope.animated(0, TWEEN);
+            animated.set(value);
+            animatedParent.bindVisual(value, (v, b) -> b.opacity(v / 10.0));
+            return Ui.column(animatedParent, sibling);
+        }, host, 100, 100)) {
+            animated.get().setTarget(10);
+            host.millis(50);
+            runtime.render(canvas);
+
+            // At 50 ms the animated value is 5, so the animated parent contributes
+            // opacity 0.5: 0.5 (animated) * 0.4 (static) * 0.5 (leaf) = 0.1.
+            assertEquals(0.1, painted.get(leaf), 1e-9);
+            assertEquals(1.0, painted.get(sibling), 1e-9);
+        }
+    }
+
+    @Test
+    void paintContextOpacityIsOneWhenCanvasDoesNotSupportTransforms() {
+        var painted = new AtomicReference<Double>();
+        CustomNode leaf = Ui.custom(ctx -> painted.set(ctx.opacity()))
+            .style(s -> s.size(20, 20).flexShrink(0));
+        leaf.visual(v -> v.opacity(0.5));
+        UiNode parent = Ui.column(leaf).style(s -> s.size(20, 20).flexShrink(0));
+        parent.visual(v -> v.opacity(0.25));
+        Canvas noTransforms = new Canvas(false);
+
+        try (UiRuntime runtime = new UiRuntime(scope -> parent, host, 100, 100)) {
+            runtime.render(noTransforms);
+            assertEquals(1.0, painted.get(), 1e-9);
+            assertTrue(noTransforms.opacity.isEmpty());
+        }
+    }
+
+    @Test
     void modalExitReleasesFocusAndCaptureAndReopenReusesTheMountedContent() {
         var mounts = new AtomicInteger();
         var clicks = new AtomicInteger();
@@ -134,9 +226,14 @@ class AnimationRuntimeTest {
         private final List<UiRect> clips = new ArrayList<>();
         private final List<Integer> colors = new ArrayList<>();
         private final List<Double> opacity = new ArrayList<>();
+        private final boolean transformsSupported;
         private int transformDepth;
 
-        @Override public boolean supportsTransforms() { return true; }
+        Canvas() { this(true); }
+
+        Canvas(boolean transformsSupported) { this.transformsSupported = transformsSupported; }
+
+        @Override public boolean supportsTransforms() { return transformsSupported; }
         @Override public void fillRect(int l, int t, int r, int b, int argb) { colors.add(argb); }
         @Override public void drawText(String text, int x, int y, int argb) { }
         @Override public void pushClip(int l, int t, int r, int b) { clips.add(new UiRect(l, t, r, b)); }

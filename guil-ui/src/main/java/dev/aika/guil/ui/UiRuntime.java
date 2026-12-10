@@ -2,7 +2,6 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Layout;
 import dev.aika.guil.ui.animation.Presence;
-import dev.aika.guil.ui.animation.Visual;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -331,10 +330,10 @@ public final class UiRuntime implements AutoCloseable {
             if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
             try {
                 currentHover = hoverAt(mouseX, mouseY);
-                renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), frameTime,
+                renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0, frameTime,
                     currentHover, mouseX, mouseY);
                 for (UiOverlay overlay : overlays) {
-                    renderNode(overlay.root, canvas, viewport, theme.textColor(), null, theme.textShadow(),
+                    renderNode(overlay.root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0,
                         frameTime, currentHover, mouseX, mouseY);
                 }
             } finally {
@@ -744,11 +743,15 @@ public final class UiRuntime implements AutoCloseable {
         int inheritedTextColor,
         Integer inheritedDisabledTextColor,
         boolean inheritedTextShadow,
+        double inheritedOpacity,
         long frameTime,
         UiNode currentHover,
         double mouseX,
         double mouseY
     ) {
+        double alpha = transforms && node.visuals != null ? node.visuals.displayed.alpha() : 1.0;
+        if (alpha == 0.0) return;
+        double opacity = inheritedOpacity * alpha;
         UiRect visible = node.visibleBounds;
         int textColor = node.style.textColor() == null ? inheritedTextColor : node.style.textColor();
         Integer disabledTextColor = inheritedDisabledTextColor;
@@ -778,14 +781,13 @@ public final class UiRuntime implements AutoCloseable {
             effectiveTextColor,
             textShadow,
             frameTime,
-            theme
+            theme,
+            opacity
         );
 
-        Visual visual = node.visuals == null ? Visual.EMPTY : node.visuals.displayed;
-        if (transforms && visual.alpha() == 0) return;
         VisualGeometry geometry = node.localGeometry;
-        boolean transformed = transforms && (geometry != VisualGeometry.IDENTITY || visual.alpha() != 1);
-        if (transformed) canvas.pushTransform(geometry.x(), geometry.y(), geometry.scale(), visual.alpha());
+        boolean transformed = transforms && (geometry != VisualGeometry.IDENTITY || alpha != 1.0);
+        if (transformed) canvas.pushTransform(geometry.x(), geometry.y(), geometry.scale(), alpha);
         try {
             node.paintSelf(context);
             UiRect childClip = node.childClip;
@@ -794,7 +796,7 @@ public final class UiRuntime implements AutoCloseable {
                 if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
                 try {
                     for (UiNode child : orderedChildren(node)) {
-                        renderNode(child, canvas, childClip, textColor, disabledTextColor, textShadow, frameTime,
+                        renderNode(child, canvas, childClip, textColor, disabledTextColor, textShadow, opacity, frameTime,
                             currentHover, mouseX, mouseY);
                     }
                 } finally {

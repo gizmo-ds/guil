@@ -33,7 +33,7 @@ record MinecraftUiHost(Minecraft minecraft, UiTheme theme) implements UiHost {
         // The 1.20.1 widget texture stores disabled, normal, and highlighted rows in this order.
         int textureY = context.disabled() ? 46 : (context.hovered() || context.focused() ? 86 : 66);
         if (canvas != null) {
-            canvas.drawVanillaButton(context.bounds(), textureY);
+            canvas.drawVanillaButton(context.bounds(), textureY, context.opacity());
         }
     }
 }

@@ -149,9 +149,9 @@ class DemoScreen extends Screen {
             return applyOpacity(argb);
         }
 
-        void drawVanillaButton(UiRect bounds, int textureY) {
+        void drawVanillaButton(UiRect bounds, int textureY, double alpha) {
             float[] previousColor = RenderSystem.getShaderColor().clone();
-            graphics.setColor(1.0F, 1.0F, 1.0F, (float) opacity);
+            graphics.setColor(1.0F, 1.0F, 1.0F, (float) alpha);
             try {
                 RenderSystem.enableBlend();
                 RenderSystem.enableDepthTest();
