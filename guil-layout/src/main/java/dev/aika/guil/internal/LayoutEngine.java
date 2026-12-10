@@ -3,8 +3,8 @@ package dev.aika.guil.internal;
 import dev.aika.guil.*;
 
 /**
- * Core layout entry point, dispatch, caching, and hidden-subtree handling
- * matching Taffy v0.12.2 {@code src/compute/mod.rs} and {@code src/tree/taffy_tree.rs}.
+ * Core layout entry point, dispatch, caching, rounding, and hidden-subtree handling
+ * matching Taffy v0.12.2 {@code src/compute/mod.rs} and {@code round_layout}.
  */
 public final class LayoutEngine {
 
@@ -25,15 +25,15 @@ public final class LayoutEngine {
         float parentH = FloatMath.intoOption(availableHeight);
         MutableStyle rootStyle = root.style;
 
+        Edges margin = FloatMath.resolveEdgesOrZero(
+            rootStyle.marginTop, rootStyle.marginRight, rootStyle.marginBottom, rootStyle.marginLeft, parentW);
+        Edges padding = FloatMath.resolveEdgesOrZero(
+            rootStyle.paddingTop, rootStyle.paddingRight, rootStyle.paddingBottom, rootStyle.paddingLeft, parentW);
+        Edges border = FloatMath.resolveEdgesOrZero(
+            rootStyle.borderTop, rootStyle.borderRight, rootStyle.borderBottom, rootStyle.borderLeft, parentW);
+
         if (rootStyle.display == Display.BLOCK) {
             float aspectRatio = rootStyle.aspectRatio;
-            Edges margin = FloatMath.resolveEdgesOrZero(
-                rootStyle.marginTop, rootStyle.marginRight, rootStyle.marginBottom, rootStyle.marginLeft, parentW);
-            Edges padding = FloatMath.resolveEdgesOrZero(
-                rootStyle.paddingTop, rootStyle.paddingRight, rootStyle.paddingBottom, rootStyle.paddingLeft, parentW);
-            Edges border = FloatMath.resolveEdgesOrZero(
-                rootStyle.borderTop, rootStyle.borderRight, rootStyle.borderBottom, rootStyle.borderLeft, parentW);
-
             float pbW = padding.horizontalSum() + border.horizontalSum();
             float pbH = padding.verticalSum() + border.verticalSum();
             boolean contentBox = rootStyle.boxSizing == BoxSizing.CONTENT_BOX;
@@ -42,27 +42,23 @@ public final class LayoutEngine {
 
             float rawMinW = FloatMath.maybeResolve(rootStyle.minWidth, parentW);
             float rawMinH = FloatMath.maybeResolve(rootStyle.minHeight, parentH);
-            float minW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rawMinW, rawMinH, aspectRatio), adjW);
-            float minH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rawMinW, rawMinH, aspectRatio), adjH);
+            float minW = FloatMath.arAddW(rawMinW, rawMinH, aspectRatio, adjW);
+            float minH = FloatMath.arAddH(rawMinW, rawMinH, aspectRatio, adjH);
 
             float rawMaxW = FloatMath.maybeResolve(rootStyle.maxWidth, parentW);
             float rawMaxH = FloatMath.maybeResolve(rootStyle.maxHeight, parentH);
-            float maxW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rawMaxW, rawMaxH, aspectRatio), adjW);
-            float maxH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rawMaxW, rawMaxH, aspectRatio), adjH);
+            float maxW = FloatMath.arAddW(rawMaxW, rawMaxH, aspectRatio, adjW);
+            float maxH = FloatMath.arAddH(rawMaxW, rawMaxH, aspectRatio, adjH);
 
             float rawW = FloatMath.maybeResolve(rootStyle.width, parentW);
             float rawH = FloatMath.maybeResolve(rootStyle.height, parentH);
-            float clampedW = FloatMath.maybeClamp(
-                FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rawW, rawH, aspectRatio), adjW), minW, maxW);
-            float clampedH = FloatMath.maybeClamp(
-                FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rawW, rawH, aspectRatio), adjH), minH, maxH);
+            float clampedW = FloatMath.maybeClamp(FloatMath.arAddW(rawW, rawH, aspectRatio, adjW), minW, maxW);
+            float clampedH = FloatMath.maybeClamp(FloatMath.arAddH(rawW, rawH, aspectRatio, adjH), minH, maxH);
 
             float minMaxDefW = (FloatMath.isDefined(minW) && FloatMath.isDefined(maxW) && maxW <= minW) ? minW : Float.NaN;
             float minMaxDefH = (FloatMath.isDefined(minH) && FloatMath.isDefined(maxH) && maxH <= minH) ? minH : Float.NaN;
 
-            float availBasedW = FloatMath.maybeSub(parentW, margin.horizontalSum());
-
-            knownW = FloatMath.maybeMax(FloatMath.or(minMaxDefW, FloatMath.or(clampedW, availBasedW)), pbW);
+            knownW = FloatMath.maybeMax(FloatMath.or(minMaxDefW, FloatMath.or(clampedW, FloatMath.maybeSub(parentW, margin.horizontalSum()))), pbW);
             knownH = FloatMath.maybeMax(FloatMath.or(minMaxDefH, clampedH), pbH);
         }
 
@@ -71,50 +67,33 @@ public final class LayoutEngine {
             LayoutInput.RunMode.PERFORM_LAYOUT,
             LayoutInput.SizingMode.INHERENT_SIZE,
             LayoutInput.RequestedAxis.BOTH,
-            knownW,
-            knownH,
-            parentW,
-            parentH,
-            availableWidth,
-            availableHeight,
-            false,
-            false,
-            rootDirection
+            knownW, knownH, parentW, parentH,
+            availableWidth, availableHeight,
+            false, false, rootDirection
         );
 
         LayoutOutput output = performChildLayout(tx, root, rootInput);
 
-        Edges padding = FloatMath.resolveEdgesOrZero(
-            rootStyle.paddingTop, rootStyle.paddingRight, rootStyle.paddingBottom, rootStyle.paddingLeft, parentW);
-        Edges border = FloatMath.resolveEdgesOrZero(
-            rootStyle.borderTop, rootStyle.borderRight, rootStyle.borderBottom, rootStyle.borderLeft, parentW);
-        Edges margin = FloatMath.resolveEdgesOrZero(
-            rootStyle.marginTop, rootStyle.marginRight, rootStyle.marginBottom, rootStyle.marginLeft, parentW);
         float scrollW = rootStyle.overflowY == Overflow.SCROLL ? rootStyle.scrollbarWidth : 0.0f;
         float scrollH = rootStyle.overflowX == Overflow.SCROLL ? rootStyle.scrollbarWidth : 0.0f;
         float rootX = (rootDirection == Direction.RTL && FloatMath.isDefined(parentW))
-            ? (parentW - output.width)
-            : 0.0f;
+            ? (parentW - output.width) : 0.0f;
 
         tx.stageUnrounded(root, new Layout(
-            0,
-            rootX,
-            0.0f,
-            output.width,
-            output.height,
-            output.contentWidth,
-            output.contentHeight,
-            scrollW,
-            scrollH,
-            padding,
-            border,
-            margin
+            0, rootX, 0.0f,
+            output.width, output.height,
+            output.contentWidth, output.contentHeight,
+            scrollW, scrollH, padding, border, margin
         ));
 
-        Rounding.publish(tx, root, round);
+        publish(tx, root, round);
     }
 
     public static LayoutOutput performChildLayout(LayoutTransaction tx, NodeState node, LayoutInput input) {
+        return performChildLayout(tx, node, input, true);
+    }
+
+    public static LayoutOutput performChildLayout(LayoutTransaction tx, NodeState node, LayoutInput input, boolean isBfcRoot) {
         if (input.runMode == LayoutInput.RunMode.PERFORM_HIDDEN_LAYOUT) {
             return computeHiddenLayout(tx, node);
         }
@@ -125,20 +104,17 @@ public final class LayoutEngine {
         }
 
         Display display = node.style.display;
-        boolean hasChildren = !node.children.isEmpty();
-
         LayoutOutput output;
         if (display == Display.NONE) {
             output = computeHiddenLayout(tx, node);
-        } else if (!hasChildren) {
+        } else if (node.children.isEmpty()) {
             output = LeafLayout.compute(input, node);
+        } else if (display == Display.FLEX) {
+            output = FlexboxLayout.compute(tx, node, input);
+        } else if (display == Display.BLOCK) {
+            output = BlockLayout.compute(tx, node, input, isBfcRoot);
         } else {
-            output = switch (display) {
-                case FLEX -> FlexboxLayout.compute(tx, node, input);
-                case BLOCK -> BlockLayout.compute(tx, node, input, true);
-                case GRID -> dev.aika.guil.internal.grid.GridLayout.compute(tx, node, input);
-                case NONE -> computeHiddenLayout(tx, node);
-            };
+            output = dev.aika.guil.internal.grid.GridLayout.compute(tx, node, input);
         }
 
         node.cache.store(input, node.measureEpoch, output);
@@ -156,5 +132,156 @@ public final class LayoutEngine {
             performChildLayout(tx, child, LayoutInput.HIDDEN);
         }
         return LayoutOutput.HIDDEN;
+    }
+
+    public static void stageHiddenChildren(LayoutTransaction tx, NodeState node) {
+        int n = node.children.size();
+        for (int i = 0; i < n; i++) {
+            NodeState child = node.children.get(i);
+            if (child.style.display == Display.NONE) {
+                tx.stageUnrounded(child, new Layout(
+                    i, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                    Edges.ZERO, Edges.ZERO, Edges.ZERO
+                ));
+                performChildLayout(tx, child, LayoutInput.HIDDEN);
+            }
+        }
+    }
+
+    public static LayoutOutput layoutAbsolute(
+        LayoutTransaction tx, NodeState child, Direction childDir,
+        float insetRelW, float insetRelH, float availBaseW, float availBaseH,
+        float parentW, float parentH, Edges[] padBrdOut, float[] m
+    ) {
+        MutableStyle cs = child.style;
+        float ar = cs.aspectRatio;
+        float mTop = FloatMath.maybeResolve(cs.marginTop, insetRelW);
+        float mRight = FloatMath.maybeResolve(cs.marginRight, insetRelW);
+        float mBottom = FloatMath.maybeResolve(cs.marginBottom, insetRelW);
+        float mLeft = FloatMath.maybeResolve(cs.marginLeft, insetRelW);
+
+        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, insetRelW);
+        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, insetRelW);
+        float pbW = pad.horizontalSum() + brd.horizontalSum();
+        float pbH = pad.verticalSum() + brd.verticalSum();
+        boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
+        float adjW = contentBox ? pbW : 0.0f;
+        float adjH = contentBox ? pbH : 0.0f;
+
+        float left = FloatMath.maybeResolve(cs.insetLeft, insetRelW);
+        float right = FloatMath.maybeResolve(cs.insetRight, insetRelW);
+        float top = FloatMath.maybeResolve(cs.insetTop, insetRelH);
+        float bottom = FloatMath.maybeResolve(cs.insetBottom, insetRelH);
+
+        float rw = FloatMath.maybeResolve(cs.width, insetRelW);
+        float rh = FloatMath.maybeResolve(cs.height, insetRelH);
+        float styleW = FloatMath.arAddW(rw, rh, ar, adjW);
+        float styleH = FloatMath.arAddH(rw, rh, ar, adjH);
+
+        float rminW = FloatMath.maybeResolve(cs.minWidth, insetRelW);
+        float rminH = FloatMath.maybeResolve(cs.minHeight, insetRelH);
+        float minW = FloatMath.maybeMax(FloatMath.or(FloatMath.arAddW(rminW, rminH, ar, adjW), pbW), pbW);
+        float minH = FloatMath.maybeMax(FloatMath.or(FloatMath.arAddH(rminW, rminH, ar, adjH), pbH), pbH);
+
+        float rmaxW = FloatMath.maybeResolve(cs.maxWidth, insetRelW);
+        float rmaxH = FloatMath.maybeResolve(cs.maxHeight, insetRelH);
+        float maxW = FloatMath.arAddW(rmaxW, rmaxH, ar, adjW);
+        float maxH = FloatMath.arAddH(rmaxW, rmaxH, ar, adjH);
+
+        float knownW = FloatMath.maybeClamp(styleW, minW, maxW);
+        float knownH = FloatMath.maybeClamp(styleH, minH, maxH);
+
+        if (Float.isNaN(knownW) && FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
+            knownW = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelW, mLeft), mRight) - left - right, 0.0f);
+            knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
+            knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
+        }
+        if (Float.isNaN(knownH) && FloatMath.isDefined(top) && FloatMath.isDefined(bottom)) {
+            knownH = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelH, mTop), mBottom) - top - bottom, 0.0f);
+            knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
+            knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
+        }
+
+        AvailableSpace availW = AvailableSpace.available(FloatMath.maybeClamp(availBaseW, minW, maxW));
+        AvailableSpace availH = AvailableSpace.available(FloatMath.maybeClamp(availBaseH, minH, maxH));
+
+        LayoutOutput measured = performChildLayout(tx, child, new LayoutInput(
+            LayoutInput.RunMode.COMPUTE_SIZE, LayoutInput.SizingMode.INHERENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+            knownW, knownH, parentW, parentH, availW, availH, false, false, childDir
+        ));
+        float finalW = FloatMath.maybeClamp(FloatMath.or(knownW, measured.width), minW, maxW);
+        float finalH = FloatMath.maybeClamp(FloatMath.or(knownH, measured.height), minH, maxH);
+
+        padBrdOut[0] = pad;
+        padBrdOut[1] = brd;
+        m[0] = mTop; m[1] = mRight; m[2] = mBottom; m[3] = mLeft;
+        m[4] = left; m[5] = right; m[6] = top; m[7] = bottom;
+        m[8] = styleW; m[9] = styleH; m[10] = finalW; m[11] = finalH;
+
+        return performChildLayout(tx, child, new LayoutInput(
+            LayoutInput.RunMode.PERFORM_LAYOUT, LayoutInput.SizingMode.INHERENT_SIZE, LayoutInput.RequestedAxis.BOTH,
+            finalW, finalH, parentW, parentH, availW, availH, false, false, childDir, FloatMath.isDefined(knownH)
+        ));
+    }
+
+    public static void publish(LayoutTransaction tx, NodeState root, boolean round) {
+        if (round) {
+            roundInner(tx, root, 0.0f, 0.0f);
+        } else {
+            publishUnroundedInner(tx, root);
+        }
+    }
+
+    private static void publishUnroundedInner(LayoutTransaction tx, NodeState node) {
+        tx.stageFinal(node, tx.getUnroundedForRounding(node));
+        for (NodeState child : node.children) {
+            publishUnroundedInner(tx, child);
+        }
+    }
+
+    private static void roundInner(LayoutTransaction tx, NodeState node, float cumulativeX, float cumulativeY) {
+        Layout u = tx.getUnroundedForRounding(node);
+        float cumX = cumulativeX + u.x();
+        float cumY = cumulativeY + u.y();
+        float rCumX = FloatMath.round(cumX);
+        float rCumY = FloatMath.round(cumY);
+        float uw = u.width();
+        float uh = u.height();
+        float rRight = FloatMath.round(cumX + uw);
+        float rBottom = FloatMath.round(cumY + uh);
+
+        tx.stageFinal(node, new Layout(
+            u.order(),
+            FloatMath.round(u.x()),
+            FloatMath.round(u.y()),
+            rRight - rCumX,
+            rBottom - rCumY,
+            FloatMath.round(cumX + u.contentWidth()) - rCumX,
+            FloatMath.round(cumY + u.contentHeight()) - rCumY,
+            FloatMath.round(u.scrollbarWidth()),
+            FloatMath.round(u.scrollbarHeight()),
+            roundEdges(u.padding(), cumX, cumY, rCumX, rCumY, uw, uh, rRight, rBottom),
+            roundEdges(u.border(), cumX, cumY, rCumX, rCumY, uw, uh, rRight, rBottom),
+            u.margin()
+        ));
+
+        for (NodeState child : node.children) {
+            roundInner(tx, child, cumX, cumY);
+        }
+    }
+
+    private static Edges roundEdges(
+        Edges e, float cumX, float cumY, float rCumX, float rCumY,
+        float uw, float uh, float rRight, float rBottom
+    ) {
+        if (e.top() == 0.0f && e.right() == 0.0f && e.bottom() == 0.0f && e.left() == 0.0f) {
+            return Edges.ZERO;
+        }
+        return new Edges(
+            FloatMath.round(cumY + e.top()) - rCumY,
+            rRight - FloatMath.round(cumX + uw - e.right()),
+            rBottom - FloatMath.round(cumY + uh - e.bottom()),
+            FloatMath.round(cumX + e.left()) - rCumX
+        );
     }
 }

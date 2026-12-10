@@ -6,14 +6,13 @@ import dev.aika.guil.Direction;
 import java.util.Arrays;
 
 /**
- * Per-node layout cache matching Taffy's 1 final entry + 9 measure slots,
- * extended with resolved direction, sizing mode, collapsibility, and measure epoch.
+ * Per-node layout cache matching Taffy's 1 final entry + 9 measure slots.
  */
 public final class LayoutCache {
 
     private static final int MEASURE_CACHE_SIZE = 9;
 
-    private static final class CacheKey {
+    private static final class Entry {
         final LayoutInput.SizingMode sizingMode;
         final LayoutInput.RequestedAxis axis;
         final int knownWidthBits;
@@ -27,8 +26,9 @@ public final class LayoutCache {
         final boolean topCollapsible;
         final boolean bottomCollapsible;
         final long measureEpoch;
+        final LayoutOutput output;
 
-        CacheKey(LayoutInput input, long measureEpoch) {
+        Entry(LayoutInput input, long measureEpoch, LayoutOutput output) {
             this.sizingMode = input.sizingMode;
             this.axis = input.axis;
             this.knownWidthBits = Float.floatToIntBits(input.knownWidth);
@@ -42,54 +42,44 @@ public final class LayoutCache {
             this.topCollapsible = input.verticalMarginTopCollapsible;
             this.bottomCollapsible = input.verticalMarginBottomCollapsible;
             this.measureEpoch = measureEpoch;
-        }
-
-        private boolean matches(CacheKey other) {
-            return sizingMode == other.sizingMode
-                && axis == other.axis
-                && knownWidthBits == other.knownWidthBits
-                && knownHeightBits == other.knownHeightBits
-                && knownHeightIsDefinite == other.knownHeightIsDefinite
-                && parentWidthBits == other.parentWidthBits
-                && parentHeightBits == other.parentHeightBits
-                && availableWidth.equals(other.availableWidth)
-                && availableHeight.equals(other.availableHeight)
-                && resolvedDirection == other.resolvedDirection
-                && topCollapsible == other.topCollapsible
-                && bottomCollapsible == other.bottomCollapsible
-                && measureEpoch == other.measureEpoch;
-        }
-    }
-
-    private static final class Entry {
-        final CacheKey key;
-        final LayoutOutput output;
-
-        Entry(CacheKey key, LayoutOutput output) {
-            this.key = key;
             this.output = output;
+        }
+
+        boolean matches(LayoutInput in, long epoch) {
+            return measureEpoch == epoch
+                && sizingMode == in.sizingMode
+                && axis == in.axis
+                && knownWidthBits == Float.floatToIntBits(in.knownWidth)
+                && knownHeightBits == Float.floatToIntBits(in.knownHeight)
+                && knownHeightIsDefinite == in.knownHeightIsDefinite
+                && parentWidthBits == Float.floatToIntBits(in.parentWidth)
+                && parentHeightBits == Float.floatToIntBits(in.parentHeight)
+                && resolvedDirection == in.resolvedDirection
+                && topCollapsible == in.verticalMarginTopCollapsible
+                && bottomCollapsible == in.verticalMarginBottomCollapsible
+                && availableWidth.equals(in.availableWidth)
+                && availableHeight.equals(in.availableHeight);
         }
     }
 
     private Entry finalLayoutEntry;
-    private final Entry[] measureEntries = new Entry[MEASURE_CACHE_SIZE];
+    private Entry[] measureEntries;
     private boolean empty = true;
 
     public LayoutOutput get(LayoutInput input, long measureEpoch) {
         if (empty || input.runMode == LayoutInput.RunMode.PERFORM_HIDDEN_LAYOUT) {
             return null;
         }
-        CacheKey lookup = new CacheKey(input, measureEpoch);
         if (input.runMode == LayoutInput.RunMode.PERFORM_LAYOUT) {
-            if (finalLayoutEntry != null && finalLayoutEntry.key.matches(lookup)) {
-                return finalLayoutEntry.output;
-            }
-            return null;
+            return (finalLayoutEntry != null && finalLayoutEntry.matches(input, measureEpoch))
+                ? finalLayoutEntry.output : null;
         }
+        Entry[] entries = measureEntries;
+        if (entries == null) return null;
         for (int i = 0; i < MEASURE_CACHE_SIZE; i++) {
-            Entry entry = measureEntries[i];
-            if (entry != null && entry.key.matches(lookup)) {
-                return LayoutOutput.fromOuterSize(entry.output.width, entry.output.height);
+            Entry e = entries[i];
+            if (e != null && e.matches(input, measureEpoch)) {
+                return e.output;
             }
         }
         return null;
@@ -99,29 +89,26 @@ public final class LayoutCache {
         if (input.runMode == LayoutInput.RunMode.PERFORM_HIDDEN_LAYOUT) {
             return;
         }
-        CacheKey key = new CacheKey(input, measureEpoch);
+        empty = false;
         if (input.runMode == LayoutInput.RunMode.PERFORM_LAYOUT) {
-            empty = false;
-            finalLayoutEntry = new Entry(key, output);
+            finalLayoutEntry = new Entry(input, measureEpoch, output);
         } else {
-            empty = false;
+            if (measureEntries == null) {
+                measureEntries = new Entry[MEASURE_CACHE_SIZE];
+            }
             int slot = computeCacheSlot(input.knownWidth, input.knownHeight, input.availableWidth, input.availableHeight);
-            measureEntries[slot] = new Entry(key, LayoutOutput.fromOuterSize(output.width, output.height));
+            measureEntries[slot] = new Entry(input, measureEpoch, LayoutOutput.fromOuterSize(output.width, output.height));
         }
     }
 
     public boolean clear() {
-        if (empty) {
-            return false;
-        }
+        if (empty) return false;
         empty = true;
         finalLayoutEntry = null;
-        Arrays.fill(measureEntries, null);
+        if (measureEntries != null) {
+            Arrays.fill(measureEntries, null);
+        }
         return true;
-    }
-
-    public boolean isEmpty() {
-        return empty;
     }
 
     private static int computeCacheSlot(
@@ -132,15 +119,9 @@ public final class LayoutCache {
     ) {
         boolean hasKnownW = !Float.isNaN(knownWidth);
         boolean hasKnownH = !Float.isNaN(knownHeight);
-        if (hasKnownW && hasKnownH) {
-            return 0;
-        }
-        if (hasKnownW) {
-            return 1 + (availableHeight == AvailableSpace.Intrinsic.MIN_CONTENT ? 1 : 0);
-        }
-        if (hasKnownH) {
-            return 3 + (availableWidth == AvailableSpace.Intrinsic.MIN_CONTENT ? 1 : 0);
-        }
+        if (hasKnownW && hasKnownH) return 0;
+        if (hasKnownW) return 1 + (availableHeight == AvailableSpace.Intrinsic.MIN_CONTENT ? 1 : 0);
+        if (hasKnownH) return 3 + (availableWidth == AvailableSpace.Intrinsic.MIN_CONTENT ? 1 : 0);
         boolean minW = availableWidth == AvailableSpace.Intrinsic.MIN_CONTENT;
         boolean minH = availableHeight == AvailableSpace.Intrinsic.MIN_CONTENT;
         if (!minW && !minH) return 5;

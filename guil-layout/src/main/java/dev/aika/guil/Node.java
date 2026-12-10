@@ -494,7 +494,7 @@ public final class Node {
         try {
             tx.begin();
             if (cleanInputs && state.publishedUnrounded != null) {
-                dev.aika.guil.internal.Rounding.publish(tx, state, options.round());
+                LayoutEngine.publish(tx, state, options.round());
             } else {
                 LayoutEngine.computeRootLayout(tx, state, width, height, options.round());
             }

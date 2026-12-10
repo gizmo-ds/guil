@@ -4,9 +4,10 @@ import dev.aika.guil.AvailableSpace;
 import dev.aika.guil.Edges;
 import dev.aika.guil.Length;
 import dev.aika.guil.Overflow;
+import dev.aika.guil.Size;
 
 /**
- * Numerical, resolution, and rounding helpers matching Taffy v0.12.2 semantics.
+ * Numerical, resolution, rounding, and content-size helpers matching Taffy v0.12.2 semantics.
  */
 public final class FloatMath {
 
@@ -15,6 +16,10 @@ public final class FloatMath {
 
     public static boolean isDefined(float value) {
         return !Float.isNaN(value);
+    }
+
+    public static float unwrapOr(float option, float fallback) {
+        return or(option, fallback);
     }
 
     public static float round(float value) {
@@ -35,10 +40,6 @@ public final class FloatMath {
 
     public static float or(float primary, float fallback) {
         return Float.isNaN(primary) ? fallback : primary;
-    }
-
-    public static float unwrapOr(float value, float fallback) {
-        return Float.isNaN(value) ? fallback : value;
     }
 
     public static float maybeMin(float lhs, float rhs) {
@@ -74,12 +75,12 @@ public final class FloatMath {
     }
 
     public static float maybeResolve(Length len, float context) {
-        return switch (len.kind()) {
-            case PX -> len.pixels();
-            case PERCENT -> Float.isNaN(context) ? Float.NaN : context * (len.percent() / 100.0f);
-            case AUTO -> Float.NaN;
-            case CALC -> Float.isNaN(context) ? Float.NaN : len.pixels() + context * (len.percent() / 100.0f);
-        };
+        Length.Kind k = len.kind();
+        if (k == Length.Kind.PX) return len.pixels();
+        if (k == Length.Kind.AUTO) return Float.NaN;
+        if (Float.isNaN(context)) return Float.NaN;
+        if (k == Length.Kind.PERCENT) return context * (len.percent() / 100.0f);
+        return len.pixels() + context * (len.percent() / 100.0f);
     }
 
     public static float resolveOrZero(Length len, float context) {
@@ -94,6 +95,9 @@ public final class FloatMath {
         Length left,
         float context
     ) {
+        if (top == Length.ZERO && right == Length.ZERO && bottom == Length.ZERO && left == Length.ZERO) {
+            return Edges.ZERO;
+        }
         return new Edges(
             resolveOrZero(top, context),
             resolveOrZero(right, context),
@@ -103,19 +107,25 @@ public final class FloatMath {
     }
 
     public static float applyAspectRatioWidth(float width, float height, float aspectRatio) {
-        if (Float.isNaN(aspectRatio)) return width;
-        if (Float.isNaN(width) && !Float.isNaN(height)) {
+        if (!Float.isNaN(aspectRatio) && Float.isNaN(width) && !Float.isNaN(height)) {
             return height * aspectRatio;
         }
         return width;
     }
 
     public static float applyAspectRatioHeight(float width, float height, float aspectRatio) {
-        if (Float.isNaN(aspectRatio)) return height;
-        if (!Float.isNaN(width) && Float.isNaN(height)) {
+        if (!Float.isNaN(aspectRatio) && !Float.isNaN(width) && Float.isNaN(height)) {
             return width / aspectRatio;
         }
         return height;
+    }
+
+    public static float arAddW(float rawW, float rawH, float ar, float adjW) {
+        return maybeAdd(applyAspectRatioWidth(rawW, rawH, ar), adjW);
+    }
+
+    public static float arAddH(float rawW, float rawH, float ar, float adjH) {
+        return maybeAdd(applyAspectRatioHeight(rawW, rawH, ar), adjH);
     }
 
     public static float intoOption(AvailableSpace avs) {
@@ -171,5 +181,26 @@ public final class FloatMath {
 
     public static float automaticMinSize(Overflow overflow) {
         return isScrollContainer(overflow) ? 0.0f : Float.NaN;
+    }
+
+    public static Size computeContentSizeContribution(
+        float locX,
+        float locY,
+        float sizeW,
+        float sizeH,
+        float contentW,
+        float contentH,
+        Overflow overflowX,
+        Overflow overflowY
+    ) {
+        float contribW = overflowX == Overflow.VISIBLE ? f32Max(sizeW, contentW) : sizeW;
+        float contribH = overflowY == Overflow.VISIBLE ? f32Max(sizeH, contentH) : sizeH;
+        if (contribW > 0.0f && contribH > 0.0f) {
+            return new Size(
+                f32Max(locX + contribW, 0.0f) - f32Min(locX, 0.0f),
+                f32Max(locY + contribH, 0.0f) - f32Min(locY, 0.0f)
+            );
+        }
+        return Size.ZERO;
     }
 }
