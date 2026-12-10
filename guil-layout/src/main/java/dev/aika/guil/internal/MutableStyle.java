@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Internal mutable style storage held by {@link Node} to avoid full style copies on fluent setters.
+ * Internal mutable style storage shared by {@link Node} and {@link LayoutStyle}.
  */
-public final class MutableStyle {
+public final class MutableStyle implements Cloneable {
 
     public Display display = Display.FLEX;
     public Direction direction = Direction.INHERIT;
@@ -78,81 +78,402 @@ public final class MutableStyle {
     public GridPlacement gridRowStart = GridPlacement.auto();
     public GridPlacement gridRowEnd = GridPlacement.auto();
 
-    public MutableStyle() {
+    public MutableStyle copy() {
+        try {
+            return (MutableStyle) super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
     }
 
-    public MutableStyle(MutableStyle other) {
-        copyFrom(other);
+    private static boolean diffFloat(float a, float b) {
+        return Float.floatToIntBits(a) != Float.floatToIntBits(b);
     }
 
-    public void copyFrom(MutableStyle other) {
-        this.display = other.display;
-        this.direction = other.direction;
-        this.position = other.position;
-        this.boxSizing = other.boxSizing;
-        this.itemIsTable = other.itemIsTable;
-        this.itemIsReplaced = other.itemIsReplaced;
+    public boolean setDisplay(Display v) {
+        StyleValidator.nonNull(v, "display");
+        if (display == v) return false;
+        display = v;
+        return true;
+    }
 
-        this.overflowX = other.overflowX;
-        this.overflowY = other.overflowY;
-        this.scrollbarWidth = other.scrollbarWidth;
+    public boolean setDirection(Direction v) {
+        StyleValidator.nonNull(v, "direction");
+        if (direction == v) return false;
+        direction = v;
+        return true;
+    }
 
-        this.width = other.width;
-        this.height = other.height;
-        this.minWidth = other.minWidth;
-        this.minHeight = other.minHeight;
-        this.maxWidth = other.maxWidth;
-        this.maxHeight = other.maxHeight;
-        this.aspectRatio = other.aspectRatio;
+    public boolean setPosition(Position v) {
+        StyleValidator.nonNull(v, "position");
+        if (position == v) return false;
+        position = v;
+        return true;
+    }
 
-        this.insetTop = other.insetTop;
-        this.insetRight = other.insetRight;
-        this.insetBottom = other.insetBottom;
-        this.insetLeft = other.insetLeft;
+    public boolean setBoxSizing(BoxSizing v) {
+        StyleValidator.nonNull(v, "boxSizing");
+        if (boxSizing == v) return false;
+        boxSizing = v;
+        return true;
+    }
 
-        this.marginTop = other.marginTop;
-        this.marginRight = other.marginRight;
-        this.marginBottom = other.marginBottom;
-        this.marginLeft = other.marginLeft;
+    public boolean setOverflow(Overflow x, Overflow y) {
+        StyleValidator.nonNull(x, "overflowX");
+        StyleValidator.nonNull(y, "overflowY");
+        if (overflowX == x && overflowY == y) return false;
+        overflowX = x;
+        overflowY = y;
+        return true;
+    }
 
-        this.paddingTop = other.paddingTop;
-        this.paddingRight = other.paddingRight;
-        this.paddingBottom = other.paddingBottom;
-        this.paddingLeft = other.paddingLeft;
+    public boolean setOverflowX(Overflow x) {
+        StyleValidator.nonNull(x, "overflowX");
+        if (overflowX == x) return false;
+        overflowX = x;
+        return true;
+    }
 
-        this.borderTop = other.borderTop;
-        this.borderRight = other.borderRight;
-        this.borderBottom = other.borderBottom;
-        this.borderLeft = other.borderLeft;
+    public boolean setOverflowY(Overflow y) {
+        StyleValidator.nonNull(y, "overflowY");
+        if (overflowY == y) return false;
+        overflowY = y;
+        return true;
+    }
 
-        this.gapX = other.gapX;
-        this.gapY = other.gapY;
+    public boolean setScrollbarWidth(float v) {
+        v = StyleValidator.requireNonNegativeFinite(v, "scrollbarWidth");
+        if (!diffFloat(scrollbarWidth, v)) return false;
+        scrollbarWidth = v;
+        return true;
+    }
 
-        this.alignItems = other.alignItems;
-        this.alignSelf = other.alignSelf;
-        this.justifyItems = other.justifyItems;
-        this.justifySelf = other.justifySelf;
-        this.alignContent = other.alignContent;
-        this.justifyContent = other.justifyContent;
-        this.textAlign = other.textAlign;
+    public boolean setWidth(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "width");
+        if (width.equals(v)) return false;
+        width = v;
+        return true;
+    }
 
-        this.flexDirection = other.flexDirection;
-        this.flexWrap = other.flexWrap;
-        this.flexGrow = other.flexGrow;
-        this.flexShrink = other.flexShrink;
-        this.flexBasis = other.flexBasis;
+    public boolean setHeight(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "height");
+        if (height.equals(v)) return false;
+        height = v;
+        return true;
+    }
 
-        this.columnTemplate = other.columnTemplate;
-        this.rowTemplate = other.rowTemplate;
-        this.autoColumns = other.autoColumns;
-        this.autoRows = other.autoRows;
-        this.gridAutoFlow = other.gridAutoFlow;
-        this.gridAreas = other.gridAreas;
+    public boolean setMinWidth(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "minWidth");
+        if (minWidth.equals(v)) return false;
+        minWidth = v;
+        return true;
+    }
 
-        this.gridColumnStart = other.gridColumnStart;
-        this.gridColumnEnd = other.gridColumnEnd;
-        this.gridRowStart = other.gridRowStart;
-        this.gridRowEnd = other.gridRowEnd;
+    public boolean setMinHeight(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "minHeight");
+        if (minHeight.equals(v)) return false;
+        minHeight = v;
+        return true;
+    }
+
+    public boolean setMaxWidth(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "maxWidth");
+        if (maxWidth.equals(v)) return false;
+        maxWidth = v;
+        return true;
+    }
+
+    public boolean setMaxHeight(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "maxHeight");
+        if (maxHeight.equals(v)) return false;
+        maxHeight = v;
+        return true;
+    }
+
+    public boolean setAspectRatio(float ratio) {
+        float v = StyleValidator.requirePositiveFinite(ratio, "aspectRatio");
+        if (!Float.isNaN(aspectRatio) && !diffFloat(aspectRatio, v)) return false;
+        aspectRatio = v;
+        return true;
+    }
+
+    public boolean clearAspectRatio() {
+        if (Float.isNaN(aspectRatio)) return false;
+        aspectRatio = Float.NaN;
+        return true;
+    }
+
+    public boolean setGapX(Length v) {
+        StyleValidator.requireLengthNoAutoNonNegative(v, "gapX");
+        if (gapX.equals(v)) return false;
+        gapX = v;
+        return true;
+    }
+
+    public boolean setGapY(Length v) {
+        StyleValidator.requireLengthNoAutoNonNegative(v, "gapY");
+        if (gapY.equals(v)) return false;
+        gapY = v;
+        return true;
+    }
+
+    public boolean setPadding(Length top, Length right, Length bottom, Length left) {
+        StyleValidator.requireLengthNoAutoNonNegative(top, "paddingTop");
+        StyleValidator.requireLengthNoAutoNonNegative(right, "paddingRight");
+        StyleValidator.requireLengthNoAutoNonNegative(bottom, "paddingBottom");
+        StyleValidator.requireLengthNoAutoNonNegative(left, "paddingLeft");
+        if (paddingTop.equals(top) && paddingRight.equals(right)
+            && paddingBottom.equals(bottom) && paddingLeft.equals(left)) return false;
+        paddingTop = top;
+        paddingRight = right;
+        paddingBottom = bottom;
+        paddingLeft = left;
+        return true;
+    }
+
+    public boolean setPadding(int side, Length v) {
+        StyleValidator.requireLengthNoAutoNonNegative(v, "padding");
+        if (side == 0) { if (paddingTop.equals(v)) return false; paddingTop = v; }
+        else if (side == 1) { if (paddingRight.equals(v)) return false; paddingRight = v; }
+        else if (side == 2) { if (paddingBottom.equals(v)) return false; paddingBottom = v; }
+        else { if (paddingLeft.equals(v)) return false; paddingLeft = v; }
+        return true;
+    }
+
+    public boolean setBorder(Length top, Length right, Length bottom, Length left) {
+        StyleValidator.requireLengthNoAutoNonNegative(top, "borderTop");
+        StyleValidator.requireLengthNoAutoNonNegative(right, "borderRight");
+        StyleValidator.requireLengthNoAutoNonNegative(bottom, "borderBottom");
+        StyleValidator.requireLengthNoAutoNonNegative(left, "borderLeft");
+        if (borderTop.equals(top) && borderRight.equals(right)
+            && borderBottom.equals(bottom) && borderLeft.equals(left)) return false;
+        borderTop = top;
+        borderRight = right;
+        borderBottom = bottom;
+        borderLeft = left;
+        return true;
+    }
+
+    public boolean setBorder(int side, Length v) {
+        StyleValidator.requireLengthNoAutoNonNegative(v, "border");
+        if (side == 0) { if (borderTop.equals(v)) return false; borderTop = v; }
+        else if (side == 1) { if (borderRight.equals(v)) return false; borderRight = v; }
+        else if (side == 2) { if (borderBottom.equals(v)) return false; borderBottom = v; }
+        else { if (borderLeft.equals(v)) return false; borderLeft = v; }
+        return true;
+    }
+
+    public boolean setMargin(Length top, Length right, Length bottom, Length left) {
+        StyleValidator.nonNull(top, "marginTop");
+        StyleValidator.nonNull(right, "marginRight");
+        StyleValidator.nonNull(bottom, "marginBottom");
+        StyleValidator.nonNull(left, "marginLeft");
+        if (marginTop.equals(top) && marginRight.equals(right)
+            && marginBottom.equals(bottom) && marginLeft.equals(left)) return false;
+        marginTop = top;
+        marginRight = right;
+        marginBottom = bottom;
+        marginLeft = left;
+        return true;
+    }
+
+    public boolean setMargin(int side, Length v) {
+        StyleValidator.nonNull(v, "margin");
+        if (side == 0) { if (marginTop.equals(v)) return false; marginTop = v; }
+        else if (side == 1) { if (marginRight.equals(v)) return false; marginRight = v; }
+        else if (side == 2) { if (marginBottom.equals(v)) return false; marginBottom = v; }
+        else { if (marginLeft.equals(v)) return false; marginLeft = v; }
+        return true;
+    }
+
+    public boolean setInset(Length top, Length right, Length bottom, Length left) {
+        StyleValidator.nonNull(top, "top");
+        StyleValidator.nonNull(right, "right");
+        StyleValidator.nonNull(bottom, "bottom");
+        StyleValidator.nonNull(left, "left");
+        if (insetTop.equals(top) && insetRight.equals(right)
+            && insetBottom.equals(bottom) && insetLeft.equals(left)) return false;
+        insetTop = top;
+        insetRight = right;
+        insetBottom = bottom;
+        insetLeft = left;
+        return true;
+    }
+
+    public boolean setInset(int side, Length v) {
+        StyleValidator.nonNull(v, "inset");
+        if (side == 0) { if (insetTop.equals(v)) return false; insetTop = v; }
+        else if (side == 1) { if (insetRight.equals(v)) return false; insetRight = v; }
+        else if (side == 2) { if (insetBottom.equals(v)) return false; insetBottom = v; }
+        else { if (insetLeft.equals(v)) return false; insetLeft = v; }
+        return true;
+    }
+
+    public boolean center() {
+        if (display == Display.GRID) {
+            if (justifyItems == Align.CENTER && alignItems == Align.CENTER) return false;
+            justifyItems = Align.CENTER;
+            alignItems = Align.CENTER;
+            return true;
+        }
+        if (justifyContent == Justify.CENTER && alignItems == Align.CENTER) return false;
+        justifyContent = Justify.CENTER;
+        alignItems = Align.CENTER;
+        return true;
+    }
+
+    public boolean setAlignItems(Align v) {
+        StyleValidator.nonNull(v, "alignItems");
+        if (alignItems == v) return false;
+        alignItems = v;
+        return true;
+    }
+
+    public boolean setAlignSelf(Align v) {
+        StyleValidator.nonNull(v, "alignSelf");
+        if (alignSelf == v) return false;
+        alignSelf = v;
+        return true;
+    }
+
+    public boolean setJustifyItems(Align v) {
+        StyleValidator.nonNull(v, "justifyItems");
+        if (justifyItems == v) return false;
+        justifyItems = v;
+        return true;
+    }
+
+    public boolean setJustifySelf(Align v) {
+        StyleValidator.nonNull(v, "justifySelf");
+        if (justifySelf == v) return false;
+        justifySelf = v;
+        return true;
+    }
+
+    public boolean setAlignContent(Justify v) {
+        StyleValidator.nonNull(v, "alignContent");
+        if (alignContent == v) return false;
+        alignContent = v;
+        return true;
+    }
+
+    public boolean setJustifyContent(Justify v) {
+        StyleValidator.nonNull(v, "justifyContent");
+        if (justifyContent == v) return false;
+        justifyContent = v;
+        return true;
+    }
+
+    public boolean setTextAlign(TextAlign v) {
+        StyleValidator.nonNull(v, "textAlign");
+        if (textAlign == v) return false;
+        textAlign = v;
+        return true;
+    }
+
+    public boolean setFlexDirection(FlexDirection v) {
+        StyleValidator.nonNull(v, "flexDirection");
+        if (flexDirection == v) return false;
+        flexDirection = v;
+        return true;
+    }
+
+    public boolean setFlexWrap(FlexWrap v) {
+        StyleValidator.nonNull(v, "flexWrap");
+        if (flexWrap == v) return false;
+        flexWrap = v;
+        return true;
+    }
+
+    public boolean grow(float factor) {
+        float v = StyleValidator.requireNonNegativeFinite(factor, "grow");
+        Length nextBasis = flexBasis.isAuto() ? Length.percent(0.0f) : flexBasis;
+        if (!diffFloat(flexGrow, v) && flexBasis.equals(nextBasis)) return false;
+        flexGrow = v;
+        flexBasis = nextBasis;
+        return true;
+    }
+
+    public boolean setFlexGrow(float v) {
+        v = StyleValidator.requireNonNegativeFinite(v, "flexGrow");
+        if (!diffFloat(flexGrow, v)) return false;
+        flexGrow = v;
+        return true;
+    }
+
+    public boolean setFlexShrink(float v) {
+        v = StyleValidator.requireNonNegativeFinite(v, "flexShrink");
+        if (!diffFloat(flexShrink, v)) return false;
+        flexShrink = v;
+        return true;
+    }
+
+    public boolean setFlexBasis(Length v) {
+        StyleValidator.requireLengthAllowAutoNonNegative(v, "flexBasis");
+        if (flexBasis.equals(v)) return false;
+        flexBasis = v;
+        return true;
+    }
+
+    public boolean setColumnTemplate(GridTemplate template) {
+        StyleValidator.nonNull(template, "columnTemplate");
+        if (columnTemplate.equals(template)) return false;
+        columnTemplate = template;
+        return true;
+    }
+
+    public boolean setRowTemplate(GridTemplate template) {
+        StyleValidator.nonNull(template, "rowTemplate");
+        if (rowTemplate.equals(template)) return false;
+        rowTemplate = template;
+        return true;
+    }
+
+    public boolean setColumnTracks(Track... tracks) {
+        return setColumnTemplate(toTrackTemplate(tracks));
+    }
+
+    public boolean setRowTracks(Track... tracks) {
+        return setRowTemplate(toTrackTemplate(tracks));
+    }
+
+    public boolean setColumns(int count) {
+        if (count <= 0) {
+            throw new IllegalArgumentException("columns count must be positive: " + count);
+        }
+        GridTemplate.Entry[] entries = new GridTemplate.Entry[count];
+        GridTemplate.Entry col = GridTemplate.track(Track.minmax(Track.px(0.0f), Track.fr(1.0f)));
+        for (int i = 0; i < count; i++) {
+            entries[i] = col;
+        }
+        return setColumnTemplate(GridTemplate.of(entries));
+    }
+
+    public boolean setGridColumnSpan(int count) {
+        GridPlacement start = GridPlacement.auto();
+        GridPlacement end = GridPlacement.span(count);
+        if (gridColumnStart.equals(start) && gridColumnEnd.equals(end)) return false;
+        gridColumnStart = start;
+        gridColumnEnd = end;
+        return true;
+    }
+
+    public boolean setGridRowSpan(int count) {
+        GridPlacement start = GridPlacement.auto();
+        GridPlacement end = GridPlacement.span(count);
+        if (gridRowStart.equals(start) && gridRowEnd.equals(end)) return false;
+        gridRowStart = start;
+        gridRowEnd = end;
+        return true;
+    }
+
+    public static GridTemplate toTrackTemplate(Track[] tracks) {
+        StyleValidator.nonNull(tracks, "tracks");
+        GridTemplate.Entry[] entries = new GridTemplate.Entry[tracks.length];
+        for (int i = 0; i < tracks.length; i++) {
+            entries[i] = GridTemplate.track(StyleValidator.nonNull(tracks[i], "track"));
+        }
+        return GridTemplate.of(entries);
     }
 
     public boolean equalsStyle(MutableStyle other) {
@@ -165,14 +486,14 @@ public final class MutableStyle {
             && itemIsReplaced == other.itemIsReplaced
             && overflowX == other.overflowX
             && overflowY == other.overflowY
-            && Float.floatToIntBits(scrollbarWidth) == Float.floatToIntBits(other.scrollbarWidth)
+            && !diffFloat(scrollbarWidth, other.scrollbarWidth)
             && Objects.equals(width, other.width)
             && Objects.equals(height, other.height)
             && Objects.equals(minWidth, other.minWidth)
             && Objects.equals(minHeight, other.minHeight)
             && Objects.equals(maxWidth, other.maxWidth)
             && Objects.equals(maxHeight, other.maxHeight)
-            && Float.floatToIntBits(aspectRatio) == Float.floatToIntBits(other.aspectRatio)
+            && !diffFloat(aspectRatio, other.aspectRatio)
             && Objects.equals(insetTop, other.insetTop)
             && Objects.equals(insetRight, other.insetRight)
             && Objects.equals(insetBottom, other.insetBottom)
@@ -200,8 +521,8 @@ public final class MutableStyle {
             && textAlign == other.textAlign
             && flexDirection == other.flexDirection
             && flexWrap == other.flexWrap
-            && Float.floatToIntBits(flexGrow) == Float.floatToIntBits(other.flexGrow)
-            && Float.floatToIntBits(flexShrink) == Float.floatToIntBits(other.flexShrink)
+            && !diffFloat(flexGrow, other.flexGrow)
+            && !diffFloat(flexShrink, other.flexShrink)
             && Objects.equals(flexBasis, other.flexBasis)
             && Objects.equals(columnTemplate, other.columnTemplate)
             && Objects.equals(rowTemplate, other.rowTemplate)
@@ -216,26 +537,63 @@ public final class MutableStyle {
     }
 
     public int styleHashCode() {
-        int h = Objects.hash(
-            display, direction, position, boxSizing, itemIsTable, itemIsReplaced,
-            overflowX, overflowY, Float.floatToIntBits(scrollbarWidth),
-            width, height, minWidth, minHeight, maxWidth, maxHeight, Float.floatToIntBits(aspectRatio)
-        );
-        h = 31 * h + Objects.hash(
-            insetTop, insetRight, insetBottom, insetLeft,
-            marginTop, marginRight, marginBottom, marginLeft,
-            paddingTop, paddingRight, paddingBottom, paddingLeft,
-            borderTop, borderRight, borderBottom, borderLeft,
-            gapX, gapY
-        );
-        h = 31 * h + Objects.hash(
-            alignItems, alignSelf, justifyItems, justifySelf, alignContent, justifyContent, textAlign,
-            flexDirection, flexWrap, Float.floatToIntBits(flexGrow), Float.floatToIntBits(flexShrink), flexBasis
-        );
-        h = 31 * h + Objects.hash(
-            columnTemplate, rowTemplate, autoColumns, autoRows, gridAutoFlow, gridAreas,
-            gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
-        );
+        int h = 1;
+        h = 31 * h + display.hashCode();
+        h = 31 * h + direction.hashCode();
+        h = 31 * h + position.hashCode();
+        h = 31 * h + boxSizing.hashCode();
+        h = 31 * h + (itemIsTable ? 1231 : 1237);
+        h = 31 * h + (itemIsReplaced ? 1231 : 1237);
+        h = 31 * h + overflowX.hashCode();
+        h = 31 * h + overflowY.hashCode();
+        h = 31 * h + Float.floatToIntBits(scrollbarWidth);
+        h = 31 * h + width.hashCode();
+        h = 31 * h + height.hashCode();
+        h = 31 * h + minWidth.hashCode();
+        h = 31 * h + minHeight.hashCode();
+        h = 31 * h + maxWidth.hashCode();
+        h = 31 * h + maxHeight.hashCode();
+        h = 31 * h + Float.floatToIntBits(aspectRatio);
+        h = 31 * h + insetTop.hashCode();
+        h = 31 * h + insetRight.hashCode();
+        h = 31 * h + insetBottom.hashCode();
+        h = 31 * h + insetLeft.hashCode();
+        h = 31 * h + marginTop.hashCode();
+        h = 31 * h + marginRight.hashCode();
+        h = 31 * h + marginBottom.hashCode();
+        h = 31 * h + marginLeft.hashCode();
+        h = 31 * h + paddingTop.hashCode();
+        h = 31 * h + paddingRight.hashCode();
+        h = 31 * h + paddingBottom.hashCode();
+        h = 31 * h + paddingLeft.hashCode();
+        h = 31 * h + borderTop.hashCode();
+        h = 31 * h + borderRight.hashCode();
+        h = 31 * h + borderBottom.hashCode();
+        h = 31 * h + borderLeft.hashCode();
+        h = 31 * h + gapX.hashCode();
+        h = 31 * h + gapY.hashCode();
+        h = 31 * h + alignItems.hashCode();
+        h = 31 * h + alignSelf.hashCode();
+        h = 31 * h + justifyItems.hashCode();
+        h = 31 * h + justifySelf.hashCode();
+        h = 31 * h + alignContent.hashCode();
+        h = 31 * h + justifyContent.hashCode();
+        h = 31 * h + textAlign.hashCode();
+        h = 31 * h + flexDirection.hashCode();
+        h = 31 * h + flexWrap.hashCode();
+        h = 31 * h + Float.floatToIntBits(flexGrow);
+        h = 31 * h + Float.floatToIntBits(flexShrink);
+        h = 31 * h + flexBasis.hashCode();
+        h = 31 * h + columnTemplate.hashCode();
+        h = 31 * h + rowTemplate.hashCode();
+        h = 31 * h + autoColumns.hashCode();
+        h = 31 * h + autoRows.hashCode();
+        h = 31 * h + gridAutoFlow.hashCode();
+        h = 31 * h + gridAreas.hashCode();
+        h = 31 * h + gridColumnStart.hashCode();
+        h = 31 * h + gridColumnEnd.hashCode();
+        h = 31 * h + gridRowStart.hashCode();
+        h = 31 * h + gridRowEnd.hashCode();
         return h;
     }
 }

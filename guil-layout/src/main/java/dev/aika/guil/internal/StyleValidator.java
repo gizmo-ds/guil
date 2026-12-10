@@ -2,14 +2,19 @@ package dev.aika.guil.internal;
 
 import dev.aika.guil.Length;
 
-import java.util.Objects;
-
 /**
  * Shared validation helpers for style properties.
  */
 public final class StyleValidator {
 
     private StyleValidator() {
+    }
+
+    public static <T> T nonNull(T value, String name) {
+        if (value == null) {
+            throw new NullPointerException(name + " must not be null");
+        }
+        return value;
     }
 
     public static float requireFinite(float value, String name) {
@@ -33,24 +38,16 @@ public final class StyleValidator {
         return value;
     }
 
-    public static Length requireLengthAllowAutoAllowNegative(Length value, String name) {
-        Objects.requireNonNull(value, name + " must not be null");
-        return value;
-    }
-
     public static Length requireLengthAllowAutoNonNegative(Length value, String name) {
-        Objects.requireNonNull(value, name + " must not be null");
-        if (value.isPx() && value.pixels() < 0.0f) {
-            throw new IllegalArgumentException(name + " must be non-negative: " + value);
-        }
-        if (value.isPercent() && value.percent() < 0.0f) {
+        nonNull(value, name);
+        if ((value.isPx() && value.pixels() < 0.0f) || (value.isPercent() && value.percent() < 0.0f)) {
             throw new IllegalArgumentException(name + " must be non-negative: " + value);
         }
         return value;
     }
 
     public static Length requireLengthNoAutoNonNegative(Length value, String name) {
-        Objects.requireNonNull(value, name + " must not be null");
+        nonNull(value, name);
         if (value.isAuto()) {
             throw new IllegalArgumentException(name + " does not allow Length.auto()");
         }

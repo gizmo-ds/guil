@@ -4,7 +4,6 @@ import dev.aika.guil.internal.MutableStyle;
 import dev.aika.guil.internal.StyleValidator;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 /** Immutable layout style value. */
@@ -12,18 +11,14 @@ public final class LayoutStyle {
 
     public static final LayoutStyle DEFAULT = new LayoutStyle(new MutableStyle());
 
-    private final MutableStyle data;
+    final MutableStyle data;
 
     private LayoutStyle(MutableStyle data) {
-        this.data = new MutableStyle(data);
+        this.data = data.copy();
     }
 
     static LayoutStyle fromMutable(MutableStyle mutable) {
         return new LayoutStyle(mutable);
-    }
-
-    void copyTo(MutableStyle target) {
-        target.copyFrom(this.data);
     }
 
     public static Builder builder() {
@@ -123,667 +118,182 @@ public final class LayoutStyle {
         }
 
         Builder(MutableStyle source) {
-            this.m = new MutableStyle(source);
+            this.m = source.copy();
         }
 
-        MutableStyle internalMutable() {
-            return m;
-        }
-
-        public Builder display(Display display) {
-            m.display = Objects.requireNonNull(display, "display must not be null");
-            return this;
-        }
-
-        public Builder direction(Direction direction) {
-            m.direction = Objects.requireNonNull(direction, "direction must not be null");
-            return this;
-        }
-
-        public Builder position(Position position) {
-            m.position = Objects.requireNonNull(position, "position must not be null");
-            return this;
-        }
-
-        public Builder relative() {
-            m.position = Position.RELATIVE;
-            return this;
-        }
-
-        public Builder absolute() {
-            m.position = Position.ABSOLUTE;
-            return this;
-        }
-
-        public Builder boxSizing(BoxSizing boxSizing) {
-            m.boxSizing = Objects.requireNonNull(boxSizing, "boxSizing must not be null");
-            return this;
-        }
-
-        public Builder itemIsTable(boolean itemIsTable) {
-            m.itemIsTable = itemIsTable;
-            return this;
-        }
-
-        public Builder itemIsReplaced(boolean itemIsReplaced) {
-            m.itemIsReplaced = itemIsReplaced;
-            return this;
-        }
+        public Builder display(Display display) { m.setDisplay(display); return this; }
+        public Builder direction(Direction direction) { m.setDirection(direction); return this; }
+        public Builder position(Position position) { m.setPosition(position); return this; }
+        public Builder relative() { m.position = Position.RELATIVE; return this; }
+        public Builder absolute() { m.position = Position.ABSOLUTE; return this; }
+        public Builder boxSizing(BoxSizing boxSizing) { m.setBoxSizing(boxSizing); return this; }
+        public Builder itemIsTable(boolean itemIsTable) { m.itemIsTable = itemIsTable; return this; }
+        public Builder itemIsReplaced(boolean itemIsReplaced) { m.itemIsReplaced = itemIsReplaced; return this; }
 
         public Builder overflow(Overflow overflow) {
-            Objects.requireNonNull(overflow, "overflow must not be null");
-            m.overflowX = overflow;
-            m.overflowY = overflow;
+            StyleValidator.nonNull(overflow, "overflow");
+            m.setOverflow(overflow, overflow);
             return this;
         }
+        public Builder overflow(Overflow x, Overflow y) { m.setOverflow(x, y); return this; }
+        public Builder overflowX(Overflow overflowX) { m.setOverflowX(overflowX); return this; }
+        public Builder overflowY(Overflow overflowY) { m.setOverflowY(overflowY); return this; }
+        public Builder scrollbarWidth(float scrollbarWidth) { m.setScrollbarWidth(scrollbarWidth); return this; }
 
-        public Builder overflow(Overflow x, Overflow y) {
-            m.overflowX = Objects.requireNonNull(x, "overflowX must not be null");
-            m.overflowY = Objects.requireNonNull(y, "overflowY must not be null");
-            return this;
-        }
+        public Builder size(float width, float height) { return width(width).height(height); }
+        public Builder size(Length width, Length height) { return width(width).height(height); }
+        public Builder size(Length width, float height) { return width(width).height(height); }
+        public Builder size(float width, Length height) { return width(width).height(height); }
 
-        public Builder overflowX(Overflow overflowX) {
-            m.overflowX = Objects.requireNonNull(overflowX, "overflowX must not be null");
-            return this;
-        }
+        public Builder width(float width) { return width(Length.px(width)); }
+        public Builder width(Length width) { m.setWidth(width); return this; }
+        public Builder height(float height) { return height(Length.px(height)); }
+        public Builder height(Length height) { m.setHeight(height); return this; }
+        public Builder widthPercent(float percent) { return width(Length.percent(percent)); }
+        public Builder heightPercent(float percent) { return height(Length.percent(percent)); }
+        public Builder fill() { return fillWidth().fillHeight(); }
+        public Builder fillWidth() { return widthPercent(100.0f); }
+        public Builder fillHeight() { return heightPercent(100.0f); }
 
-        public Builder overflowY(Overflow overflowY) {
-            m.overflowY = Objects.requireNonNull(overflowY, "overflowY must not be null");
-            return this;
-        }
+        public Builder minSize(float width, float height) { return minWidth(width).minHeight(height); }
+        public Builder minSize(Length width, Length height) { return minWidth(width).minHeight(height); }
+        public Builder minSize(Length width, float height) { return minWidth(width).minHeight(height); }
+        public Builder minSize(float width, Length height) { return minWidth(width).minHeight(height); }
+        public Builder minWidth(float minWidth) { return minWidth(Length.px(minWidth)); }
+        public Builder minWidth(Length minWidth) { m.setMinWidth(minWidth); return this; }
+        public Builder minHeight(float minHeight) { return minHeight(Length.px(minHeight)); }
+        public Builder minHeight(Length minHeight) { m.setMinHeight(minHeight); return this; }
 
-        public Builder scrollbarWidth(float scrollbarWidth) {
-            m.scrollbarWidth = StyleValidator.requireNonNegativeFinite(scrollbarWidth, "scrollbarWidth");
-            return this;
-        }
+        public Builder maxSize(float width, float height) { return maxWidth(width).maxHeight(height); }
+        public Builder maxSize(Length width, Length height) { return maxWidth(width).maxHeight(height); }
+        public Builder maxSize(Length width, float height) { return maxWidth(width).maxHeight(height); }
+        public Builder maxSize(float width, Length height) { return maxWidth(width).maxHeight(height); }
+        public Builder maxWidth(float maxWidth) { return maxWidth(Length.px(maxWidth)); }
+        public Builder maxWidth(Length maxWidth) { m.setMaxWidth(maxWidth); return this; }
+        public Builder maxHeight(float maxHeight) { return maxHeight(Length.px(maxHeight)); }
+        public Builder maxHeight(Length maxHeight) { m.setMaxHeight(maxHeight); return this; }
 
-        public Builder size(float width, float height) {
-            return width(width).height(height);
-        }
+        public Builder aspectRatio(float ratio) { m.setAspectRatio(ratio); return this; }
+        public Builder aspectRatio(Float ratio) { return ratio == null ? clearAspectRatio() : aspectRatio(ratio.floatValue()); }
+        public Builder clearAspectRatio() { m.clearAspectRatio(); return this; }
 
-        public Builder size(Length width, Length height) {
-            return width(width).height(height);
-        }
-
-        public Builder size(Length width, float height) {
-            return width(width).height(height);
-        }
-
-        public Builder size(float width, Length height) {
-            return width(width).height(height);
-        }
-
-        public Builder width(float width) {
-            return width(Length.px(StyleValidator.requireNonNegativeFinite(width, "width")));
-        }
-
-        public Builder width(Length width) {
-            m.width = StyleValidator.requireLengthAllowAutoNonNegative(width, "width");
-            return this;
-        }
-
-        public Builder height(float height) {
-            return height(Length.px(StyleValidator.requireNonNegativeFinite(height, "height")));
-        }
-
-        public Builder height(Length height) {
-            m.height = StyleValidator.requireLengthAllowAutoNonNegative(height, "height");
-            return this;
-        }
-
-        public Builder widthPercent(float percent) {
-            return width(Length.percent(StyleValidator.requireNonNegativeFinite(percent, "widthPercent")));
-        }
-
-        public Builder heightPercent(float percent) {
-            return height(Length.percent(StyleValidator.requireNonNegativeFinite(percent, "heightPercent")));
-        }
-
-        public Builder fill() {
-            return fillWidth().fillHeight();
-        }
-
-        public Builder fillWidth() {
-            return widthPercent(100.0f);
-        }
-
-        public Builder fillHeight() {
-            return heightPercent(100.0f);
-        }
-
-        public Builder minSize(float width, float height) {
-            return minWidth(width).minHeight(height);
-        }
-
-        public Builder minSize(Length width, Length height) {
-            return minWidth(width).minHeight(height);
-        }
-
-        public Builder minSize(Length width, float height) {
-            return minWidth(width).minHeight(height);
-        }
-
-        public Builder minSize(float width, Length height) {
-            return minWidth(width).minHeight(height);
-        }
-
-        public Builder minWidth(float minWidth) {
-            return minWidth(Length.px(StyleValidator.requireNonNegativeFinite(minWidth, "minWidth")));
-        }
-
-        public Builder minWidth(Length minWidth) {
-            m.minWidth = StyleValidator.requireLengthAllowAutoNonNegative(minWidth, "minWidth");
-            return this;
-        }
-
-        public Builder minHeight(float minHeight) {
-            return minHeight(Length.px(StyleValidator.requireNonNegativeFinite(minHeight, "minHeight")));
-        }
-
-        public Builder minHeight(Length minHeight) {
-            m.minHeight = StyleValidator.requireLengthAllowAutoNonNegative(minHeight, "minHeight");
-            return this;
-        }
-
-        public Builder maxSize(float width, float height) {
-            return maxWidth(width).maxHeight(height);
-        }
-
-        public Builder maxSize(Length width, Length height) {
-            return maxWidth(width).maxHeight(height);
-        }
-
-        public Builder maxSize(Length width, float height) {
-            return maxWidth(width).maxHeight(height);
-        }
-
-        public Builder maxSize(float width, Length height) {
-            return maxWidth(width).maxHeight(height);
-        }
-
-        public Builder maxWidth(float maxWidth) {
-            return maxWidth(Length.px(StyleValidator.requireNonNegativeFinite(maxWidth, "maxWidth")));
-        }
-
-        public Builder maxWidth(Length maxWidth) {
-            m.maxWidth = StyleValidator.requireLengthAllowAutoNonNegative(maxWidth, "maxWidth");
-            return this;
-        }
-
-        public Builder maxHeight(float maxHeight) {
-            return maxHeight(Length.px(StyleValidator.requireNonNegativeFinite(maxHeight, "maxHeight")));
-        }
-
-        public Builder maxHeight(Length maxHeight) {
-            m.maxHeight = StyleValidator.requireLengthAllowAutoNonNegative(maxHeight, "maxHeight");
-            return this;
-        }
-
-        public Builder aspectRatio(float ratio) {
-            m.aspectRatio = StyleValidator.requirePositiveFinite(ratio, "aspectRatio");
-            return this;
-        }
-
-        public Builder aspectRatio(Float ratio) {
-            m.aspectRatio = ratio == null ? Float.NaN : StyleValidator.requirePositiveFinite(ratio, "aspectRatio");
-            return this;
-        }
-
-        public Builder clearAspectRatio() {
-            m.aspectRatio = Float.NaN;
-            return this;
-        }
-
-        public Builder inset(float all) {
-            Length len = Length.px(StyleValidator.requireFinite(all, "inset"));
-            return inset(len, len, len, len);
-        }
-
-        public Builder inset(Length all) {
-            StyleValidator.requireLengthAllowAutoAllowNegative(all, "inset");
-            return inset(all, all, all, all);
-        }
-
-        public Builder inset(float vertical, float horizontal) {
-            Length v = Length.px(StyleValidator.requireFinite(vertical, "insetVertical"));
-            Length h = Length.px(StyleValidator.requireFinite(horizontal, "insetHorizontal"));
-            return inset(v, h, v, h);
-        }
-
-        public Builder inset(Length vertical, Length horizontal) {
-            StyleValidator.requireLengthAllowAutoAllowNegative(vertical, "insetVertical");
-            StyleValidator.requireLengthAllowAutoAllowNegative(horizontal, "insetHorizontal");
-            return inset(vertical, horizontal, vertical, horizontal);
-        }
-
+        public Builder inset(float all) { return inset(Length.px(all)); }
+        public Builder inset(Length all) { return inset(all, all, all, all); }
+        public Builder inset(float vertical, float horizontal) { return inset(Length.px(vertical), Length.px(horizontal)); }
+        public Builder inset(Length vertical, Length horizontal) { return inset(vertical, horizontal, vertical, horizontal); }
         public Builder inset(float top, float right, float bottom, float left) {
-            return top(top).right(right).bottom(bottom).left(left);
+            return inset(Length.px(top), Length.px(right), Length.px(bottom), Length.px(left));
         }
+        public Builder inset(Length top, Length right, Length bottom, Length left) { m.setInset(top, right, bottom, left); return this; }
+        public Builder top(float top) { return top(Length.px(top)); }
+        public Builder top(Length top) { m.setInset(0, top); return this; }
+        public Builder right(float right) { return right(Length.px(right)); }
+        public Builder right(Length right) { m.setInset(1, right); return this; }
+        public Builder bottom(float bottom) { return bottom(Length.px(bottom)); }
+        public Builder bottom(Length bottom) { m.setInset(2, bottom); return this; }
+        public Builder left(float left) { return left(Length.px(left)); }
+        public Builder left(Length left) { m.setInset(3, left); return this; }
 
-        public Builder inset(Length top, Length right, Length bottom, Length left) {
-            return top(top).right(right).bottom(bottom).left(left);
-        }
-
-        public Builder top(float top) {
-            return top(Length.px(StyleValidator.requireFinite(top, "top")));
-        }
-
-        public Builder top(Length top) {
-            m.insetTop = StyleValidator.requireLengthAllowAutoAllowNegative(top, "top");
-            return this;
-        }
-
-        public Builder right(float right) {
-            return right(Length.px(StyleValidator.requireFinite(right, "right")));
-        }
-
-        public Builder right(Length right) {
-            m.insetRight = StyleValidator.requireLengthAllowAutoAllowNegative(right, "right");
-            return this;
-        }
-
-        public Builder bottom(float bottom) {
-            return bottom(Length.px(StyleValidator.requireFinite(bottom, "bottom")));
-        }
-
-        public Builder bottom(Length bottom) {
-            m.insetBottom = StyleValidator.requireLengthAllowAutoAllowNegative(bottom, "bottom");
-            return this;
-        }
-
-        public Builder left(float left) {
-            return left(Length.px(StyleValidator.requireFinite(left, "left")));
-        }
-
-        public Builder left(Length left) {
-            m.insetLeft = StyleValidator.requireLengthAllowAutoAllowNegative(left, "left");
-            return this;
-        }
-
-        public Builder margin(float all) {
-            Length len = Length.px(StyleValidator.requireFinite(all, "margin"));
-            return margin(len, len, len, len);
-        }
-
-        public Builder margin(Length all) {
-            StyleValidator.requireLengthAllowAutoAllowNegative(all, "margin");
-            return margin(all, all, all, all);
-        }
-
-        public Builder margin(float vertical, float horizontal) {
-            Length v = Length.px(StyleValidator.requireFinite(vertical, "marginVertical"));
-            Length h = Length.px(StyleValidator.requireFinite(horizontal, "marginHorizontal"));
-            return margin(v, h, v, h);
-        }
-
-        public Builder margin(Length vertical, Length horizontal) {
-            StyleValidator.requireLengthAllowAutoAllowNegative(vertical, "marginVertical");
-            StyleValidator.requireLengthAllowAutoAllowNegative(horizontal, "marginHorizontal");
-            return margin(vertical, horizontal, vertical, horizontal);
-        }
-
+        public Builder margin(float all) { return margin(Length.px(all)); }
+        public Builder margin(Length all) { return margin(all, all, all, all); }
+        public Builder margin(float vertical, float horizontal) { return margin(Length.px(vertical), Length.px(horizontal)); }
+        public Builder margin(Length vertical, Length horizontal) { return margin(vertical, horizontal, vertical, horizontal); }
         public Builder margin(float top, float right, float bottom, float left) {
-            return marginTop(top).marginRight(right).marginBottom(bottom).marginLeft(left);
+            return margin(Length.px(top), Length.px(right), Length.px(bottom), Length.px(left));
         }
+        public Builder margin(Length top, Length right, Length bottom, Length left) { m.setMargin(top, right, bottom, left); return this; }
+        public Builder marginTop(float v) { return marginTop(Length.px(v)); }
+        public Builder marginTop(Length v) { m.setMargin(0, v); return this; }
+        public Builder marginRight(float v) { return marginRight(Length.px(v)); }
+        public Builder marginRight(Length v) { m.setMargin(1, v); return this; }
+        public Builder marginBottom(float v) { return marginBottom(Length.px(v)); }
+        public Builder marginBottom(Length v) { m.setMargin(2, v); return this; }
+        public Builder marginLeft(float v) { return marginLeft(Length.px(v)); }
+        public Builder marginLeft(Length v) { m.setMargin(3, v); return this; }
 
-        public Builder margin(Length top, Length right, Length bottom, Length left) {
-            return marginTop(top).marginRight(right).marginBottom(bottom).marginLeft(left);
-        }
-
-        public Builder marginTop(float v) {
-            return marginTop(Length.px(StyleValidator.requireFinite(v, "marginTop")));
-        }
-
-        public Builder marginTop(Length v) {
-            m.marginTop = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginTop");
-            return this;
-        }
-
-        public Builder marginRight(float v) {
-            return marginRight(Length.px(StyleValidator.requireFinite(v, "marginRight")));
-        }
-
-        public Builder marginRight(Length v) {
-            m.marginRight = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginRight");
-            return this;
-        }
-
-        public Builder marginBottom(float v) {
-            return marginBottom(Length.px(StyleValidator.requireFinite(v, "marginBottom")));
-        }
-
-        public Builder marginBottom(Length v) {
-            m.marginBottom = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginBottom");
-            return this;
-        }
-
-        public Builder marginLeft(float v) {
-            return marginLeft(Length.px(StyleValidator.requireFinite(v, "marginLeft")));
-        }
-
-        public Builder marginLeft(Length v) {
-            m.marginLeft = StyleValidator.requireLengthAllowAutoAllowNegative(v, "marginLeft");
-            return this;
-        }
-
-        public Builder padding(float all) {
-            Length len = Length.px(StyleValidator.requireNonNegativeFinite(all, "padding"));
-            return padding(len, len, len, len);
-        }
-
-        public Builder padding(Length all) {
-            StyleValidator.requireLengthNoAutoNonNegative(all, "padding");
-            return padding(all, all, all, all);
-        }
-
-        public Builder padding(float vertical, float horizontal) {
-            Length v = Length.px(StyleValidator.requireNonNegativeFinite(vertical, "paddingVertical"));
-            Length h = Length.px(StyleValidator.requireNonNegativeFinite(horizontal, "paddingHorizontal"));
-            return padding(v, h, v, h);
-        }
-
-        public Builder padding(Length vertical, Length horizontal) {
-            StyleValidator.requireLengthNoAutoNonNegative(vertical, "paddingVertical");
-            StyleValidator.requireLengthNoAutoNonNegative(horizontal, "paddingHorizontal");
-            return padding(vertical, horizontal, vertical, horizontal);
-        }
-
+        public Builder padding(float all) { return padding(Length.px(all)); }
+        public Builder padding(Length all) { return padding(all, all, all, all); }
+        public Builder padding(float vertical, float horizontal) { return padding(Length.px(vertical), Length.px(horizontal)); }
+        public Builder padding(Length vertical, Length horizontal) { return padding(vertical, horizontal, vertical, horizontal); }
         public Builder padding(float top, float right, float bottom, float left) {
-            return paddingTop(top).paddingRight(right).paddingBottom(bottom).paddingLeft(left);
+            return padding(Length.px(top), Length.px(right), Length.px(bottom), Length.px(left));
         }
+        public Builder padding(Length top, Length right, Length bottom, Length left) { m.setPadding(top, right, bottom, left); return this; }
+        public Builder paddingTop(float v) { return paddingTop(Length.px(v)); }
+        public Builder paddingTop(Length v) { m.setPadding(0, v); return this; }
+        public Builder paddingRight(float v) { return paddingRight(Length.px(v)); }
+        public Builder paddingRight(Length v) { m.setPadding(1, v); return this; }
+        public Builder paddingBottom(float v) { return paddingBottom(Length.px(v)); }
+        public Builder paddingBottom(Length v) { m.setPadding(2, v); return this; }
+        public Builder paddingLeft(float v) { return paddingLeft(Length.px(v)); }
+        public Builder paddingLeft(Length v) { m.setPadding(3, v); return this; }
 
-        public Builder padding(Length top, Length right, Length bottom, Length left) {
-            return paddingTop(top).paddingRight(right).paddingBottom(bottom).paddingLeft(left);
-        }
-
-        public Builder paddingTop(float v) {
-            return paddingTop(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingTop")));
-        }
-
-        public Builder paddingTop(Length v) {
-            m.paddingTop = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingTop");
-            return this;
-        }
-
-        public Builder paddingRight(float v) {
-            return paddingRight(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingRight")));
-        }
-
-        public Builder paddingRight(Length v) {
-            m.paddingRight = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingRight");
-            return this;
-        }
-
-        public Builder paddingBottom(float v) {
-            return paddingBottom(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingBottom")));
-        }
-
-        public Builder paddingBottom(Length v) {
-            m.paddingBottom = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingBottom");
-            return this;
-        }
-
-        public Builder paddingLeft(float v) {
-            return paddingLeft(Length.px(StyleValidator.requireNonNegativeFinite(v, "paddingLeft")));
-        }
-
-        public Builder paddingLeft(Length v) {
-            m.paddingLeft = StyleValidator.requireLengthNoAutoNonNegative(v, "paddingLeft");
-            return this;
-        }
-
-        public Builder border(float all) {
-            Length len = Length.px(StyleValidator.requireNonNegativeFinite(all, "border"));
-            return border(len, len, len, len);
-        }
-
-        public Builder border(Length all) {
-            StyleValidator.requireLengthNoAutoNonNegative(all, "border");
-            return border(all, all, all, all);
-        }
-
-        public Builder border(float vertical, float horizontal) {
-            Length v = Length.px(StyleValidator.requireNonNegativeFinite(vertical, "borderVertical"));
-            Length h = Length.px(StyleValidator.requireNonNegativeFinite(horizontal, "borderHorizontal"));
-            return border(v, h, v, h);
-        }
-
-        public Builder border(Length vertical, Length horizontal) {
-            StyleValidator.requireLengthNoAutoNonNegative(vertical, "borderVertical");
-            StyleValidator.requireLengthNoAutoNonNegative(horizontal, "borderHorizontal");
-            return border(vertical, horizontal, vertical, horizontal);
-        }
-
+        public Builder border(float all) { return border(Length.px(all)); }
+        public Builder border(Length all) { return border(all, all, all, all); }
+        public Builder border(float vertical, float horizontal) { return border(Length.px(vertical), Length.px(horizontal)); }
+        public Builder border(Length vertical, Length horizontal) { return border(vertical, horizontal, vertical, horizontal); }
         public Builder border(float top, float right, float bottom, float left) {
-            return borderTop(top).borderRight(right).borderBottom(bottom).borderLeft(left);
+            return border(Length.px(top), Length.px(right), Length.px(bottom), Length.px(left));
         }
+        public Builder border(Length top, Length right, Length bottom, Length left) { m.setBorder(top, right, bottom, left); return this; }
+        public Builder borderTop(float v) { return borderTop(Length.px(v)); }
+        public Builder borderTop(Length v) { m.setBorder(0, v); return this; }
+        public Builder borderRight(float v) { return borderRight(Length.px(v)); }
+        public Builder borderRight(Length v) { m.setBorder(1, v); return this; }
+        public Builder borderBottom(float v) { return borderBottom(Length.px(v)); }
+        public Builder borderBottom(Length v) { m.setBorder(2, v); return this; }
+        public Builder borderLeft(float v) { return borderLeft(Length.px(v)); }
+        public Builder borderLeft(Length v) { m.setBorder(3, v); return this; }
 
-        public Builder border(Length top, Length right, Length bottom, Length left) {
-            return borderTop(top).borderRight(right).borderBottom(bottom).borderLeft(left);
-        }
+        public Builder gap(float all) { return gap(Length.px(all)); }
+        public Builder gap(Length all) { return gap(all, all); }
+        public Builder gap(float x, float y) { return gapX(x).gapY(y); }
+        public Builder gap(Length x, Length y) { return gapX(x).gapY(y); }
+        public Builder gapX(float x) { return gapX(Length.px(x)); }
+        public Builder gapX(Length x) { m.setGapX(x); return this; }
+        public Builder gapY(float y) { return gapY(Length.px(y)); }
+        public Builder gapY(Length y) { m.setGapY(y); return this; }
 
-        public Builder borderTop(float v) {
-            return borderTop(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderTop")));
-        }
+        public Builder alignItems(Align align) { m.setAlignItems(align); return this; }
+        public Builder alignSelf(Align align) { m.setAlignSelf(align); return this; }
+        public Builder justifyItems(Align align) { m.setJustifyItems(align); return this; }
+        public Builder justifySelf(Align align) { m.setJustifySelf(align); return this; }
+        public Builder alignContent(Justify justify) { m.setAlignContent(justify); return this; }
+        public Builder justifyContent(Justify justify) { m.setJustifyContent(justify); return this; }
+        public Builder textAlign(TextAlign textAlign) { m.setTextAlign(textAlign); return this; }
+        public Builder center() { m.center(); return this; }
 
-        public Builder borderTop(Length v) {
-            m.borderTop = StyleValidator.requireLengthNoAutoNonNegative(v, "borderTop");
-            return this;
-        }
-
-        public Builder borderRight(float v) {
-            return borderRight(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderRight")));
-        }
-
-        public Builder borderRight(Length v) {
-            m.borderRight = StyleValidator.requireLengthNoAutoNonNegative(v, "borderRight");
-            return this;
-        }
-
-        public Builder borderBottom(float v) {
-            return borderBottom(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderBottom")));
-        }
-
-        public Builder borderBottom(Length v) {
-            m.borderBottom = StyleValidator.requireLengthNoAutoNonNegative(v, "borderBottom");
-            return this;
-        }
-
-        public Builder borderLeft(float v) {
-            return borderLeft(Length.px(StyleValidator.requireNonNegativeFinite(v, "borderLeft")));
-        }
-
-        public Builder borderLeft(Length v) {
-            m.borderLeft = StyleValidator.requireLengthNoAutoNonNegative(v, "borderLeft");
-            return this;
-        }
-
-        public Builder gap(float all) {
-            Length len = Length.px(StyleValidator.requireNonNegativeFinite(all, "gap"));
-            m.gapX = len;
-            m.gapY = len;
-            return this;
-        }
-
-        public Builder gap(Length all) {
-            StyleValidator.requireLengthNoAutoNonNegative(all, "gap");
-            m.gapX = all;
-            m.gapY = all;
-            return this;
-        }
-
-        public Builder gap(float x, float y) {
-            return gapX(x).gapY(y);
-        }
-
-        public Builder gap(Length x, Length y) {
-            return gapX(x).gapY(y);
-        }
-
-        public Builder gapX(float x) {
-            return gapX(Length.px(StyleValidator.requireNonNegativeFinite(x, "gapX")));
-        }
-
-        public Builder gapX(Length x) {
-            m.gapX = StyleValidator.requireLengthNoAutoNonNegative(x, "gapX");
-            return this;
-        }
-
-        public Builder gapY(float y) {
-            return gapY(Length.px(StyleValidator.requireNonNegativeFinite(y, "gapY")));
-        }
-
-        public Builder gapY(Length y) {
-            m.gapY = StyleValidator.requireLengthNoAutoNonNegative(y, "gapY");
-            return this;
-        }
-
-        public Builder alignItems(Align align) {
-            m.alignItems = Objects.requireNonNull(align, "alignItems must not be null");
-            return this;
-        }
-
-        public Builder alignSelf(Align align) {
-            m.alignSelf = Objects.requireNonNull(align, "alignSelf must not be null");
-            return this;
-        }
-
-        public Builder justifyItems(Align align) {
-            m.justifyItems = Objects.requireNonNull(align, "justifyItems must not be null");
-            return this;
-        }
-
-        public Builder justifySelf(Align align) {
-            m.justifySelf = Objects.requireNonNull(align, "justifySelf must not be null");
-            return this;
-        }
-
-        public Builder alignContent(Justify justify) {
-            m.alignContent = Objects.requireNonNull(justify, "alignContent must not be null");
-            return this;
-        }
-
-        public Builder justifyContent(Justify justify) {
-            m.justifyContent = Objects.requireNonNull(justify, "justifyContent must not be null");
-            return this;
-        }
-
-        public Builder textAlign(TextAlign textAlign) {
-            m.textAlign = Objects.requireNonNull(textAlign, "textAlign must not be null");
-            return this;
-        }
-
-        public Builder center() {
-            if (m.display == Display.GRID) {
-                m.justifyItems = Align.CENTER;
-            } else {
-                m.justifyContent = Justify.CENTER;
-            }
-            m.alignItems = Align.CENTER;
-            return this;
-        }
-
-        public Builder flexDirection(FlexDirection flexDirection) {
-            m.flexDirection = Objects.requireNonNull(flexDirection, "flexDirection must not be null");
-            return this;
-        }
-
-        public Builder flexWrap(FlexWrap flexWrap) {
-            m.flexWrap = Objects.requireNonNull(flexWrap, "flexWrap must not be null");
-            return this;
-        }
-
+        public Builder flexDirection(FlexDirection flexDirection) { m.setFlexDirection(flexDirection); return this; }
+        public Builder flexWrap(FlexWrap flexWrap) { m.setFlexWrap(flexWrap); return this; }
         /** Sets {@code flexGrow} and switches {@code auto} {@code flexBasis} to {@code 0%}. */
-        public Builder grow(float factor) {
-            m.flexGrow = StyleValidator.requireNonNegativeFinite(factor, "grow");
-            if (m.flexBasis.isAuto()) {
-                m.flexBasis = Length.percent(0.0f);
-            }
-            return this;
-        }
+        public Builder grow(float factor) { m.grow(factor); return this; }
+        public Builder flexGrow(float flexGrow) { m.setFlexGrow(flexGrow); return this; }
+        public Builder flexShrink(float flexShrink) { m.setFlexShrink(flexShrink); return this; }
+        public Builder flexBasis(float px) { return flexBasis(Length.px(px)); }
+        public Builder flexBasis(Length flexBasis) { m.setFlexBasis(flexBasis); return this; }
 
-        public Builder flexGrow(float flexGrow) {
-            m.flexGrow = StyleValidator.requireNonNegativeFinite(flexGrow, "flexGrow");
-            return this;
-        }
-
-        public Builder flexShrink(float flexShrink) {
-            m.flexShrink = StyleValidator.requireNonNegativeFinite(flexShrink, "flexShrink");
-            return this;
-        }
-
-        public Builder flexBasis(float px) {
-            return flexBasis(Length.px(StyleValidator.requireNonNegativeFinite(px, "flexBasis")));
-        }
-
-        public Builder flexBasis(Length flexBasis) {
-            m.flexBasis = StyleValidator.requireLengthAllowAutoNonNegative(flexBasis, "flexBasis");
-            return this;
-        }
-
-        public Builder columnTracks(Track... tracks) {
-            return columnTemplate(toTrackTemplate(tracks));
-        }
-
-        public Builder rowTracks(Track... tracks) {
-            return rowTemplate(toTrackTemplate(tracks));
-        }
-
-        public Builder columns(int count) {
-            if (count <= 0) {
-                throw new IllegalArgumentException("columns count must be positive: " + count);
-            }
-            GridTemplate.Entry[] entries = new GridTemplate.Entry[count];
-            Track col = Track.minmax(Track.px(0.0f), Track.fr(1.0f));
-            for (int i = 0; i < count; i++) {
-                entries[i] = GridTemplate.track(col);
-            }
-            return columnTemplate(GridTemplate.of(entries));
-        }
-
-        public Builder columnTemplate(GridTemplate template) {
-            m.columnTemplate = Objects.requireNonNull(template, "columnTemplate must not be null");
-            return this;
-        }
-
-        public Builder rowTemplate(GridTemplate template) {
-            m.rowTemplate = Objects.requireNonNull(template, "rowTemplate must not be null");
-            return this;
-        }
+        public Builder columnTracks(Track... tracks) { m.setColumnTracks(tracks); return this; }
+        public Builder rowTracks(Track... tracks) { m.setRowTracks(tracks); return this; }
+        public Builder columns(int count) { m.setColumns(count); return this; }
+        public Builder columnTemplate(GridTemplate template) { m.setColumnTemplate(template); return this; }
+        public Builder rowTemplate(GridTemplate template) { m.setRowTemplate(template); return this; }
 
         public Builder autoColumns(Track... tracks) {
-            Objects.requireNonNull(tracks, "autoColumns must not be null");
-            for (Track t : tracks) {
-                Objects.requireNonNull(t, "track must not be null");
-            }
-            m.autoColumns = List.of(tracks);
+            m.autoColumns = List.of(StyleValidator.nonNull(tracks, "autoColumns"));
             return this;
         }
-
         public Builder autoRows(Track... tracks) {
-            Objects.requireNonNull(tracks, "autoRows must not be null");
-            for (Track t : tracks) {
-                Objects.requireNonNull(t, "track must not be null");
-            }
-            m.autoRows = List.of(tracks);
+            m.autoRows = List.of(StyleValidator.nonNull(tracks, "autoRows"));
             return this;
         }
-
         public Builder gridAutoFlow(GridAutoFlow flow) {
-            m.gridAutoFlow = Objects.requireNonNull(flow, "gridAutoFlow must not be null");
+            m.gridAutoFlow = StyleValidator.nonNull(flow, "gridAutoFlow");
             return this;
         }
-
         public Builder gridAreas(GridArea... areas) {
-            Objects.requireNonNull(areas, "gridAreas must not be null");
-            for (GridArea area : areas) {
-                Objects.requireNonNull(area, "gridArea must not be null");
-            }
-            m.gridAreas = List.of(areas);
+            m.gridAreas = List.of(StyleValidator.nonNull(areas, "gridAreas"));
             return this;
         }
-
         public Builder gridArea(String name) {
             if (name == null || name.isEmpty()) {
                 throw new IllegalArgumentException("gridArea name must not be null or empty");
@@ -795,42 +305,21 @@ public final class LayoutStyle {
             m.gridColumnEnd = p;
             return this;
         }
-
         public Builder gridColumn(GridPlacement start, GridPlacement end) {
-            m.gridColumnStart = Objects.requireNonNull(start, "gridColumnStart must not be null");
-            m.gridColumnEnd = Objects.requireNonNull(end, "gridColumnEnd must not be null");
+            m.gridColumnStart = StyleValidator.nonNull(start, "gridColumnStart");
+            m.gridColumnEnd = StyleValidator.nonNull(end, "gridColumnEnd");
             return this;
         }
-
         public Builder gridRow(GridPlacement start, GridPlacement end) {
-            m.gridRowStart = Objects.requireNonNull(start, "gridRowStart must not be null");
-            m.gridRowEnd = Objects.requireNonNull(end, "gridRowEnd must not be null");
+            m.gridRowStart = StyleValidator.nonNull(start, "gridRowStart");
+            m.gridRowEnd = StyleValidator.nonNull(end, "gridRowEnd");
             return this;
         }
-
-        public Builder gridColumnSpan(int count) {
-            m.gridColumnStart = GridPlacement.auto();
-            m.gridColumnEnd = GridPlacement.span(count);
-            return this;
-        }
-
-        public Builder gridRowSpan(int count) {
-            m.gridRowStart = GridPlacement.auto();
-            m.gridRowEnd = GridPlacement.span(count);
-            return this;
-        }
+        public Builder gridColumnSpan(int count) { m.setGridColumnSpan(count); return this; }
+        public Builder gridRowSpan(int count) { m.setGridRowSpan(count); return this; }
 
         public LayoutStyle build() {
             return new LayoutStyle(m);
-        }
-
-        private static GridTemplate toTrackTemplate(Track[] tracks) {
-            Objects.requireNonNull(tracks, "tracks must not be null");
-            GridTemplate.Entry[] entries = new GridTemplate.Entry[tracks.length];
-            for (int i = 0; i < tracks.length; i++) {
-                entries[i] = GridTemplate.track(Objects.requireNonNull(tracks[i], "track must not be null"));
-            }
-            return GridTemplate.of(entries);
         }
     }
 }
