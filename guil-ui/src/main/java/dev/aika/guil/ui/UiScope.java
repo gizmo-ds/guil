@@ -36,6 +36,6 @@ public interface UiScope {
     /** Declares a closed modal that can be opened after mounting. */
     AnimatedOverlay animatedModal(Supplier<UiNode> content, int x, int y, Presence presence);
 
-    /** Registers cleanup to run when the runtime is disposed. */
+    /** Registers cleanup to run when this scope's page is detached or the runtime closes. */
     void onDispose(Runnable cleanup);
 }

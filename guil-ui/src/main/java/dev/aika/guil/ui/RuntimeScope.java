@@ -25,10 +25,11 @@ import java.util.function.Supplier;
 
 final class RuntimeScope implements UiScope {
     final UiRuntime runtime;
+    final RuntimeScope scheduler;
     private final List<StateImpl<?>> states = new ArrayList<>();
     private final List<Runnable> cleanups = new ArrayList<>();
-    private final Map<StateImpl<?>, Object> pendingChanges = new LinkedHashMap<>();
-    private final Set<AnimatedState> playing = new LinkedHashSet<>();
+    private final Map<StateImpl<?>, Object> pendingChanges;
+    private final Set<AnimatedState> playing;
     private AnimatedState[] animationSnapshot;
     private long nextStateIndex;
     private boolean mounting = true;
@@ -36,9 +37,23 @@ final class RuntimeScope implements UiScope {
     private boolean flushing;
     private int batchDepth;
 
-    RuntimeScope(UiRuntime runtime) { this.runtime = runtime; }
+    RuntimeScope(UiRuntime runtime) {
+        this.runtime = runtime;
+        scheduler = this;
+        pendingChanges = new LinkedHashMap<>();
+        playing = new LinkedHashSet<>();
+    }
 
-    long nextStateIndex() { return nextStateIndex++; }
+    RuntimeScope(RuntimeScope scheduler) {
+        this.scheduler = scheduler;
+        runtime = scheduler.runtime;
+        pendingChanges = scheduler.pendingChanges;
+        playing = scheduler.playing;
+    }
+
+    long nextStateIndex() { return scheduler.nextStateIndex++; }
+
+    boolean isDisposed() { return disposed; }
 
     private void checkMount(String what) {
         runtime.checkThread();
@@ -108,7 +123,10 @@ final class RuntimeScope implements UiScope {
 
     @Override
     public AnimatedOverlay animatedModal(Supplier<UiNode> content, int x, int y, Presence presence) {
-        return runtime.animatedModal(content, x, y, presence);
+        if (disposed) throw new IllegalStateException("UiScope is disposed");
+        AnimatedOverlay overlay = runtime.animatedModal(content, x, y, presence);
+        if (scheduler != this) cleanups.add(overlay::dispose);
+        return overlay;
     }
 
     void advanceAnimations(long now) {
@@ -228,23 +246,34 @@ final class RuntimeScope implements UiScope {
         cleanups.add(Objects.requireNonNull(cleanup, "cleanup must not be null"));
     }
 
-    void finishMount() { mounting = false; }
+    UiNode mount(Element element) {
+        try {
+            UiNode node = Objects.requireNonNull(element.mount(this), "Element.mount() returned null");
+            if (node.parent != null || node.runtime != null) {
+                throw new IllegalArgumentException("Element.mount() must return a detached UI tree");
+            }
+            return node;
+        } finally {
+            mounting = false;
+        }
+    }
 
     void dispose() {
+        if (disposed) return;
         mounting = false;
         disposed = true;
-        playing.clear();
-        pendingChanges.clear();
-        for (StateImpl<?> state : states) state.clearObservers();
+        for (StateImpl<?> state : states) {
+            pendingChanges.remove(state);
+            playing.remove(state);
+            state.clearObservers();
+        }
         Throwable failure = null;
         for (int i = cleanups.size() - 1; i >= 0; i--) {
-            try { cleanups.get(i).run(); }
-            catch (RuntimeException | Error ex) { if (failure == null) failure = ex; else failure.addSuppressed(ex); }
+            failure = UiRuntime.cleanup(failure, cleanups.get(i));
         }
         cleanups.clear();
         states.clear();
-        if (failure instanceof RuntimeException re) throw re;
-        if (failure instanceof Error err) throw err;
+        UiRuntime.rethrow(failure);
     }
 
     private static final class MutableStateImpl<T> extends StateImpl<T> implements State<T> {
@@ -291,7 +320,7 @@ final class RuntimeScope implements UiScope {
 
         private void checkMutation() {
             runtime.checkUserMutation();
-            if (disposed) throw new IllegalStateException("UiRuntime is closed");
+            if (disposed) throw new IllegalStateException("UiScope is disposed");
         }
 
         private void publish() {
@@ -307,6 +336,7 @@ class StateImpl<T> implements ReadOnlyState<T> {
     private final RuntimeScope scope;
     private final List<Consumer<T>> observers = new ArrayList<>();
     private final List<StateImpl<?>> dependents = new ArrayList<>();
+    private List<StateImpl<?>> sources;
     private Supplier<T> recompute;
     private T value;
 
@@ -327,7 +357,7 @@ class StateImpl<T> implements ReadOnlyState<T> {
         if (Objects.equals(value, next)) return;
         T previous = value;
         value = next;
-        scope.changed(this, previous);
+        if (!scope.isDisposed()) scope.scheduler.changed(this, previous);
     }
 
     void addObserver(Consumer<T> observer) {
@@ -340,6 +370,7 @@ class StateImpl<T> implements ReadOnlyState<T> {
     }
 
     void deriveFrom(List<StateImpl<?>> sources, Supplier<T> compute) {
+        this.sources = sources;
         recompute = compute;
         for (StateImpl<?> source : sources) source.dependents.add(this);
     }
@@ -360,10 +391,15 @@ class StateImpl<T> implements ReadOnlyState<T> {
         for (Consumer<T> observer : List.copyOf(observers)) observer.accept(notifiedValue);
     }
 
-    boolean belongsTo(UiRuntime owner) { return scope.runtime == owner; }
+    boolean belongsTo(UiRuntime owner) { return scope.runtime == owner && !scope.isDisposed(); }
 
     void clearObservers() {
         observers.clear();
         dependents.clear();
+        if (sources != null) {
+            for (StateImpl<?> source : sources) source.dependents.remove(this);
+            sources = null;
+            recompute = null;
+        }
     }
 }

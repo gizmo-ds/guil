@@ -34,6 +34,7 @@ public class UiNode {
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
     UiRuntime runtime;
+    private RuntimeScope elementScope;
     boolean visible = true;
     boolean disabled;
     UiRect bounds = UiRect.EMPTY;
@@ -305,6 +306,41 @@ public class UiNode {
 
     // ---- Dynamic child mutation ----
 
+    void switchElement(Supplier<Element> select) {
+        UiRuntime owner = runtime;
+        owner.batch(() -> {
+            Element element = select.get();
+            if (runtime != owner) return;
+            List<UiNode> previous = children();
+            if (element != null) {
+                RuntimeScope scope = owner.childScope();
+                UiNode next = null;
+                try {
+                    next = scope.mount(element);
+                    if (runtime != owner) {
+                        scope.dispose();
+                        return;
+                    }
+                    next.elementScope = scope;
+                    add(next);
+                } catch (RuntimeException | Error failure) {
+                    if (next != null) {
+                        UiNode candidate = next;
+                        if (candidate.parent == this) UiRuntime.cleanup(failure, () -> remove(candidate));
+                        candidate.elementScope = null;
+                    }
+                    UiRuntime.cleanup(failure, scope::dispose);
+                    throw failure;
+                }
+            }
+            Throwable failure = null;
+            for (UiNode child : previous) {
+                if (child.parent == this) failure = UiRuntime.cleanup(failure, () -> remove(child));
+            }
+            UiRuntime.rethrow(failure);
+        });
+    }
+
     public UiNode add(UiNode... nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         if (nodes.length == 0) return this;
@@ -331,7 +367,8 @@ public class UiNode {
         childContainerLayout().remove(child.layout);
         children.remove(child);
         child.parent = null;
-        if (runtime != null) { child.unbind(); runtime.markLayoutDirty(); }
+        markDirty();
+        if (runtime != null) child.unbind();
         return this;
     }
 
@@ -363,8 +400,10 @@ public class UiNode {
             children.add(child);
             if (runtime != null && (newlyAttached || child.runtime == null)) child.bind(runtime);
         }
-        for (UiNode old : removed) if (old.runtime != null) old.unbind();
         markDirty();
+        Throwable failure = null;
+        for (UiNode old : removed) failure = UiRuntime.cleanup(failure, old::unbind);
+        UiRuntime.rethrow(failure);
         return this;
     }
 
@@ -444,14 +483,24 @@ public class UiNode {
     void unbind() {
         UiRuntime oldRuntime = runtime;
         if (oldRuntime == null) return;
+        oldRuntime.unbind(this);
+    }
+
+    void unbindTree() {
+        if (runtime == null) return;
         for (StateBinding<?> binding : bindings) binding.detach();
-        for (UiNode child : children) child.unbind();
-        onUnmount();
+        Throwable failure = null;
+        for (UiNode child : List.copyOf(children)) failure = UiRuntime.cleanup(failure, child::unbindTree);
+        failure = UiRuntime.cleanup(failure, this::onUnmount);
         if (visuals != null) visuals.reset();
         geometry = VisualGeometry.IDENTITY;
         localGeometry = VisualGeometry.IDENTITY;
+        runtime.nodeDetached(this);
         runtime = null;
-        oldRuntime.nodeDetached(this);
+        RuntimeScope scope = elementScope;
+        elementScope = null;
+        if (scope != null) failure = UiRuntime.cleanup(failure, scope::dispose);
+        UiRuntime.rethrow(failure);
     }
 
     void onMount(UiRuntime owner) { }

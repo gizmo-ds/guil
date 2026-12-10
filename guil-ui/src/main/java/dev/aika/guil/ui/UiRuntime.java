@@ -61,13 +61,12 @@ public final class UiRuntime implements AutoCloseable {
         theme = Objects.requireNonNull(host.theme(), "UiHost.theme() must not return null");
         scope = new RuntimeScope(this);
         try {
-            UiNode mounted = Objects.requireNonNull(element.mount(scope), "Element.mount() returned null");
-            scope.finishMount();
-            root = mounted;
-            mounted.bind(this);
+            root = scope.mount(element);
+            root.bind(this);
             ensureGeometryReady();
         } catch (RuntimeException | Error failure) {
-            try { scope.dispose(); } catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+            closed = true;
+            cleanup(failure, () -> scope.batch(this::dispose));
             throw failure;
         }
     }
@@ -89,6 +88,10 @@ public final class UiRuntime implements AutoCloseable {
         checkOverlayMutation();
         scope.batch(Objects.requireNonNull(action, "action must not be null"));
     }
+
+    RuntimeScope childScope() { return new RuntimeScope(scope); }
+
+    void unbind(UiNode node) { scope.batch(node::unbindTree); }
 
     /** Opens a viewport-relative layer that intercepts pointer input over its bounds. */
     public UiOverlay showOverlay(UiNode content, int x, int y) { return addOverlay(content, x, y, false, true); }
@@ -135,7 +138,7 @@ public final class UiRuntime implements AutoCloseable {
         try {
             content.bind(this);
         } catch (RuntimeException | Error failure) {
-            content.unbind();
+            cleanup(failure, content::unbind);
             throw failure;
         }
         overlays.add(overlay);
@@ -151,9 +154,9 @@ public final class UiRuntime implements AutoCloseable {
         overlay.closed = true;
         overlays.remove(overlay);
         if (!overlay.exiting) releaseOverlayInput(overlay, restoreFocus);
-        overlay.root.unbind();
         markBoundsDirty();
-        overlay.notifyClosed();
+        Throwable failure = cleanup(null, overlay.root::unbind);
+        rethrow(cleanup(failure, overlay::notifyClosed));
     }
 
     private void releaseOverlayInput(UiOverlay overlay, boolean restoreFocus) {
@@ -476,16 +479,33 @@ public final class UiRuntime implements AutoCloseable {
         focused = null;
         clearCapture();
         hovered = null;
+        scope.batch(this::dispose);
+    }
+
+    private void dispose() {
         Throwable failure = null;
         while (!overlays.isEmpty()) {
-            try { removeOverlay(overlays.get(overlays.size() - 1)); }
-            catch (RuntimeException | Error err) { if (failure == null) failure = err; else failure.addSuppressed(err); }
+            UiOverlay overlay = overlays.get(overlays.size() - 1);
+            failure = cleanup(failure, () -> removeOverlay(overlay));
         }
-        try { scope.dispose(); }
-        catch (RuntimeException | Error err) { if (failure == null) failure = err; else failure.addSuppressed(err); }
+        if (root != null) failure = cleanup(failure, root::unbind);
+        failure = cleanup(failure, scope::dispose);
         visualNodes.clear();
-        if (failure instanceof RuntimeException re) throw re;
-        if (failure instanceof Error err) throw err;
+        rethrow(failure);
+    }
+
+    static Throwable cleanup(Throwable failure, Runnable action) {
+        try { action.run(); }
+        catch (RuntimeException | Error ex) {
+            if (failure == null) return ex;
+            if (failure != ex) failure.addSuppressed(ex);
+        }
+        return failure;
+    }
+
+    static void rethrow(Throwable failure) {
+        if (failure instanceof RuntimeException ex) throw ex;
+        if (failure instanceof Error ex) throw ex;
     }
 
     void checkThread() {

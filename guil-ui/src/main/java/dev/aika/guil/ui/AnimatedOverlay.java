@@ -17,6 +17,7 @@ public final class AnimatedOverlay {
     private VisualMotion track;
     private int x;
     private int y;
+    private boolean disposed;
 
     AnimatedOverlay(UiRuntime runtime, Supplier<UiNode> content, int x, int y, Presence presence) {
         this.runtime = runtime;
@@ -35,6 +36,7 @@ public final class AnimatedOverlay {
     /** Opens or closes this modal. Reopening during exit resumes from its current visual. */
     public void setOpen(boolean open) {
         runtime.checkOverlayMutation();
+        if (disposed) throw new IllegalStateException("The modal's UiScope is disposed");
         if (open == isOpen()) return;
         long now = runtime.nanoTime();
         if (open) {
@@ -67,6 +69,11 @@ public final class AnimatedOverlay {
         this.x = x;
         this.y = y;
         if (overlay != null) overlay.moveTo(x, y);
+    }
+
+    void dispose() {
+        disposed = true;
+        if (overlay != null) runtime.removeOverlay(overlay);
     }
 
     void advance(long now) {

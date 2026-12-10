@@ -32,6 +32,17 @@ public final class Ui {
     /** Creates a horizontal flex container with cross-axis stretch by default. */
     public static UiNode row(UiNode... children) { return UiNode.container(true, children); }
 
+    /**
+     * Creates a column that mounts the selected {@link Element} in its own scope.
+     * Returning {@code null} leaves the column empty. Changing the selection disposes
+     * the previous page and its local state. A failed mount leaves the current page in place.
+     */
+    public static <T> UiNode switchOn(ReadOnlyState<T> selection, Function<? super T, ? extends Element> page) {
+        Objects.requireNonNull(page, "page selector must not be null");
+        UiNode container = column();
+        return container.bind(selection, value -> container.switchElement(() -> page.apply(value)));
+    }
+
     /** Creates a grid container using the layout engine's automatic grid placement. */
     public static UiNode grid(UiNode... children) {
         return new UiNode(Node.column(UiNode.validateDetachedChildren(children)).display(Display.GRID),

@@ -606,6 +606,23 @@ class UiRuntimeTest {
     }
 
     @Test
+    void detachesTheRootTreeOnCloseAndAfterPartialMountFailure() {
+        UiNode root = Ui.column(Ui.text("mounted"));
+        UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 60, 20);
+        runtime.close();
+        assertNull(root.runtime);
+        assertNull(root.children().get(0).runtime);
+
+        UiNode child = Ui.text("already mounted");
+        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> new UiRuntime(scope ->
+            Ui.column(child, Ui.custom().bind(scope.state(false), value -> {
+                throw new IllegalStateException("binding failed");
+            })), new RecordingHost(), 60, 20));
+        assertEquals("binding failed", failure.getMessage());
+        assertNull(child.runtime);
+    }
+
+    @Test
     void disabledControlsAndFailedPaintNeverConsumeStaleInput() {
         AtomicInteger clicks = new AtomicInteger();
         Button disabled = Ui.button("off").disabled(true).onClick(clicks::incrementAndGet);
