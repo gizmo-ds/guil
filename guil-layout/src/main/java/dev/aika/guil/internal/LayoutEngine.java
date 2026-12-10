@@ -33,10 +33,8 @@ public final class LayoutEngine {
 
         Edges margin = FloatMath.resolveEdgesOrZero(
             rootStyle.marginTop, rootStyle.marginRight, rootStyle.marginBottom, rootStyle.marginLeft, parentW);
-        Edges padding = FloatMath.resolveEdgesOrZero(
-            rootStyle.paddingTop, rootStyle.paddingRight, rootStyle.paddingBottom, rootStyle.paddingLeft, parentW);
-        Edges border = FloatMath.resolveEdgesOrZero(
-            rootStyle.borderTop, rootStyle.borderRight, rootStyle.borderBottom, rootStyle.borderLeft, parentW);
+        Edges padding = rootStyle.resolvePadding(parentW);
+        Edges border = rootStyle.resolveBorder(parentW);
 
         if (rootStyle.display == Display.BLOCK) {
             float aspectRatio = rootStyle.aspectRatio;
@@ -125,7 +123,7 @@ public final class LayoutEngine {
             scrollW, scrollH, padding, border, margin
         );
         tx.stageUnrounded(root, layout);
-        PositionedLayout.resolveInitial(tx, root, rootDirection, output, layout, parentW, parentH);
+        PositionedLayout.resolveInitial(tx, root, rootDirection, layout, parentW, parentH);
 
         publish(tx, root, round);
     }
@@ -195,11 +193,7 @@ public final class LayoutEngine {
         for (int i = 0; i < n; i++) {
             NodeState child = node.children.get(i);
             if (child.style.display == Display.NONE) {
-                tx.stageUnrounded(child, new Layout(
-                    i, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                    Edges.ZERO, Edges.ZERO, Edges.ZERO
-                ));
-                performChildLayout(tx, child, LayoutInput.HIDDEN);
+                computeHiddenLayout(tx, child);
             }
         }
     }

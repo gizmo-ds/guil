@@ -12,6 +12,14 @@ import java.util.List;
  * {@code grid-template-columns} order even though the coordinates themselves are physical
  * (border-box relative, increasing to the right).
  *
+ * <p>{@link #collapsedTracks()} holds the sorted, disjoint index ranges of collapsed {@code
+ * auto-fit} tracks, again in logical track order: their adjacent gutters overlap, which matters
+ * when resolving the edges of absolute grid areas.
+ *
+ * <p>{@link #emptyAxisLine()} is the border-box position of the axis' single Grid line when the
+ * axis has no tracks at all (an empty Grid still has one line per axis, placed by content
+ * alignment); it is {@link Float#NaN} whenever the axis has tracks.
+ *
  * <p>{@link #lineNames()} has exactly one group per Grid line of the full grid (implicit tracks
  * included), so {@code lineNames().size() == positions().size() + 1}; group {@code i} belongs to
  * 1-based line {@code i + 1}. Only line names written in the template are reported (implicit
@@ -23,6 +31,8 @@ public record DetailedGridTracksInfo(
     int explicitTracks,
     int positiveImplicitTracks,
     List<GridTrackExtent> positions,
+    List<GridTrackIndexRange> collapsedTracks,
+    float emptyAxisLine,
     List<List<String>> lineNames
 ) {
 
@@ -30,7 +40,20 @@ public record DetailedGridTracksInfo(
         if (negativeImplicitTracks < 0 || explicitTracks < 0 || positiveImplicitTracks < 0) {
             throw new IllegalArgumentException("Grid track counts must be non-negative");
         }
+        if (Float.isInfinite(emptyAxisLine)) {
+            throw new IllegalArgumentException("Empty axis line must be finite or NaN: " + emptyAxisLine);
+        }
         positions = List.copyOf(positions);
+        collapsedTracks = List.copyOf(collapsedTracks);
+        int previousEnd = 0;
+        for (GridTrackIndexRange range : collapsedTracks) {
+            if (range.start() < previousEnd || range.end() > positions.size()) {
+                throw new IllegalArgumentException(
+                    "collapsedTracks must be sorted, disjoint ranges inside the track list: "
+                        + range + " after index " + previousEnd + " of " + positions.size());
+            }
+            previousEnd = range.end();
+        }
         if (lineNames.size() != positions.size() + 1) {
             throw new IllegalArgumentException(
                 "lineNames must hold one group per line: expected " + (positions.size() + 1)

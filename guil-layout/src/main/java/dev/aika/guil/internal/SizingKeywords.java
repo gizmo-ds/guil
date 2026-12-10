@@ -9,16 +9,27 @@ public final class SizingKeywords {
     private SizingKeywords() {}
 
     public static AvailableSpace measureSpace(Length length, float stretchSize, float percentBasis) {
-        return switch (length.kind()) {
-            case MIN_CONTENT -> AvailableSpace.minContent();
-            case MAX_CONTENT, CONTENT -> AvailableSpace.maxContent();
-            case FIT_CONTENT -> Float.isNaN(stretchSize) ? null : AvailableSpace.available(Math.max(0.0f, stretchSize));
-            case FIT_CONTENT_PX -> AvailableSpace.available(length.pixels());
-            case FIT_CONTENT_PERCENT -> Float.isNaN(percentBasis) ? null
+        Length.Kind kind = length.kind();
+        if (kind == Length.Kind.MIN_CONTENT) {
+            return AvailableSpace.minContent();
+        }
+        if (kind == Length.Kind.MAX_CONTENT || kind == Length.Kind.CONTENT) {
+            return AvailableSpace.maxContent();
+        }
+        if (kind == Length.Kind.FIT_CONTENT) {
+            return Float.isNaN(stretchSize) ? null : AvailableSpace.available(Math.max(0.0f, stretchSize));
+        }
+        if (kind == Length.Kind.FIT_CONTENT_PX) {
+            return AvailableSpace.available(length.pixels());
+        }
+        if (kind == Length.Kind.FIT_CONTENT_PERCENT) {
+            return Float.isNaN(percentBasis) ? null
                 : AvailableSpace.available(percentBasis * (length.percent() / 100.0f));
-            case FIT_CONTENT_CALC -> Float.isNaN(percentBasis) ? null
+        }
+        if (kind == Length.Kind.FIT_CONTENT_CALC) {
+            return Float.isNaN(percentBasis) ? null
                 : AvailableSpace.available(Math.max(0.0f, length.pixels() + percentBasis * (length.percent() / 100.0f)));
-            default -> null;
-        };
+        }
+        return null;
     }
 }

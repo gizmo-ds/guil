@@ -37,20 +37,22 @@ public final class Alignment {
         return align.ordinal() >= Align.UNSAFE_START.ordinal();
     }
 
+    /** The alignment without its {@code SAFE_} / {@code UNSAFE_} qualifier. */
     public static Align bareKeyword(Align align) {
-        int o = align.ordinal();
-        return switch (align) {
-            case SAFE_SELF_START -> Align.SELF_START;
-            case SAFE_SELF_END -> Align.SELF_END;
-            case UNSAFE_START -> Align.START;
-            case UNSAFE_END -> Align.END;
-            case UNSAFE_FLEX_START -> Align.FLEX_START;
-            case UNSAFE_FLEX_END -> Align.FLEX_END;
-            case UNSAFE_CENTER -> Align.CENTER;
-            case UNSAFE_SELF_START -> Align.SELF_START;
-            case UNSAFE_SELF_END -> Align.SELF_END;
-            default -> isSafe(align) ? ALIGN_VALUES[o - (ALIGN_SAFE_START - 1)] : align;
-        };
+        if (isSafe(align)) {
+            // The safe keywords are declared in bare-keyword order right after their bare form.
+            if (align == Align.SAFE_SELF_START) return Align.SELF_START;
+            if (align == Align.SAFE_SELF_END) return Align.SELF_END;
+            return ALIGN_VALUES[align.ordinal() - (ALIGN_SAFE_START - 1)];
+        }
+        if (align == Align.UNSAFE_START) return Align.START;
+        if (align == Align.UNSAFE_END) return Align.END;
+        if (align == Align.UNSAFE_FLEX_START) return Align.FLEX_START;
+        if (align == Align.UNSAFE_FLEX_END) return Align.FLEX_END;
+        if (align == Align.UNSAFE_CENTER) return Align.CENTER;
+        if (align == Align.UNSAFE_SELF_START) return Align.SELF_START;
+        if (align == Align.UNSAFE_SELF_END) return Align.SELF_END;
+        return align;
     }
 
     public static Justify bareKeyword(Justify justify) {
@@ -67,15 +69,13 @@ public final class Alignment {
 
     public static Align resolveSelfRelative(Align align, Direction itemDirection, Direction containerDirection, boolean inlineAxis) {
         boolean flip = inlineAxis && itemDirection != Direction.INHERIT && itemDirection != containerDirection;
-        return switch (align) {
-            case SELF_START -> flip ? Align.END : Align.START;
-            case SELF_END -> flip ? Align.START : Align.END;
-            case SAFE_SELF_START -> flip ? Align.SAFE_END : Align.SAFE_START;
-            case SAFE_SELF_END -> flip ? Align.SAFE_START : Align.SAFE_END;
-            case UNSAFE_SELF_START -> flip ? Align.UNSAFE_END : Align.UNSAFE_START;
-            case UNSAFE_SELF_END -> flip ? Align.UNSAFE_START : Align.UNSAFE_END;
-            default -> align;
-        };
+        if (align == Align.SELF_START) return flip ? Align.END : Align.START;
+        if (align == Align.SELF_END) return flip ? Align.START : Align.END;
+        if (align == Align.SAFE_SELF_START) return flip ? Align.SAFE_END : Align.SAFE_START;
+        if (align == Align.SAFE_SELF_END) return flip ? Align.SAFE_START : Align.SAFE_END;
+        if (align == Align.UNSAFE_SELF_START) return flip ? Align.UNSAFE_END : Align.UNSAFE_START;
+        if (align == Align.UNSAFE_SELF_END) return flip ? Align.UNSAFE_START : Align.UNSAFE_END;
+        return align;
     }
 
     public static boolean usesStretchSize(Align align) {
@@ -83,11 +83,19 @@ public final class Alignment {
     }
 
     public static float selfAlignmentOffset(Align alignment, float freeSpace, boolean reverse) {
-        return switch (resolveSelfAlignmentSafety(alignment, freeSpace < 0.0f)) {
-            case CENTER -> freeSpace / 2.0f;
-            case END, FLEX_END -> reverse ? 0.0f : freeSpace;
-            default -> reverse ? freeSpace : 0.0f;
-        };
+        Align keyword = resolveSelfAlignmentSafety(alignment, freeSpace < 0.0f);
+        if (keyword == Align.CENTER) return freeSpace / 2.0f;
+        if (keyword == Align.END || keyword == Align.FLEX_END) return reverse ? 0.0f : freeSpace;
+        return reverse ? freeSpace : 0.0f;
+    }
+
+    /** The main-axis alignment {@code justify-content} resolves to. */
+    public static Align alignFor(Justify justify) {
+        if (justify == Justify.END || justify == Justify.FLEX_END) return Align.END;
+        if (justify == Justify.CENTER || justify == Justify.SPACE_AROUND || justify == Justify.SPACE_EVENLY) {
+            return Align.CENTER;
+        }
+        return Align.START;
     }
 
     public static Justify reversedForRtl(Justify justify) {

@@ -285,6 +285,24 @@ public final class MutableStyle implements Cloneable {
         return true;
     }
 
+    /**
+     * Resolves the four padding edges against {@code base}, treating {@code auto} as zero.
+     *
+     * @param base the percentage basis (the containing block's width)
+     */
+    public Edges resolvePadding(float base) {
+        return FloatMath.resolveEdgesOrZero(paddingTop, paddingRight, paddingBottom, paddingLeft, base);
+    }
+
+    /**
+     * Resolves the four border widths against {@code base}, treating {@code auto} as zero.
+     *
+     * @param base the percentage basis (the containing block's width)
+     */
+    public Edges resolveBorder(float base) {
+        return FloatMath.resolveEdgesOrZero(borderTop, borderRight, borderBottom, borderLeft, base);
+    }
+
     public boolean setMargin(Length top, Length right, Length bottom, Length left) {
         StyleValidator.requireLengthAllowAuto(top, "marginTop");
         StyleValidator.requireLengthAllowAuto(right, "marginRight");

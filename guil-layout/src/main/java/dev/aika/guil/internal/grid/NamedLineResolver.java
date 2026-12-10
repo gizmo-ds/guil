@@ -7,7 +7,6 @@ import dev.aika.guil.internal.IntArrayList;
 import dev.aika.guil.internal.MutableStyle;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,8 +20,25 @@ import java.util.Map;
  */
 public final class NamedLineResolver {
 
+    /** Receives every explicitly written line name of a template together with its grid line. */
+    @FunctionalInterface
+    interface LineNameSink {
+        void accept(int line, String name);
+    }
+
     public static final class NonNamedPlacement {
-        public enum Kind { AUTO, LINE, SPAN }
+        public enum Kind {
+            AUTO(GridPlacementEngine.OzPlacement.AUTO),
+            LINE(GridPlacementEngine.OzPlacement.LINE),
+            SPAN(GridPlacementEngine.OzPlacement.SPAN);
+
+            /** The matching {@link GridPlacementEngine.OzPlacement} kind, so no lookup table is needed. */
+            final int code;
+
+            Kind(int code) {
+                this.code = code;
+            }
+        }
         public static final NonNamedPlacement AUTO = new NonNamedPlacement(Kind.AUTO, 0);
 
         public final Kind kind;
@@ -92,37 +108,49 @@ public final class NamedLineResolver {
         Map<String, IntArrayList> target,
         boolean isRowAxis
     ) {
+        walkTemplateLineNames(template, autoRepetitions, (line, name) -> upsertLineName(target, name, line, isRowAxis));
+    }
+
+    /**
+     * Walks a template in source order, reporting every explicitly written line name with the grid
+     * line it sits on (one-based). {@code repeat()} is expanded, and the walk stops once it leaves
+     * the limited grid so overlarge templates stay cheap.
+     */
+    static void walkTemplateLineNames(GridTemplate template, int autoRepetitions, LineNameSink sink) {
+        walkTemplateEntries(template, autoRepetitions, 1, sink);
+    }
+
+    private static int walkTemplateEntries(
+        GridTemplate template,
+        int autoRepetitions,
+        int currentLine,
+        LineNameSink sink
+    ) {
         if (template == null || template.isEmpty()) {
-            return;
+            return currentLine;
         }
-        int currentLine = 1;
         int lastLine = GridCoordinates.MAX_GRID_TRACKS + 1;
-        List<GridTemplate.Entry> entries = template.entries();
-        for (GridTemplate.Entry entry : entries) {
-            if (currentLine > lastLine) return;
-            if (entry instanceof GridTemplate.LineEntry le) {
-                for (String name : le.names()) {
-                    upsertLineName(target, name, currentLine, isRowAxis);
+        for (GridTemplate.Entry entry : template.entries()) {
+            if (currentLine > lastLine) {
+                return currentLine;
+            }
+            if (entry instanceof GridTemplate.LineEntry lineEntry) {
+                for (String name : lineEntry.names()) {
+                    sink.accept(currentLine, name);
                 }
             } else if (entry instanceof GridTemplate.TrackEntry) {
                 currentLine += 1;
-            } else if (entry instanceof GridTemplate.RepeatEntry re) {
-                int count = re.mode() == GridTemplate.RepeatMode.COUNT ? re.count() : autoRepetitions;
-                List<GridTemplate.Entry> sub = re.template().entries();
-                for (int r = 0; r < count; r++) {
-                    for (GridTemplate.Entry se : sub) {
-                        if (currentLine > lastLine) return;
-                        if (se instanceof GridTemplate.LineEntry le) {
-                            for (String name : le.names()) {
-                                upsertLineName(target, name, currentLine, isRowAxis);
-                            }
-                        } else if (se instanceof GridTemplate.TrackEntry) {
-                            currentLine += 1;
-                        }
+            } else if (entry instanceof GridTemplate.RepeatEntry repeat) {
+                int count = repeat.mode() == GridTemplate.RepeatMode.COUNT ? repeat.count() : autoRepetitions;
+                for (int repetition = 0; repetition < count; repetition++) {
+                    if (currentLine > lastLine) {
+                        return currentLine;
                     }
+                    currentLine = walkTemplateEntries(repeat.template(), autoRepetitions, currentLine, sink);
                 }
             }
         }
+        return currentLine;
     }
 
     /**

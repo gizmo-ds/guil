@@ -62,8 +62,8 @@ public final class FlexboxLayout {
             boolean isRow = c.isRow;
             boolean isRev = c.isReverse;
 
-            this.padding = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, innerW);
-            this.border = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, innerW);
+            this.padding = cs.resolvePadding(innerW);
+            this.border = cs.resolveBorder(innerW);
             float pbW = padding.horizontalSum() + border.horizontalSum();
             float pbH = padding.verticalSum() + border.verticalSum();
             this.pbMain = isRow ? pbW : pbH;
@@ -256,8 +256,8 @@ public final class FlexboxLayout {
         float parentH = inputs.parentHeight;
         float ar = style.aspectRatio;
 
-        Edges padding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, parentW);
-        Edges border = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, parentW);
+        Edges padding = style.resolvePadding(parentW);
+        Edges border = style.resolveBorder(parentW);
         float pbW = padding.horizontalSum() + border.horizontalSum();
         float pbH = padding.verticalSum() + border.verticalSum();
         boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
@@ -505,17 +505,19 @@ public final class FlexboxLayout {
         if (c.isBalance) {
             return collectBalancedFlexLines(c, rawMainAvail, items);
         }
-        ArrayList<FlexLine> lines = new ArrayList<>();
         if (!c.isWrap) {
+            ArrayList<FlexLine> lines = new ArrayList<>();
             lines.add(new FlexLine(0, items.size()));
             return lines;
         }
         AvailableSpace mainAvail = wrappingSpace(c, rawMainAvail);
+        if (mainAvail == AvailableSpace.Intrinsic.MIN_CONTENT) {
+            return oneItemPerLine(items.size());
+        }
 
+        ArrayList<FlexLine> lines = new ArrayList<>();
         if (mainAvail == AvailableSpace.Intrinsic.MAX_CONTENT) {
             lines.add(new FlexLine(0, items.size()));
-        } else if (mainAvail == AvailableSpace.Intrinsic.MIN_CONTENT) {
-            for (int i = 0; i < items.size(); i++) lines.add(new FlexLine(i, i + 1));
         } else if (mainAvail instanceof AvailableSpace.Definite d) {
             float limit = d.value();
             int start = 0;
@@ -529,6 +531,18 @@ public final class FlexboxLayout {
                 lines.add(new FlexLine(start, end));
                 start = end;
             }
+        }
+        return lines;
+    }
+
+    /**
+     * One line per item, which is what a min-content main constraint requires: every wrapping
+     * opportunity is taken.
+     */
+    private static ArrayList<FlexLine> oneItemPerLine(int itemCount) {
+        ArrayList<FlexLine> lines = new ArrayList<>(itemCount);
+        for (int i = 0; i < itemCount; i++) {
+            lines.add(new FlexLine(i, i + 1));
         }
         return lines;
     }
@@ -562,17 +576,16 @@ public final class FlexboxLayout {
     private static ArrayList<FlexLine> collectBalancedFlexLines(
         AlgoConstants c, AvailableSpace rawMainAvail, ArrayList<FlexItem> items
     ) {
-        ArrayList<FlexLine> lines = new ArrayList<>();
-        if (items.isEmpty()) return lines;
+        if (items.isEmpty()) return new ArrayList<>();
 
         AvailableSpace mainAvail = wrappingSpace(c, rawMainAvail);
 
         // Under a min-content constraint every wrapping opportunity is taken, the same as greedy wrapping.
         if (mainAvail == AvailableSpace.Intrinsic.MIN_CONTENT) {
-            for (int i = 0; i < items.size(); i++) lines.add(new FlexLine(i, i + 1));
-            return lines;
+            return oneItemPerLine(items.size());
         }
 
+        ArrayList<FlexLine> lines = new ArrayList<>();
         float lineBreakSize = FloatMath.intoOption(mainAvail);
         if (Float.isNaN(lineBreakSize)) lineBreakSize = Float.POSITIVE_INFINITY;
         float[] itemSizes = new float[items.size()];
@@ -1145,6 +1158,7 @@ public final class FlexboxLayout {
 
         float contentW = 0.0f;
         float contentH = 0.0f;
+        // Unlike Taffy, margins stay in: leaves and flex containers subtract their own, and every item has known sizes here.
         AvailableSpace avW = AvailableSpace.available(containerW);
         AvailableSpace avH = AvailableSpace.available(containerH);
 
@@ -1228,11 +1242,7 @@ public final class FlexboxLayout {
         float yStart = c.isRow ? c.insetCrossStart : c.isReverse ? c.insetMainEnd : c.insetMainStart;
         float yEnd = c.containerH() - c.insetBottom;
         Justify mainAlign = Alignment.bareKeyword(c.justifyContent);
-        Align main = switch (mainAlign) {
-            case END, FLEX_END -> Align.END;
-            case CENTER, SPACE_AROUND, SPACE_EVENLY -> Align.CENTER;
-            default -> Align.START;
-        };
+        Align main = Alignment.alignFor(mainAlign);
         boolean mainReverse = (c.isRow && rtl) ^ (c.isReverse && mainAlign != Justify.START && mainAlign != Justify.END);
         var mainAnchor = PositionedLayout.anchor(c.isRow ? xStart : yStart, c.isRow ? xEnd : yEnd, main, mainReverse);
         for (int order = 0; order < node.children.size(); order++) {

@@ -23,9 +23,4 @@ public record ScrollableOverflow(
 ) {
 
     public static final ScrollableOverflow ZERO = new ScrollableOverflow(0.0f, 0.0f, 0.0f, 0.0f, false, false);
-
-    /** Overflow as a {@link Rect} with its origin at {@code (left, top)}. */
-    public Rect rect() {
-        return new Rect(left, top, right - left, bottom - top);
-    }
 }

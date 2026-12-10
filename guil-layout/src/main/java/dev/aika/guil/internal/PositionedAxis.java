@@ -137,30 +137,25 @@ public record PositionedAxis(
         } else {
             // Both insets are auto: resolve them from the static-position rectangle and the
             // alignment within it.
-            imcbStart = 0.0f;
-            imcbEnd = 0.0f;
-            switch (anchor.edge()) {
-                case START -> {
-                    imcbStart = anchor.start();
-                    imcbEnd = size;
-                }
-                case END -> {
+            Edge edge = anchor.edge();
+            if (edge == Edge.START) {
+                imcbStart = anchor.start();
+                imcbEnd = size;
+            } else if (edge == Edge.END) {
+                imcbStart = 0.0f;
+                imcbEnd = anchor.end();
+            } else {
+                // Center the IMCB on the static-position rectangle's center, bounded by the
+                // nearer edge of the containing block.
+                float center = (anchor.start() + anchor.end()) / 2.0f;
+                float startDistance = center;
+                float endDistance = size - center;
+                if (Math.abs(startDistance) <= Math.abs(endDistance)) {
                     imcbStart = 0.0f;
-                    imcbEnd = anchor.end();
-                }
-                case CENTER -> {
-                    // Center the IMCB on the static-position rectangle's center, bounded by the
-                    // nearer edge of the containing block.
-                    float center = (anchor.start() + anchor.end()) / 2.0f;
-                    float startDistance = center;
-                    float endDistance = size - center;
-                    if (Math.abs(startDistance) <= Math.abs(endDistance)) {
-                        imcbStart = 0.0f;
-                        imcbEnd = 2.0f * startDistance;
-                    } else {
-                        imcbStart = size - 2.0f * endDistance;
-                        imcbEnd = size;
-                    }
+                    imcbEnd = 2.0f * startDistance;
+                } else {
+                    imcbStart = size - 2.0f * endDistance;
+                    imcbEnd = size;
                 }
             }
             weakerEdge = endEdge();
@@ -246,11 +241,10 @@ public record PositionedAxis(
 
         float marginBoxSize = boxSize + margin.start + margin.end;
         float imcbSize = imcb.end - imcb.start;
-        Edge edge = switch (Alignment.bareKeyword(alignment)) {
-            case CENTER -> Edge.CENTER;
-            case END, FLEX_END, SELF_END -> endEdge();
-            default -> startEdge();
-        };
+        Align bare = Alignment.bareKeyword(alignment);
+        Edge edge = bare == Align.CENTER ? Edge.CENTER
+            : bare == Align.END || bare == Align.FLEX_END || bare == Align.SELF_END ? endEdge()
+            : startEdge();
         float aligned = alignInLine(imcb, marginBoxSize, edge);
         if (marginBoxSize <= imcbSize || alignment == Align.AUTO || Alignment.isUnsafe(alignment)) {
             return aligned + margin.start;
@@ -268,11 +262,9 @@ public record PositionedAxis(
 
     /** Position a box of {@code size} within {@code container} aligned to {@code edge}. */
     private static float alignInLine(Line container, float size, Edge edge) {
-        return switch (edge) {
-            case START -> container.start;
-            case END -> container.end - size;
-            case CENTER -> (container.start + container.end - size) / 2.0f;
-        };
+        if (edge == Edge.START) return container.start;
+        if (edge == Edge.END) return container.end - size;
+        return (container.start + container.end - size) / 2.0f;
     }
 
 }

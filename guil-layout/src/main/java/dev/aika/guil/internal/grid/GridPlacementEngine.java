@@ -55,7 +55,7 @@ public final class GridPlacementEngine {
             return 1;
         }
 
-        int[] resolveAbsPos(int explicitCount, boolean mirrorRtl) {
+        int[] resolveAbsPos() {
             int s = Integer.MIN_VALUE;
             int e = Integer.MIN_VALUE;
             if (startKind == LINE && endKind == LINE) {
@@ -80,30 +80,16 @@ public final class GridPlacementEngine {
             } else if (endKind == LINE) {
                 e = endVal;
             }
-
-            if (mirrorRtl) {
-                int ns = e == Integer.MIN_VALUE ? Integer.MIN_VALUE : (explicitCount - e);
-                int ne = s == Integer.MIN_VALUE ? Integer.MIN_VALUE : (explicitCount - s);
-                return new int[] { ns, ne };
-            }
             return new int[] { s, e };
         }
     }
 
     public static OzPlacement toOriginZero(NamedLineResolver.NonNamedPlacement[] pair, int explicitCount) {
-        int sk = switch (pair[0].kind) {
-            case AUTO -> OzPlacement.AUTO;
-            case LINE -> OzPlacement.LINE;
-            case SPAN -> OzPlacement.SPAN;
-        };
+        int sk = pair[0].kind.code;
         int sv = pair[0].kind == NamedLineResolver.NonNamedPlacement.Kind.LINE
             ? GridCoordinates.gridLineToOriginZero(pair[0].value, explicitCount)
             : clampSpan(pair[0].value, pair[0].kind);
-        int ek = switch (pair[1].kind) {
-            case AUTO -> OzPlacement.AUTO;
-            case LINE -> OzPlacement.LINE;
-            case SPAN -> OzPlacement.SPAN;
-        };
+        int ek = pair[1].kind.code;
         int ev = pair[1].kind == NamedLineResolver.NonNamedPlacement.Kind.LINE
             ? GridCoordinates.gridLineToOriginZero(pair[1].value, explicitCount)
             : clampSpan(pair[1].value, pair[1].kind);

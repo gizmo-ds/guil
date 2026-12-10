@@ -29,19 +29,16 @@ public final class PositionedLayout {
 
     record Result(List<Candidate> pending, List<Claimed> claimed, GridArea gridArea) {}
 
-    private record Box(Layout layout, LayoutOutput output) {}
-
     public static Candidate candidate(NodeState child, int order, Direction direction,
                                       StaticPosition horizontal, StaticPosition vertical) {
         return new Candidate(child, order, direction, horizontal, vertical, 0f, 0f);
     }
 
     public static StaticPosition anchor(float start, float end, Align alignment, boolean reversed) {
-        Edge edge = switch (Alignment.bareKeyword(alignment)) {
-            case CENTER -> Edge.CENTER;
-            case END, FLEX_END -> reversed ? Edge.START : Edge.END;
-            default -> reversed ? Edge.END : Edge.START;
-        };
+        Align keyword = Alignment.bareKeyword(alignment);
+        Edge edge = keyword == Align.CENTER ? Edge.CENTER
+            : keyword == Align.END || keyword == Align.FLEX_END ? (reversed ? Edge.START : Edge.END)
+            : reversed ? Edge.END : Edge.START;
         return new StaticPosition(start, end, edge, Alignment.isSafe(alignment));
     }
 
@@ -72,13 +69,12 @@ public final class PositionedLayout {
         for (int i = 0; i < work.size(); i++) {
             Candidate candidate = work.get(i);
             Rect resolvedArea = gridArea == null ? area : gridArea.resolve(candidate.node, area);
-            Box box = layout(tx, candidate, resolvedArea, direction, owner.style.overflowX, owner.style.overflowY);
-            Layout geometry = box.layout;
-            // Public snapshots follow the node tree even when another ancestor owns positioning.
-            tx.stageUnrounded(candidate.node, withPosition(geometry,
-                geometry.x() - candidate.parentX, geometry.y() - candidate.parentY));
-            if (box.output.positioning != null) {
-                for (Candidate nested : box.output.positioning.pending) {
+            Layout geometry = layout(tx, candidate, resolvedArea, direction, owner.style.overflowX, owner.style.overflowY);
+            // The node's cache holds the output performChildLayout just committed (null for a
+            // hidden box, whose output carries no positioning anyway).
+            LayoutOutput childOutput = candidate.node.cache.lastLayout();
+            if (childOutput != null && childOutput.positioning != null) {
+                for (Candidate nested : childOutput.positioning.pending) {
                     split(owner, initial, nested.translate(geometry.x(), geometry.y()), work, pending);
                 }
             }
@@ -110,9 +106,10 @@ public final class PositionedLayout {
         }
     }
 
-    static void resolveInitial(LayoutTransaction tx, NodeState root, Direction direction, LayoutOutput output,
+    static void resolveInitial(LayoutTransaction tx, NodeState root, Direction direction,
                                Layout box, float viewportW, float viewportH) {
-        if (output.positioning == null || output.positioning.pending.isEmpty()) return;
+        LayoutOutput output = root.cache.lastLayout();
+        if (output == null || output.positioning == null || output.positioning.pending.isEmpty()) return;
         Rect paddingBox = paddingBox(box.width(), box.height(), box.border(), box.scrollbarWidth(), box.scrollbarHeight(), direction);
         Rect area = new Rect(
             Float.isNaN(viewportW) ? box.border().left() : -box.x(),
@@ -126,9 +123,8 @@ public final class PositionedLayout {
         float x = direction == Direction.RTL ? width : 0f;
         Candidate candidate = candidate(root, 0, direction, anchor(x, x, Align.START, direction == Direction.RTL),
             anchor(0f, 0f, Align.START, false));
-        Box box = layout(tx, candidate, new Rect(0f, 0f, width, height), direction, Overflow.VISIBLE, Overflow.VISIBLE);
-        tx.stageUnrounded(root, box.layout);
-        resolveInitial(tx, root, direction, box.output, box.layout, width, height);
+        Layout box = layout(tx, candidate, new Rect(0f, 0f, width, height), direction, Overflow.VISIBLE, Overflow.VISIBLE);
+        resolveInitial(tx, root, direction, box, width, height);
     }
 
     public static Rect paddingBox(float width, float height, Edges border, float gutterX, float gutterY, Direction direction) {
@@ -137,19 +133,18 @@ public final class PositionedLayout {
             Math.max(0f, width - border.horizontalSum() - gutterX), Math.max(0f, height - border.verticalSum() - gutterY));
     }
 
-    private static Layout withPosition(Layout box, float x, float y) {
-        return new Layout(box.order(), x, y, box.width(), box.height(), box.contentWidth(), box.contentHeight(),
-            box.scrollbarWidth(), box.scrollbarHeight(), box.padding(), box.border(), box.margin(), box.scrollableOverflow());
-    }
-
-    private static Box layout(LayoutTransaction tx, Candidate candidate, Rect area, Direction direction,
-                              Overflow overflowX, Overflow overflowY) {
+    /**
+     * Lay out a positioned box and publish its layout snapshot in parent-relative coordinates,
+     * returning the same geometry in containing-block coordinates for nested positioning math.
+     */
+    private static Layout layout(LayoutTransaction tx, Candidate candidate, Rect area, Direction direction,
+                                 Overflow overflowX, Overflow overflowY) {
         NodeState node = candidate.node;
         MutableStyle style = node.style;
         float w = area.width();
         float h = area.height();
-        Edges pad = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, w);
-        Edges border = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, w);
+        Edges pad = style.resolvePadding(w);
+        Edges border = style.resolveBorder(w);
         float pbW = pad.horizontalSum() + border.horizontalSum();
         float pbH = pad.verticalSum() + border.verticalSum();
         float adjW = style.boxSizing == BoxSizing.CONTENT_BOX ? pbW : 0f;
@@ -252,10 +247,14 @@ public final class PositionedLayout {
         PositionedAxis.Placement y = vertical.place(knownH);
         float gutterX = style.overflowY == Overflow.SCROLL ? style.scrollbarWidth : 0f;
         float gutterY = style.overflowX == Overflow.SCROLL ? style.scrollbarWidth : 0f;
-        Layout box = new Layout(candidate.order, area.x() + x.offset(), area.y() + y.offset(), knownW, knownH,
-            output.contentWidth, output.contentHeight, gutterX, gutterY, pad, border,
-            new Edges(y.startMargin(), x.endMargin(), y.endMargin(), x.startMargin()));
-        return new Box(box, output);
+        Edges margin = new Edges(y.startMargin(), x.endMargin(), y.endMargin(), x.startMargin());
+        Layout geometry = new Layout(candidate.order, area.x() + x.offset(), area.y() + y.offset(), knownW, knownH,
+            output.contentWidth, output.contentHeight, gutterX, gutterY, pad, border, margin);
+        // Public snapshots follow the node tree even when another ancestor owns positioning.
+        tx.stageUnrounded(node, new Layout(candidate.order, geometry.x() - candidate.parentX,
+            geometry.y() - candidate.parentY, knownW, knownH, output.contentWidth, output.contentHeight,
+            gutterX, gutterY, pad, border, margin));
+        return geometry;
     }
 
     private static LayoutOutput measure(LayoutTransaction tx, Candidate candidate, float w, float h, float knownW,

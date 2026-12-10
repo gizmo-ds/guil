@@ -157,15 +157,22 @@ public final class GridTrackSizing {
             return 0.0f;
         }
         Justify kw = Alignment.bareKeyword(alignment);
-        int outerWeight = switch (kw) {
-            case START, FLEX_START, END, FLEX_END, CENTER, SPACE_AROUND, SPACE_EVENLY -> 1;
-            default -> 0;
-        };
-        int innerWeight = switch (kw) {
-            case SPACE_BETWEEN, SPACE_EVENLY -> 1;
-            case SPACE_AROUND -> 2;
-            default -> 0;
-        };
+        // Distributed alignments give every edge an outer gap and every pair of tracks an inner gap;
+        // the remaining keywords only push the whole grid, so they carry an outer gap alone.
+        int outerWeight = 0;
+        int innerWeight = 0;
+        if (kw == Justify.SPACE_EVENLY) {
+            outerWeight = 1;
+            innerWeight = 1;
+        } else if (kw == Justify.SPACE_AROUND) {
+            outerWeight = 1;
+            innerWeight = 2;
+        } else if (kw == Justify.SPACE_BETWEEN) {
+            innerWeight = 1;
+        } else if (kw == Justify.START || kw == Justify.FLEX_START || kw == Justify.END
+            || kw == Justify.FLEX_END || kw == Justify.CENTER) {
+            outerWeight = 1;
+        }
         if (innerWeight == 0) {
             return 0.0f;
         }

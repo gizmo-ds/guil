@@ -227,8 +227,8 @@ public final class GridItem {
         float marH = marginsVerticalSumWithShim(gridAreaW);
         float ar = cs.aspectRatio;
 
-        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, gridAreaW);
-        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, gridAreaW);
+        Edges pad = cs.resolvePadding(gridAreaW);
+        Edges brd = cs.resolveBorder(gridAreaW);
         float pbW = pad.horizontalSum() + brd.horizontalSum();
         float pbH = pad.verticalSum() + brd.verticalSum();
         boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
@@ -370,8 +370,8 @@ public final class GridItem {
         }
         MutableStyle cs = node.style;
         float ar = cs.aspectRatio;
-        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, gridAreaW);
-        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, gridAreaW);
+        Edges pad = cs.resolvePadding(gridAreaW);
+        Edges brd = cs.resolveBorder(gridAreaW);
         float pbW = pad.horizontalSum() + brd.horizontalSum();
         float pbH = pad.verticalSum() + brd.verticalSum();
         boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;

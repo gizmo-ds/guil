@@ -72,6 +72,92 @@ class DetailedGridInfoTest {
         assertTrue(info.items().isEmpty());
         assertNull(info.itemGridArea(0));
         assertNull(info.itemGridArea(-1));
+        // No tracks at all: no collapsed ranges, and one content-aligned Grid line per axis.
+        assertTrue(info.columns().collapsedTracks().isEmpty());
+        assertTrue(info.rows().collapsedTracks().isEmpty());
+        assertEquals(0.0f, info.columns().emptyAxisLine(), 0.01f);
+        assertEquals(0.0f, info.rows().emptyAxisLine(), 0.01f);
+    }
+
+    @Test
+    void emptyGridAxisLineFollowsContentAlignment() {
+        // An empty axis still has a single Grid line, moved by align-content/justify-content.
+        Node absolute = Node.leaf().size(10, 10).absolute().left(0).top(0);
+        Node grid = Node.grid(absolute)
+            .editStyle(b -> b.justifyContent(Justify.CENTER).alignContent(Justify.CENTER))
+            .width(50).height(40);
+        grid.computeLayout(50, 40);
+
+        DetailedGridInfo info = grid.detailedGridInfo();
+        assertNotNull(info);
+        assertEquals("none", info.gridTemplateColumns());
+        assertEquals("none", info.gridTemplateRows());
+        assertEquals(25.0f, info.columns().emptyAxisLine(), 0.01f);
+        assertEquals(20.0f, info.rows().emptyAxisLine(), 0.01f);
+    }
+
+    @Test
+    void nonEmptyAxisHasNoEmptyAxisLine() {
+        Node grid = namedLineGrid();
+        grid.computeLayout(100, 70);
+
+        DetailedGridInfo info = grid.detailedGridInfo();
+        assertNotNull(info);
+        assertTrue(Float.isNaN(info.columns().emptyAxisLine()));
+        assertTrue(Float.isNaN(info.rows().emptyAxisLine()));
+        assertTrue(info.columns().collapsedTracks().isEmpty());
+        assertTrue(info.rows().collapsedTracks().isEmpty());
+    }
+
+    @Test
+    void collapsedAutoFitTracksReportLogicalRanges() {
+        // 90px fits exactly three 30px auto-fit columns; only the first is occupied, so the trailing
+        // two collapse (upstream: a single merged range, since collapsed tracks are adjacent).
+        Node child = Node.leaf().editStyle(b -> b
+            .gridRow(GridPlacement.line(1), GridPlacement.line(2))
+            .gridColumn(GridPlacement.line(1), GridPlacement.line(2)));
+        Node grid = Node.grid(child)
+            .editStyle(b -> b
+                .columnTemplate(GridTemplate.of(GridTemplate.autoFit(GridTemplate.of(
+                    GridTemplate.track(Track.px(30))))))
+                .rowTemplate(GridTemplate.of(GridTemplate.track(Track.px(30)))))
+            .width(90).height(30);
+        grid.computeLayout(90, 30);
+
+        DetailedGridInfo info = grid.detailedGridInfo();
+        assertNotNull(info);
+        assertEquals("30px 0px 0px", info.gridTemplateColumns());
+        assertEquals(List.of(new GridTrackIndexRange(1, 3)), info.columns().collapsedTracks());
+        assertTrue(info.rows().collapsedTracks().isEmpty());
+    }
+
+    @Test
+    void rtlCollapsedAutoFitTracksKeepLogicalRanges() {
+        // Same grid under RTL: the logical track list is mirrored, but the collapsed range is
+        // reported in logical order, so the trailing logical tracks are still the collapsed ones.
+        Node child = Node.leaf().editStyle(b -> b
+            .gridRow(GridPlacement.line(1), GridPlacement.line(2))
+            .gridColumn(GridPlacement.line(1), GridPlacement.line(2)));
+        Node grid = Node.grid(child)
+            .editStyle(b -> b
+                .direction(Direction.RTL)
+                .columnTemplate(GridTemplate.of(GridTemplate.autoFit(GridTemplate.of(
+                    GridTemplate.track(Track.px(30))))))
+                .rowTemplate(GridTemplate.of(GridTemplate.track(Track.px(30)))))
+            .width(90).height(30);
+        grid.computeLayout(90, 30);
+
+        DetailedGridInfo info = grid.detailedGridInfo();
+        assertNotNull(info);
+        assertEquals("30px 0px 0px", info.gridTemplateColumns());
+        assertEquals(List.of(new GridTrackIndexRange(1, 3)), info.columns().collapsedTracks());
+        // The occupied logical track sits on the physical right edge.
+        assertEquals(60.0f, info.columns().positions().get(0).start(), 0.01f);
+        assertEquals(90.0f, info.columns().positions().get(0).end(), 0.01f);
+        Rect area = info.itemGridArea(0);
+        assertNotNull(area);
+        assertEquals(60.0f, area.x(), 0.01f);
+        assertEquals(30.0f, area.width(), 0.01f);
     }
 
     @Test

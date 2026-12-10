@@ -23,8 +23,8 @@ public final class GridLayout {
         float parentH = inputs.parentHeight;
         float ar = style.aspectRatio;
 
-        Edges padding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, parentW);
-        Edges border = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, parentW);
+        Edges padding = style.resolvePadding(parentW);
+        Edges border = style.resolveBorder(parentW);
         float pbW = padding.horizontalSum() + border.horizontalSum();
         float pbH = padding.verticalSum() + border.verticalSum();
         boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
@@ -385,11 +385,9 @@ public final class GridLayout {
                 continue;
             }
             if (cs.display == Display.NONE) {
-                tx.stageUnrounded(child, new Layout(
-                    order, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                    Edges.ZERO, Edges.ZERO, Edges.ZERO
-                ));
-                LayoutEngine.performChildLayout(tx, child, LayoutInput.HIDDEN);
+                // computeHiddenLayout stages the hidden layout itself; the extra staged Layout would
+                // be overwritten immediately.
+                LayoutEngine.computeHiddenLayout(tx, child);
                 order++;
                 continue;
             }
@@ -472,13 +470,13 @@ public final class GridLayout {
             MutableStyle cs = child.style;
             GridPlacementEngine.OzPlacement colP = GridPlacementEngine.toOriginZero(
                 nameResolver.resolveColumnNames(cs.gridColumnStart, cs.gridColumnEnd), columnCounts.explicit);
-            int[] colOz = colP.resolveAbsPos(columnCounts.explicit, false);
+            int[] colOz = colP.resolveAbsPos();
             int colIdxStart = colOz[0] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(colOz[0], columnCounts);
             int colIdxEnd = colOz[1] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(colOz[1], columnCounts);
 
             GridPlacementEngine.OzPlacement rowP = GridPlacementEngine.toOriginZero(
                 nameResolver.resolveRowNames(cs.gridRowStart, cs.gridRowEnd), rowCounts.explicit);
-            int[] rowOz = rowP.resolveAbsPos(rowCounts.explicit, false);
+            int[] rowOz = rowP.resolveAbsPos();
             int rowIdxStart = rowOz[0] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(rowOz[0], rowCounts);
             int rowIdxEnd = rowOz[1] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(rowOz[1], rowCounts);
 
@@ -618,19 +616,47 @@ public final class GridLayout {
         int logicalNegative = reversed ? counts.positiveImplicit : counts.negativeImplicit;
         int logicalPositive = reversed ? counts.negativeImplicit : counts.positiveImplicit;
         ArrayList<GridTrackExtent> positions = new ArrayList<>(trackCount);
+        // Collapsed auto-fit tracks, as sorted logical index ranges (upstream parity: adjacent
+        // collapsed tracks merge, and only real tracks are considered, never their gutters).
+        ArrayList<GridTrackIndexRange> collapsedTracks = new ArrayList<>();
+        int collapsedRunStart = -1;
         for (int logical = 0; logical < trackCount; logical++) {
             int physical = reversed ? trackCount - 1 - logical : logical;
             GridTrack track = tracks.get(2 * physical + 1);
+            if (track.isCollapsed) {
+                if (collapsedRunStart < 0) collapsedRunStart = logical;
+            } else if (collapsedRunStart >= 0) {
+                collapsedTracks.add(new GridTrackIndexRange(collapsedRunStart, logical));
+                collapsedRunStart = -1;
+            }
             positions.add(new GridTrackExtent(track.offset, track.offset + track.baseSize));
         }
-        LineNameCollector collector = new LineNameCollector(counts.explicit + 1);
-        collector.append(template, autoRepetitions);
-        ArrayList<List<String>> lineNames = new ArrayList<>(trackCount + 1);
-        for (int line = 0; line < trackCount + 1; line++) {
-            lineNames.add(collector.namesAt(line - logicalNegative));
+        if (collapsedRunStart >= 0) {
+            collapsedTracks.add(new GridTrackIndexRange(collapsedRunStart, trackCount));
         }
+        // An axis without tracks still has one Grid line, placed by content alignment on the single
+        // remaining gutter; upstream reports NaN once the axis has any track.
+        float emptyAxisLine = trackCount == 0 ? tracks.get(0).offset : Float.NaN;
+        // Explicit line names of the template, in first-occurrence order per line. The template walk
+        // is shared with NamedLineResolver so snapshot names agree with placement.
+        List<List<String>> lineNames = new ArrayList<>(Collections.nCopies(trackCount + 1, List.of()));
+        NamedLineResolver.walkTemplateLineNames(template, autoRepetitions, (line, name) -> {
+            // Only explicitly written template lines are published, and each maps to the logical
+            // index of the full track list after mirroring: implicit tracks before the explicit
+            // grid shift the explicit template names towards the positive side.
+            if (line < 1 || line > counts.explicit + 1) return;
+            int index = line - 1 + logicalNegative;
+            if (index < 0 || index >= lineNames.size()) return;
+            List<String> names = lineNames.get(index);
+            if (names.isEmpty()) {
+                names = new ArrayList<>(2);
+                lineNames.set(index, names);
+            }
+            if (!names.contains(name)) names.add(name);
+        });
         return new DetailedGridTracksInfo(
-            logicalNegative, counts.explicit, logicalPositive, positions, lineNames
+            logicalNegative, counts.explicit, logicalPositive, positions, collapsedTracks,
+            emptyAxisLine, lineNames
         );
     }
 
@@ -667,54 +693,6 @@ public final class GridLayout {
      */
     private static int mirrorColumnLine(int physicalLine, GridTrackCounts counts) {
         return counts.len() + 2 - physicalLine;
-    }
-
-    /**
-     * Collects explicitly written template line names in source order, keeping the first occurrence
-     * of a name on a line. Mirrors the flat walk in {@link NamedLineResolver} so snapshot names
-     * agree with placement, and drops the implicit {@code <area>-start}/{@code <area>-end} names
-     * that upstream also omits from detailed line names.
-     */
-    private static final class LineNameCollector {
-        private final List<List<String>> lines;
-        private int currentLine = 1;
-
-        LineNameCollector(int lineCount) {
-            lines = new ArrayList<>(Collections.nCopies(lineCount, List.of()));
-        }
-
-        void append(GridTemplate template, int autoRepetitions) {
-            if (template == null || template.isEmpty()) return;
-            int lastLine = GridCoordinates.MAX_GRID_TRACKS + 1;
-            for (GridTemplate.Entry entry : template.entries()) {
-                if (currentLine > lastLine) return;
-                if (entry instanceof GridTemplate.LineEntry lineEntry) {
-                    if (currentLine <= lines.size()) {
-                        int index = currentLine - 1;
-                        List<String> names = lines.get(index);
-                        if (names.isEmpty()) {
-                            names = new ArrayList<>(lineEntry.names().size());
-                            lines.set(index, names);
-                        }
-                        for (String name : lineEntry.names()) {
-                            if (!names.contains(name)) names.add(name);
-                        }
-                    }
-                } else if (entry instanceof GridTemplate.TrackEntry) {
-                    currentLine += 1;
-                } else if (entry instanceof GridTemplate.RepeatEntry repeat) {
-                    int count = repeat.mode() == GridTemplate.RepeatMode.COUNT ? repeat.count() : autoRepetitions;
-                    for (int repetition = 0; repetition < count && currentLine <= lastLine; repetition++) {
-                        append(repeat.template(), autoRepetitions);
-                    }
-                }
-            }
-        }
-
-        List<String> namesAt(int explicitLineIndex) {
-            return explicitLineIndex < 0 || explicitLineIndex >= lines.size()
-                ? List.of() : lines.get(explicitLineIndex);
-        }
     }
 
     private static void resolvePercentageGutters(ArrayList<GridTrack> tracks, float contentBoxSize) {

@@ -20,10 +20,8 @@ public final class LeafLayout {
         float parentW = inputs.parentWidth;
         float parentH = inputs.parentHeight;
 
-        Edges padding = FloatMath.resolveEdgesOrZero(
-            style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, parentW);
-        Edges border = FloatMath.resolveEdgesOrZero(
-            style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, parentW);
+        Edges padding = style.resolvePadding(parentW);
+        Edges border = style.resolveBorder(parentW);
 
         float pbWidth = padding.horizontalSum() + border.horizontalSum();
         float pbHeight = padding.verticalSum() + border.verticalSum();

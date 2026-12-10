@@ -32,8 +32,8 @@ public final class BlockLayout {
             this.node = node;
             this.order = order;
             float ar = cs.aspectRatio;
-            this.padding = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, innerW);
-            this.border = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, innerW);
+            this.padding = cs.resolvePadding(innerW);
+            this.border = cs.resolveBorder(innerW);
             this.pbW = padding.horizontalSum() + border.horizontalSum();
             float pbH = padding.verticalSum() + border.verticalSum();
             boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
@@ -70,8 +70,8 @@ public final class BlockLayout {
         Direction direction = inputs.resolvedDirection;
 
         boolean isScrollContainer = FloatMath.isScrollContainer(style.overflowX) || FloatMath.isScrollContainer(style.overflowY);
-        Edges padding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, parentW);
-        Edges border = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, parentW);
+        Edges padding = style.resolvePadding(parentW);
+        Edges border = style.resolveBorder(parentW);
         float pbW = padding.horizontalSum() + border.horizontalSum();
         float pbH = padding.verticalSum() + border.verticalSum();
         boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
@@ -183,8 +183,8 @@ public final class BlockLayout {
         // Percentage padding/border resolve against the containing block's width, which is the
         // parent's definite width when there is one and otherwise this box's own outer width.
         float pctResW = FloatMath.isDefined(parentW) ? parentW : containerOuterW;
-        Edges resPadding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, pctResW);
-        Edges resBorder = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, pctResW);
+        Edges resPadding = style.resolvePadding(pctResW);
+        Edges resBorder = style.resolveBorder(pctResW);
         float resInsetTop = resPadding.top() + resBorder.top();
         float resInsetRight = resPadding.right() + resBorder.right() + gutterRight;
         float resInsetBottom = resPadding.bottom() + resBorder.bottom() + scrollGutterY;

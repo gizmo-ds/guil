@@ -96,8 +96,8 @@ public final class GridAlignment {
         float insetT = FloatMath.maybeResolve(cs.insetTop, areaH);
         float insetB = FloatMath.maybeResolve(cs.insetBottom, areaH);
 
-        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, areaW);
-        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, areaW);
+        Edges pad = cs.resolvePadding(areaW);
+        Edges brd = cs.resolveBorder(areaW);
         float pbW = pad.horizontalSum() + brd.horizontalSum();
         float pbH = pad.verticalSum() + brd.verticalSum();
         boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
