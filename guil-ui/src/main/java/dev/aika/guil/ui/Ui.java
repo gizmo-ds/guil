@@ -109,6 +109,14 @@ public final class Ui {
     /** Creates a button with arbitrary retained child content. */
     public static Button button(UiNode... content) { return new Button(content); }
 
+    public static CycleButton<String> cycleButton(String... options) {
+        return cycleButton(List.of(options), Function.identity());
+    }
+
+    public static <T> CycleButton<T> cycleButton(List<T> options, Function<? super T, String> label) {
+        return new CycleButton<>(options, label);
+    }
+
     public static Checkbox checkbox(String label) { return new Checkbox(label); }
     public static Checkbox checkbox(String label, State<Boolean> checked) { return new Checkbox(label).checked(checked); }
     public static Checkbox checkbox(HostText label) { return new Checkbox(label); }
