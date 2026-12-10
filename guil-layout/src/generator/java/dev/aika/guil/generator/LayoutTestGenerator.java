@@ -2,6 +2,7 @@ package dev.aika.guil.generator;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
@@ -10,28 +11,36 @@ import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.InputStreamReader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Generates GUIL-native JSON layout test suites from an external Taffy v0.12.2 checkout.
- * Apply the changes to existing Flexbox XML fixtures from Taffy #1189 before generating:
- * {@code git diff --diff-filter=M 887a8474^ 887a8474 -- tests/xml/flex | git apply}
+ * Generates GUIL-native JSON layout test suites from the pinned Taffy Git checkout.
+ * Exclusions identify a group and scenario (all direction/box-sizing variants) or a single XML fixture.
  * <p>
  * Usage: {@code ./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy}
  */
 public final class LayoutTestGenerator {
 
-    private static final String UPSTREAM_COMMIT = "bb351fcc056c93dbb967292acc4242a5d1c46b3c";
+    private static final String UPSTREAM_COMMIT = "6d53ad8f1512974d8bdeb9d1a298702388106173";
     private static final List<String> GROUPS = List.of(
         "leaf", "flex", "block", "grid", "blockflex", "blockgrid", "gridflex"
+    );
+    private static final Map<String, String> EXCLUDED_GROUPS = Map.of(
+        "contain", "CSS containment is unsupported",
+        "float", "CSS float/clear is out of scope for GUIL"
+    );
+    private static final List<String> UNASSERTED_ATTRIBUTES = List.of(
+        "resolved-columns", "resolved-rows", "scroll_height", "scroll_width"
     );
 
     public static void main(String[] args) throws Exception {
@@ -44,16 +53,36 @@ public final class LayoutTestGenerator {
         if (!Files.isDirectory(xmlRoot)) {
             throw new IllegalArgumentException("Not a valid Taffy checkout (missing tests/xml): " + taffyDir);
         }
+        Process git = new ProcessBuilder("git", "-C", taffyDir.toString(), "rev-parse", "HEAD")
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        String revision = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (git.waitFor() != 0 || !UPSTREAM_COMMIT.equals(revision)) {
+            throw new IllegalArgumentException("Expected Taffy checkout at " + UPSTREAM_COMMIT + ", found " + revision);
+        }
 
         Files.createDirectories(outputDir);
         Gson gson = new GsonBuilder().disableHtmlEscaping().create();
         Gson prettyGson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+        Map<String, List<String>> exclusions;
+        try (var reader = new InputStreamReader(
+            LayoutTestGenerator.class.getResourceAsStream("/fixture-exclusions.json"), StandardCharsets.UTF_8
+        )) {
+            exclusions = gson.fromJson(reader, new TypeToken<Map<String, List<String>>>() {}.getType());
+        }
+        Map<String, String> reasonsByFixture = new LinkedHashMap<>();
+        exclusions.forEach((reason, fixtures) -> fixtures.forEach(fixture -> {
+            if (reasonsByFixture.putIfAbsent(fixture, reason) != null) {
+                throw new IllegalArgumentException("Duplicate fixture exclusion: " + fixture);
+            }
+        }));
+        var unmatchedExclusions = new HashSet<>(reasonsByFixture.keySet());
 
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         DocumentBuilder db = dbf.newDocumentBuilder();
 
         Map<String, Integer> groupCounts = new LinkedHashMap<>();
+        Map<String, Integer> exclusionCounts = new TreeMap<>();
         int totalCases = 0;
 
         for (String group : GROUPS) {
@@ -72,29 +101,55 @@ public final class LayoutTestGenerator {
             List<Map<String, Object>> cases = new ArrayList<>(xmlFiles.size());
             for (Path xmlFile : xmlFiles) {
                 Document doc = db.parse(xmlFile.toFile());
-                cases.add(convertTest(doc.getDocumentElement()));
+                Element test = doc.getDocumentElement();
+                String fixture = group + "/" + test.getAttribute("name");
+                int suffix = fixture.lastIndexOf("__");
+                String scenario = suffix < 0 ? fixture : fixture.substring(0, suffix);
+                String exclusion = reasonsByFixture.containsKey(fixture) ? fixture : scenario;
+                String reason = reasonsByFixture.get(exclusion);
+                if (reason != null) {
+                    unmatchedExclusions.remove(exclusion);
+                    exclusionCounts.merge(reason, 1, Integer::sum);
+                } else {
+                    cases.add(convertTest(test));
+                }
             }
 
             Path outFile = outputDir.resolve(group + ".json");
             try (Writer w = Files.newBufferedWriter(outFile, StandardCharsets.UTF_8)) {
-                gson.toJson(cases, w);
+                w.write("[\n");
+                for (int i = 0; i < cases.size(); i++) {
+                    if (i != 0) w.write(",\n");
+                    gson.toJson(cases.get(i), w);
+                }
+                w.write("\n]\n");
             }
             groupCounts.put(group, cases.size());
             totalCases += cases.size();
+        }
+        if (!unmatchedExclusions.isEmpty()) {
+            throw new IllegalStateException("Fixture exclusions did not match any cases: " + unmatchedExclusions);
+        }
+
+        Map<String, Integer> excludedGroupCounts = new TreeMap<>();
+        for (String group : EXCLUDED_GROUPS.keySet()) {
+            try (var stream = Files.list(xmlRoot.resolve(group))) {
+                excludedGroupCounts.put(group, (int) stream.filter(p -> p.toString().endsWith(".xml")).count());
+            }
         }
 
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("command", "./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy");
         manifest.put("upstreamCommit", UPSTREAM_COMMIT);
-        manifest.put("upstreamVersion", "0.12.2");
-        manifest.put("fixturePatch", "Taffy #1189 (887a8474), changes to existing tests/xml/flex fixtures");
+        manifest.put("upstreamVersion", "0.16.1 + main");
         manifest.put("totalCases", totalCases);
         manifest.put("groups", groupCounts);
 
-        Map<String, String> excluded = new LinkedHashMap<>();
-        excluded.put("float", "CSS float/clear layout is out of scope for GUIL");
-        excluded.put("serde", "Serialization tests are Rust-specific");
-        manifest.put("excludedGroups", excluded);
+        manifest.put("excludedGroups", new TreeMap<>(EXCLUDED_GROUPS));
+        manifest.put("excludedGroupCaseCounts", excludedGroupCounts);
+        manifest.put("excludedCaseCountsByReason", exclusionCounts);
+        manifest.put("excludedFixturesByReason", exclusions);
+        manifest.put("unassertedAttributes", UNASSERTED_ATTRIBUTES);
 
         try (Writer w = Files.newBufferedWriter(outputDir.resolve("manifest.json"), StandardCharsets.UTF_8)) {
             prettyGson.toJson(manifest, w);
@@ -147,11 +202,16 @@ public final class LayoutTestGenerator {
             }
         }
 
-        Map<String, Float> expect = new LinkedHashMap<>();
+        Map<String, Object> expect = new LinkedHashMap<>();
         expect.put("x", Float.parseFloat(expectEl.getAttribute("x")));
         expect.put("y", Float.parseFloat(expectEl.getAttribute("y")));
         expect.put("width", Float.parseFloat(expectEl.getAttribute("width")));
         expect.put("height", Float.parseFloat(expectEl.getAttribute("height")));
+        for (String attribute : UNASSERTED_ATTRIBUTES) {
+            if (expectEl.hasAttribute(attribute)) {
+                expect.put(attribute, expectEl.getAttribute(attribute));
+            }
+        }
         node.put("expect", expect);
 
         if (!inputChildren.isEmpty()) {

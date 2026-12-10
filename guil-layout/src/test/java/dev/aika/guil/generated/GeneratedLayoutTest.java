@@ -125,7 +125,8 @@ class GeneratedLayoutTest {
                 case "none" -> Display.NONE;
                 case "block" -> Display.BLOCK;
                 case "grid" -> Display.GRID;
-                default -> Display.FLEX;
+                case "flex" -> Display.FLEX;
+                default -> throw new IllegalArgumentException("Unsupported display: " + v);
             });
         }
         if ((v = attrs.get("direction")) != null) {
@@ -138,7 +139,11 @@ class GeneratedLayoutTest {
         if ((v = attrs.get("overflow-y")) != null) b.overflowY(parseOverflow(v));
         if ((v = attrs.get("scrollbar-width")) != null) b.scrollbarWidth(Float.parseFloat(v));
         if ((v = attrs.get("position")) != null) {
-            b.position("absolute".equals(v) ? Position.ABSOLUTE : Position.RELATIVE);
+            b.position(switch (v) {
+                case "absolute" -> Position.ABSOLUTE;
+                case "relative" -> Position.RELATIVE;
+                default -> throw new IllegalArgumentException("Unsupported position: " + v);
+            });
         }
 
         if ((v = attrs.get("width")) != null) b.width(parseLength(v));
@@ -200,7 +205,8 @@ class GeneratedLayoutTest {
             b.flexWrap(switch (v) {
                 case "wrap" -> FlexWrap.WRAP;
                 case "wrap-reverse" -> FlexWrap.WRAP_REVERSE;
-                default -> FlexWrap.NO_WRAP;
+                case "nowrap" -> FlexWrap.NO_WRAP;
+                default -> throw new IllegalArgumentException("Unsupported flex-wrap: " + v);
             });
         }
         if ((v = attrs.get("flex-grow")) != null) b.flexGrow(Float.parseFloat(v));
@@ -257,7 +263,15 @@ class GeneratedLayoutTest {
 
     private static Length parseLength(String v) {
         v = v.trim();
-        if ("auto".equals(v)) return Length.auto();
+        switch (v) {
+            case "auto" -> {
+                return Length.auto();
+            }
+            // GUIL Length has no intrinsic/stretch sizing: surface these instead of a NumberFormatException
+            // so fixtures that must be excluded by the generator are identifiable.
+            case "max-content", "min-content", "fit-content", "stretch", "content" ->
+                throw new IllegalArgumentException("Unsupported length value: " + v);
+        }
         if (v.endsWith("%")) return Length.percent(Float.parseFloat(v.substring(0, v.length() - 1)));
         if (v.endsWith("px")) return Length.px(Float.parseFloat(v.substring(0, v.length() - 2)));
         return Length.px(Float.parseFloat(v));
@@ -279,6 +293,7 @@ class GeneratedLayoutTest {
             v = v.substring(7).trim();
         }
         return switch (v) {
+            case "auto", "normal" -> Align.AUTO;
             case "start" -> Align.START;
             case "end" -> Align.END;
             case "flex-start" -> Align.FLEX_START;
@@ -306,6 +321,7 @@ class GeneratedLayoutTest {
             v = v.substring(7).trim();
         }
         return switch (v) {
+            case "auto", "normal" -> Justify.AUTO;
             case "start" -> Justify.START;
             case "end" -> Justify.END;
             case "flex-start" -> Justify.FLEX_START;
@@ -319,13 +335,34 @@ class GeneratedLayoutTest {
         };
     }
 
+    /**
+     * Parses the grid placement grammar used by the Taffy fixtures: an optional {@code span } prefix,
+     * then a numeric line/count, a line name, or a numeric line/count followed by a line name
+     * (for example {@code 2}, {@code -1}, {@code span 2}, {@code a}, {@code 1 a}, {@code span 3 mid}).
+     */
     private static GridPlacement parseGridPlacement(String v) {
-        v = v.trim();
-        if ("auto".equals(v)) return GridPlacement.auto();
-        if (v.startsWith("span ")) {
-            return GridPlacement.span(Integer.parseInt(v.substring(5).trim()));
+        String value = v.trim();
+        if ("auto".equals(value)) {
+            return GridPlacement.auto();
         }
-        return GridPlacement.line(Integer.parseInt(v));
+        boolean span = value.startsWith("span ");
+        if (span) {
+            value = value.substring("span ".length()).trim();
+        }
+
+        String[] parts = value.split("\\s+");
+        String first = parts[0];
+        if (parts.length == 1) {
+            if (first.matches("[+-]?\\d+")) {
+                int number = Integer.parseInt(first);
+                return span ? GridPlacement.span(number) : GridPlacement.line(number);
+            }
+            // A bare line name is the first occurrence of that name.
+            return span ? GridPlacement.namedSpan(first, 1) : GridPlacement.namedLine(first, 1);
+        }
+        int number = Integer.parseInt(first);
+        String name = parts[1];
+        return span ? GridPlacement.namedSpan(name, number) : GridPlacement.namedLine(name, number);
     }
 
     private static Track[] parseTrackList(String v) {

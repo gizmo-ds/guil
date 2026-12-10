@@ -67,7 +67,7 @@ runtime.render(canvas);
 
 ## 布局验证
 
-运行 `./gradlew check`。[4,416 个生成用例](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)覆盖 Flexbox、Grid、Block、独立叶节点和混合布局，每个场景均测试两种文本方向和盒模型。
+运行 `./gradlew check`。生成的测试集采用 Taffy 0.16.1 后的 `main` 提交 `6d53ad8f`，运行 5,504 个几何用例，覆盖 Flexbox、Grid、Block、独立叶节点和混合布局，并涵盖两种文本方向和盒模型。[测试集清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)记录了排除项和上游版本。
 
 以下是提交 `6d721e0` 的 [JMH 1.37 基准结果](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java)，测试环境为 AMD Ryzen 7 5700X、Linux x86-64 和 Temurin 17.0.21.1。
 
