@@ -2,6 +2,7 @@
   "command": "./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy",
   "upstreamCommit": "bb351fcc056c93dbb967292acc4242a5d1c46b3c",
   "upstreamVersion": "0.12.2",
+  "fixturePatch": "Taffy #1189 (887a8474), changes to existing tests/xml/flex fixtures",
   "totalCases": 4416,
   "groups": {
     "leaf": 56,

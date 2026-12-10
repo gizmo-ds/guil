@@ -64,6 +64,8 @@ public final class LayoutCache {
 
     private Entry finalLayoutEntry;
     private Entry[] measureEntries;
+    private int recentlyUsed;
+    private int nextMeasureSlot;
     private boolean empty = true;
 
     public LayoutOutput get(LayoutInput input, long measureEpoch) {
@@ -78,7 +80,9 @@ public final class LayoutCache {
         if (entries == null) return null;
         for (int i = 0; i < MEASURE_CACHE_SIZE; i++) {
             Entry e = entries[i];
-            if (e != null && e.matches(input, measureEpoch)) {
+            if (e == null) break;
+            if (e.matches(input, measureEpoch)) {
+                recentlyUsed |= 1 << i;
                 return e.output;
             }
         }
@@ -96,8 +100,14 @@ public final class LayoutCache {
             if (measureEntries == null) {
                 measureEntries = new Entry[MEASURE_CACHE_SIZE];
             }
-            int slot = computeCacheSlot(input.knownWidth, input.knownHeight, input.availableWidth, input.availableHeight);
+            int slot = nextMeasureSlot;
+            while ((recentlyUsed & (1 << slot)) != 0) {
+                recentlyUsed &= ~(1 << slot);
+                slot = (slot + 1) % MEASURE_CACHE_SIZE;
+            }
             measureEntries[slot] = new Entry(input, measureEpoch, LayoutOutput.fromOuterSize(output.width, output.height));
+            recentlyUsed |= 1 << slot;
+            nextMeasureSlot = (slot + 1) % MEASURE_CACHE_SIZE;
         }
     }
 
@@ -105,28 +115,11 @@ public final class LayoutCache {
         if (empty) return false;
         empty = true;
         finalLayoutEntry = null;
+        recentlyUsed = 0;
+        nextMeasureSlot = 0;
         if (measureEntries != null) {
             Arrays.fill(measureEntries, null);
         }
         return true;
-    }
-
-    private static int computeCacheSlot(
-        float knownWidth,
-        float knownHeight,
-        AvailableSpace availableWidth,
-        AvailableSpace availableHeight
-    ) {
-        boolean hasKnownW = !Float.isNaN(knownWidth);
-        boolean hasKnownH = !Float.isNaN(knownHeight);
-        if (hasKnownW && hasKnownH) return 0;
-        if (hasKnownW) return 1 + (availableHeight == AvailableSpace.Intrinsic.MIN_CONTENT ? 1 : 0);
-        if (hasKnownH) return 3 + (availableWidth == AvailableSpace.Intrinsic.MIN_CONTENT ? 1 : 0);
-        boolean minW = availableWidth == AvailableSpace.Intrinsic.MIN_CONTENT;
-        boolean minH = availableHeight == AvailableSpace.Intrinsic.MIN_CONTENT;
-        if (!minW && !minH) return 5;
-        if (!minW) return 6;
-        if (!minH) return 7;
-        return 8;
     }
 }

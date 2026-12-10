@@ -38,6 +38,19 @@ class RootConstraintsAndRoundingTest {
     }
 
     @Test
+    void roundingKeepsNestedSiblingEdgesAdjacent() {
+        Node first = Node.leaf().size(10.4f, 10.4f);
+        Node second = Node.leaf().size(10.4f, 10.4f);
+        Node row = Node.row(first, second);
+        Node root = Node.row(Node.leaf().size(0.4f, 0), row);
+
+        root.computeLayout();
+
+        assertEquals(11f, first.layout().width());
+        assertEquals(first.layout().x() + first.layout().width(), second.layout().x());
+    }
+
+    @Test
     void rtlRootOffsetInDefiniteViewport() {
         Node root = Node.leaf().size(100, 40).editStyle(b -> b.direction(Direction.RTL));
         Layout l = root.computeLayout(300, 200);

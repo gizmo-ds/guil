@@ -202,15 +202,21 @@ public final class LayoutEngine {
             knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
         }
 
-        AvailableSpace availW = AvailableSpace.available(FloatMath.maybeClamp(availBaseW, minW, maxW));
-        AvailableSpace availH = AvailableSpace.available(FloatMath.maybeClamp(availBaseH, minH, maxH));
+        float insetAvailW = FloatMath.maybeSub(FloatMath.maybeSub(availBaseW, left), right);
+        float insetAvailH = FloatMath.maybeSub(FloatMath.maybeSub(availBaseH, top), bottom);
+        AvailableSpace availW = AvailableSpace.available(FloatMath.maybeClamp(insetAvailW, minW, maxW));
+        AvailableSpace availH = AvailableSpace.available(FloatMath.maybeClamp(insetAvailH, minH, maxH));
 
-        LayoutOutput measured = performChildLayout(tx, child, new LayoutInput(
-            LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
-            knownW, knownH, parentW, parentH, availW, availH, false, false, childDir
-        ));
-        float finalW = FloatMath.maybeClamp(FloatMath.or(knownW, measured.width), minW, maxW);
-        float finalH = FloatMath.maybeClamp(FloatMath.or(knownH, measured.height), minH, maxH);
+        float finalW = knownW;
+        float finalH = knownH;
+        if (Float.isNaN(knownW) || Float.isNaN(knownH)) {
+            LayoutOutput measured = performChildLayout(tx, child, new LayoutInput(
+                LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
+                knownW, knownH, parentW, parentH, availW, availH, false, false, childDir
+            ));
+            finalW = FloatMath.maybeClamp(FloatMath.or(knownW, measured.width), minW, maxW);
+            finalH = FloatMath.maybeClamp(FloatMath.or(knownH, measured.height), minH, maxH);
+        }
 
         padBrdOut[0] = pad;
         padBrdOut[1] = brd;
@@ -226,7 +232,7 @@ public final class LayoutEngine {
 
     public static void publish(LayoutTransaction tx, NodeState root, boolean round) {
         if (round) {
-            roundInner(tx, root, 0.0f, 0.0f);
+            roundInner(tx, root, 0.0f, 0.0f, 0.0f, 0.0f);
         } else {
             publishUnroundedInner(tx, root);
         }
@@ -239,7 +245,10 @@ public final class LayoutEngine {
         }
     }
 
-    private static void roundInner(LayoutTransaction tx, NodeState node, float cumulativeX, float cumulativeY) {
+    private static void roundInner(
+        LayoutTransaction tx, NodeState node, float cumulativeX, float cumulativeY,
+        float parentRCumX, float parentRCumY
+    ) {
         Layout u = tx.getUnroundedForRounding(node);
         float cumX = cumulativeX + u.x();
         float cumY = cumulativeY + u.y();
@@ -252,8 +261,8 @@ public final class LayoutEngine {
 
         tx.stageFinal(node, new Layout(
             u.order(),
-            FloatMath.round(u.x()),
-            FloatMath.round(u.y()),
+            rCumX - parentRCumX,
+            rCumY - parentRCumY,
             rRight - rCumX,
             rBottom - rCumY,
             FloatMath.round(cumX + u.contentWidth()) - rCumX,
@@ -266,7 +275,7 @@ public final class LayoutEngine {
         ));
 
         for (NodeState child : node.children) {
-            roundInner(tx, child, cumX, cumY);
+            roundInner(tx, child, cumX, cumY, rCumX, rCumY);
         }
     }
 

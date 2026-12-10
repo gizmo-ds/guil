@@ -41,6 +41,22 @@ class LeafAndRootLayoutTest {
     }
 
     @Test
+    void absoluteShrinkToFitSubtractsSignedInsetsFromAvailableSpace() {
+        Node child = Node.leaf(input -> new Size(
+            ((AvailableSpace.Definite) input.availableWidth()).value(),
+            ((AvailableSpace.Definite) input.availableHeight()).value()
+        )).position(Position.ABSOLUTE).left(40).top(-10);
+        Node root = Node.row(child).size(100, 100);
+
+        root.computeLayout();
+
+        assertEquals(40f, child.layout().x());
+        assertEquals(-10f, child.layout().y());
+        assertEquals(60f, child.layout().width());
+        assertEquals(110f, child.layout().height());
+    }
+
+    @Test
     void unchangedRelayoutAndRoundingToggleSkipMeasure() {
         AtomicInteger calls = new AtomicInteger();
         Node leaf = Node.leaf(input -> {

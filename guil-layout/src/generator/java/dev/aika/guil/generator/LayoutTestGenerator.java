@@ -22,6 +22,8 @@ import java.util.TreeMap;
 
 /**
  * Generates GUIL-native JSON layout test suites from an external Taffy v0.12.2 checkout.
+ * Apply the changes to existing Flexbox XML fixtures from Taffy #1189 before generating:
+ * {@code git diff --diff-filter=M 887a8474^ 887a8474 -- tests/xml/flex | git apply}
  * <p>
  * Usage: {@code ./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy}
  */
@@ -85,6 +87,7 @@ public final class LayoutTestGenerator {
         manifest.put("command", "./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy");
         manifest.put("upstreamCommit", UPSTREAM_COMMIT);
         manifest.put("upstreamVersion", "0.12.2");
+        manifest.put("fixturePatch", "Taffy #1189 (887a8474), changes to existing tests/xml/flex fixtures");
         manifest.put("totalCases", totalCases);
         manifest.put("groups", groupCounts);
 
