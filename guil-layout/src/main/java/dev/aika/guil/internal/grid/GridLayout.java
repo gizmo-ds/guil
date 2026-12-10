@@ -414,7 +414,7 @@ public final class GridLayout {
 
     private static void resolvePercentageGutters(ArrayList<GridTrack> tracks, float contentBoxSize) {
         for (GridTrack track : tracks) {
-            if (track.kind != GridTrack.Kind.GUTTER || !track.usesPercentage()) continue;
+            if (!track.isGutter || !track.usesPercentage()) continue;
             float min = track.minResolvedPercentageSize(contentBoxSize);
             float max = track.maxResolvedPercentageSize(contentBoxSize);
             track.baseSize = FloatMath.maybeClamp(track.baseSize, min, max);

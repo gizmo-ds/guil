@@ -86,13 +86,13 @@ public final class ExplicitGrid {
             float nonRepeatingUsed = 0.0f;
             for (GridTemplate.Entry entry : entries) {
                 if (entry instanceof GridTemplate.TrackEntry te) {
-                    nonRepeatingUsed += trackDefiniteValue(te.track(), autoFitContainerSize);
+                    nonRepeatingUsed += GridTrack.trackDefiniteValue(te.track(), autoFitContainerSize);
                 } else if (entry instanceof GridTemplate.RepeatEntry re && re.mode() == GridTemplate.RepeatMode.COUNT) {
                     float sum = 0.0f;
                     List<GridTemplate.Entry> sub = re.template().entries();
                     for (GridTemplate.Entry subEntry : sub) {
                         if (subEntry instanceof GridTemplate.TrackEntry ste) {
-                            sum += trackDefiniteValue(ste.track(), autoFitContainerSize);
+                            sum += GridTrack.trackDefiniteValue(ste.track(), autoFitContainerSize);
                         }
                     }
                     nonRepeatingUsed += sum * re.count();
@@ -106,7 +106,7 @@ public final class ExplicitGrid {
             List<GridTemplate.Entry> repSub = autoRepeatEntry.template().entries();
             for (GridTemplate.Entry repEntry : repSub) {
                 if (repEntry instanceof GridTemplate.TrackEntry ste) {
-                    perRepetitionTrackUsed += trackDefiniteValue(ste.track(), autoFitContainerSize);
+                    perRepetitionTrackUsed += GridTrack.trackDefiniteValue(ste.track(), autoFitContainerSize);
                 }
             }
 
@@ -140,15 +140,6 @@ public final class ExplicitGrid {
     private static boolean hasFixedComponent(Track t) {
         return t.minKind() == Track.MinKind.PX || t.minKind() == Track.MinKind.PERCENT
             || t.maxKind() == Track.MaxKind.PX || t.maxKind() == Track.MaxKind.PERCENT;
-    }
-
-    private static float trackDefiniteValue(Track t, float parentSize) {
-        float maxV = GridTrack.of(t).maxDefiniteValue(parentSize);
-        float minV = GridTrack.of(t).minDefiniteValue(parentSize);
-        if (FloatMath.isDefined(maxV)) {
-            return FloatMath.maybeMax(maxV, minV);
-        }
-        return minV;
     }
 
     public static void initializeGridTracks(
@@ -240,7 +231,7 @@ public final class ExplicitGrid {
                         if (isAutoFit && isLast) {
                             for (int back = tracks.size() - 1; back >= 0; back--) {
                                 GridTrack prev = tracks.get(back);
-                                if (prev.kind == GridTrack.Kind.TRACK && !prev.isCollapsed) {
+                                if (!prev.isGutter && !prev.isCollapsed) {
                                     break;
                                 }
                                 prev.collapse();

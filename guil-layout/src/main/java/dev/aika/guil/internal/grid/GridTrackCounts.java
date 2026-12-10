@@ -8,9 +8,6 @@ public final class GridTrackCounts {
     public int explicit;
     public int positiveImplicit;
 
-    public GridTrackCounts() {
-    }
-
     public GridTrackCounts(int negativeImplicit, int explicit, int positiveImplicit) {
         this.negativeImplicit = negativeImplicit;
         this.explicit = explicit;

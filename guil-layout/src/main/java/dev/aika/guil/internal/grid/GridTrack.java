@@ -7,41 +7,29 @@ import dev.aika.guil.internal.FloatMath;
 /**
  * Internal grid track or gutter state matching Taffy v0.12.2 {@code grid_track.rs}.
  */
-public final class GridTrack {
+final class GridTrack {
 
-    public enum Kind {
-        TRACK,
-        GUTTER
-    }
+    final boolean isGutter;
+    boolean isCollapsed;
 
-    public final Kind kind;
-    public boolean isCollapsed = false;
+    Track.MinKind minKind;
+    Length minLength;
+    Track.MaxKind maxKind;
+    Length maxLength;
+    float maxFr;
 
-    public Track.MinKind minKind;
-    public Length minLength;
-    public Track.MaxKind maxKind;
-    public Length maxLength;
-    public float maxFr;
+    float offset;
+    float baseSize;
+    float growthLimit;
+    float contentAlignmentAdjustment;
 
-    public float offset = 0.0f;
-    public float baseSize = 0.0f;
-    public float growthLimit = 0.0f;
-    public float contentAlignmentAdjustment = 0.0f;
+    float itemIncurredIncrease;
+    float baseSizePlannedIncrease;
+    float growthLimitPlannedIncrease;
+    boolean infinitelyGrowable;
 
-    public float itemIncurredIncrease = 0.0f;
-    public float baseSizePlannedIncrease = 0.0f;
-    public float growthLimitPlannedIncrease = 0.0f;
-    public boolean infinitelyGrowable = false;
-
-    private GridTrack(
-        Kind kind,
-        Track.MinKind minKind,
-        Length minLength,
-        Track.MaxKind maxKind,
-        Length maxLength,
-        float maxFr
-    ) {
-        this.kind = kind;
+    private GridTrack(boolean isGutter, Track.MinKind minKind, Length minLength, Track.MaxKind maxKind, Length maxLength, float maxFr) {
+        this.isGutter = isGutter;
         this.minKind = minKind;
         this.minLength = minLength;
         this.maxKind = maxKind;
@@ -49,32 +37,18 @@ public final class GridTrack {
         this.maxFr = maxFr;
     }
 
-    public static GridTrack of(Track track) {
-        return new GridTrack(
-            Kind.TRACK,
-            track.minKind(),
-            track.minLength(),
-            track.maxKind(),
-            track.maxLength(),
-            track.maxFr()
-        );
+    static GridTrack of(Track track) {
+        return new GridTrack(false, track.minKind(), track.minLength(), track.maxKind(), track.maxLength(), track.maxFr());
     }
 
-    public static GridTrack gutter(Length size) {
-        Track.MinKind minK = switch (size.kind()) {
-            case PX, CALC -> Track.MinKind.PX; // calc is handled via length
-            case PERCENT -> Track.MinKind.PERCENT;
-            case AUTO -> Track.MinKind.AUTO;
-        };
-        Track.MaxKind maxK = switch (size.kind()) {
-            case PX, CALC -> Track.MaxKind.PX;
-            case PERCENT -> Track.MaxKind.PERCENT;
-            case AUTO -> Track.MaxKind.AUTO;
-        };
-        return new GridTrack(Kind.GUTTER, minK, size, maxK, size, 0.0f);
+    static GridTrack gutter(Length size) {
+        Length.Kind k = size.kind();
+        Track.MinKind minK = k == Length.Kind.PERCENT ? Track.MinKind.PERCENT : k == Length.Kind.AUTO ? Track.MinKind.AUTO : Track.MinKind.PX;
+        Track.MaxKind maxK = k == Length.Kind.PERCENT ? Track.MaxKind.PERCENT : k == Length.Kind.AUTO ? Track.MaxKind.AUTO : Track.MaxKind.PX;
+        return new GridTrack(true, minK, size, maxK, size, 0.0f);
     }
 
-    public void collapse() {
+    void collapse() {
         isCollapsed = true;
         minKind = Track.MinKind.PX;
         minLength = Length.ZERO;
@@ -83,98 +57,72 @@ public final class GridTrack {
         maxFr = 0.0f;
     }
 
-    public boolean isFlexible() {
-        return maxKind == Track.MaxKind.FR;
+    boolean isFlexible() { return maxKind == Track.MaxKind.FR; }
+    float flexFactor() { return maxKind == Track.MaxKind.FR ? maxFr : 0.0f; }
+
+    boolean usesPercentage() { return minUsesPercentage() || maxUsesPercentage(); }
+    boolean minUsesPercentage() { return minKind == Track.MinKind.PERCENT || (minLength != null && minLength.isCalc()); }
+    boolean maxUsesPercentage() {
+        return maxKind == Track.MaxKind.PERCENT || maxKind == Track.MaxKind.FIT_CONTENT || (maxLength != null && maxLength.isCalc());
     }
 
-    public float flexFactor() {
-        return maxKind == Track.MaxKind.FR ? maxFr : 0.0f;
+    boolean hasIntrinsicSizingFunction() { return minIsIntrinsic() || maxIsIntrinsic(); }
+    boolean minIsIntrinsic() {
+        return minKind == Track.MinKind.AUTO || minKind == Track.MinKind.MIN_CONTENT || minKind == Track.MinKind.MAX_CONTENT;
+    }
+    boolean maxIsIntrinsic() {
+        return maxKind == Track.MaxKind.AUTO || maxKind == Track.MaxKind.MIN_CONTENT
+            || maxKind == Track.MaxKind.MAX_CONTENT || maxKind == Track.MaxKind.FIT_CONTENT || maxKind == Track.MaxKind.FR;
     }
 
-    public boolean usesPercentage() {
-        return minUsesPercentage() || maxUsesPercentage();
+    float minDefiniteValue(float parentSize) {
+        return definiteMin(minKind, minLength, parentSize);
     }
 
-    public boolean minUsesPercentage() {
-        return (minKind == Track.MinKind.PERCENT || (minLength != null && minLength.isCalc()));
+    float maxDefiniteValue(float parentSize) {
+        return definiteMax(maxKind, maxLength, parentSize);
     }
 
-    public boolean maxUsesPercentage() {
-        return maxKind == Track.MaxKind.PERCENT
-            || maxKind == Track.MaxKind.FIT_CONTENT
-            || (maxLength != null && maxLength.isCalc());
-    }
-
-    public boolean hasIntrinsicSizingFunction() {
-        return minIsIntrinsic() || maxIsIntrinsic();
-    }
-
-    public boolean minIsIntrinsic() {
-        return minKind == Track.MinKind.AUTO
-            || minKind == Track.MinKind.MIN_CONTENT
-            || minKind == Track.MinKind.MAX_CONTENT;
-    }
-
-    public boolean maxIsIntrinsic() {
-        return maxKind == Track.MaxKind.AUTO
-            || maxKind == Track.MaxKind.MIN_CONTENT
-            || maxKind == Track.MaxKind.MAX_CONTENT
-            || maxKind == Track.MaxKind.FIT_CONTENT
-            || maxKind == Track.MaxKind.FR;
-    }
-
-    public float minDefiniteValue(float parentSize) {
-        if (minLength != null && minLength.isCalc()) {
-            return FloatMath.maybeResolve(minLength, parentSize);
-        }
-        return switch (minKind) {
-            case PX -> minLength.pixels();
-            case PERCENT -> Float.isNaN(parentSize) ? Float.NaN : parentSize * (minLength.percent() / 100.0f);
-            default -> Float.NaN;
-        };
-    }
-
-    public float maxDefiniteValue(float parentSize) {
-        if (maxLength != null && maxLength.isCalc()) {
-            return FloatMath.maybeResolve(maxLength, parentSize);
-        }
-        return switch (maxKind) {
-            case PX -> maxLength.pixels();
-            case PERCENT -> Float.isNaN(parentSize) ? Float.NaN : parentSize * (maxLength.percent() / 100.0f);
-            default -> Float.NaN;
-        };
-    }
-
-    public float minResolvedPercentageSize(float parentSize) {
-        if (minKind == Track.MinKind.PERCENT || (minLength != null && minLength.isCalc())) {
-            return FloatMath.maybeResolve(minLength, parentSize);
-        }
+    static float definiteMin(Track.MinKind kind, Length len, float parentSize) {
+        if (len != null && len.isCalc()) return FloatMath.maybeResolve(len, parentSize);
+        if (kind == Track.MinKind.PX) return len.pixels();
+        if (kind == Track.MinKind.PERCENT) return Float.isNaN(parentSize) ? Float.NaN : parentSize * (len.percent() / 100.0f);
         return Float.NaN;
     }
 
-    public float maxResolvedPercentageSize(float parentSize) {
-        if (maxKind == Track.MaxKind.PERCENT || (maxLength != null && maxLength.isCalc())) {
-            return FloatMath.maybeResolve(maxLength, parentSize);
-        }
+    static float definiteMax(Track.MaxKind kind, Length len, float parentSize) {
+        if (len != null && len.isCalc()) return FloatMath.maybeResolve(len, parentSize);
+        if (kind == Track.MaxKind.PX) return len.pixels();
+        if (kind == Track.MaxKind.PERCENT) return Float.isNaN(parentSize) ? Float.NaN : parentSize * (len.percent() / 100.0f);
         return Float.NaN;
     }
 
-    public float maxDefiniteLimit(float parentSize) {
-        if (maxKind == Track.MaxKind.FIT_CONTENT) {
-            return FloatMath.maybeResolve(maxLength, parentSize);
-        }
-        return maxDefiniteValue(parentSize);
+    static float trackDefiniteValue(Track t, float parentSize) {
+        float maxV = definiteMax(t.maxKind(), t.maxLength(), parentSize);
+        float minV = definiteMin(t.minKind(), t.minLength(), parentSize);
+        return FloatMath.isDefined(maxV) ? FloatMath.maybeMax(maxV, minV) : minV;
     }
 
-    public float fitContentLimit(float axisAvailableGridSpace) {
-        if (maxKind == Track.MaxKind.FIT_CONTENT) {
-            float resolved = FloatMath.maybeResolve(maxLength, axisAvailableGridSpace);
-            return Float.isNaN(resolved) ? Float.POSITIVE_INFINITY : resolved;
-        }
-        return Float.POSITIVE_INFINITY;
+    float minResolvedPercentageSize(float parentSize) {
+        return minUsesPercentage() ? FloatMath.maybeResolve(minLength, parentSize) : Float.NaN;
     }
 
-    public float fitContentLimitedGrowthLimit(float axisAvailableGridSpace) {
+    float maxResolvedPercentageSize(float parentSize) {
+        return (maxKind == Track.MaxKind.PERCENT || (maxLength != null && maxLength.isCalc()))
+            ? FloatMath.maybeResolve(maxLength, parentSize) : Float.NaN;
+    }
+
+    float maxDefiniteLimit(float parentSize) {
+        return maxKind == Track.MaxKind.FIT_CONTENT ? FloatMath.maybeResolve(maxLength, parentSize) : maxDefiniteValue(parentSize);
+    }
+
+    float fitContentLimit(float axisAvailableGridSpace) {
+        if (maxKind != Track.MaxKind.FIT_CONTENT) return Float.POSITIVE_INFINITY;
+        float resolved = FloatMath.maybeResolve(maxLength, axisAvailableGridSpace);
+        return Float.isNaN(resolved) ? Float.POSITIVE_INFINITY : resolved;
+    }
+
+    float fitContentLimitedGrowthLimit(float axisAvailableGridSpace) {
         return FloatMath.f32Min(growthLimit, fitContentLimit(axisAvailableGridSpace));
     }
 }
