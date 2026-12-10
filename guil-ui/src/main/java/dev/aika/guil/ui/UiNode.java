@@ -28,6 +28,7 @@ public class UiNode {
     Supplier<UiNode> tooltip;
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
+    private boolean inputEnabled = true;
 
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
@@ -152,6 +153,28 @@ public class UiNode {
 
     public UiNode visible(ReadOnlyState<Boolean> state) {
         bindReplacing("visible", state, value -> visible(Boolean.TRUE.equals(value)));
+        return this;
+    }
+
+    /** Returns this node's input setting. An ancestor can also disable input for this node. */
+    public boolean inputEnabled() { return inputEnabled; }
+
+    /**
+     * Enables or disables input for this subtree while preserving layout and painting.
+     * Disabling skips pointer hits and releases focus and pointer capture in the subtree.
+     * For modal content, the overlay still controls backdrop input and dismissal.
+     */
+    public UiNode inputEnabled(boolean enabled) {
+        if (runtime != null) runtime.checkUserMutation();
+        if (inputEnabled == enabled) return this;
+        inputEnabled = enabled;
+        if (runtime != null) runtime.nodeAvailabilityChanged(this);
+        return this;
+    }
+
+    /** Binds this subtree's input setting to a Boolean state. */
+    public UiNode inputEnabled(ReadOnlyState<Boolean> state) {
+        bindReplacing("inputEnabled", state, value -> inputEnabled(Boolean.TRUE.equals(value)));
         return this;
     }
 
@@ -445,6 +468,13 @@ public class UiNode {
 
     boolean isEffectivelyVisible() {
         return visible && layout.style().display() != Display.NONE;
+    }
+
+    boolean isInputEnabledInTree() {
+        for (UiNode node = this; node != null; node = node.parent) {
+            if (!node.inputEnabled) return false;
+        }
+        return true;
     }
 
     boolean isFocusableNode() { return false; }

@@ -169,6 +169,148 @@ class AnimationRuntimeTest {
     }
 
     @Test
+    void fadingSubtreeInputDeactivationKeepsLayoutAndOpacityStaysPaintOnly() {
+        var clicks = new AtomicInteger();
+        var activeRef = new AtomicReference<State<Boolean>>();
+        var opacityRef = new AtomicReference<AnimatedDouble>();
+        Button target = Ui.button().style(s -> s.size(20, 20).flexShrink(0).backgroundColor(0xFFFF0000))
+            .onClick(clicks::incrementAndGet);
+        target.visualWhen(UiState.HOVERED, v -> v.backgroundColor(0xFF0000FF));
+        Button sibling = Ui.button("sibling").style(s -> s.size(20, 20).flexShrink(0));
+        UiNode subtree = Ui.column(target).style(s -> s.size(20, 20).flexShrink(0));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<Boolean> active = scope.state(true);
+            activeRef.set(active);
+            AnimatedDouble opacity = scope.animated(1, TWEEN);
+            opacityRef.set(opacity);
+            subtree.inputEnabled(active);
+            subtree.bindVisual(opacity, (v, b) -> b.opacity(v));
+            return Ui.column(subtree, sibling);
+        }, host, 100, 100)) {
+            runtime.render(canvas, 10, 10);
+            UiRect layout = target.bounds();
+            assertEquals(new UiRect(0, 0, 20, 20), layout);
+            assertTrue(canvas.colors.contains(0xFF0000FF), "target is hovered at the initial pointer position");
+
+            // Opacity alone is paint-only: at opacity 0 the still-enabled button
+            // keeps its layout and remains hit-testable and clickable.
+            opacityRef.get().setTarget(0);
+            host.millis(100);
+            canvas.colors.clear();
+            canvas.opacity.clear();
+            runtime.render(canvas);
+            // renderNode bails before pushTransform at alpha=0, so absence of
+            // the target colour (and of any transform in this layout) is the
+            // observable proof that nothing of the subtree painted.
+            assertFalse(canvas.colors.contains(0xFFFF0000));
+            assertTrue(canvas.opacity.isEmpty());
+            assertEquals(layout, target.bounds());
+            assertSame(target, runtime.hitTest(10, 10));
+            assertTrue(runtime.mouseDown(10, 10, 0));
+            assertTrue(runtime.mouseUp(10, 10, 0));
+            assertEquals(1, clicks.get());
+
+            opacityRef.get().setTarget(1);
+            host.millis(200);
+            runtime.render(canvas);
+
+            // Populate the same-coordinate hover cache immediately before the
+            // press so the post-deactivation render proves it is refreshed.
+            canvas.colors.clear();
+            runtime.render(canvas, 10, 10);
+            assertTrue(canvas.colors.contains(0xFF0000FF), "target is hovered right before the press");
+
+            // Press, then explicitly deactivate at fade-out start. Capture must
+            // not deliver the release, and the subtree keeps layout and paint.
+            assertTrue(runtime.mouseDown(10, 10, 0));
+            assertSame(target, runtime.focused());
+            activeRef.get().set(false);
+            opacityRef.get().setTarget(0);
+            host.millis(250);
+            canvas.colors.clear();
+            canvas.opacity.clear();
+            runtime.render(canvas, 10, 10);
+
+            assertFalse(subtree.inputEnabled());
+            assertEquals(layout, target.bounds());
+            assertTrue(canvas.opacity.contains(0.5), "subtree still paints mid-fade");
+            assertTrue(canvas.colors.contains(0xFFFF0000), "subtree still paints its base colour");
+            assertFalse(canvas.colors.contains(0xFF0000FF), "same-coordinate hover is refreshed after deactivation");
+            assertNull(runtime.focused());
+            assertFalse(runtime.capturesPointerAt(10, 10));
+            assertNotSame(target, runtime.hitTest(10, 10));
+            assertFalse(runtime.mouseUp(10, 10, 0));
+            assertEquals(1, clicks.get(), "a press started before deactivation must not click");
+            assertFalse(runtime.mouseDown(10, 10, 0));
+            assertFalse(runtime.mouseUp(10, 10, 0));
+            assertEquals(1, clicks.get());
+
+            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertSame(sibling, runtime.focused(), "Tab skips the input-inactive subtree");
+
+            // At the fade endpoint (TWEEN started at 200 ms, so 300 ms is
+            // opacity 0) the subtree is still input-inactive.
+            host.millis(300);
+            canvas.colors.clear();
+            canvas.opacity.clear();
+            runtime.render(canvas, 10, 10);
+            assertFalse(subtree.inputEnabled());
+            assertEquals(layout, target.bounds());
+            assertFalse(canvas.colors.contains(0xFFFF0000), "nothing paints at opacity 0");
+            assertTrue(canvas.opacity.isEmpty());
+            assertNotSame(target, runtime.hitTest(10, 10));
+            assertFalse(runtime.mouseDown(10, 10, 0));
+            assertFalse(runtime.mouseUp(10, 10, 0));
+            assertEquals(1, clicks.get());
+
+            // Intentional separate policy check: re-enabling at opacity 0
+            // restores eligibility, because opacity stays paint-only even
+            // though the subtree remains invisible at this instant.
+            activeRef.get().set(true);
+            assertTrue(subtree.inputEnabled());
+            canvas.colors.clear();
+            canvas.opacity.clear();
+            runtime.render(canvas);
+            assertFalse(canvas.colors.contains(0xFFFF0000), "still invisible at opacity 0 after re-enabling");
+            assertTrue(canvas.opacity.isEmpty());
+            assertEquals(layout, target.bounds());
+            assertSame(target, runtime.hitTest(10, 10));
+            assertTrue(runtime.mouseDown(10, 10, 0));
+            assertTrue(runtime.mouseUp(10, 10, 0));
+            assertEquals(2, clicks.get());
+        }
+    }
+
+    @Test
+    void selfDeactivationDuringMouseDownPreventsCaptureEvenIfReenabledBeforeMouseUp() {
+        var ups = new AtomicInteger();
+        CustomNode node = Ui.custom().onInput(new CustomInputHandler() {
+            @Override public boolean onMouseDown(UiNode n, double x, double y, int button) {
+                n.inputEnabled(false);
+                return true;
+            }
+
+            @Override public boolean onMouseUp(UiNode n, double x, double y, int button, boolean inside) {
+                ups.incrementAndGet();
+                return true;
+            }
+        }).style(s -> s.size(20, 20).flexShrink(0));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(node), host, 100, 100)) {
+            runtime.render(canvas);
+            runtime.mouseDown(10, 10, 0);
+            assertFalse(node.inputEnabled());
+
+            node.inputEnabled(true);
+            assertTrue(node.inputEnabled());
+            assertFalse(runtime.mouseUp(10, 10, 0));
+            assertEquals(0, ups.get(), "re-enabling before mouseUp must not retroactively capture the press");
+            assertSame(node, runtime.hitTest(10, 10));
+        }
+    }
+
+    @Test
     void modalExitReleasesFocusAndCaptureAndReopenReusesTheMountedContent() {
         var mounts = new AtomicInteger();
         var clicks = new AtomicInteger();

@@ -262,7 +262,7 @@ public final class UiRuntime implements AutoCloseable {
         return new UiRect(x, y, Math.addExact(x, width), Math.addExact(y, height));
     }
 
-    /** Returns the deepest visible node in the topmost layer at this position, including tooltips. */
+    /** Returns the deepest visible node at this position, including tooltips and skipping input-disabled subtrees. */
     public UiNode hitTest(double x, double y) {
         checkThread();
         if (closed || !Double.isFinite(x) || !Double.isFinite(y)) return null;
@@ -380,16 +380,18 @@ public final class UiRuntime implements AutoCloseable {
             UiNode pointerRoot = pointerRoot(x, y);
             if (button == 0) dismissingWithPointer = false;
             UiOverlay modal = topModal();
+            // The backdrop starts outside the modal's geometry, even if its content is inactive.
             if (button == 0 && modal != null && modal.dismissOnBackdropClick && pointerRoot == modal.root
-                && hitDeepest(pointerRoot, x, y) == null) {
+                && findDeepest(pointerRoot, x, y, false) == null) {
                 dismissingWithPointer = true;
                 modal.close();
                 return true;
             }
             UiNode target = hitInteractive(pointerRoot, x, y);
             for (UiNode node = target; node != null && node.runtime == this && topModal() == modal; node = node.parent) {
-                if (node.isEnabled() && node.onMouseDown(node.geometry.localX(x), node.geometry.localY(y), button)) {
-                    if (node.runtime == this && inFocusScope(node)) {
+                if (node.isEnabled() && node.isInputEnabledInTree()
+                    && node.onMouseDown(node.geometry.localX(x), node.geometry.localY(y), button)) {
+                    if (node.runtime == this && node.isInputEnabledInTree() && inFocusScope(node)) {
                         capture = node;
                         captureButton = button;
                         if (canFocus(node)) focused = node;
@@ -489,7 +491,7 @@ public final class UiRuntime implements AutoCloseable {
             UiNode pointerRoot = pointerRoot(x, y);
             UiNode cur = hitDeepest(pointerRoot, x, y);
             while (cur != null) {
-                if (cur.isEnabled() && cur.isScrollable()
+                if (cur.isEnabled() && cur.isScrollable() && cur.isInputEnabledInTree()
                     && cur.onMouseScroll(cur.geometry.localX(x), cur.geometry.localY(y), deltaX, deltaY)) {
                     return true;
                 }
@@ -810,7 +812,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private UiNode hitInteractive(UiNode node, double x, double y) {
-        if (!node.isEffectivelyVisible()) return null;
+        if (!node.isEffectivelyVisible() || !node.inputEnabled()) return null;
         if (node.isEnabled() && node.containsPointer(x, y)
             && node.interceptsPointer(node.geometry.localX(x), node.geometry.localY(y))) return node;
         if (node.childClip.contains(x, y)) {
@@ -824,11 +826,15 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private UiNode hitDeepest(UiNode node, double x, double y) {
-        if (!node.isEffectivelyVisible()) return null;
+        return findDeepest(node, x, y, true);
+    }
+
+    private UiNode findDeepest(UiNode node, double x, double y, boolean forInput) {
+        if (!node.isEffectivelyVisible() || (forInput && !node.inputEnabled())) return null;
         if (node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
-                UiNode childHit = hitDeepest(children.get(i), x, y);
+                UiNode childHit = findDeepest(children.get(i), x, y, forInput);
                 if (childHit != null) return childHit;
             }
         }
@@ -857,7 +863,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private void collectFocusables(UiNode node, List<UiNode> result) {
-        if (!node.isEffectivelyVisible()) return;
+        if (!node.isEffectivelyVisible() || !node.inputEnabled()) return;
         if (isFocusable(node)) result.add(node);
         for (UiNode child : node.children) collectFocusables(child, result);
     }
@@ -948,6 +954,7 @@ public final class UiRuntime implements AutoCloseable {
     private boolean isInteractiveValid(UiNode node) {
         return node.isEnabled()
             && node.isEffectivelyVisible()
+            && node.isInputEnabledInTree()
             && !node.visibleBounds().isEmpty();
     }
 

@@ -188,6 +188,25 @@ class UiRuntimeTest {
     }
 
     @Test
+    void inputDisabledModalContentStillDistinguishesContentFromBackdrop() {
+        Button base = Ui.button().style(style -> style.size(100, 60));
+        UiNode dialog = Ui.button().style(style -> style.size(40, 20)).inputEnabled(false);
+        try (UiRuntime runtime = new UiRuntime(scope -> base, new RecordingHost(), 100, 60)) {
+            UiOverlay modal = runtime.showModal(dialog, 30, 30).dismissOnBackdropClick(true);
+            assertSame(base, runtime.hitTest(35, 35));
+            assertTrue(runtime.mouseDown(35, 35, 0));
+            assertTrue(runtime.mouseUp(35, 35, 0));
+            assertFalse(modal.isClosed());
+            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertNull(runtime.focused());
+
+            assertTrue(runtime.mouseDown(5, 5, 0));
+            assertTrue(runtime.mouseUp(5, 5, 0));
+            assertTrue(modal.isClosed());
+        }
+    }
+
+    @Test
     void rejectedPressBubblesAndCapturedReleaseReportsWhetherItWasInside() {
         AtomicReference<Boolean> inside = new AtomicReference<>();
         AtomicInteger presses = new AtomicInteger();
