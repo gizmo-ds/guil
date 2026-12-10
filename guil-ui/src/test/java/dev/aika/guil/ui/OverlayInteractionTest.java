@@ -127,6 +127,125 @@ class OverlayInteractionTest {
     }
 
     @Test
+    void nonmodalLayersDismissOnlyAtTheTopOfTheStackAndConsumeTheWholeGesture() {
+        UiNode root = Ui.column().style(style -> style.size(300, 200));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 0, 0, 300, 200)) {
+            UiOverlay lower = runtime.showOverlay(content(), 5, 5)
+                .dismissOnBackdropClick(true)
+                .dismissOnEscape(true);
+            UiOverlay higher = runtime.showOverlay(content(), 100, 100)
+                .dismissOnBackdropClick(true)
+                .dismissOnEscape(false);
+            runtime.render(new Canvas());
+
+            assertTrue(runtime.mouseDown(50, 50, 0));
+            assertTrue(runtime.mouseDrag(50, 50, 0, 1, 1));
+            assertTrue(runtime.mouseUp(50, 50, 0));
+            assertTrue(higher.isClosed());
+            assertFalse(lower.isClosed());
+
+            assertTrue(runtime.mouseDown(50, 50, 0));
+            assertTrue(runtime.mouseDrag(50, 50, 0, 1, 1));
+            assertTrue(runtime.mouseUp(50, 50, 0));
+            assertTrue(lower.isClosed());
+        }
+    }
+
+    @Test
+    void escapeDismissesOnlyTheTopEligibleNonmodalLayer() {
+        UiNode root = Ui.column().style(style -> style.size(300, 200));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 0, 0, 300, 200)) {
+            UiOverlay lower = runtime.showOverlay(content(), 5, 5).dismissOnEscape(true);
+            UiOverlay higher = runtime.showOverlay(content(), 100, 100).dismissOnEscape(false);
+            runtime.render(new Canvas());
+
+            assertFalse(runtime.keyDown(UiKey.ESCAPE, false));
+            assertFalse(lower.isClosed());
+            assertFalse(higher.isClosed());
+
+            higher.dismissOnEscape(true);
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(higher.isClosed());
+            assertFalse(lower.isClosed());
+
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(lower.isClosed());
+        }
+    }
+
+    @Test
+    void modalBlocksDismissalOfLowerLayers() {
+        UiNode root = Ui.column().style(style -> style.size(300, 200));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 0, 0, 300, 200)) {
+            UiOverlay lower = runtime.showOverlay(content(), 5, 5)
+                .dismissOnBackdropClick(true)
+                .dismissOnEscape(true);
+            UiOverlay modal = runtime.showModal(content(), 100, 100);
+            runtime.render(new Canvas());
+
+            assertTrue(runtime.mouseDown(50, 50, 0));
+            assertTrue(runtime.mouseUp(50, 50, 0));
+            assertFalse(lower.isClosed());
+            assertFalse(modal.isClosed());
+
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(modal.isClosed());
+            assertFalse(lower.isClosed());
+
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(lower.isClosed());
+        }
+    }
+
+    @Test
+    void animatedModalAnchorsAndHonorsDismissalAndFocusContracts() {
+        Button trigger = Ui.button("trigger");
+        Button anchor = Ui.button("anchor")
+            .style(style -> style.absolute().left(10).top(10).size(20, 10));
+        UiNode root = Ui.column(trigger, anchor).style(style -> style.relative().size(300, 200));
+        UiNode content = Ui.column().style(style -> style.size(40, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 0, 0, 300, 200)) {
+            runtime.render(new Canvas());
+            assertTrue(runtime.focus(trigger));
+            AnimatedOverlay animated = runtime.animatedModal(() -> content, 0, 0, Presence.builder().build())
+                .anchorTo(anchor)
+                .dismissOnEscape(false)
+                .dismissOnBackdropClick(true);
+
+            animated.setOpen(true);
+            runtime.render(new Canvas());
+            assertTrue(animated.isOpen());
+            assertNull(runtime.focused());
+            assertSame(content, runtime.hitTest(11, 25));
+            assertSame(root, runtime.hitTest(250, 150));
+
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(animated.isOpen());
+
+            animated.dismissOnEscape(true);
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertFalse(animated.isOpen());
+            runtime.render(new Canvas());
+            assertSame(trigger, runtime.focused());
+
+            animated.setOpen(true);
+            runtime.render(new Canvas());
+            assertTrue(animated.isOpen());
+            assertTrue(runtime.mouseDown(250, 150, 0));
+            assertTrue(runtime.mouseUp(250, 150, 0));
+            assertFalse(animated.isOpen());
+            runtime.render(new Canvas());
+
+            animated.setOpen(true);
+            runtime.render(new Canvas());
+            assertTrue(animated.isOpen());
+            anchor.visible(false);
+            runtime.render(new Canvas());
+            assertFalse(animated.isOpen());
+        }
+    }
+
+    @Test
     void anchorToRejectsOwnContentAndLaterLayers() {
         Button inner = Ui.button("inner");
         UiNode ownContent = Ui.column(inner).style(style -> style.size(40, 40));
@@ -224,6 +343,67 @@ class OverlayInteractionTest {
 
             assertFalse(overlay.isClosed());
             assertEquals(new UiRect(150, 160, 170, 180), overlay.root().visibleBounds());
+        }
+    }
+
+    @Test
+    void escapeHandlerThatOpensANewLayerDoesNotImmediatelyDismissIt() {
+        AtomicReference<UiOverlay> opened = new AtomicReference<>();
+        AtomicReference<UiRuntime> runtimeRef = new AtomicReference<>();
+        CustomNode keyTarget = Ui.custom().focusable(true).onInput(new CustomInputHandler() {
+            @Override public boolean onKeyDown(UiNode node, UiKey key, boolean shift) {
+                if (key == UiKey.ESCAPE) {
+                    opened.set(runtimeRef.get().showOverlay(content(), 200, 150).dismissOnEscape(true));
+                }
+                return false;
+            }
+        }).style(style -> style.size(100, 20));
+        UiNode root = Ui.column(keyTarget).style(style -> style.size(300, 200));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 0, 0, 300, 200)) {
+            runtimeRef.set(runtime);
+            runtime.render(new Canvas());
+            assertTrue(runtime.focus(keyTarget));
+
+            assertFalse(runtime.keyDown(UiKey.ESCAPE, false));
+            assertNotNull(opened.get());
+            assertFalse(opened.get().isClosed());
+        }
+    }
+
+    @Test
+    void escapeConsumedWhenFocusedControlClosesModal() {
+        AtomicReference<UiOverlay> modal = new AtomicReference<>();
+        CustomNode keyTarget = Ui.custom().focusable(true).onInput(new CustomInputHandler() {
+            @Override public boolean onKeyDown(UiNode node, UiKey key, int modifiers) {
+                if (key == UiKey.ESCAPE) modal.get().close();
+                return false;
+            }
+        }).style(style -> style.size(40, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(), HOST, 100, 80)) {
+            modal.set(runtime.showModal(keyTarget, 10, 10));
+            assertTrue(runtime.focus(keyTarget));
+
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(modal.get().isClosed());
+        }
+    }
+
+    @Test
+    void backdropDismissalClearsOldPointerCapture() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button button = Ui.button("lower").onClick(clicks::incrementAndGet)
+            .style(style -> style.size(20, 20));
+        UiNode root = Ui.column().style(style -> style.size(300, 200));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 0, 0, 300, 200)) {
+            runtime.showOverlay(button, 5, 5);
+            runtime.render(new Canvas());
+            assertTrue(runtime.mouseDown(10, 10, 0));
+
+            UiOverlay higher = runtime.showOverlay(content(), 100, 100).dismissOnBackdropClick(true);
+            assertTrue(runtime.mouseDown(50, 50, 0));
+            assertTrue(higher.isClosed());
+            assertTrue(runtime.mouseUp(10, 10, 0));
+            assertEquals(0, clicks.get());
         }
     }
 

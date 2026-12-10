@@ -347,11 +347,13 @@ public final class UiRuntime implements AutoCloseable {
             UiNode pointerRoot = pointerRoot(x, y);
             if (button == 0) dismissingWithPointer = false;
             UiOverlay modal = topModal();
-            // The backdrop starts outside the modal's geometry, even if its content is inactive.
-            if (button == 0 && modal != null && modal.dismissOnBackdropClick && pointerRoot == modal.root
-                && findDeepest(pointerRoot, x, y, false) == null) {
+            // The backdrop starts outside the top interactive layer's geometry, even if its content is inactive.
+            UiOverlay dismissLayer = button == 0 ? topInteractiveLayer() : null;
+            if (dismissLayer != null && dismissLayer.dismissOnBackdropClick
+                && findDeepest(dismissLayer.root, x, y, false) == null) {
                 dismissingWithPointer = true;
-                modal.close();
+                clearCapture();
+                dismissLayer.close();
                 return true;
             }
             for (UiNode node = hitInteractive(pointerRoot, x, y); node != null && node.runtime == this && topModal() == modal; node = node.parent) {
@@ -483,10 +485,14 @@ public final class UiRuntime implements AutoCloseable {
         phase = PHASE_INPUT;
         try {
             if (key == UiKey.TAB) return moveFocus((modifiers & KeyModifiers.SHIFT) != 0) || topModal() != null;
-            UiOverlay modal = topModal();
+            boolean wasModal = topModal() != null;
+            UiOverlay layerBefore = key == UiKey.ESCAPE ? topInteractiveLayer() : null;
             if (focused != null && canFocus(focused) && focused.onKeyDown(key, modifiers)) return true;
-            if (modal != null && modal == topModal() && key == UiKey.ESCAPE && modal.dismissOnEscape) modal.close();
-            return modal != null || topModal() != null;
+            if (layerBefore != null && layerBefore.dismissOnEscape && layerBefore == topInteractiveLayer()) {
+                layerBefore.close();
+                return true;
+            }
+            return wasModal || topModal() != null;
         } finally {
             phase = PHASE_IDLE;
         }
@@ -841,6 +847,14 @@ public final class UiRuntime implements AutoCloseable {
         for (int i = overlays.size() - 1; i >= 0; i--) {
             UiOverlay overlay = overlays.get(i);
             if (overlay.modal && !overlay.exiting) return overlay;
+        }
+        return null;
+    }
+
+    private UiOverlay topInteractiveLayer() {
+        for (int i = overlays.size() - 1; i >= 0; i--) {
+            UiOverlay overlay = overlays.get(i);
+            if (overlay.interactive && !overlay.exiting) return overlay;
         }
         return null;
     }

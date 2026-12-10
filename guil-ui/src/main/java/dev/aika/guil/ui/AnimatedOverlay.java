@@ -19,6 +19,8 @@ public final class AnimatedOverlay {
     private int x;
     private int y;
     private boolean disposed;
+    private boolean dismissOnEscape = true;
+    private boolean dismissOnBackdropClick;
 
     AnimatedOverlay(UiRuntime runtime, Supplier<UiNode> content, int x, int y, Presence presence) {
         this.runtime = runtime;
@@ -32,6 +34,24 @@ public final class AnimatedOverlay {
     public boolean isOpen() {
         runtime.checkThread();
         return overlay != null && !overlay.closed && !overlay.exiting;
+    }
+
+    /** Configures whether an unhandled Escape key dismisses this modal. Enabled by default. */
+    public AnimatedOverlay dismissOnEscape(boolean enabled) {
+        runtime.checkOverlayMutation();
+        if (disposed) throw new IllegalStateException("The modal's UiScope is disposed");
+        dismissOnEscape = enabled;
+        if (overlay != null) overlay.dismissOnEscape(enabled);
+        return this;
+    }
+
+    /** Configures whether a primary click outside this modal dismisses it. Disabled by default. */
+    public AnimatedOverlay dismissOnBackdropClick(boolean enabled) {
+        runtime.checkOverlayMutation();
+        if (disposed) throw new IllegalStateException("The modal's UiScope is disposed");
+        dismissOnBackdropClick = enabled;
+        if (overlay != null) overlay.dismissOnBackdropClick(enabled);
+        return this;
     }
 
     /** Anchors this modal to a node until {@link #moveTo(int, int)} is called. */
@@ -59,6 +79,8 @@ public final class AnimatedOverlay {
                 overlay = runtime.showModal(node, x, y);
                 node.visuals();
                 overlay.animation = this;
+                overlay.dismissOnEscape(dismissOnEscape);
+                overlay.dismissOnBackdropClick(dismissOnBackdropClick);
                 overlay.anchor = anchor;
                 overlay.onClose(() -> {
                     overlay = null;

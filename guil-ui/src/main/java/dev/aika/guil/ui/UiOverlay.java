@@ -17,7 +17,7 @@ public final class UiOverlay implements AutoCloseable {
     boolean closed;
     boolean exiting;
     AnimatedOverlay animation;
-    boolean dismissOnEscape = true;
+    boolean dismissOnEscape;
     boolean dismissOnBackdropClick;
     private List<Runnable> closeListeners;
 
@@ -29,6 +29,7 @@ public final class UiOverlay implements AutoCloseable {
         this.modal = modal;
         this.interactive = interactive;
         this.previousFocus = previousFocus;
+        this.dismissOnEscape = modal;
     }
 
     public UiNode root() { return root; }
@@ -55,23 +56,23 @@ public final class UiOverlay implements AutoCloseable {
         for (Runnable listener : listeners) listener.run();
     }
 
-    /** Configures whether an unhandled Escape key dismisses this modal. Enabled by default. */
+    /** Configures whether an unhandled Escape key dismisses this interactive layer. Modals default to enabled. */
     public UiOverlay dismissOnEscape(boolean enabled) {
-        checkModal();
+        checkDismissal();
         dismissOnEscape = enabled;
         return this;
     }
 
-    /** Configures whether a primary click outside this modal dismisses it. Disabled by default. */
+    /** Configures whether a primary click outside this interactive layer dismisses it. Disabled by default. */
     public UiOverlay dismissOnBackdropClick(boolean enabled) {
-        checkModal();
+        checkDismissal();
         dismissOnBackdropClick = enabled;
         return this;
     }
 
-    private void checkModal() {
+    private void checkDismissal() {
         runtime.checkUserMutation();
-        if (closed || !modal) throw new IllegalStateException("Dismissal options require an open modal");
+        if (closed || !interactive) throw new IllegalStateException("Dismissal options require an open interactive layer");
     }
 
     /**
