@@ -1,6 +1,16 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Align;
+import dev.aika.guil.BoxSizing;
+import dev.aika.guil.Direction;
+import dev.aika.guil.Display;
+import dev.aika.guil.FlexDirection;
+import dev.aika.guil.FlexWrap;
+import dev.aika.guil.Justify;
 import dev.aika.guil.Length;
+import dev.aika.guil.Overflow;
+import dev.aika.guil.Position;
+import dev.aika.guil.Track;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -8,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,12 +31,13 @@ import java.util.regex.Pattern;
 /** Parses CSS-like declarations into edits to GUIL styles. */
 public final class CssParser {
     private static final Pattern PROPERTY_NAME = Pattern.compile("[a-zA-Z_-][a-zA-Z0-9_-]*");
+    private static final Pattern NUMBER = Pattern.compile("[+-]?(?:[0-9]+|[0-9]*\\.[0-9]+)(?:[eE][+-]?[0-9]+)?");
+    private static final Object INHERIT = new Object();
+
     private final Map<String, Function<String, Consumer<UiStyle.Builder>>> properties = new HashMap<>();
 
     /** Creates a parser with the built-in layout and color properties. */
-    public CssParser() {
-        CssProperties.registerDefaults(this);
-    }
+    public CssParser() { }
 
     /**
      * Registers a custom property stored in {@link UiStyle} under its lower-case name
@@ -58,7 +70,9 @@ public final class CssParser {
     /** Parses an inline declaration list into a reusable edit for {@link UiNode#style(Consumer)}. */
     public Consumer<UiStyle.Builder> parseDeclarations(String css) {
         List<Consumer<UiStyle.Builder>> declarations = readDeclarations(new CssSource(css), false);
-        return style -> declarations.forEach(declaration -> declaration.accept(style));
+        return style -> {
+            for (int i = 0; i < declarations.size(); i++) declarations.get(i).accept(style);
+        };
     }
 
     /** Parses a stylesheet containing multiple rules and simple selectors. */
@@ -73,21 +87,12 @@ public final class CssParser {
 
     /** Decodes short and long hex colors with optional trailing alpha, or {@code transparent}, as ARGB. */
     public static int parseColor(String value) {
-        return CssProperties.color(value.strip());
+        return color(value.strip());
     }
 
     /** Decodes {@code px}, {@code %}, unitless zero, or {@code auto}. */
     public static Length parseLength(String value) {
-        return CssProperties.length(value.strip());
-    }
-
-    <T> void registerBuiltIn(String name, Function<String, T> decoder, BiConsumer<UiStyle.Builder, T> setter) {
-        register(name, value -> {
-            T decoded = decoder.apply(value);
-            // Reuse the builder's validation while the declaration's location is available.
-            setter.accept(UiStyle.builder(), decoded);
-            return decoded;
-        }, setter);
+        return length(value.strip());
     }
 
     List<Consumer<UiStyle.Builder>> readDeclarations(CssSource source, boolean inRule) {
@@ -108,14 +113,22 @@ public final class CssParser {
             }
             String value = source.readUntil(";{}");
             if (source.take('{') || (!inRule && source.take('}'))) throw source.error("Unexpected brace in declaration");
-            var decoder = properties.get(propertyName(property));
-            if (decoder == null) throw new IllegalArgumentException("Unknown CSS property '" + property + "'" + location);
+            String norm = propertyName(property);
+            var custom = properties.get(norm);
+            if (custom == null && !isBuiltIn(norm)) {
+                throw new IllegalArgumentException("Unknown CSS property '" + property + "'" + location);
+            }
             if (value.isEmpty()) throw new IllegalArgumentException("Missing value for '" + property + "'" + location);
             try {
-                declarations.add(decoder.apply(value));
-            } catch (IllegalArgumentException error) {
-                throw new IllegalArgumentException("Invalid value for '" + property + "'" + location + ": "
-                    + error.getMessage(), error);
+                if (custom != null) {
+                    declarations.add(custom.apply(value));
+                } else {
+                    Object decoded = decodeBuiltIn(norm, value);
+                    applyBuiltIn(UiStyle.builder(), norm, decoded);
+                    declarations.add(style -> applyBuiltIn(style, norm, decoded));
+                }
+            } catch (IllegalArgumentException err) {
+                throw new IllegalArgumentException("Invalid value for '" + property + "'" + location + ": " + err.getMessage(), err);
             }
             source.take(';');
         }
@@ -123,5 +136,205 @@ public final class CssParser {
 
     private static String propertyName(String name) {
         return name.startsWith("--") ? name : name.toLowerCase(Locale.ROOT);
+    }
+
+    // ---- Built-in CSS properties ----
+
+    private static boolean isBuiltIn(String p) {
+        return switch (p) {
+            case "display", "direction", "position", "box-sizing",
+                 "width", "height", "min-width", "min-height", "max-width", "max-height",
+                 "top", "right", "bottom", "left", "inset",
+                 "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+                 "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+                 "gap", "row-gap", "column-gap",
+                 "flex-direction", "flex-wrap", "flex-basis", "flex-grow", "flex-shrink",
+                 "align-items", "align-self", "align-content",
+                 "justify-items", "justify-self", "justify-content",
+                 "overflow", "overflow-x", "overflow-y",
+                 "grid-template-columns", "grid-template-rows",
+                 "border-width", "border-color", "focus-outline-color",
+                 "hover-background-color", "pressed-background-color",
+                 "disabled-background-color", "disabled-text-color",
+                 "background-color", "color", "text-shadow", "clip" -> true;
+            default -> false;
+        };
+    }
+
+    private static Object decodeBuiltIn(String p, String value) {
+        return switch (p) {
+            case "display" -> keyword(Display.class, value);
+            case "direction" -> keyword(Direction.class, value);
+            case "position" -> keyword(Position.class, value);
+            case "box-sizing" -> keyword(BoxSizing.class, value);
+            case "flex-direction" -> keyword(FlexDirection.class, value);
+            case "flex-wrap" -> value.equalsIgnoreCase("nowrap") ? FlexWrap.NO_WRAP : keyword(FlexWrap.class, value);
+            case "align-items", "align-self", "justify-items", "justify-self" -> keyword(Align.class, value);
+            case "align-content", "justify-content" -> keyword(Justify.class, value);
+            case "overflow-x", "overflow-y" -> keyword(Overflow.class, value);
+            case "overflow" -> overflow(value);
+            case "width", "height", "min-width", "min-height", "max-width", "max-height",
+                 "top", "right", "bottom", "left",
+                 "margin-top", "margin-right", "margin-bottom", "margin-left",
+                 "padding-top", "padding-right", "padding-bottom", "padding-left",
+                 "row-gap", "column-gap", "flex-basis" -> length(value);
+            case "inset", "margin", "padding", "border-width" -> edges(value);
+            case "gap" -> lengths(value, 2);
+            case "flex-grow", "flex-shrink" -> number(value);
+            case "grid-template-columns", "grid-template-rows" -> tracks(value);
+            case "border-color", "focus-outline-color", "hover-background-color",
+                 "pressed-background-color", "disabled-background-color",
+                 "disabled-text-color", "background-color" -> color(value);
+            case "color" -> value.equalsIgnoreCase("inherit") ? INHERIT : color(value);
+            case "text-shadow" -> value.equalsIgnoreCase("inherit") ? INHERIT : bool(value);
+            case "clip" -> bool(value);
+            default -> throw new IllegalStateException(p);
+        };
+    }
+
+    private static void applyBuiltIn(UiStyle.Builder s, String p, Object v) {
+        switch (p) {
+            case "display" -> s.display((Display) v);
+            case "direction" -> s.direction((Direction) v);
+            case "position" -> s.position((Position) v);
+            case "box-sizing" -> s.boxSizing((BoxSizing) v);
+            case "width" -> s.width((Length) v);
+            case "height" -> s.height((Length) v);
+            case "min-width" -> s.minWidth((Length) v);
+            case "min-height" -> s.minHeight((Length) v);
+            case "max-width" -> s.maxWidth((Length) v);
+            case "max-height" -> s.maxHeight((Length) v);
+            case "top" -> s.top((Length) v);
+            case "right" -> s.right((Length) v);
+            case "bottom" -> s.bottom((Length) v);
+            case "left" -> s.left((Length) v);
+            case "inset" -> { Length[] e = (Length[]) v; s.inset(e[0], e[1], e[2], e[3]); }
+            case "margin" -> { Length[] e = (Length[]) v; s.margin(e[0], e[1], e[2], e[3]); }
+            case "margin-top" -> s.marginTop((Length) v);
+            case "margin-right" -> s.marginRight((Length) v);
+            case "margin-bottom" -> s.marginBottom((Length) v);
+            case "margin-left" -> s.marginLeft((Length) v);
+            case "padding" -> { Length[] e = (Length[]) v; s.padding(e[0], e[1], e[2], e[3]); }
+            case "padding-top" -> s.paddingTop((Length) v);
+            case "padding-right" -> s.paddingRight((Length) v);
+            case "padding-bottom" -> s.paddingBottom((Length) v);
+            case "padding-left" -> s.paddingLeft((Length) v);
+            case "gap" -> { Length[] g = (Length[]) v; s.gap(g.length == 1 ? g[0] : g[1], g[0]); }
+            case "row-gap" -> s.gapY((Length) v);
+            case "column-gap" -> s.gapX((Length) v);
+            case "flex-direction" -> s.flexDirection((FlexDirection) v);
+            case "flex-wrap" -> s.flexWrap((FlexWrap) v);
+            case "flex-basis" -> s.flexBasis((Length) v);
+            case "flex-grow" -> s.flexGrow((Float) v);
+            case "flex-shrink" -> s.flexShrink((Float) v);
+            case "align-items" -> s.alignItems((Align) v);
+            case "align-self" -> s.alignSelf((Align) v);
+            case "align-content" -> s.alignContent((Justify) v);
+            case "justify-items" -> s.justifyItems((Align) v);
+            case "justify-self" -> s.justifySelf((Align) v);
+            case "justify-content" -> s.justifyContent((Justify) v);
+            case "overflow" -> { Overflow[] o = (Overflow[]) v; s.overflow(o[0], o.length == 1 ? o[0] : o[1]); }
+            case "overflow-x" -> s.overflowX((Overflow) v);
+            case "overflow-y" -> s.overflowY((Overflow) v);
+            case "grid-template-columns" -> s.columnTracks((Track[]) v);
+            case "grid-template-rows" -> s.rowTracks((Track[]) v);
+            case "border-width" -> { Length[] e = (Length[]) v; s.border(e[0], e[1], e[2], e[3]); }
+            case "border-color" -> s.borderColor((Integer) v);
+            case "focus-outline-color" -> s.focusOutlineColor((Integer) v);
+            case "hover-background-color" -> s.hoverBackgroundColor((Integer) v);
+            case "pressed-background-color" -> s.pressedBackgroundColor((Integer) v);
+            case "disabled-background-color" -> s.disabledBackgroundColor((Integer) v);
+            case "disabled-text-color" -> s.disabledTextColor((Integer) v);
+            case "background-color" -> s.backgroundColor((Integer) v);
+            case "color" -> { if (v == INHERIT) s.inheritTextColor(); else s.textColor((Integer) v); }
+            case "text-shadow" -> { if (v == INHERIT) s.inheritTextShadow(); else s.textShadow((Boolean) v); }
+            case "clip" -> s.clip((Boolean) v);
+        }
+    }
+
+    private static <T extends Enum<T>> T keyword(Class<T> type, String value) {
+        return Enum.valueOf(type, value.replace('-', '_').replace(' ', '_').toUpperCase(Locale.ROOT));
+    }
+
+    private static float number(String value) {
+        if (!NUMBER.matcher(value).matches()) throw new IllegalArgumentException("Expected a number: " + value);
+        float number = Float.parseFloat(value);
+        if (!Float.isFinite(number)) throw new IllegalArgumentException("Expected a finite number: " + value);
+        return number;
+    }
+
+    private static boolean bool(String value) {
+        if (value.equalsIgnoreCase("true")) return true;
+        if (value.equalsIgnoreCase("false")) return false;
+        throw new IllegalArgumentException("Expected true or false: " + value);
+    }
+
+    private static Length length(String value) {
+        String unit = value.toLowerCase(Locale.ROOT);
+        if (unit.equals("auto")) return Length.AUTO;
+        if (unit.endsWith("px")) return Length.px(number(unit.substring(0, unit.length() - 2)));
+        if (unit.endsWith("%")) return Length.percent(number(unit.substring(0, unit.length() - 1)));
+        if (NUMBER.matcher(unit).matches() && number(unit) == 0) return Length.ZERO;
+        throw new IllegalArgumentException("Expected a length in px or %: " + value);
+    }
+
+    private static Length[] lengths(String value, int max) {
+        String[] parts = value.split("\\s+");
+        if (parts.length > max) throw new IllegalArgumentException("Expected up to " + max + " lengths");
+        Length[] out = new Length[parts.length];
+        for (int i = 0; i < parts.length; i++) out[i] = length(parts[i]);
+        return out;
+    }
+
+    private static Overflow[] overflow(String value) {
+        String[] parts = value.split("\\s+");
+        if (parts.length > 2) throw new IllegalArgumentException("Expected up to two overflow values");
+        Overflow[] out = new Overflow[parts.length];
+        for (int i = 0; i < parts.length; i++) out[i] = keyword(Overflow.class, parts[i]);
+        return out;
+    }
+
+    private static Length[] edges(String value) {
+        Length[] e = lengths(value, 4);
+        Length top = e[0];
+        Length right = e.length >= 2 ? e[1] : top;
+        Length bottom = e.length >= 3 ? e[2] : top;
+        Length left = e.length == 4 ? e[3] : right;
+        return new Length[]{top, right, bottom, left};
+    }
+
+    private static Track[] tracks(String value) {
+        if (value.equalsIgnoreCase("none")) return new Track[0];
+        String[] parts = value.split("\\s+");
+        Track[] out = new Track[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            String token = parts[i].toLowerCase(Locale.ROOT);
+            if (token.endsWith("fr")) out[i] = Track.fr(number(token.substring(0, token.length() - 2)));
+            else if (token.equals("auto")) out[i] = Track.auto();
+            else if (token.equals("min-content")) out[i] = Track.minContent();
+            else if (token.equals("max-content")) out[i] = Track.maxContent();
+            else {
+                Length size = length(token);
+                out[i] = size.isPercent() ? Track.percent(size.percent()) : Track.px(size.pixels());
+            }
+        }
+        return out;
+    }
+
+    private static int color(String value) {
+        if (value.equalsIgnoreCase("transparent")) return 0;
+        if (!value.startsWith("#")) throw new IllegalArgumentException("Expected a hex color or transparent: " + value);
+        String digits = value.substring(1);
+        if (digits.length() == 3 || digits.length() == 4) {
+            StringBuilder expanded = new StringBuilder(8);
+            for (int i = 0; i < digits.length(); i++) {
+                char digit = digits.charAt(i);
+                expanded.append(digit).append(digit);
+            }
+            digits = expanded.toString();
+        }
+        if (digits.length() == 6) return 0xff000000 | HexFormat.fromHexDigits(digits);
+        if (digits.length() == 8) return Integer.rotateRight(HexFormat.fromHexDigits(digits), 8);
+        throw new IllegalArgumentException("Expected 3, 4, 6, or 8 hex digits: " + value);
     }
 }
