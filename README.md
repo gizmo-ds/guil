@@ -69,7 +69,7 @@ Run the Minecraft Fabric 1.20.1 demo with JDK 17 and open **GUIL Example** from 
 
 ## Layout verification
 
-Run `./gradlew check`. The generated suite runs 6,208 cases from Taffy `main` at `6d53ad8f`. It checks geometry and any provided scroll ranges for Flexbox, Grid, Block, standalone leaves, and mixed layouts across both text directions and box-sizing modes. The [fixture manifest](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json) records exclusions and the fixtures' upstream revision.
+Run `./gradlew check`. The generated suite runs 6,604 cases from Taffy `main` at `6d53ad8f`. It checks geometry, scroll ranges, and resolved Grid tracks where the fixtures provide them. The cases cover both text directions and box-sizing modes. The [fixture manifest](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json) records exclusions and the upstream revision.
 
 [JMH 1.37 results](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java) for `6d721e0` on an AMD Ryzen 7 5700X, Linux x86-64, and Temurin 17.0.21.1.
 

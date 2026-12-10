@@ -43,6 +43,8 @@ class GeneratedLayoutTest {
         float x, y, width, height;
         @SerializedName("scroll_width") Float scrollWidth;
         @SerializedName("scroll_height") Float scrollHeight;
+        @SerializedName("resolved-columns") String resolvedColumns;
+        @SerializedName("resolved-rows") String resolvedRows;
     }
 
     @TestFactory
@@ -135,8 +137,34 @@ class GeneratedLayoutTest {
             if (exp.scrollHeight != null) {
                 assertEquals(exp.scrollHeight, actual.scrollHeight(), TOLERANCE, "scroll_height");
             }
+            if (exp.resolvedColumns != null || exp.resolvedRows != null) {
+                DetailedGridInfo grid = node.detailedGridInfo();
+                if (exp.resolvedColumns != null) {
+                    assertTrackList(exp.resolvedColumns, grid == null ? "none" : grid.gridTemplateColumns(), "resolved-columns");
+                }
+                if (exp.resolvedRows != null) {
+                    assertTrackList(exp.resolvedRows, grid == null ? "none" : grid.gridTemplateRows(), "resolved-rows");
+                }
+            }
         });
         return node;
+    }
+
+    private static void assertTrackList(String expected, String actual, String attribute) {
+        List<String> expectedTokens = tokenizeTopLevel(expected);
+        List<String> actualTokens = tokenizeTopLevel(actual);
+        assertEquals(expectedTokens.size(), actualTokens.size(), () -> attribute + " expected " + expected + " but was " + actual);
+        for (int i = 0; i < expectedTokens.size(); i++) {
+            String expectedToken = expectedTokens.get(i);
+            String actualToken = actualTokens.get(i);
+            if (expectedToken.endsWith("px") && actualToken.endsWith("px")) {
+                float expectedSize = Float.parseFloat(expectedToken.substring(0, expectedToken.length() - 2));
+                float actualSize = Float.parseFloat(actualToken.substring(0, actualToken.length() - 2));
+                assertEquals(expectedSize, actualSize, TOLERANCE, attribute + " track token " + i);
+            } else {
+                assertEquals(expectedToken, actualToken, attribute + " track token " + i);
+            }
+        }
     }
 
     private static void applyAttributes(LayoutStyle.Builder b, Map<String, String> attrs) {
@@ -394,8 +422,7 @@ class GeneratedLayoutTest {
                 int number = Integer.parseInt(first);
                 return span ? GridPlacement.span(number) : GridPlacement.line(number);
             }
-            // A bare line name is the first occurrence of that name.
-            return span ? GridPlacement.namedSpan(first, 1) : GridPlacement.namedLine(first, 1);
+            return span ? GridPlacement.namedSpan(first, 1) : GridPlacement.namedLine(first);
         }
         int number = Integer.parseInt(first);
         String name = parts[1];

@@ -63,26 +63,26 @@ class GridTypesTest {
     }
 
     @Test
-    void zeroResolvedNamedLinesUseAutoPlacement() {
-        GridPlacement zeroLine = GridPlacement.namedLine("anchor", -5);
-        Node autoPlaced = Node.leaf().size(5, 5).editStyle(b -> b
-            .gridColumn(zeroLine, GridPlacement.auto())
+    void missingNamedLineOccurrencesExtendTheImplicitGrid() {
+        GridPlacement implicitLine = GridPlacement.namedLine("anchor", -5);
+        Node linePlaced = Node.leaf().size(5, 5).editStyle(b -> b
+            .gridColumn(implicitLine, GridPlacement.auto())
             .gridRow(GridPlacement.line(1), GridPlacement.auto()));
         Node spanPlaced = Node.leaf().size(5, 5).editStyle(b -> b
-            .gridColumn(GridPlacement.namedSpan("anchor", 1), zeroLine)
+            .gridColumn(GridPlacement.namedSpan("anchor", 1), implicitLine)
             .gridRow(GridPlacement.line(2), GridPlacement.auto()));
         Node endSpanPlaced = Node.leaf().size(5, 5).editStyle(b -> b
-            .gridColumn(zeroLine, GridPlacement.namedSpan("anchor", 1))
+            .gridColumn(implicitLine, GridPlacement.namedSpan("anchor", 1))
             .gridRow(GridPlacement.line(3), GridPlacement.auto()));
-        Node grid = Node.grid(autoPlaced, spanPlaced, endSpanPlaced).editStyle(b -> b.columnTemplate(GridTemplate.of(
+        Node grid = Node.grid(linePlaced, spanPlaced, endSpanPlaced).editStyle(b -> b.columnTemplate(GridTemplate.of(
             GridTemplate.track(Track.px(20)), GridTemplate.line("anchor"),
             GridTemplate.track(Track.px(30)), GridTemplate.track(Track.px(40))
         )));
 
         grid.computeLayout();
 
-        assertEquals(0f, autoPlaced.layout().x());
+        assertEquals(5f, linePlaced.layout().x());
         assertEquals(0f, spanPlaced.layout().x());
-        assertEquals(0f, endSpanPlaced.layout().x());
+        assertEquals(5f, endSpanPlaced.layout().x());
     }
 }

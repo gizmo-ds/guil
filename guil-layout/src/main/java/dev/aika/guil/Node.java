@@ -557,6 +557,20 @@ public final class Node {
         return new Rect(x, y, self.width(), self.height());
     }
 
+    /**
+     * Detailed Grid snapshot published with the last committed {@link #layout()}, or {@code null}.
+     *
+     * <p>Like {@link #layout()}, this reflects the last committed layout: mutating styles does not
+     * change it until the next successful {@code computeLayout}. It is {@code null} before the first
+     * layout, for childless Grids (measured as leaves, as upstream does), and for any node whose
+     * last committed pass did not run the Grid algorithm (non-Grid display types and hidden
+     * subtrees clear it). Cache hits keep the previously published snapshot.
+     */
+    public DetailedGridInfo detailedGridInfo() {
+        return state.publishedDetailedGridInfo;
+    }
+
     /** Monotonic counter starting at {@code 0}, incremented only when published {@link #layout()} changes. */
     public long layoutRevision() { return state.layoutRevision; }
+
 }

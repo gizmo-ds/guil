@@ -39,11 +39,20 @@ public final class GridPlacement {
 
     /** Non-zero 1-based occurrence of a named line (negative counts from the end). */
     public static GridPlacement namedLine(String name, int occurrence) {
-        if (name == null || name.isEmpty()) {
-            throw new IllegalArgumentException("Grid line name must not be null or empty");
-        }
         if (occurrence == 0) {
             throw new IllegalArgumentException("Named grid line occurrence must not be 0");
+        }
+        return lineWithName(name, occurrence);
+    }
+
+    /** A bare CSS identifier, which looks for a matching area edge before the first named line. */
+    public static GridPlacement namedLine(String name) {
+        return lineWithName(name, 0);
+    }
+
+    private static GridPlacement lineWithName(String name, int occurrence) {
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("Grid line name must not be null or empty");
         }
         return new GridPlacement(Kind.NAMED_LINE, occurrence, name);
     }
@@ -93,7 +102,7 @@ public final class GridPlacement {
     public String toString() {
         if (kind == Kind.AUTO) return "auto";
         if (kind == Kind.LINE) return Integer.toString(value);
-        if (kind == Kind.NAMED_LINE) return name + " " + value;
+        if (kind == Kind.NAMED_LINE) return value == 0 ? name : name + " " + value;
         if (kind == Kind.SPAN) return "span " + value;
         return "span " + value + " " + name;
     }

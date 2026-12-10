@@ -144,6 +144,15 @@ public final class LayoutEngine {
             return cached;
         }
 
+        // Every pass that does not run the Grid algorithm (leaf measured nodes, non-Grid display
+        // types, hidden subtrees) must drop any previously published Grid snapshot, otherwise a
+        // former Grid keeps describing tracks it no longer has. Compute-size passes only measure,
+        // so they leave the last committed snapshot alone.
+        if (input.runMode == LayoutInput.RUN_PERFORM_LAYOUT
+            && (node.style.display != Display.GRID || node.children.isEmpty())) {
+            tx.stageDetailedGridInfo(node, null);
+        }
+
         Display display = node.style.display;
         LayoutOutput output;
         if (display == Display.NONE) {
@@ -169,6 +178,8 @@ public final class LayoutEngine {
 
     public static LayoutOutput computeHiddenLayout(LayoutTransaction tx, NodeState node) {
         node.cache.clear();
+        // Hidden subtrees publish a zero layout, so any previously committed Grid snapshot goes too.
+        tx.stageDetailedGridInfo(node, null);
         tx.stageUnrounded(node, new Layout(
             0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
             Edges.ZERO, Edges.ZERO, Edges.ZERO

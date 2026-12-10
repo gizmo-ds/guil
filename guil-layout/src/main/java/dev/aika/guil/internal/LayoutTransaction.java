@@ -1,5 +1,6 @@
 package dev.aika.guil.internal;
 
+import dev.aika.guil.DetailedGridInfo;
 import dev.aika.guil.Layout;
 
 import java.util.ArrayList;
@@ -25,14 +26,32 @@ public final class LayoutTransaction {
 
     public void stageUnrounded(NodeState node, Layout unrounded) {
         node.stagedUnrounded = unrounded;
-        if (!node.inTouchedLayoutList) {
-            node.inTouchedLayoutList = true;
-            touchedLayouts.add(node);
-        }
+        markTouched(node);
     }
 
     public void stageFinal(NodeState node, Layout finalLayout) {
         node.stagedFinal = finalLayout;
+        markTouched(node);
+    }
+
+    /**
+     * Stages the detailed Grid snapshot for {@code node}; {@code null} explicitly clears it.
+     *
+     * <p>Only perform-layout passes should stage, so compute-size passes and cache hits leave the
+     * previously published snapshot untouched. Rollback discards the staged value. The staged value
+     * travels with the node's layout: it is published by {@link #commit} only when that node is in
+     * the touched-layout list, which every node that stages grid info joins here.
+     */
+    public void stageDetailedGridInfo(NodeState node, DetailedGridInfo info) {
+        if (info == null && node.publishedDetailedGridInfo == null && node.stagedDetailedGridInfo == null) {
+            return;
+        }
+        node.stagedDetailedGridInfo = info;
+        node.stagedDetailedGridInfoSet = true;
+        markTouched(node);
+    }
+
+    private void markTouched(NodeState node) {
         if (!node.inTouchedLayoutList) {
             node.inTouchedLayoutList = true;
             touchedLayouts.add(node);
@@ -70,6 +89,11 @@ public final class LayoutTransaction {
                     node.layoutRevision++;
                 }
             }
+            if (node.stagedDetailedGridInfoSet) {
+                node.publishedDetailedGridInfo = node.stagedDetailedGridInfo;
+                node.stagedDetailedGridInfo = null;
+                node.stagedDetailedGridInfoSet = false;
+            }
             node.inTouchedLayoutList = false;
         }
         for (NodeState cache : touchedCaches) {
@@ -84,11 +108,13 @@ public final class LayoutTransaction {
         for (NodeState node : touchedLayouts) {
             node.stagedUnrounded = null;
             node.stagedFinal = null;
+            node.stagedDetailedGridInfo = null;
+            node.stagedDetailedGridInfoSet = false;
             node.inTouchedLayoutList = false;
         }
-        for (NodeState node : touchedCaches) {
-            node.inTouchedCacheList = false;
-            node.invalidateAncestors();
+        for (NodeState cache : touchedCaches) {
+            cache.inTouchedCacheList = false;
+            cache.invalidateAncestors();
         }
         root.rootClean = false;
         touchedLayouts.clear();

@@ -38,7 +38,7 @@ public final class LayoutTestGenerator {
     private static final Map<String, String> EXCLUDED_GROUPS = Map.of(
         "float", "CSS float/clear is out of scope for GUIL"
     );
-    private static final List<String> UNASSERTED_ATTRIBUTES = List.of(
+    private static final List<String> TRACK_LIST_ATTRIBUTES = List.of(
         "resolved-columns", "resolved-rows"
     );
 
@@ -148,7 +148,6 @@ public final class LayoutTestGenerator {
         manifest.put("excludedGroupCaseCounts", excludedGroupCounts);
         manifest.put("excludedCaseCountsByReason", exclusionCounts);
         manifest.put("excludedFixturesByReason", exclusions);
-        manifest.put("unassertedAttributes", UNASSERTED_ATTRIBUTES);
 
         try (Writer w = Files.newBufferedWriter(outputDir.resolve("manifest.json"), StandardCharsets.UTF_8)) {
             prettyGson.toJson(manifest, w);
@@ -212,7 +211,7 @@ public final class LayoutTestGenerator {
         if (expectEl.hasAttribute("scroll_height")) {
             expect.put("scroll_height", Float.parseFloat(expectEl.getAttribute("scroll_height")));
         }
-        for (String attribute : UNASSERTED_ATTRIBUTES) {
+        for (String attribute : TRACK_LIST_ATTRIBUTES) {
             if (expectEl.hasAttribute(attribute)) {
                 expect.put(attribute, expectEl.getAttribute(attribute));
             }

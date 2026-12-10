@@ -2,12 +2,12 @@
   "command": "./gradlew generateLayoutTests -PtaffyReferenceDir=/path/to/taffy",
   "upstreamCommit": "6d53ad8f1512974d8bdeb9d1a298702388106173",
   "upstreamVersion": "0.16.1 + main",
-  "totalCases": 6584,
+  "totalCases": 6604,
   "groups": {
     "leaf": 60,
     "flex": 2840,
     "block": 1132,
-    "grid": 2380,
+    "grid": 2400,
     "blockflex": 52,
     "blockgrid": 56,
     "gridflex": 44,
@@ -20,8 +20,7 @@
     "float": 200
   },
   "excludedCaseCountsByReason": {
-    "CSS float and clear are unsupported": 36,
-    "Grid named lines, spans or sparse auto-placement differ": 20
+    "CSS float and clear are unsupported": 36
   },
   "excludedFixturesByReason": {
     "CSS float and clear are unsupported": [
@@ -34,17 +33,6 @@
       "contain/contain_layout_block_avoids_float",
       "contain/contain_layout_block_contains_floats",
       "contain/contain_paint_block_contains_floats"
-    ],
-    "Grid named lines, spans or sparse auto-placement differ": [
-      "grid/grid_auto_placement_sparse_spanning_locked_items",
-      "grid/grid_placement_named_area_edge_priority",
-      "grid/grid_placement_named_line_negative_index",
-      "grid/grid_placement_named_span_backwards",
-      "grid/grid_placement_named_span_insufficient_lines"
     ]
-  },
-  "unassertedAttributes": [
-    "resolved-columns",
-    "resolved-rows"
-  ]
+  }
 }

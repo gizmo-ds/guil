@@ -9,12 +9,5 @@
     "contain/contain_layout_block_avoids_float",
     "contain/contain_layout_block_contains_floats",
     "contain/contain_paint_block_contains_floats"
-  ],
-  "Grid named lines, spans or sparse auto-placement differ": [
-    "grid/grid_auto_placement_sparse_spanning_locked_items",
-    "grid/grid_placement_named_area_edge_priority",
-    "grid/grid_placement_named_line_negative_index",
-    "grid/grid_placement_named_span_backwards",
-    "grid/grid_placement_named_span_insufficient_lines"
   ]
 }

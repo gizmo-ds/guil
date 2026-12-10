@@ -4,7 +4,9 @@ import dev.aika.guil.*;
 import dev.aika.guil.internal.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 
 /**
  * CSS Grid layout algorithm matching Taffy v0.12.2 {@code src/compute/grid/mod.rs}.
@@ -75,6 +77,10 @@ public final class GridLayout {
         float outerH = FloatMath.maybeMax(FloatMath.maybeClamp(knownOrPrefH, minH, maxH), pbH);
         float innerW = FloatMath.maybeSub(outerW, insetW);
         float innerH = FloatMath.maybeSub(outerH, insetH);
+
+        // Track sizing works on the content box, so strip padding/border/scrollbar gutters from
+        // the container min/max before handing them to the sizing algorithm. The border-box
+        // min/max stay in all clamping and outer-size paths below.
         float innerMinW = FloatMath.maybeSub(minW, insetW);
         float innerMaxW = FloatMath.maybeSub(maxW, insetW);
         float innerMinH = FloatMath.maybeSub(minH, insetH);
@@ -108,7 +114,7 @@ public final class GridLayout {
         nameResolver.setExplicitColumnCount(explicitCols);
         nameResolver.setExplicitRowCount(explicitRows);
 
-        GridTrackCounts[] estCounts = ImplicitGrid.computeGridSizeEstimate(explicitCols, explicitRows, direction, node.children);
+        GridTrackCounts[] estCounts = ImplicitGrid.computeGridSizeEstimate(explicitCols, explicitRows, direction, node.children, nameResolver);
 
         ArrayList<GridItem> items = new ArrayList<>(node.children.size());
         CellOccupancyMatrix matrix = new CellOccupancyMatrix(estCounts[0], estCounts[1]);
@@ -325,6 +331,16 @@ public final class GridLayout {
         );
 
         items.sort(Comparator.comparingInt(item -> item.sourceOrder));
+
+        // Upstream publishes DetailedGridInfo right before the out-of-flow pass; capture the
+        // document-order items and the final aligned tracks here so later re-sorting cannot leak in.
+        if (inputs.runMode == LayoutInput.RUN_PERFORM_LAYOUT) {
+            tx.stageDetailedGridInfo(node, buildDetailedGridInfo(
+                style, direction, finalRowCounts, finalColCounts, rows, columns, items,
+                colRes[0], rowRes[0]
+            ));
+        }
+
         float contentW = 0.0f;
         float contentH = 0.0f;
 
@@ -559,6 +575,148 @@ public final class GridLayout {
         return sum;
     }
 
+    /**
+     * Builds the immutable detailed Grid snapshot published for upstream {@code DetailedGridInfo}
+     * parity. Called once tracks are aligned and items are back in document order, before
+     * out-of-flow children are positioned.
+     */
+    private static DetailedGridInfo buildDetailedGridInfo(
+        MutableStyle style,
+        Direction direction,
+        GridTrackCounts rowCounts,
+        GridTrackCounts columnCounts,
+        ArrayList<GridTrack> rows,
+        ArrayList<GridTrack> columns,
+        List<GridItem> items,
+        int columnAutoRepetitions,
+        int rowAutoRepetitions
+    ) {
+        boolean columnsReversed = direction == Direction.RTL;
+        return new DetailedGridInfo(
+            buildTracksInfo(rowCounts, rows, false, style.rowTemplate, rowAutoRepetitions),
+            buildTracksInfo(columnCounts, columns, columnsReversed, style.columnTemplate, columnAutoRepetitions),
+            buildItemInfos(items, columnCounts, columnsReversed)
+        );
+    }
+
+    /**
+     * Snapshot of one axis. Columns are stored physically reversed for RTL, so {@code positions}
+     * is emitted in logical track order (upstream parity) while keeping the physical border-box
+     * coordinates, using the same slot mapping as the absolute-positioning {@link AxisEdges}.
+     */
+    private static DetailedGridTracksInfo buildTracksInfo(
+        GridTrackCounts counts,
+        ArrayList<GridTrack> tracks,
+        boolean reversed,
+        GridTemplate template,
+        int autoRepetitions
+    ) {
+        int trackCount = counts.len();
+        // RTL mirrors the whole logical grid: GUIL stores columns left-to-right in physical order, so
+        // the logical track list is that vector reversed. Implicit tracks swap sides with the mirror,
+        // which is why upstream reports the physical positive-implicit count as logical negatives.
+        int logicalNegative = reversed ? counts.positiveImplicit : counts.negativeImplicit;
+        int logicalPositive = reversed ? counts.negativeImplicit : counts.positiveImplicit;
+        ArrayList<GridTrackExtent> positions = new ArrayList<>(trackCount);
+        for (int logical = 0; logical < trackCount; logical++) {
+            int physical = reversed ? trackCount - 1 - logical : logical;
+            GridTrack track = tracks.get(2 * physical + 1);
+            positions.add(new GridTrackExtent(track.offset, track.offset + track.baseSize));
+        }
+        LineNameCollector collector = new LineNameCollector(counts.explicit + 1);
+        collector.append(template, autoRepetitions);
+        ArrayList<List<String>> lineNames = new ArrayList<>(trackCount + 1);
+        for (int line = 0; line < trackCount + 1; line++) {
+            lineNames.add(collector.namesAt(line - logicalNegative));
+        }
+        return new DetailedGridTracksInfo(
+            logicalNegative, counts.explicit, logicalPositive, positions, lineNames
+        );
+    }
+
+    private static List<DetailedGridItemsInfo> buildItemInfos(
+        List<GridItem> items,
+        GridTrackCounts columnCounts,
+        boolean columnsReversed
+    ) {
+        ArrayList<DetailedGridItemsInfo> infos = new ArrayList<>(items.size());
+        for (GridItem item : items) {
+            int columnStartLine = item.colIdxStart / 2 + 1;
+            int columnEndLine = item.colIdxEnd / 2 + 1;
+            if (columnsReversed) {
+                // GUIL stores RTL columns mirrored, so every physical line maps to the opposite
+                // logical boundary of the full track list (implicit tracks included).
+                int mirroredStart = mirrorColumnLine(columnStartLine, columnCounts);
+                int mirroredEnd = mirrorColumnLine(columnEndLine, columnCounts);
+                // Mirroring flips the direction, so the physical start line becomes the logical end.
+                columnStartLine = Math.min(mirroredStart, mirroredEnd);
+                columnEndLine = Math.max(mirroredStart, mirroredEnd);
+            }
+            infos.add(new DetailedGridItemsInfo(
+                item.rowIdxStart / 2 + 1, item.rowIdxEnd / 2 + 1, columnStartLine, columnEndLine
+            ));
+        }
+        return infos;
+    }
+
+    /**
+     * Maps a physical 1-based column line to the logical line it represents. {@link
+     * #reverseColumnTracks} mirrors the stored columns against the logical grid (explicit tracks in
+     * place, implicit tracks swapping sides), so line {@code p} maps to {@code trackCount + 2 - p}
+     * over the full list.
+     */
+    private static int mirrorColumnLine(int physicalLine, GridTrackCounts counts) {
+        return counts.len() + 2 - physicalLine;
+    }
+
+    /**
+     * Collects explicitly written template line names in source order, keeping the first occurrence
+     * of a name on a line. Mirrors the flat walk in {@link NamedLineResolver} so snapshot names
+     * agree with placement, and drops the implicit {@code <area>-start}/{@code <area>-end} names
+     * that upstream also omits from detailed line names.
+     */
+    private static final class LineNameCollector {
+        private final List<List<String>> lines;
+        private int currentLine = 1;
+
+        LineNameCollector(int lineCount) {
+            lines = new ArrayList<>(Collections.nCopies(lineCount, List.of()));
+        }
+
+        void append(GridTemplate template, int autoRepetitions) {
+            if (template == null || template.isEmpty()) return;
+            int lastLine = GridCoordinates.MAX_GRID_TRACKS + 1;
+            for (GridTemplate.Entry entry : template.entries()) {
+                if (currentLine > lastLine) return;
+                if (entry instanceof GridTemplate.LineEntry lineEntry) {
+                    if (currentLine <= lines.size()) {
+                        int index = currentLine - 1;
+                        List<String> names = lines.get(index);
+                        if (names.isEmpty()) {
+                            names = new ArrayList<>(lineEntry.names().size());
+                            lines.set(index, names);
+                        }
+                        for (String name : lineEntry.names()) {
+                            if (!names.contains(name)) names.add(name);
+                        }
+                    }
+                } else if (entry instanceof GridTemplate.TrackEntry) {
+                    currentLine += 1;
+                } else if (entry instanceof GridTemplate.RepeatEntry repeat) {
+                    int count = repeat.mode() == GridTemplate.RepeatMode.COUNT ? repeat.count() : autoRepetitions;
+                    for (int repetition = 0; repetition < count && currentLine <= lastLine; repetition++) {
+                        append(repeat.template(), autoRepetitions);
+                    }
+                }
+            }
+        }
+
+        List<String> namesAt(int explicitLineIndex) {
+            return explicitLineIndex < 0 || explicitLineIndex >= lines.size()
+                ? List.of() : lines.get(explicitLineIndex);
+        }
+    }
+
     private static void resolvePercentageGutters(ArrayList<GridTrack> tracks, float contentBoxSize) {
         for (GridTrack track : tracks) {
             if (!track.isGutter || !track.usesPercentage()) continue;
@@ -577,12 +735,12 @@ public final class GridLayout {
 
     private static void reverseColumnTracks(ArrayList<GridTrack> tracks, GridTrackCounts counts) {
         if (counts.explicit <= 1) {
-            java.util.Collections.reverse(tracks);
+            Collections.reverse(tracks);
             return;
         }
         int first = 2 * counts.negativeImplicit;
         // Gutters collapse in logical order during auto-fit and move with the tracks they separate.
-        java.util.Collections.reverse(tracks.subList(first, first + 2 * counts.explicit + 1));
+        Collections.reverse(tracks.subList(first, first + 2 * counts.explicit + 1));
     }
 
     private static int rtlColOccIndex(int colIndex, GridTrackCounts counts) {

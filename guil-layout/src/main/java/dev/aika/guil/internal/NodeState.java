@@ -1,6 +1,7 @@
 package dev.aika.guil.internal;
 
 import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.DetailedGridInfo;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Layout;
 import dev.aika.guil.Measure;
@@ -35,6 +36,12 @@ public final class NodeState {
     public Layout stagedFinal;
     public boolean inTouchedLayoutList = false;
     public boolean inTouchedCacheList = false;
+
+    /** Last committed {@link DetailedGridInfo} for a Grid container, or {@code null}. */
+    public DetailedGridInfo publishedDetailedGridInfo;
+    public DetailedGridInfo stagedDetailedGridInfo;
+    /** Distinguishes a staged {@code null} (clear) from "nothing staged". */
+    public boolean stagedDetailedGridInfoSet = false;
 
     public NodeState(Object owner) {
         this.owner = owner;

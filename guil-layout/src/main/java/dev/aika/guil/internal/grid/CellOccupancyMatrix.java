@@ -13,12 +13,24 @@ public final class CellOccupancyMatrix {
 
     private static final long DENSE_CELL_LIMIT = 1L << 20;
 
+    /** Sentinel returned by the placement-jump and cursor helpers when there is no such line. */
+    public static final int NO_CURSOR = Integer.MIN_VALUE;
+
     private byte[] data;
     private ArrayList<OccupiedArea> sparseAreas;
     public final GridTrackCounts columns;
     public final GridTrackCounts rows;
     private int numRows;
     private int numCols;
+    /**
+     * Sparse auto-placement cursors, stored per track of the axis perpendicular to the auto-flow
+     * direction: {@link #rowCursors} for items whose secondary axis is the row axis and
+     * {@link #columnCursors} for items whose secondary axis is the column axis. Each entry is the
+     * next search position along the primary axis after items previously auto-placed starting in
+     * that secondary track, or {@link #NO_CURSOR} when there is none.
+     */
+    private int[] rowCursors;
+    private int[] columnCursors;
 
     public CellOccupancyMatrix(GridTrackCounts columns, GridTrackCounts rows) {
         this.columns = new GridTrackCounts(columns.negativeImplicit, columns.explicit, columns.positiveImplicit);
@@ -32,6 +44,8 @@ public final class CellOccupancyMatrix {
         }
         this.numRows = (int) rowCount;
         this.numCols = (int) colCount;
+        this.rowCursors = emptyCursors(this.numRows);
+        this.columnCursors = emptyCursors(this.numCols);
         long total = rowCount * colCount;
         if (total > DENSE_CELL_LIMIT) {
             this.sparseAreas = new ArrayList<>();
@@ -42,6 +56,22 @@ public final class CellOccupancyMatrix {
 
     public GridTrackCounts trackCounts(boolean isRowAxis) {
         return isRowAxis ? rows : columns;
+    }
+
+    private static int[] emptyCursors(int size) {
+        int[] cursors = new int[size];
+        java.util.Arrays.fill(cursors, NO_CURSOR);
+        return cursors;
+    }
+
+    private static int[] resizeCursors(int[] cursors, int negative, int positive) {
+        if (negative == 0 && positive == 0) {
+            return cursors;
+        }
+        int[] next = new int[cursors.length + negative + positive];
+        java.util.Arrays.fill(next, NO_CURSOR);
+        System.arraycopy(cursors, 0, next, negative, cursors.length);
+        return next;
     }
 
     public boolean isAreaInRange(boolean primaryIsRow, int pStart, int pEnd, int sStart, int sEnd) {
@@ -78,6 +108,8 @@ public final class CellOccupancyMatrix {
 
         this.numRows = (int) newRows;
         this.numCols = (int) newCols;
+        this.rowCursors = resizeCursors(rowCursors, (int) reqNegRows, (int) reqPosRows);
+        this.columnCursors = resizeCursors(columnCursors, (int) reqNegCols, (int) reqPosCols);
         this.rows.negativeImplicit += (int) reqNegRows;
         this.rows.positiveImplicit += (int) reqPosRows;
         this.columns.negativeImplicit += (int) reqNegCols;
@@ -133,6 +165,149 @@ public final class CellOccupancyMatrix {
         } else if (rowStartOz < rowEndOz && colStartOz < colEndOz) {
             sparseAreas.add(new OccupiedArea(rowStartOz, rowEndOz, colStartOz, colEndOz, value));
         }
+    }
+
+    /**
+     * Records the next search position along the primary axis for items auto-placed starting in the
+     * given secondary track (upstream {@code advance_auto_placement_cursor}).
+     */
+    public void advanceAutoPlacementCursor(boolean primaryIsRow, int secondaryStartOz, int primaryOz, boolean reversed) {
+        GridTrackCounts secondaryCounts = trackCounts(!primaryIsRow);
+        int index = secondaryCounts.ozLineToNextTrack(secondaryStartOz);
+        int[] cursors = primaryIsRow ? columnCursors : rowCursors;
+        if (index < 0 || index >= cursors.length) {
+            return;
+        }
+        int existing = cursors[index];
+        if (existing == NO_CURSOR) {
+            cursors[index] = primaryOz;
+        } else {
+            cursors[index] = reversed ? Math.min(existing, primaryOz) : Math.max(existing, primaryOz);
+        }
+    }
+
+    /**
+     * Returns the first primary-axis line that might still be free for items whose secondary axis
+     * starts at {@code startAtOz}, or {@link #NO_CURSOR} when no such track exists.
+     */
+    public int autoPlacementCursor(boolean primaryIsRow, int startAtOz) {
+        GridTrackCounts secondaryCounts = trackCounts(!primaryIsRow);
+        int index = secondaryCounts.ozLineToNextTrack(startAtOz);
+        int[] cursors = primaryIsRow ? columnCursors : rowCursors;
+        if (index < 0 || index >= cursors.length) {
+            return NO_CURSOR;
+        }
+        return cursors[index];
+    }
+
+    /**
+     * Returns the next free primary-axis line after the occupied area overlapping the given
+     * rectangle, or {@link #NO_CURSOR} when the rectangle is unoccupied. Matches upstream
+     * {@code line_area_collision_jump}.
+     */
+    public int lineAreaCollisionJump(boolean primaryIsRow, int pStartOz, int pEndOz, int sStartOz, int sEndOz, boolean reversed) {
+        GridTrackCounts primaryCounts = trackCounts(primaryIsRow);
+        GridTrackCounts secondaryCounts = trackCounts(!primaryIsRow);
+        int pStart = Math.max(0, primaryCounts.ozLineToNextTrack(pStartOz));
+        int pEnd = Math.min(primaryCounts.len(), primaryCounts.ozLineToNextTrack(pEndOz));
+        int sStart = Math.max(0, secondaryCounts.ozLineToNextTrack(sStartOz));
+        int sEnd = Math.min(secondaryCounts.len(), secondaryCounts.ozLineToNextTrack(sEndOz));
+        if (pStart >= pEnd || sStart >= sEnd) {
+            return NO_CURSOR;
+        }
+
+        if (data != null) {
+            int result = NO_CURSOR;
+            for (int s = sStart; s < sEnd; s++) {
+                int hit = -1;
+                if (reversed) {
+                    for (int p = pStart; p < pEnd; p++) {
+                        if (cellKind(p, s, primaryIsRow) != UNOCCUPIED) {
+                            hit = p;
+                            break;
+                        }
+                    }
+                } else {
+                    for (int p = pEnd - 1; p >= pStart; p--) {
+                        if (cellKind(p, s, primaryIsRow) != UNOCCUPIED) {
+                            hit = p;
+                            break;
+                        }
+                    }
+                }
+                if (hit < 0) {
+                    continue;
+                }
+                int candidate = reversed
+                    ? primaryCounts.trackToPrevOzLine(hit) - 1
+                    : primaryCounts.trackToPrevOzLine(hit + 1);
+                result = result == NO_CURSOR
+                    ? candidate
+                    : (reversed ? Math.min(result, candidate) : Math.max(result, candidate));
+            }
+            return result;
+        }
+
+        int rowStart = primaryIsRow ? pStart : sStart;
+        int rowEnd = primaryIsRow ? pEnd : sEnd;
+        int colStart = primaryIsRow ? sStart : pStart;
+        int colEnd = primaryIsRow ? sEnd : pEnd;
+        int result = NO_CURSOR;
+        for (int i = 0, n = sparseAreas.size(); i < n; i++) {
+            OccupiedArea area = sparseAreas.get(i);
+            int areaRowStart = rows.ozLineToNextTrack(area.rowStart);
+            int areaRowEnd = rows.ozLineToNextTrack(area.rowEnd);
+            int areaColStart = columns.ozLineToNextTrack(area.colStart);
+            int areaColEnd = columns.ozLineToNextTrack(area.colEnd);
+            if (areaRowStart >= rowEnd || areaRowEnd <= rowStart
+                || areaColStart >= colEnd || areaColEnd <= colStart) {
+                continue;
+            }
+            int candidate = reversed
+                ? (primaryIsRow ? area.rowStart : area.colStart) - 1
+                : (primaryIsRow ? area.rowEnd : area.colEnd);
+            result = result == NO_CURSOR
+                ? candidate
+                : (reversed ? Math.min(result, candidate) : Math.max(result, candidate));
+        }
+        return result;
+    }
+
+    /**
+     * Returns the next line past the last occupied secondary track within the span (upstream
+     * {@code occupied_track_jump}), or {@link #NO_CURSOR} when every track in the span is free.
+     */
+    public int occupiedTrackJump(boolean trackTypeIsRow, int startOz, int endOz, boolean reversed) {
+        GridTrackCounts counts = trackCounts(trackTypeIsRow);
+        int start = Math.max(0, counts.ozLineToNextTrack(startOz));
+        int end = Math.min(counts.len(), counts.ozLineToNextTrack(endOz));
+        if (start >= end) {
+            return NO_CURSOR;
+        }
+        if (reversed) {
+            for (int i = start; i < end; i++) {
+                if (trackIsOccupied(trackTypeIsRow, i)) {
+                    return counts.trackToPrevOzLine(i) - 1;
+                }
+            }
+        } else {
+            for (int i = end - 1; i >= start; i--) {
+                if (trackIsOccupied(trackTypeIsRow, i)) {
+                    return counts.trackToPrevOzLine(i + 1);
+                }
+            }
+        }
+        return NO_CURSOR;
+    }
+
+    private byte cellKind(int primaryTrack, int secondaryTrack, boolean primaryIsRow) {
+        int row = primaryIsRow ? primaryTrack : secondaryTrack;
+        int col = primaryIsRow ? secondaryTrack : primaryTrack;
+        return data[row * numCols + col];
+    }
+
+    private boolean trackIsOccupied(boolean trackTypeIsRow, int trackIndex) {
+        return trackTypeIsRow ? rowIsOccupied(trackIndex) : columnIsOccupied(trackIndex);
     }
 
     public boolean lineAreaIsUnoccupied(boolean primaryIsRow, int pOzStart, int pOzEnd, int sOzStart, int sOzEnd) {

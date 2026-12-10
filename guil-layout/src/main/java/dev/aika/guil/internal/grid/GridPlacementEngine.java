@@ -296,20 +296,24 @@ public final class GridPlacementEngine {
         if (isDense) {
             startPos = searchStartLine(pGridStart, pGridEnd, pRev);
         } else {
-            int lookup = pRev
-                ? matrix.firstOfType(primaryIsRow, sSpan[0], CellOccupancyMatrix.AUTO_PLACED)
-                : matrix.lastOfType(primaryIsRow, sSpan[0], CellOccupancyMatrix.AUTO_PLACED);
-            startPos = lookup != Integer.MIN_VALUE ? lookup : searchStartLine(pGridStart, pGridEnd, pRev);
+            // Upstream advances a per-track auto-placement cursor rather than searching for the
+            // edge of the auto-placed run, so skip every line already occupied before this one.
+            int cursor = matrix.autoPlacementCursor(primaryIsRow, sSpan[0]);
+            startPos = cursor != CellOccupancyMatrix.NO_CURSOR
+                ? cursor
+                : searchStartLine(pGridStart, pGridEnd, pRev);
         }
 
         int pSpanLen = pP.indefiniteSpan();
         int pos = startPos;
         while (true) {
             int[] pSpan = resolveIndefiniteSpan(pos, pSpanLen, pRev);
-            if (matrix.lineAreaIsUnoccupied(primaryIsRow, pSpan[0], pSpan[1], sSpan[0], sSpan[1])) {
+            int next = matrix.lineAreaCollisionJump(
+                primaryIsRow, pSpan[0], pSpan[1], sSpan[0], sSpan[1], pRev);
+            if (next == CellOccupancyMatrix.NO_CURSOR) {
                 return new int[] { pSpan[0], pSpan[1], sSpan[0], sSpan[1] };
             }
-            pos = advance(pos, pRev);
+            pos = next;
         }
     }
 
@@ -339,13 +343,17 @@ public final class GridPlacementEngine {
                 : ((pRev ? pSpan[0] > curP : pSpan[0] < curP) ? advance(curS, sRev) : curS);
             while (true) {
                 int[] sSpan = resolveIndefiniteSpan(sIdx, sSpanLen, sRev);
-                if (matrix.lineAreaIsUnoccupied(primaryIsRow, pSpan[0], pSpan[1], sSpan[0], sSpan[1])) {
+                int next = matrix.lineAreaCollisionJump(
+                    !primaryIsRow, sSpan[0], sSpan[1], pSpan[0], pSpan[1], sRev);
+                if (next == CellOccupancyMatrix.NO_CURSOR) {
                     return new int[] { pSpan[0], pSpan[1], sSpan[0], sSpan[1] };
                 }
-                sIdx = advance(sIdx, sRev);
+                sIdx = next;
             }
         } else {
             int pSpanLen = pP.indefiniteSpan();
+            // Items spanning every primary track can skip whole secondary tracks at once.
+            boolean spansAllPrimaryTracks = pSpanLen >= matrix.trackCounts(primaryIsRow).len();
             int pIdx = curP;
             int sIdx = curS;
             while (true) {
@@ -353,14 +361,31 @@ public final class GridPlacementEngine {
                 int[] sSpan = resolveIndefiniteSpan(sIdx, sSpanLen, sRev);
                 boolean outOfBounds = pRev ? (pSpan[0] < pGridStart) : (pSpan[1] > pGridEnd);
                 if (outOfBounds) {
+                    if (pIdx == pStartPos) {
+                        // Already at the start of the primary axis: place here and let the
+                        // placement be clamped into the limited grid.
+                        return new int[] { pSpan[0], pSpan[1], sSpan[0], sSpan[1] };
+                    }
                     sIdx = advance(sIdx, sRev);
                     pIdx = pStartPos;
                     continue;
                 }
-                if (matrix.lineAreaIsUnoccupied(primaryIsRow, pSpan[0], pSpan[1], sSpan[0], sSpan[1])) {
+                if (spansAllPrimaryTracks) {
+                    int next = matrix.occupiedTrackJump(!primaryIsRow, sSpan[0], sSpan[1], sRev);
+                    if (next != CellOccupancyMatrix.NO_CURSOR) {
+                        sIdx = next;
+                        pIdx = pStartPos;
+                        continue;
+                    }
                     return new int[] { pSpan[0], pSpan[1], sSpan[0], sSpan[1] };
                 }
-                pIdx = advance(pIdx, pRev);
+                int next = matrix.lineAreaCollisionJump(
+                    primaryIsRow, pSpan[0], pSpan[1], sSpan[0], sSpan[1], pRev);
+                if (next != CellOccupancyMatrix.NO_CURSOR) {
+                    pIdx = next;
+                    continue;
+                }
+                return new int[] { pSpan[0], pSpan[1], sSpan[0], sSpan[1] };
             }
         }
     }
@@ -389,6 +414,12 @@ public final class GridPlacementEngine {
         sEnd = sSpan[1];
 
         matrix.markAreaAs(primaryIsRow, pStart, pEnd, sStart, sEnd, state);
+        if (state == CellOccupancyMatrix.AUTO_PLACED) {
+            // Upstream records the next sparse search position while painting an auto-placed area.
+            boolean pRev = direction == Direction.RTL && !primaryIsRow;
+            matrix.advanceAutoPlacementCursor(
+                primaryIsRow, sStart, pRev ? pStart - 1 : pEnd, pRev);
+        }
         int colStart = primaryIsRow ? sStart : pStart;
         int colEnd = primaryIsRow ? sEnd : pEnd;
         int rowStart = primaryIsRow ? pStart : sStart;

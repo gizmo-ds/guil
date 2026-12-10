@@ -1,13 +1,14 @@
 package dev.aika.guil.internal.grid;
 
-import dev.aika.guil.*;
+import dev.aika.guil.Direction;
+import dev.aika.guil.Display;
 import dev.aika.guil.internal.MutableStyle;
 import dev.aika.guil.internal.NodeState;
 
 import java.util.List;
 
 /**
- * Implicit grid track count estimation matching Taffy v0.12.2 {@code implicit_grid.rs}.
+ * Implicit grid track count estimation matching Taffy {@code implicit_grid.rs}.
  */
 public final class ImplicitGrid {
 
@@ -18,7 +19,8 @@ public final class ImplicitGrid {
         int explicitColCount,
         int explicitRowCount,
         Direction direction,
-        List<NodeState> children
+        List<NodeState> children,
+        NamedLineResolver resolver
     ) {
         int colMin = 0, colMax = 0, colMaxSpan = 0;
         int rowMin = 0, rowMax = 0, rowMaxSpan = 0;
@@ -28,8 +30,10 @@ public final class ImplicitGrid {
             if (cs.display == Display.NONE || cs.position.isOutOfFlow()) {
                 continue;
             }
-            int[] colRes = childMinLineMaxLineSpan(cs.gridColumnStart, cs.gridColumnEnd, explicitColCount);
-            int[] rowRes = childMinLineMaxLineSpan(cs.gridRowStart, cs.gridRowEnd, explicitRowCount);
+            int[] colRes = childMinLineMaxLineSpan(GridPlacementEngine.toOriginZero(
+                resolver.resolveColumnNames(cs.gridColumnStart, cs.gridColumnEnd), explicitColCount));
+            int[] rowRes = childMinLineMaxLineSpan(GridPlacementEngine.toOriginZero(
+                resolver.resolveRowNames(cs.gridRowStart, cs.gridRowEnd), explicitRowCount));
 
             int childColMin = colRes[0];
             int childColMax = colRes[1];
@@ -69,29 +73,11 @@ public final class ImplicitGrid {
         };
     }
 
-    private static int[] childMinLineMaxLineSpan(GridPlacement start, GridPlacement end, int explicitCount) {
-        int ozStartKind = start.kind() == GridPlacement.Kind.LINE ? 1 : (start.kind() == GridPlacement.Kind.SPAN ? 2 : 0);
-        int ozStartVal = start.kind() == GridPlacement.Kind.LINE
-            ? GridCoordinates.gridLineToOriginZero(start.value(), explicitCount)
-            : (start.kind() == GridPlacement.Kind.SPAN ? Math.min(start.value(), GridCoordinates.MAX_GRID_TRACKS) : 0);
-
-        int ozEndKind = end.kind() == GridPlacement.Kind.LINE ? 1 : (end.kind() == GridPlacement.Kind.SPAN ? 2 : 0);
-        int ozEndVal = end.kind() == GridPlacement.Kind.LINE
-            ? GridCoordinates.gridLineToOriginZero(end.value(), explicitCount)
-            : (end.kind() == GridPlacement.Kind.SPAN ? Math.min(end.value(), GridCoordinates.MAX_GRID_TRACKS) : 0);
-
-        // Named placements are ignored in initial estimate
-        if (start.kind() == GridPlacement.Kind.NAMED_LINE) {
-            ozStartKind = 0; ozStartVal = 0;
-        } else if (start.kind() == GridPlacement.Kind.NAMED_SPAN) {
-            ozStartKind = 2; ozStartVal = 1;
-        }
-        if (end.kind() == GridPlacement.Kind.NAMED_LINE) {
-            ozEndKind = 0; ozEndVal = 0;
-        } else if (end.kind() == GridPlacement.Kind.NAMED_SPAN) {
-            ozEndKind = 2; ozEndVal = 1;
-        }
-
+    private static int[] childMinLineMaxLineSpan(GridPlacementEngine.OzPlacement placement) {
+        int ozStartKind = placement.startKind();
+        int ozStartVal = placement.startVal();
+        int ozEndKind = placement.endKind();
+        int ozEndVal = placement.endVal();
         int min;
         int max;
         int span;
@@ -113,7 +99,9 @@ public final class ImplicitGrid {
             max = ozStartVal + ozEndVal;
             span = 1;
         } else if (ozStartKind == 0 && ozEndKind == 1) {
-            min = ozEndVal;
+            // An auto start with a definite end resolves to a span of one track ending at that line, so
+            // the track it occupies lies immediately before the end line.
+            min = ozEndVal - 1;
             max = ozEndVal;
             span = 1;
         } else if (ozStartKind == 2 && ozEndKind == 1) {
