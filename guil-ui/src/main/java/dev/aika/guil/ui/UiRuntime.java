@@ -162,6 +162,23 @@ public final class UiRuntime implements AutoCloseable {
         rethrow(cleanup(failure, overlay::notifyClosed));
     }
 
+    void validateAnchor(UiNode anchor, UiNode root) {
+        if (anchor.runtime != this) throw new IllegalArgumentException("Anchor must be mounted in the same runtime");
+        if (isSameOrDescendant(anchor, root)) {
+            throw new IllegalArgumentException("An overlay cannot be anchored to its own content");
+        }
+    }
+
+    void validateAnchorLayerOrder(UiOverlay overlay, UiNode anchor) {
+        int index = overlays.indexOf(overlay);
+        if (index < 0) return;
+        for (int i = index + 1; i < overlays.size(); i++) {
+            if (isSameOrDescendant(anchor, overlays.get(i).root)) {
+                throw new IllegalArgumentException("An overlay cannot be anchored to a later overlay layer");
+            }
+        }
+    }
+
     private void releaseOverlayInput(UiOverlay overlay, boolean restoreFocus) {
         for (UiOverlay other : overlays) {
             if (other.previousFocus != null && isSameOrDescendant(other.previousFocus, overlay.root)) {
@@ -615,9 +632,32 @@ public final class UiRuntime implements AutoCloseable {
                 }
                 needsViewportClip = false;
                 updateBounds(root, viewport.left(), viewport.top(), viewport, VisualGeometry.IDENTITY, relayout);
+                List<UiOverlay> staleAnchors = null;
+                List<UiNode> staleAnchorNodes = null;
                 for (UiOverlay overlay : overlays) {
                     int x = overlay.x, y = overlay.y;
-                    if (overlay == hoverTooltip) {
+                    if (overlay.anchor != null) {
+                        UiNode anchor = overlay.anchor;
+                        UiRect anchorBounds = anchor.runtime == this && anchor.isEffectivelyVisible()
+                            ? anchor.visibleBounds().intersect(viewport) : UiRect.EMPTY;
+                        if (anchorBounds.isEmpty()) {
+                            if (staleAnchors == null) {
+                                staleAnchors = new ArrayList<>();
+                                staleAnchorNodes = new ArrayList<>();
+                            }
+                            staleAnchors.add(overlay);
+                            staleAnchorNodes.add(anchor);
+                        } else {
+                            Layout layout = overlay.root.layout.layout();
+                            int contentWidth = Math.round(layout.width());
+                            int contentHeight = Math.round(layout.height());
+                            boolean below = UiOverlay.placeBelow(anchorBounds, contentHeight, viewport);
+                            x = UiOverlay.positionX(anchorBounds, contentWidth, viewport);
+                            y = UiOverlay.positionY(anchorBounds, contentHeight, viewport, below);
+                            overlay.x = x;
+                            overlay.y = y;
+                        }
+                    } else if (overlay == hoverTooltip) {
                         Layout layout = overlay.root.layout.layout();
                         x = Math.max(0, Math.min(x, width - Math.round(layout.width())));
                         if (y + layout.height() > height) {
@@ -631,6 +671,14 @@ public final class UiRuntime implements AutoCloseable {
                 phase = PHASE_UPDATE;
                 for (int i = 0; i < geometryUpdates.size(); i++) geometryUpdates.get(i).onGeometryReady();
                 geometryUpdates.clear();
+                if (staleAnchors != null) {
+                    for (int i = 0; i < staleAnchors.size(); i++) {
+                        UiOverlay overlay = staleAnchors.get(i);
+                        if (!overlay.closed && !overlay.exiting && overlay.anchor == staleAnchorNodes.get(i)) {
+                            overlay.close();
+                        }
+                    }
+                }
             }
             if (focused != null && !canFocus(focused)) focused = null;
             if (capture != null && !isInteractiveValid(capture)) clearCapture();

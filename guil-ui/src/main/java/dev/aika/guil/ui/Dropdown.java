@@ -124,16 +124,16 @@ public final class Dropdown<T> extends UiNode {
         int above = anchor.top() - viewport.top();
         int below = viewport.bottom() - anchor.bottom();
         int desired = menu.rowHeight * Math.min(8, options.size());
-        boolean placeBelow = below >= desired || below >= above;
+        boolean placeBelow = UiOverlay.placeBelow(anchor, desired, viewport);
         int height = Math.min(desired, Math.max(placeBelow ? below : above, Math.min(viewport.height(), menu.rowHeight)));
-        int x = Math.min(anchor.left() - viewport.left(), viewport.width() - width);
-        int y = (placeBelow ? anchor.bottom() : anchor.top() - height) - viewport.top();
+        int x = UiOverlay.positionX(anchor, width, viewport);
+        int y = UiOverlay.positionY(anchor, height, viewport, placeBelow);
         if (width != menu.width || height != menu.height) {
             menu.width = width;
             menu.height = height;
             menu.style(s -> s.size(width, height));
         }
-        popup.moveTo(x, Math.max(0, Math.min(y, viewport.height() - height)));
+        popup.moveTo(x, y);
     }
 
     private void choose(int index) {

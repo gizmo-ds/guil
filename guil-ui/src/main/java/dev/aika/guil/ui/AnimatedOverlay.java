@@ -15,6 +15,7 @@ public final class AnimatedOverlay {
     private final Presence presence;
     private UiOverlay overlay;
     private VisualMotion track;
+    private UiNode anchor;
     private int x;
     private int y;
     private boolean disposed;
@@ -33,6 +34,16 @@ public final class AnimatedOverlay {
         return overlay != null && !overlay.closed && !overlay.exiting;
     }
 
+    /** Anchors this modal to a node until {@link #moveTo(int, int)} is called. */
+    public AnimatedOverlay anchorTo(UiNode anchor) {
+        runtime.checkOverlayMutation();
+        if (disposed) throw new IllegalStateException("The modal's UiScope is disposed");
+        Objects.requireNonNull(anchor, "anchor must not be null");
+        if (overlay != null) overlay.anchorTo(anchor);
+        this.anchor = anchor;
+        return this;
+    }
+
     /** Opens or closes this modal. Reopening during exit resumes from its current visual. */
     public void setOpen(boolean open) {
         runtime.checkOverlayMutation();
@@ -43,10 +54,12 @@ public final class AnimatedOverlay {
             Presence.Step enter = presence.enter();
             if (overlay == null) {
                 UiNode node = Objects.requireNonNull(content.get(), "content supplier returned null");
+                if (anchor != null) runtime.validateAnchor(anchor, node);
                 track = new VisualMotion(enter == null ? Visual.EMPTY : enter.visual());
                 overlay = runtime.showModal(node, x, y);
                 node.visuals();
                 overlay.animation = this;
+                overlay.anchor = anchor;
                 overlay.onClose(() -> {
                     overlay = null;
                     track = null;
@@ -63,9 +76,10 @@ public final class AnimatedOverlay {
         advance(now);
     }
 
-    /** Moves this modal in viewport-relative logical coordinates. */
+    /** Moves this modal in viewport-relative logical coordinates and clears any anchor. */
     public void moveTo(int x, int y) {
         runtime.checkOverlayMutation();
+        this.anchor = null;
         this.x = x;
         this.y = y;
         if (overlay != null) overlay.moveTo(x, y);

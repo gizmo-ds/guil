@@ -11,6 +11,7 @@ public final class UiOverlay implements AutoCloseable {
     final boolean modal;
     final boolean interactive;
     UiNode previousFocus;
+    UiNode anchor;
     int x;
     int y;
     boolean closed;
@@ -73,14 +74,48 @@ public final class UiOverlay implements AutoCloseable {
         if (closed || !modal) throw new IllegalStateException("Dismissal options require an open modal");
     }
 
-    /** Moves this layer in viewport coordinates. */
+    /**
+     * Anchors this layer to a node, replacing fixed viewport placement until {@link #moveTo(int, int)} is called.
+     * Placement follows the anchor's visible (transformed and clipped) bounds and closes when it leaves the tree
+     * or becomes invisible.
+     */
+    public UiOverlay anchorTo(UiNode anchor) {
+        runtime.checkUserMutation();
+        if (closed) throw new IllegalStateException("Overlay is closed");
+        Objects.requireNonNull(anchor, "anchor must not be null");
+        runtime.validateAnchor(anchor, root);
+        runtime.validateAnchorLayerOrder(this, anchor);
+        this.anchor = anchor;
+        runtime.markBoundsDirty();
+        return this;
+    }
+
+    /** Moves this layer in viewport coordinates and clears any anchor. */
     public void moveTo(int x, int y) {
         runtime.checkUserMutation();
         if (closed) throw new IllegalStateException("Overlay is closed");
-        if (this.x == x && this.y == y) return;
+        boolean anchored = anchor != null;
+        anchor = null;
+        if (!anchored && this.x == x && this.y == y) return;
         this.x = x;
         this.y = y;
         runtime.markBoundsDirty();
+    }
+
+    static boolean placeBelow(UiRect anchor, int contentHeight, UiRect viewport) {
+        int below = viewport.bottom() - anchor.bottom();
+        int above = anchor.top() - viewport.top();
+        return contentHeight <= below || below >= above;
+    }
+
+    static int positionX(UiRect anchor, int width, UiRect viewport) {
+        int x = anchor.left() - viewport.left();
+        return Math.max(0, Math.min(x, viewport.width() - width));
+    }
+
+    static int positionY(UiRect anchor, int height, UiRect viewport, boolean below) {
+        int y = (below ? anchor.bottom() : anchor.top() - height) - viewport.top();
+        return Math.max(0, Math.min(y, viewport.height() - height));
     }
 
     /** Detaches the layer and restores eligible focus when dismissing a modal layer. */
