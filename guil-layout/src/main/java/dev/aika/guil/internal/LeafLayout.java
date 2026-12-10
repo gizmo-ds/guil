@@ -19,8 +19,6 @@ public final class LeafLayout {
         float parentW = inputs.parentWidth;
         float parentH = inputs.parentHeight;
 
-        Edges margin = FloatMath.resolveEdgesOrZero(
-            style.marginTop, style.marginRight, style.marginBottom, style.marginLeft, parentW);
         Edges padding = FloatMath.resolveEdgesOrZero(
             style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, parentW);
         Edges border = FloatMath.resolveEdgesOrZero(
@@ -28,53 +26,39 @@ public final class LeafLayout {
 
         float pbWidth = padding.horizontalSum() + border.horizontalSum();
         float pbHeight = padding.verticalSum() + border.verticalSum();
-        boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
-        float adjW = contentBox ? pbWidth : 0.0f;
-        float adjH = contentBox ? pbHeight : 0.0f;
 
-        float nodeW;
-        float nodeH;
-        float minW;
-        float minH;
-        float maxW;
-        float maxH;
-        float aspectRatio;
+        float nodeW = knownW;
+        float nodeH = knownH;
+        float minW = Float.NaN;
+        float minH = Float.NaN;
+        float maxW = Float.NaN;
+        float maxH = Float.NaN;
+        float aspectRatio = Float.NaN;
 
-        if (inputs.sizingMode == LayoutInput.SizingMode.CONTENT_SIZE) {
-            nodeW = knownW;
-            nodeH = knownH;
-            minW = Float.NaN;
-            minH = Float.NaN;
-            maxW = Float.NaN;
-            maxH = Float.NaN;
-            aspectRatio = Float.NaN;
-        } else {
+        if (inputs.sizingMode != LayoutInput.SizingMode.CONTENT_SIZE) {
+            boolean contentBox = style.boxSizing == BoxSizing.CONTENT_BOX;
+            float adjW = contentBox ? pbWidth : 0.0f;
+            float adjH = contentBox ? pbHeight : 0.0f;
             aspectRatio = style.aspectRatio;
+
             float rawW = FloatMath.maybeResolve(style.width, parentW);
             float rawH = FloatMath.maybeResolve(style.height, parentH);
-            float styleW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rawW, rawH, aspectRatio), adjW);
-            float styleH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rawW, rawH, aspectRatio), adjH);
+            nodeW = FloatMath.or(knownW, FloatMath.arAddW(rawW, rawH, aspectRatio, adjW));
+            nodeH = FloatMath.or(knownH, FloatMath.arAddH(rawW, rawH, aspectRatio, adjH));
 
             float rawMinW = FloatMath.maybeResolve(style.minWidth, parentW);
             float rawMinH = FloatMath.maybeResolve(style.minHeight, parentH);
-            minW = FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rawMinW, rawMinH, aspectRatio), adjW);
-            minH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rawMinW, rawMinH, aspectRatio), adjH);
+            minW = FloatMath.arAddW(rawMinW, rawMinH, aspectRatio, adjW);
+            minH = FloatMath.arAddH(rawMinW, rawMinH, aspectRatio, adjH);
 
             maxW = FloatMath.maybeAdd(FloatMath.maybeResolve(style.maxWidth, parentW), adjW);
             maxH = FloatMath.maybeAdd(FloatMath.maybeResolve(style.maxHeight, parentH), adjH);
-
-            nodeW = FloatMath.or(knownW, styleW);
-            nodeH = FloatMath.or(knownH, styleH);
         }
 
-        // Scrollbar gutters are transposed (overflowY reserves width, overflowX reserves height)
-        float gutterX = style.overflowY == Overflow.SCROLL ? style.scrollbarWidth : 0.0f;
-        float gutterY = style.overflowX == Overflow.SCROLL ? style.scrollbarWidth : 0.0f;
+        float contentBoxInsetX = pbWidth + (style.overflowY == Overflow.SCROLL ? style.scrollbarWidth : 0.0f);
+        float contentBoxInsetY = pbHeight + (style.overflowX == Overflow.SCROLL ? style.scrollbarWidth : 0.0f);
 
-        float contentBoxInsetX = pbWidth + gutterX;
-        float contentBoxInsetY = pbHeight + gutterY;
-
-        boolean hasStylesPreventingCollapseThrough =
+        boolean preventsCollapse =
             style.display != Display.BLOCK
                 || FloatMath.isScrollContainer(style.overflowX)
                 || FloatMath.isScrollContainer(style.overflowY)
@@ -87,58 +71,25 @@ public final class LeafLayout {
                 || (FloatMath.isDefined(minH) && minH > 0.0f);
 
         if (inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE
-            && hasStylesPreventingCollapseThrough
+            && preventsCollapse
             && FloatMath.isDefined(nodeW)
             && FloatMath.isDefined(nodeH)) {
-            float w = FloatMath.maybeMax(FloatMath.maybeClamp(nodeW, minW, maxW), pbWidth);
-            float h = FloatMath.maybeMax(FloatMath.maybeClamp(nodeH, minH, maxH), pbHeight);
-            return new LayoutOutput(
-                w, h, 0.0f, 0.0f,
-                Float.NaN, Float.NaN,
-                CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO,
-                false
+            return LayoutOutput.fromOuterSize(
+                FloatMath.maybeMax(FloatMath.maybeClamp(nodeW, minW, maxW), pbWidth),
+                FloatMath.maybeMax(FloatMath.maybeClamp(nodeH, minH, maxH), pbHeight)
             );
         }
 
-        AvailableSpace avW = FloatMath.maybeSet(
-            FloatMath.maybeSet(
-                FloatMath.maybeSub(
-                    FloatMath.fromOption(knownW, inputs.availableWidth),
-                    margin.horizontalSum()
-                ),
-                knownW
-            ),
-            nodeW
-        );
-        if (avW instanceof AvailableSpace.Definite d) {
-            avW = AvailableSpace.available(FloatMath.maybeClamp(d.value(), minW, maxW) - contentBoxInsetX);
-        }
-
-        AvailableSpace avH = FloatMath.maybeSet(
-            FloatMath.maybeSet(
-                FloatMath.maybeSub(
-                    FloatMath.fromOption(knownH, inputs.availableHeight),
-                    margin.verticalSum()
-                ),
-                knownH
-            ),
-            nodeH
-        );
-        if (avH instanceof AvailableSpace.Definite d) {
-            avH = AvailableSpace.available(FloatMath.maybeClamp(d.value(), minH, maxH) - contentBoxInsetY);
-        }
-
-        Size measuredSize;
-        if (node.measure == null) {
-            measuredSize = Size.ZERO;
-        } else {
-            OptionalDouble passedKnownW = inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE && FloatMath.isDefined(knownW)
-                ? OptionalDouble.of(knownW)
-                : OptionalDouble.empty();
-            OptionalDouble passedKnownH = inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE && FloatMath.isDefined(knownH)
-                ? OptionalDouble.of(knownH)
-                : OptionalDouble.empty();
-            measuredSize = node.measure.measure(new MeasureInput(passedKnownW, passedKnownH, avW, avH));
+        Size measuredSize = Size.ZERO;
+        if (node.measure != null) {
+            Edges margin = FloatMath.resolveEdgesOrZero(
+                style.marginTop, style.marginRight, style.marginBottom, style.marginLeft, parentW);
+            AvailableSpace avW = leafAvail(knownW, nodeW, inputs.availableWidth, margin.horizontalSum(), minW, maxW, contentBoxInsetX);
+            AvailableSpace avH = leafAvail(knownH, nodeH, inputs.availableHeight, margin.verticalSum(), minH, maxH, contentBoxInsetY);
+            boolean isCompute = inputs.runMode == LayoutInput.RunMode.COMPUTE_SIZE;
+            OptionalDouble passedW = isCompute && FloatMath.isDefined(knownW) ? OptionalDouble.of(knownW) : OptionalDouble.empty();
+            OptionalDouble passedH = isCompute && FloatMath.isDefined(knownH) ? OptionalDouble.of(knownH) : OptionalDouble.empty();
+            measuredSize = node.measure.measure(new MeasureInput(passedW, passedH, avW, avH));
             if (measuredSize == null) {
                 throw new IllegalArgumentException("Measure callback must not return null");
             }
@@ -148,29 +99,35 @@ public final class LeafLayout {
             }
         }
 
-        float baseW = FloatMath.unwrapOr(FloatMath.or(knownW, nodeW), measuredSize.width() + contentBoxInsetX);
-        float baseH = FloatMath.unwrapOr(FloatMath.or(knownH, nodeH), measuredSize.height() + contentBoxInsetY);
-        float clampedW = FloatMath.maybeClamp(baseW, minW, maxW);
-        float clampedH = FloatMath.maybeClamp(baseH, minH, maxH);
+        float clampedW = FloatMath.maybeClamp(FloatMath.or(FloatMath.or(knownW, nodeW), measuredSize.width() + contentBoxInsetX), minW, maxW);
+        float clampedH = FloatMath.maybeClamp(FloatMath.or(FloatMath.or(knownH, nodeH), measuredSize.height() + contentBoxInsetY), minH, maxH);
 
         float finalW = FloatMath.maybeMax(clampedW, pbWidth);
         float arHeight = FloatMath.isDefined(aspectRatio) ? (clampedW / aspectRatio) : 0.0f;
         float finalH = FloatMath.maybeMax(FloatMath.f32Max(clampedH, arHeight), pbHeight);
 
-        boolean canCollapseThrough = !hasStylesPreventingCollapseThrough
-            && finalH == 0.0f
-            && measuredSize.height() == 0.0f;
-
         return new LayoutOutput(
             finalW,
             finalH,
             measuredSize.width() + padding.horizontalSum(),
-            measuredSize.height() + padding.verticalSum(),
-            Float.NaN,
+            measuredSize.height() + padding.verticalSum(), Float.NaN,
             Float.NaN,
             CollapsibleMarginSet.ZERO,
             CollapsibleMarginSet.ZERO,
-            canCollapseThrough
+            !preventsCollapse && finalH == 0.0f && measuredSize.height() == 0.0f
         );
+    }
+
+    private static AvailableSpace leafAvail(
+        float known, float nodeDim, AvailableSpace avail, float marginSum,
+        float min, float max, float contentInset
+    ) {
+        AvailableSpace av = FloatMath.maybeSet(
+            FloatMath.maybeSet(FloatMath.maybeSub(FloatMath.fromOption(known, avail), marginSum), known),
+            nodeDim
+        );
+        return av instanceof AvailableSpace.Definite d
+            ? AvailableSpace.available(FloatMath.maybeClamp(d.value(), min, max) - contentInset)
+            : av;
     }
 }
