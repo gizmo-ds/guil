@@ -57,7 +57,8 @@ public final class BlockLayout {
 
             boolean isScroll = FloatMath.isScrollContainer(cs.overflowX) || FloatMath.isScrollContainer(cs.overflowY);
             this.isInSameBfc = cs.display == Display.BLOCK && !cs.itemIsTable && !cs.position.isOutOfFlow()
-                && !isScroll && cs.contain == Contain.NONE;
+                && !isScroll && cs.contain == Contain.NONE
+                && cs.alignContent == Justify.AUTO;
         }
     }
 
@@ -110,7 +111,8 @@ public final class BlockLayout {
             }
         }
 
-        boolean effectiveBfcRoot = isBfcRoot || isScrollContainer;
+        boolean establishesNewBfc = isScrollContainer || style.alignContent != Justify.AUTO;
+        boolean effectiveBfcRoot = isBfcRoot || establishesNewBfc;
         float scrollGutterX = style.overflowY == Overflow.SCROLL ? style.scrollbarWidth : 0.0f;
         float scrollGutterY = style.overflowX == Overflow.SCROLL ? style.scrollbarWidth : 0.0f;
         float gutterLeft = direction == Direction.RTL ? scrollGutterX : 0.0f;
@@ -130,10 +132,10 @@ public final class BlockLayout {
 
         // Whether a child's margins could collapse through each block-axis edge of this box
         boolean childrenAdjoinTop = inputs.verticalMarginTopCollapsible
-            && !isScrollContainer && !style.position.isOutOfFlow()
+            && !establishesNewBfc && !style.position.isOutOfFlow()
             && padding.top() == 0.0f && border.top() == 0.0f;
         boolean childrenAdjoinBottom = inputs.verticalMarginBottomCollapsible
-            && !isScrollContainer && !style.position.isOutOfFlow()
+            && !establishesNewBfc && !style.position.isOutOfFlow()
             && padding.bottom() == 0.0f && border.bottom() == 0.0f;
         boolean ownCollapseStart = childrenAdjoinTop;
         boolean ownCollapseEnd = childrenAdjoinBottom && Float.isNaN(sizeH);
@@ -142,9 +144,7 @@ public final class BlockLayout {
             style.display != Display.BLOCK || effectiveBfcRoot || isScrollContainer
                 || style.position.isOutOfFlow()
                 || padding.top() > 0.0f || padding.bottom() > 0.0f
-                || border.top() > 0.0f || border.bottom() > 0.0f
-                || (FloatMath.isDefined(sizeH) && sizeH > 0.0f)
-                || (FloatMath.isDefined(minH) && minH > 0.0f);
+                || border.top() > 0.0f || border.bottom() > 0.0f;
 
         ArrayList<BlockItem> items = new ArrayList<>(node.children.size());
         int itemOrder = 0;
@@ -172,17 +172,25 @@ public final class BlockLayout {
             }
         }
 
+        // Taffy's `container_percentage_resolution_height`: a height measured from content is never a
+        // percentage basis, and the style height only participates while sizing inherently (a
+        // content-sized probe ignores it, so `height: 200px; flex-basis: 100px` in a column flex item
+        // still reports a min-content main size of 0).
         float containerPctResH = heightMeasuredFromContent ? Float.NaN
-            : FloatMath.or(knownH, FloatMath.or(FloatMath.maybeMax(sizeH, minH), minH));
+            : FloatMath.or(knownH, inputs.sizingMode == LayoutInput.SIZE_INHERENT
+                ? FloatMath.maybeMax(sizeH, minH) : Float.NaN);
 
-        Edges resPadding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, containerOuterW);
-        Edges resBorder = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, containerOuterW);
+        // Percentage padding/border resolve against the containing block's width, which is the
+        // parent's definite width when there is one and otherwise this box's own outer width.
+        float pctResW = FloatMath.isDefined(parentW) ? parentW : containerOuterW;
+        Edges resPadding = FloatMath.resolveEdgesOrZero(style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft, pctResW);
+        Edges resBorder = FloatMath.resolveEdgesOrZero(style.borderTop, style.borderRight, style.borderBottom, style.borderLeft, pctResW);
         float resInsetTop = resPadding.top() + resBorder.top();
         float resInsetRight = resPadding.right() + resBorder.right() + gutterRight;
         float resInsetBottom = resPadding.bottom() + resBorder.bottom() + scrollGutterY;
         float resInsetLeft = resPadding.left() + resBorder.left() + gutterLeft;
 
-        float containerInnerW = containerOuterW - (resInsetLeft + resInsetRight);
+        float containerInnerW = FloatMath.f32Max(0.0f, containerOuterW - (resInsetLeft + resInsetRight));
         float parentPctH = FloatMath.maybeSub(containerPctResH, resInsetTop + resInsetBottom);
         float relativeInsetHeight = FloatMath.maybeMax(FloatMath.maybeSub(knownH, resInsetTop + resInsetBottom), 0.0f);
 
@@ -208,7 +216,8 @@ public final class BlockLayout {
             float mLeft = FloatMath.maybeResolve(cs.marginLeft, containerOuterW);
 
             float nonAutoMTop = FloatMath.or(mTop, 0.0f);
-            float stretchWidth = containerInnerW - (FloatMath.or(mLeft, 0.0f) + FloatMath.or(mRight, 0.0f));
+            float stretchWidth = FloatMath.f32Max(0.0f,
+                containerInnerW - (FloatMath.or(mLeft, 0.0f) + FloatMath.or(mRight, 0.0f)));
             float yMarginOffset = (!item.isInSameBfc && (!collapsingWithFirst || !ownCollapseStart))
                 ? activeMargin.collapseWithMargin(nonAutoMTop).resolve() : 0.0f;
 
@@ -217,8 +226,7 @@ public final class BlockLayout {
             Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
             float childKnownW;
             float childKnownH;
-            if (cs.itemIsTable && justifySelf != Align.STRETCH) {
-                // Tables resolve their own sizes unless stretched
+            if ((cs.itemIsTable || cs.isCompressibleReplaced()) && justifySelf != Align.STRETCH) {
                 childKnownW = Float.NaN;
                 childKnownH = Float.NaN;
             } else {
@@ -330,9 +338,15 @@ public final class BlockLayout {
         }
 
         CollapsibleMarginSet lastChildBottomMargin = activeMargin;
-        committedY += resInsetBottom + (ownCollapseEnd ? 0.0f : lastChildBottomMargin.resolve());
+        committedY += resInsetBottom
+            + ((ownCollapseEnd || (collapsingWithFirst && ownCollapseStart)) ? 0.0f : lastChildBottomMargin.resolve());
         float intrinsicOuterH = FloatMath.f32Max(0.0f, committedY);
         float containerOuterH = FloatMath.maybeMax(FloatMath.or(knownH, FloatMath.maybeClamp(intrinsicOuterH, minH, maxH)), pbH);
+        // CSS2 §8.3.1: a `min-height` that determines the used height keeps the last child's bottom
+        // margin inside the box, so it no longer collapses with the box's own bottom margin.
+        // (`max-height` has no such effect.)
+        boolean heightConstrainedByMinHeight = FloatMath.isDefined(minH) && minH > 0.0f && minH >= containerOuterH;
+        boolean ownBottomMarginCollapse = ownCollapseEnd && !heightConstrainedByMinHeight;
 
         if (style.alignContent != Justify.AUTO) {
             boolean anyInFlow = false;
@@ -376,11 +390,13 @@ public final class BlockLayout {
                 break;
             }
         }
-        boolean canCollapseThrough = !preventsCollapse && allCollapseThrough;
+        // CSS2 §8.3.1: a box's top and bottom margins collapse through it only if its *used* height
+        // is zero, so `height`/`min-height`/`max-height` are judged by the height they resolve to.
+        boolean canCollapseThrough = !preventsCollapse && allCollapseThrough && containerOuterH == 0.0f;
 
         CollapsibleMarginSet outTopMargin = ownCollapseStart
             ? firstChildTopMargin : CollapsibleMarginSet.fromMargin(FloatMath.resolveOrZero(style.marginTop, parentW));
-        CollapsibleMarginSet outBottomMargin = ownCollapseEnd
+        CollapsibleMarginSet outBottomMargin = ownBottomMarginCollapse
             ? lastChildBottomMargin : CollapsibleMarginSet.fromMargin(FloatMath.resolveOrZero(style.marginBottom, parentW));
 
         if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
@@ -495,6 +511,14 @@ public final class BlockLayout {
                     itemAvailableWidth, AvailableSpace.minContent(),
                     true, true, childDir
                 )).width;
+                if (cs.isCompressibleReplaced() && itemAvailableWidth != AvailableSpace.maxContent()) {
+                    float cap = FloatMath.maybeMin(FloatMath.maybeResolve(cs.width, 0.0f), FloatMath.maybeResolve(cs.maxWidth, 0.0f));
+                    // Cyclic percentages cap the min-content contribution at their zero-basis size.
+                    if (FloatMath.isDefined(cap)) {
+                        if (cs.boxSizing == BoxSizing.CONTENT_BOX) cap += item.pbW;
+                        w = FloatMath.maybeMax(FloatMath.maybeMin(w, Math.max(cap, itemAvailableWidth.orElse(cap))), item.minW);
+                    }
+                }
             }
             maxChildW = FloatMath.f32Max(maxChildW, FloatMath.f32Max(w, item.pbW) + xMarginSum);
         }

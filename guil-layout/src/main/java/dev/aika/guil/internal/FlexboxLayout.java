@@ -406,32 +406,36 @@ public final class FlexboxLayout {
 
         for (FlexItem child : items) {
             MutableStyle cs = child.node.style;
-            float childMinCross = FloatMath.maybeAdd(child.minCross, c.marginCrossSum);
-            float childMaxCross = FloatMath.maybeAdd(child.maxCross, c.marginCrossSum);
+            // Available space for the child excludes its own cross-axis margins, and sizes transferred
+            // through its aspect ratio bound the space it may occupy.
+            float childMinCross = child.minCross;
+            float childMaxCross = child.maxCross;
+            float crossMargin = child.marginCrossSum(isRow);
 
             AvailableSpace crossAvail;
             if (availCross instanceof AvailableSpace.Definite d) {
                 crossAvail = AvailableSpace.available(FloatMath.maybeClamp(
-                    c.dividedCrossSpace(FloatMath.or(crossParent, d.value())), childMinCross, childMaxCross));
+                    FloatMath.f32Max(c.dividedCrossSpace(FloatMath.or(crossParent, d.value())) - crossMargin, 0.0f),
+                    childMinCross, childMaxCross));
             } else if (availCross == AvailableSpace.Intrinsic.MIN_CONTENT) {
                 crossAvail = FloatMath.isDefined(childMinCross) ? AvailableSpace.available(childMinCross) : AvailableSpace.minContent();
             } else {
                 crossAvail = FloatMath.isDefined(childMaxCross) ? AvailableSpace.available(childMaxCross) : AvailableSpace.maxContent();
             }
 
-            float knownCross = child.sizeCross;
+            float knownCross = FloatMath.maybeClamp(child.sizeCross, childMinCross, childMaxCross);
             Length crossStyle = isRow ? cs.height : cs.width;
-            float crossMargin = child.marginCrossSum(isRow);
             if (Float.isNaN(knownCross)) {
                 if (child.stretchesCross(isRow) || (!crossStyle.isSizingKeyword() && child.alignSelf == Align.STRETCH
                     && !child.marginAutoCrossStart && !child.marginAutoCrossEnd)) {
-                    knownCross = FloatMath.maybeSub(FloatMath.intoOption(crossAvail), crossMargin);
+                    knownCross = FloatMath.maybeClamp(FloatMath.intoOption(crossAvail), childMinCross, childMaxCross);
                 } else {
                     AvailableSpace keywordSpace = SizingKeywords.measureSpace(crossStyle,
-                        FloatMath.maybeSub(FloatMath.intoOption(crossAvail), crossMargin), isRow ? c.percentHeight() : crossParent);
-                    if (keywordSpace != null) crossAvail = FloatMath.maybeAdd(keywordSpace, crossMargin);
+                        FloatMath.intoOption(crossAvail), isRow ? c.percentHeight() : crossParent);
+                    if (keywordSpace != null) crossAvail = keywordSpace;
                 }
             }
+            AvailableSpace measureCross = measureSpaceFor(child, crossAvail, isRow);
             float knownChildW = isRow ? Float.NaN : knownCross;
             float knownChildH = isRow ? knownCross : Float.NaN;
 
@@ -454,6 +458,11 @@ public final class FlexboxLayout {
             }
 
             float basis = cs.flexBasis.isSizingKeyword() ? resolvedFlexBasis : FloatMath.or(resolvedFlexBasis, child.sizeMain);
+            if (Float.isNaN(basis) && !c.isWrap && FloatMath.isDefined(crossParent) && FloatMath.isDefined(cs.aspectRatio)
+                && FloatMath.isDefined(knownCross)) {
+                // A definite cross size transfers through the aspect ratio into a definite flex basis.
+                basis = isRow ? knownCross * cs.aspectRatio : knownCross / cs.aspectRatio;
+            }
             if (Float.isNaN(basis)) {
                 AvailableSpace keywordSpace = SizingKeywords.measureSpace(mainStyle, mainStretch, mainPercentBasis);
                 AvailableSpace mainAvail = keywordSpace != null ? FloatMath.maybeAdd(keywordSpace, mainMargin)
@@ -461,7 +470,7 @@ public final class FlexboxLayout {
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
                     LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT, mainAxis,
                     knownChildW, knownChildH, childParentW, childParentH,
-                    isRow ? mainAvail : crossAvail, isRow ? crossAvail : mainAvail,
+                    isRow ? mainAvail : measureCross, isRow ? measureCross : mainAvail,
                     false, false, childDir(child.node, c)
                 ));
                 basis = isRow ? out.width : out.height;
@@ -477,7 +486,7 @@ public final class FlexboxLayout {
                 LayoutOutput minOut = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
                     LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT, mainAxis,
                     knownChildW, knownChildH, childParentW, childParentH,
-                    isRow ? AvailableSpace.minContent() : crossAvail, isRow ? crossAvail : AvailableSpace.minContent(),
+                    isRow ? AvailableSpace.minContent() : measureCross, isRow ? measureCross : AvailableSpace.minContent(),
                     false, false, childDir(child.node, c)
                 ));
                 float minContentMain = isRow ? minOut.width : minOut.height;
@@ -522,6 +531,17 @@ public final class FlexboxLayout {
             }
         }
         return lines;
+    }
+
+    /**
+     * Space to hand to a child measurement. Sizing decisions here work in the space left over by the
+     * child's own margins, but Java's leaf layout and flexbox subtract an element's own margins from the
+     * available space they receive while block and grid layouts leave that to their parent, so the margin
+     * is added back for leaves and flex containers only.
+     */
+    private static AvailableSpace measureSpaceFor(FlexItem child, AvailableSpace crossAvail, boolean isRow) {
+        boolean subtractsOwnMargin = child.node.children.isEmpty() || child.node.style.display == Display.FLEX;
+        return subtractsOwnMargin ? FloatMath.maybeAdd(crossAvail, child.marginCrossSum(isRow)) : crossAvail;
     }
 
     /**
@@ -661,28 +681,36 @@ public final class FlexboxLayout {
                         } else if (FloatMath.isScrollContainer(cs.overflowX) || FloatMath.isScrollContainer(cs.overflowY)) {
                             contentContribution = item.flexBasis + marginMain;
                         } else {
+                            float marginCross = item.marginCrossSum(isRow);
                             AvailableSpace childCrossAvail = availCross;
                             if (childCrossAvail instanceof AvailableSpace.Definite d) {
-                                childCrossAvail = AvailableSpace.available(c.dividedCrossSpace(FloatMath.or(c.nodeInnerCross, d.value())));
+                                childCrossAvail = AvailableSpace.available(FloatMath.f32Max(
+                                    c.dividedCrossSpace(FloatMath.or(c.nodeInnerCross, d.value())) - marginCross, 0.0f));
                             }
-                            childCrossAvail = FloatMath.maybeClamp(childCrossAvail,
-                                FloatMath.maybeAdd(item.minCross, c.marginCrossSum),
-                                FloatMath.maybeAdd(item.maxCross, c.marginCrossSum));
+                            childCrossAvail = FloatMath.maybeClamp(childCrossAvail, item.minCross, item.maxCross);
 
-                            float knownCross = item.sizeCross;
+                            // The used cross size bounds any main size transferred through the aspect ratio.
+                            float knownCross = FloatMath.maybeClamp(item.sizeCross, item.minCross, item.maxCross);
                             if (item.alignSelf == Align.STRETCH && Float.isNaN(knownCross)) {
-                                knownCross = FloatMath.maybeSub(FloatMath.intoOption(childCrossAvail), item.marginCrossSum(isRow));
+                                knownCross = FloatMath.maybeClamp(FloatMath.intoOption(childCrossAvail), item.minCross, item.maxCross);
                             }
+                            AvailableSpace measureCross = measureSpaceFor(item, childCrossAvail, isRow);
 
                             LayoutOutput out = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
                                 LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT,
                                 isRow ? LayoutInput.AXIS_HORIZONTAL : LayoutInput.AXIS_VERTICAL,
                                 isRow ? Float.NaN : knownCross, isRow ? knownCross : Float.NaN,
                                 c.nodeInnerW(), c.percentHeight(),
-                                isRow ? availMain : childCrossAvail, isRow ? childCrossAvail : availMain,
+                                isRow ? availMain : measureCross, isRow ? measureCross : availMain,
                                 false, false, childDir(item.node, c)
                             ));
                             float contentMain = isRow ? out.width : out.height;
+                            if (FloatMath.isDefined(knownCross) && FloatMath.isDefined(item.node.style.aspectRatio)) {
+                                float transferredMain = isRow
+                                    ? knownCross * item.node.style.aspectRatio
+                                    : knownCross / item.node.style.aspectRatio;
+                                contentMain = FloatMath.f32Max(contentMain, transferredMain);
+                            }
                             float base = isRow ? contentMain : FloatMath.f32Max(contentMain, item.flexBasis);
                             contentContribution = FloatMath.maybeClamp(base + marginMain, item.minMain, item.maxMain);
                         }
@@ -885,16 +913,18 @@ public final class FlexboxLayout {
                 childInnerCross = childCross;
             } else {
                 AvailableSpace childAvailCross = FloatMath.maybeMax(FloatMath.maybeClamp(
-                    dividedCrossSpace(containerAvailCross, c), child.minCross, child.maxCross), child.pbCross);
+                    FloatMath.maybeSub(dividedCrossSpace(containerAvailCross, c), crossMargin),
+                    child.minCross, child.maxCross), child.pbCross);
                 AvailableSpace keywordSpace = SizingKeywords.measureSpace(crossStyle,
-                    FloatMath.maybeSub(FloatMath.intoOption(childAvailCross), crossMargin), isRow ? c.percentHeight() : c.nodeInnerCross);
-                if (keywordSpace != null) childAvailCross = FloatMath.maybeAdd(keywordSpace, crossMargin);
+                    FloatMath.intoOption(childAvailCross), isRow ? c.percentHeight() : c.nodeInnerCross);
+                if (keywordSpace != null) childAvailCross = keywordSpace;
+                AvailableSpace measureCross = measureSpaceFor(child, childAvailCross, isRow);
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
                     LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT,
                     isRow ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,
                     isRow ? child.targetMain : childCross, isRow ? childCross : child.targetMain,
                     c.nodeInnerW(), c.percentHeight(),
-                    isRow ? childKnownMain : childAvailCross, isRow ? childAvailCross : childKnownMain,
+                    isRow ? childKnownMain : measureCross, isRow ? measureCross : childKnownMain,
                     false, false, childDir(child.node, c), !isRow && child.heightIsDefinite
                 ));
                 childInnerCross = FloatMath.f32Max(FloatMath.maybeClamp(isRow ? out.height : out.width, child.minCross, child.maxCross), child.pbCross);
@@ -985,7 +1015,8 @@ public final class FlexboxLayout {
                         minCross = FloatMath.maybeAdd(FloatMath.maybeResolve(isRow ? cs.minHeight : cs.minWidth,
                             isRow ? c.percentHeight() : c.nodeInnerCross), boxAdj);
                     }
-                    targetCross = FloatMath.maybeClamp(line.crossSize - child.marginCrossSum(isRow), minCross, maxIgnoringAr);
+                    targetCross = FloatMath.maybeClamp(
+                        FloatMath.f32Max(line.crossSize - child.marginCrossSum(isRow), 0.0f), minCross, maxIgnoringAr);
                 } else {
                     targetCross = child.hypoInnerCross;
                 }
@@ -1019,6 +1050,8 @@ public final class FlexboxLayout {
                         if (isRow) child.marginRight = margin; else child.marginBottom = margin;
                     }
                 }
+                // The auto margins have absorbed all of the free space, leaving none for `justify-content`.
+                freeSpace = 0.0f;
             }
 
             Justify mode = Alignment.applyAlignmentFallback(freeSpace, numItems, c.justifyContent == Justify.AUTO ? Justify.FLEX_START : c.justifyContent);

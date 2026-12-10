@@ -217,6 +217,10 @@ public final class GridItem {
         return Float.isNaN(avail) ? fallback : AvailableSpace.available(Math.max(0f, avail - (subtractsMargins ? shim : margin)));
     }
 
+    private boolean stretches(Align alignment) {
+        return alignment == Align.STRETCH || alignment == Align.AUTO && !node.style.itemIsReplaced;
+    }
+
     private float[] knownDimensions(float gridAreaW, float gridAreaH) {
         MutableStyle cs = node.style;
         float marW = marginsHorizontalSumWithShim(gridAreaW);
@@ -255,7 +259,7 @@ public final class GridItem {
                 if (cs.width.kind() == Length.Kind.STRETCH) {
                     w = FloatMath.maybeMax(FloatMath.maybeSub(gridAreaW, marW), 0f);
                 }
-            } else if (!cs.marginLeft.isAuto() && !cs.marginRight.isAuto() && justifySelf == Align.STRETCH) {
+            } else if (!cs.marginLeft.isAuto() && !cs.marginRight.isAuto() && stretches(justifySelf)) {
                 w = FloatMath.maybeSub(gridAreaW, marW);
             }
         }
@@ -266,7 +270,7 @@ public final class GridItem {
                 if (cs.height.kind() == Length.Kind.STRETCH) {
                     h = FloatMath.maybeMax(FloatMath.maybeSub(gridAreaH, marH), 0f);
                 }
-            } else if (!cs.marginTop.isAuto() && !cs.marginBottom.isAuto() && alignSelf == Align.STRETCH) {
+            } else if (!cs.marginTop.isAuto() && !cs.marginBottom.isAuto() && stretches(alignSelf)) {
                 h = FloatMath.maybeSub(gridAreaH, marH);
             }
         }
@@ -429,7 +433,7 @@ public final class GridItem {
             boolean useContentBased = spansAutoMin && (itemTrackCount == 1 || !spansFlexible);
             if (useContentBased) {
                 float minContrib = minContentContributionCached(tx, isRowAxis, gridAreaW, gridAreaH, gridAreaW, gridAreaH, parentDir);
-                if (cs.itemIsReplaced) {
+                if (cs.isCompressibleReplaced()) {
                     float sz = FloatMath.maybeResolve(isRowAxis ? cs.height : cs.width, 0.0f);
                     float msz = FloatMath.maybeResolve(isRowAxis ? cs.maxHeight : cs.maxWidth, 0.0f);
                     minContrib = FloatMath.maybeMin(FloatMath.maybeMin(minContrib, sz), msz);

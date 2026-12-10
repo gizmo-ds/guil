@@ -17,6 +17,11 @@ public final class MutableStyle implements Cloneable {
     public BoxSizing boxSizing = BoxSizing.BORDER_BOX;
     public boolean itemIsTable = false;
     public boolean itemIsReplaced = false;
+    public boolean itemIsCompressibleReplaced = false;
+
+    public boolean isCompressibleReplaced() {
+        return itemIsReplaced || itemIsCompressibleReplaced;
+    }
 
     public Overflow overflowX = Overflow.VISIBLE;
     public Overflow overflowY = Overflow.VISIBLE;
@@ -511,6 +516,7 @@ public final class MutableStyle implements Cloneable {
             && boxSizing == other.boxSizing
             && itemIsTable == other.itemIsTable
             && itemIsReplaced == other.itemIsReplaced
+            && itemIsCompressibleReplaced == other.itemIsCompressibleReplaced
             && overflowX == other.overflowX
             && overflowY == other.overflowY
             && !diffFloat(scrollbarWidth, other.scrollbarWidth)
@@ -575,6 +581,7 @@ public final class MutableStyle implements Cloneable {
         h = 31 * h + boxSizing.hashCode();
         h = 31 * h + (itemIsTable ? 1231 : 1237);
         h = 31 * h + (itemIsReplaced ? 1231 : 1237);
+        h = 31 * h + (itemIsCompressibleReplaced ? 1231 : 1237);
         h = 31 * h + overflowX.hashCode();
         h = 31 * h + overflowY.hashCode();
         h = 31 * h + Float.floatToIntBits(scrollbarWidth);

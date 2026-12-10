@@ -112,11 +112,9 @@ public final class GridLayout {
 
         ArrayList<GridItem> items = new ArrayList<>(node.children.size());
         CellOccupancyMatrix matrix = new CellOccupancyMatrix(estCounts[0], estCounts[1]);
-        Align effAlignItems = style.alignItems == Align.AUTO ? Align.STRETCH : style.alignItems;
-        Align effJustifyItems = style.justifyItems == Align.AUTO ? Align.STRETCH : style.justifyItems;
         GridPlacementEngine.placeGridItems(
             matrix, items, node.children, direction, style.gridAutoFlow,
-            effAlignItems, effJustifyItems, nameResolver
+            style.alignItems, style.justifyItems, nameResolver
         );
 
         GridTrackCounts finalColCounts = matrix.columns;

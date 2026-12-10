@@ -125,10 +125,10 @@ public final class GridAlignment {
 
         Align effJustify = justifySelf != Align.AUTO ? justifySelf
             : (parentJustifyItems != Align.AUTO ? parentJustifyItems
-                : ((FloatMath.isDefined(inhW) || cs.width.isSizingKeyword()) ? Align.START : Align.STRETCH));
+                : ((FloatMath.isDefined(inhW) || cs.width.isSizingKeyword() || cs.itemIsReplaced) ? Align.START : Align.STRETCH));
         Align effAlign = alignSelf != Align.AUTO ? alignSelf
             : (parentAlignItems != Align.AUTO ? parentAlignItems
-                : ((FloatMath.isDefined(inhH) || FloatMath.isDefined(ar) || cs.height.isSizingKeyword()) ? Align.START : Align.STRETCH));
+                : ((FloatMath.isDefined(inhH) || FloatMath.isDefined(ar) || cs.height.isSizingKeyword() || cs.itemIsReplaced) ? Align.START : Align.STRETCH));
         effJustify = Alignment.resolveSelfRelative(effJustify, cs.direction, direction, true);
         effAlign = Alignment.resolveSelfRelative(effAlign, cs.direction, direction, false);
 

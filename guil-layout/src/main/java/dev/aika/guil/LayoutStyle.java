@@ -36,6 +36,7 @@ public final class LayoutStyle {
     public BoxSizing boxSizing() { return data.boxSizing; }
     public boolean itemIsTable() { return data.itemIsTable; }
     public boolean itemIsReplaced() { return data.itemIsReplaced; }
+    public boolean itemIsCompressibleReplaced() { return data.itemIsCompressibleReplaced; }
     public Overflow overflowX() { return data.overflowX; }
     public Overflow overflowY() { return data.overflowY; }
     public float scrollbarWidth() { return data.scrollbarWidth; }
@@ -148,6 +149,9 @@ public final class LayoutStyle {
         public Builder boxSizing(BoxSizing boxSizing) { m.setBoxSizing(boxSizing); return this; }
         public Builder itemIsTable(boolean itemIsTable) { m.itemIsTable = itemIsTable; return this; }
         public Builder itemIsReplaced(boolean itemIsReplaced) { m.itemIsReplaced = itemIsReplaced; return this; }
+
+        /** Applies compressible sizing rules to an intrinsically sized control. */
+        public Builder itemIsCompressibleReplaced(boolean value) { m.itemIsCompressibleReplaced = value; return this; }
 
         public Builder overflow(Overflow overflow) {
             StyleValidator.nonNull(overflow, "overflow");
