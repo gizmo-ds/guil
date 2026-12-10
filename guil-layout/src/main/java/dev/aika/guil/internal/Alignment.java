@@ -26,11 +26,22 @@ public final class Alignment {
         return justify.ordinal() >= JUSTIFY_SAFE_START;
     }
 
+    static boolean isUnsafe(Align align) {
+        return align.ordinal() >= Align.UNSAFE_START.ordinal();
+    }
+
     public static Align bareKeyword(Align align) {
         int o = align.ordinal();
         return switch (align) {
             case SAFE_SELF_START -> Align.SELF_START;
             case SAFE_SELF_END -> Align.SELF_END;
+            case UNSAFE_START -> Align.START;
+            case UNSAFE_END -> Align.END;
+            case UNSAFE_FLEX_START -> Align.FLEX_START;
+            case UNSAFE_FLEX_END -> Align.FLEX_END;
+            case UNSAFE_CENTER -> Align.CENTER;
+            case UNSAFE_SELF_START -> Align.SELF_START;
+            case UNSAFE_SELF_END -> Align.SELF_END;
             default -> isSafe(align) ? ALIGN_VALUES[o - (ALIGN_SAFE_START - 1)] : align;
         };
     }
@@ -54,6 +65,8 @@ public final class Alignment {
             case SELF_END -> flip ? Align.START : Align.END;
             case SAFE_SELF_START -> flip ? Align.SAFE_END : Align.SAFE_START;
             case SAFE_SELF_END -> flip ? Align.SAFE_START : Align.SAFE_END;
+            case UNSAFE_SELF_START -> flip ? Align.UNSAFE_END : Align.UNSAFE_START;
+            case UNSAFE_SELF_END -> flip ? Align.UNSAFE_START : Align.UNSAFE_END;
             default -> align;
         };
     }

@@ -16,6 +16,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UiRuntimeTest {
     @Test
+    void absoluteDescendantPaintsAndReceivesInputAtItsContainingBlockPosition() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button button = Ui.button("open").onClick(clicks::incrementAndGet)
+            .style(style -> style.absolute().left(12).top(8).size(25, 18));
+        UiNode wrapper = Ui.column(button).style(style -> style.size(40, 25));
+        UiNode root = Ui.column(wrapper).style(style -> style.relative().padding(30).size(100, 100));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 100, 100)) {
+            runtime.render(new RecordingCanvas(), -1, -1);
+            assertEquals(new UiRect(30, 30, 70, 55), wrapper.bounds());
+            assertEquals(new UiRect(12, 8, 37, 26), button.visibleBounds());
+            assertTrue(runtime.mouseDown(13, 9, 0));
+            assertTrue(runtime.mouseUp(13, 9, 0));
+            assertEquals(1, clicks.get());
+        }
+    }
+
+    @Test
     void overlaysPaintOutsideAnchorClipsAndInterceptPointerBeforeTheMainTree() {
         AtomicInteger baseClicks = new AtomicInteger();
         AtomicInteger overlayClicks = new AtomicInteger();

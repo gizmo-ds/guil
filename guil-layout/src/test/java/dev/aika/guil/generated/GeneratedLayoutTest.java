@@ -106,15 +106,27 @@ class GeneratedLayoutTest {
         ExpectSpec exp = spec.expect;
         assertions.add(() -> {
             Layout actual = node.layout();
+            float x = actual.x();
+            float y = actual.y();
+            Position position = node.style().position();
+            // Taffy serializes out-of-flow positions relative to the containing block.
+            for (Node parent = node.parent(); position.isOutOfFlow() && parent != null && parent.parent() != null;
+                 parent = parent.parent()) {
+                if (position == Position.ABSOLUTE && parent.style().position() != Position.STATIC) break;
+                x += parent.layout().x();
+                y += parent.layout().y();
+            }
+            final float fixtureX = x;
+            final float fixtureY = y;
             assertTrue(
-                Math.abs(actual.x() - exp.x) < TOLERANCE
-                    && Math.abs(actual.y() - exp.y) < TOLERANCE
+                Math.abs(fixtureX - exp.x) < TOLERANCE
+                    && Math.abs(fixtureY - exp.y) < TOLERANCE
                     && Math.abs(actual.width() - exp.width) < TOLERANCE
                     && Math.abs(actual.height() - exp.height) < TOLERANCE,
                 () -> String.format(
                     "Expected [x=%.2f, y=%.2f, w=%.2f, h=%.2f] but got [x=%.2f, y=%.2f, w=%.2f, h=%.2f]",
                     exp.x, exp.y, exp.width, exp.height,
-                    actual.x(), actual.y(), actual.width(), actual.height()
+                    fixtureX, fixtureY, actual.width(), actual.height()
                 )
             );
             if (exp.scrollWidth != null) {
@@ -152,6 +164,9 @@ class GeneratedLayoutTest {
             b.position(switch (v) {
                 case "absolute" -> Position.ABSOLUTE;
                 case "relative" -> Position.RELATIVE;
+                case "static" -> Position.STATIC;
+                case "sticky" -> Position.STICKY;
+                case "fixed" -> Position.FIXED;
                 default -> throw new IllegalArgumentException("Unsupported position: " + v);
             });
         }
@@ -309,7 +324,7 @@ class GeneratedLayoutTest {
             };
         }
         if (v.startsWith("unsafe ")) {
-            v = v.substring(7).trim();
+            return Align.valueOf("UNSAFE_" + v.substring(7).trim().replace('-', '_').toUpperCase(java.util.Locale.ROOT));
         }
         return switch (v) {
             case "auto", "normal" -> Align.AUTO;

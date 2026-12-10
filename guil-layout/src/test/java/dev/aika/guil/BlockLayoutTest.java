@@ -25,8 +25,8 @@ class BlockLayoutTest {
 
     @Test
     void relativeVerticalInsetsUseTheContainingBlocksContentHeight() {
-        Node down = Node.leaf().size(20, 20).top(Length.percent(50));
-        Node up = Node.leaf().size(20, 20).bottom(Length.percent(25));
+        Node down = Node.leaf().relative().size(20, 20).top(Length.percent(50));
+        Node up = Node.leaf().relative().size(20, 20).bottom(Length.percent(25));
         Node sibling = Node.leaf().size(20, 20);
         Node root = Node.block(down, up, sibling).size(200, 200).padding(20).border(5);
 
@@ -40,7 +40,7 @@ class BlockLayoutTest {
 
     @Test
     void relativeVerticalPercentageInsetDoesNotResolveAgainstMinHeightAlone() {
-        Node child = Node.leaf().size(20, 20).top(Length.percent(50));
+        Node child = Node.leaf().relative().size(20, 20).top(Length.percent(50));
         Node root = Node.block(child).width(200).minHeight(200);
 
         root.computeLayout(200, 200);

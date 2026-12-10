@@ -89,10 +89,11 @@ public final class FlexboxLayout {
             this.maxMain = isRow ? maxW : maxH;
             this.maxCross = isRow ? maxH : maxW;
 
-            float insetT = FloatMath.maybeResolve(cs.insetTop, c.nodeInnerH());
-            float insetR = FloatMath.maybeResolve(cs.insetRight, innerW);
-            float insetB = FloatMath.maybeResolve(cs.insetBottom, c.nodeInnerH());
-            float insetL = FloatMath.maybeResolve(cs.insetLeft, innerW);
+            boolean relative = cs.position == Position.RELATIVE;
+            float insetT = relative ? FloatMath.maybeResolve(cs.insetTop, c.nodeInnerH()) : Float.NaN;
+            float insetR = relative ? FloatMath.maybeResolve(cs.insetRight, innerW) : Float.NaN;
+            float insetB = relative ? FloatMath.maybeResolve(cs.insetBottom, c.nodeInnerH()) : Float.NaN;
+            float insetL = relative ? FloatMath.maybeResolve(cs.insetLeft, innerW) : Float.NaN;
             this.insetMainStart = isRow ? (isRev ? insetR : insetL) : (isRev ? insetB : insetT);
             this.insetMainEnd = isRow ? (isRev ? insetL : insetR) : (isRev ? insetT : insetB);
             this.insetCrossStart = isRow ? insetT : insetL;
@@ -143,7 +144,6 @@ public final class FlexboxLayout {
         final float marginCrossSum;
         final float insetMainSum, insetCrossSum;
         final float insetMainStart, insetMainEnd, insetCrossStart, insetCrossEnd;
-        final float borderMainStart, borderMainEnd, borderCrossStart, borderCrossEnd;
         final float insetLeft, insetRight, insetBottom;
         final float borderLeft, borderRight, borderBottom;
         final float scrollGutterX, scrollGutterY, scrollGutterMain, scrollGutterCross;
@@ -206,12 +206,6 @@ public final class FlexboxLayout {
             this.insetMainEnd = isRow ? (isReverse ? iL : iR) : (isReverse ? iT : iB);
             this.insetCrossStart = isRow ? iT : iL;
             this.insetCrossEnd = isRow ? iB : iR;
-
-            float bT = border.top(), bR = border.right(), bB = border.bottom(), bL = border.left();
-            this.borderMainStart = isRow ? (isReverse ? bR : bL) : (isReverse ? bB : bT);
-            this.borderMainEnd = isRow ? (isReverse ? bL : bR) : (isReverse ? bT : bB);
-            this.borderCrossStart = isRow ? bT : bL;
-            this.borderCrossEnd = isRow ? bB : bR;
 
             float nodeInnerW = FloatMath.maybeSub(knownW, iH);
             float nodeInnerH = FloatMath.maybeSub(knownH, iV);
@@ -303,12 +297,9 @@ public final class FlexboxLayout {
 
         int childCount = node.children.size();
         ArrayList<FlexItem> items = new ArrayList<>(childCount);
-        boolean hasAbsoluteChild = false;
         for (int i = 0; i < childCount; i++) {
             NodeState child = node.children.get(i);
-            if (child.style.position == Position.ABSOLUTE) {
-                hasAbsoluteChild |= child.style.display != Display.NONE;
-            } else if (child.style.display != Display.NONE) {
+            if (!child.style.position.isOutOfFlow() && child.style.display != Display.NONE) {
                 items.add(new FlexItem(child, i, c));
             }
         }
@@ -371,7 +362,6 @@ public final class FlexboxLayout {
         alignFlexLinesPerAlignContent(lines, c, totalLineCross);
 
         Size inflowContent = finalLayoutPass(tx, items, lines, c);
-        Size absoluteContent = hasAbsoluteChild ? performAbsoluteLayout(tx, node, c) : Size.ZERO;
         LayoutEngine.stageHiddenChildren(tx, node);
 
         float firstBaselineY = Float.NaN;
@@ -388,12 +378,9 @@ public final class FlexboxLayout {
             }
         }
 
-        return new LayoutOutput(
-            c.containerW(), c.containerH(),
-            FloatMath.f32Max(inflowContent.width(), absoluteContent.width()),
-            FloatMath.f32Max(inflowContent.height(), absoluteContent.height()),
-            firstBaselineY, CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO, false
-        );
+        LayoutOutput output = new LayoutOutput(c.containerW(), c.containerH(), inflowContent.width(), inflowContent.height(),
+            firstBaselineY, CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO, false);
+        return positionOutOfFlow(tx, node, c, border, output);
     }
 
     private static Direction childDir(NodeState child, AlgoConstants c) {
@@ -506,9 +493,7 @@ public final class FlexboxLayout {
             lines.add(new FlexLine(0, items.size()));
             return lines;
         }
-        AvailableSpace mainAvail = FloatMath.isDefined(c.maxMain)
-            ? AvailableSpace.available(FloatMath.maybeMax(FloatMath.or(FloatMath.intoOption(rawMainAvail), c.maxMain), c.minMain))
-            : rawMainAvail;
+        AvailableSpace mainAvail = wrappingSpace(c, rawMainAvail);
 
         if (mainAvail == AvailableSpace.Intrinsic.MAX_CONTENT) {
             lines.add(new FlexLine(0, items.size()));
@@ -552,28 +537,7 @@ public final class FlexboxLayout {
         ArrayList<FlexLine> lines = new ArrayList<>();
         if (items.isEmpty()) return lines;
 
-        // If the container's known main size is derived from its own content (and is thus indefinite) then
-        // items are balanced without a size limit, matching how the container was sized under a
-        // min/max-content constraint.
-        AvailableSpace mainAvail;
-        if (c.knownMainSizeIsDefinite) {
-            if (FloatMath.isDefined(c.maxMain)) {
-                // If the container's main size is not definite then it is at most the max main size, so the max
-                // size (and not the available space) is the limit that items wrap against.
-                float available = FloatMath.or(FloatMath.intoOption(rawMainAvail), c.maxMain);
-                if (!c.hasDefiniteMainSize) available = FloatMath.f32Min(available, c.maxMain);
-                mainAvail = AvailableSpace.available(FloatMath.maybeMax(available, c.minMain));
-            } else if (!c.isRow && !c.hasDefiniteMainSize && rawMainAvail instanceof AvailableSpace.Definite) {
-                // A column container's automatic main size is content-based, so definite available space handed
-                // down by an ancestor does not constrain where its lines wrap. Automatic widths resolve against
-                // available space, so rows do wrap against it.
-                mainAvail = AvailableSpace.Intrinsic.MAX_CONTENT;
-            } else {
-                mainAvail = rawMainAvail;
-            }
-        } else {
-            mainAvail = AvailableSpace.Intrinsic.MAX_CONTENT;
-        }
+        AvailableSpace mainAvail = wrappingSpace(c, rawMainAvail);
 
         // Under a min-content constraint every wrapping opportunity is taken, the same as greedy wrapping.
         if (mainAvail == AvailableSpace.Intrinsic.MIN_CONTENT) {
@@ -592,6 +556,22 @@ public final class FlexboxLayout {
             start += count;
         }
         return lines;
+    }
+
+    private static AvailableSpace wrappingSpace(AlgoConstants c, AvailableSpace available) {
+        // A content-measured height does not constrain a column's line breaks in final layout.
+        if (!c.isRow && !c.knownMainSizeIsDefinite && FloatMath.isDefined(c.nodeOuterMain)) {
+            return AvailableSpace.maxContent();
+        }
+        if (FloatMath.isDefined(c.maxMain)) {
+            float limit = FloatMath.or(FloatMath.intoOption(available), c.maxMain);
+            if (!c.hasDefiniteMainSize) limit = Math.min(limit, c.maxMain);
+            return AvailableSpace.available(FloatMath.maybeMax(limit, c.minMain));
+        }
+        if (!c.isRow && !c.hasDefiniteMainSize && available instanceof AvailableSpace.Definite) {
+            return AvailableSpace.maxContent();
+        }
+        return available;
     }
 
     /**
@@ -1182,130 +1162,43 @@ public final class FlexboxLayout {
         return new Size(contentW, contentH);
     }
 
-    private static Size performAbsoluteLayout(LayoutTransaction tx, NodeState node, AlgoConstants c) {
-        float containerW = c.containerW();
-        float containerH = c.containerH();
-        float insetRelW = containerW - (c.borderLeft + c.borderRight) - c.scrollGutterX;
-        float insetRelH = containerH - (c.isRow ? (c.borderCrossStart + c.borderCrossEnd) : (c.borderMainStart + c.borderMainEnd)) - c.scrollGutterY;
-
-        float contentW = 0.0f;
-        float contentH = 0.0f;
-        Edges[] padBrd = new Edges[2];
-        float[] m = new float[12];
-
+    private static LayoutOutput positionOutOfFlow(LayoutTransaction tx, NodeState node, AlgoConstants c,
+                                                   Edges border, LayoutOutput output) {
+        ArrayList<PositionedLayout.Candidate> candidates = new ArrayList<>();
+        boolean rtl = c.layoutDirection == Direction.RTL;
+        float xStart = c.insetLeft;
+        float xEnd = c.containerW() - c.insetRight;
+        float yStart = c.isRow ? c.insetCrossStart : c.isReverse ? c.insetMainEnd : c.insetMainStart;
+        float yEnd = c.containerH() - c.insetBottom;
+        Justify mainAlign = Alignment.bareKeyword(c.justifyContent);
+        Align main = switch (mainAlign) {
+            case END, FLEX_END -> Align.END;
+            case CENTER, SPACE_AROUND, SPACE_EVENLY -> Align.CENTER;
+            default -> Align.START;
+        };
+        boolean mainReverse = (c.isRow && rtl) ^ (c.isReverse && mainAlign != Justify.START && mainAlign != Justify.END);
+        var mainAnchor = PositionedLayout.anchor(c.isRow ? xStart : yStart, c.isRow ? xEnd : yEnd, main, mainReverse);
         for (int order = 0; order < node.children.size(); order++) {
             NodeState child = node.children.get(order);
-            MutableStyle cs = child.style;
-            if (cs.display == Display.NONE || cs.position != Position.ABSOLUTE) continue;
-
-            Align alignSelf = Alignment.resolveSelfRelative(cs.alignSelf == Align.AUTO ? c.alignItems : cs.alignSelf,
-                cs.direction, c.layoutDirection, !c.isRow);
-            Align insetAlign = Alignment.resolveSelfRelative(cs.alignSelf, cs.direction, c.layoutDirection, false);
-            Align insetJustify = Alignment.resolveSelfRelative(cs.justifySelf, cs.direction, c.layoutDirection, true);
-            LayoutOutput out = LayoutEngine.layoutAbsolute(
-                tx, child, childDir(child, c), insetRelW, insetRelH, containerW, containerH,
-                c.nodeInnerW(), c.nodeInnerH(), padBrd, m
-            );
-            Edges pad = padBrd[0], brd = padBrd[1];
-            float mTop = m[0], mRight = m[1], mBottom = m[2], mLeft = m[3];
-            float left = m[4], right = m[5], top = m[6], bottom = m[7];
-            float finalW = m[10], finalH = m[11];
-
-            int autoCountW = (Float.isNaN(mLeft) ? 1 : 0) + (Float.isNaN(mRight) ? 1 : 0);
-            int autoCountH = (Float.isNaN(mTop) ? 1 : 0) + (Float.isNaN(mBottom) ? 1 : 0);
-            float autoMarginW = autoCountW > 0 ? FloatMath.f32Max(containerW - finalW - FloatMath.or(mLeft, 0.0f) - FloatMath.or(mRight, 0.0f), 0.0f) / autoCountW : 0.0f;
-            float autoMarginH = autoCountH > 0 ? FloatMath.f32Max(containerH - finalH - FloatMath.or(mTop, 0.0f) - FloatMath.or(mBottom, 0.0f), 0.0f) / autoCountH : 0.0f;
-
-            float resMLeft = FloatMath.or(mLeft, autoMarginW);
-            float resMRight = FloatMath.or(mRight, autoMarginW);
-            float resMTop = FloatMath.or(mTop, autoMarginH);
-            float resMBottom = FloatMath.or(mBottom, autoMarginH);
-
-            boolean isRow = c.isRow;
-            boolean mainIsRtl = isRow && c.layoutDirection == Direction.RTL;
-            boolean crossIsRtl = !isRow && c.layoutDirection == Direction.RTL;
-
-            float resMMainStart = isRow ? resMLeft : resMTop;
-            float resMMainEnd = isRow ? resMRight : resMBottom;
-            float resMCrossStart = isRow ? resMTop : resMLeft;
-            float resMCrossEnd = isRow ? resMBottom : resMRight;
-
-            Justify jk = Alignment.bareKeyword(c.justifyContent);
-            int mainAlignKind = (jk == Justify.END || jk == Justify.FLEX_END) ? 2
-                : (jk == Justify.SPACE_EVENLY || jk == Justify.SPACE_AROUND || jk == Justify.CENTER) ? 1 : 0;
-            boolean mainStaticReverse = (jk != Justify.START && jk != Justify.END && c.isReverse) ^ mainIsRtl;
-            float offsetMain = absAxisOffset(
-                isRow ? left : top, isRow ? right : bottom, mainIsRtl, mainStaticReverse,
-                c.containerMain, isRow ? finalW : finalH,
-                c.isReverse ? c.borderMainEnd : c.borderMainStart, c.isReverse ? c.borderMainStart : c.borderMainEnd, c.scrollGutterMain,
-                c.isReverse ? c.insetMainEnd : c.insetMainStart, c.isReverse ? c.insetMainStart : c.insetMainEnd,
-                resMMainStart, resMMainEnd, mainAlignKind, isRow ? insetJustify : insetAlign, (isRow ? autoCountW : autoCountH) != 0
-            );
-
-            float finalCross = isRow ? finalH : finalW;
-            boolean crossOverflows = finalCross + resMCrossStart + resMCrossEnd > c.containerCross - c.insetCrossSum;
-            Align ck = Alignment.resolveSelfAlignmentSafety(alignSelf, crossOverflows);
-            int crossAlignKind = (ck == Align.END || ck == Align.FLEX_END) ? 2 : ck == Align.CENTER ? 1 : 0;
-            boolean crossStaticReverse = (c.isWrapReverse && (ck == Align.STRETCH || ck == Align.FLEX_START || ck == Align.FLEX_END)) ^ crossIsRtl;
-            float offsetCross = absAxisOffset(
-                isRow ? top : left, isRow ? bottom : right, crossIsRtl, crossStaticReverse,
-                c.containerCross, finalCross,
-                c.borderCrossStart, c.borderCrossEnd, c.scrollGutterCross,
-                c.insetCrossStart, c.insetCrossEnd, resMCrossStart, resMCrossEnd, crossAlignKind,
-                isRow ? insetAlign : insetJustify, (isRow ? autoCountH : autoCountW) != 0
-            );
-
-            float locX = isRow ? offsetMain : offsetCross;
-            float locY = isRow ? offsetCross : offsetMain;
-            float scrollW = cs.overflowY == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
-            float scrollH = cs.overflowX == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
-
-            tx.stageUnrounded(child, new Layout(
-                order, locX, locY, finalW, finalH,
-                out.contentWidth, out.contentHeight, scrollW, scrollH,
-                pad, brd, new Edges(resMTop, resMRight, resMBottom, resMLeft)
-            ));
-
-            float contribLocX = c.layoutDirection == Direction.RTL ? (containerW - (locX + finalW)) : locX;
-            Size contrib = FloatMath.computeContentSizeContribution(
-                contribLocX, locY, finalW, finalH, out.contentWidth, out.contentHeight, cs.overflowX, cs.overflowY
-            );
-            contentW = FloatMath.f32Max(contentW, contrib.width());
-            contentH = FloatMath.f32Max(contentH, contrib.height());
-        }
-        return new Size(contentW, contentH);
-    }
-
-    private static float absAxisOffset(
-        float startInset, float endInset, boolean isRtl, boolean flexStartRev,
-        float containerDim, float finalDim,
-        float borderStart, float borderEnd, float scrollGutter,
-        float insetStart, float insetEnd, float mStart, float mEnd, int alignKind, Align insetAlignment, boolean hasAutoMargin
-    ) {
-        if (!hasAutoMargin && insetAlignment != Align.AUTO && FloatMath.isDefined(startInset) && FloatMath.isDefined(endInset)) {
-            float start = startInset + borderStart + (isRtl ? scrollGutter : 0.0f) + mStart;
-            float end = containerDim - borderEnd - (isRtl ? 0.0f : scrollGutter) - endInset - mEnd;
-            return start + Alignment.selfAlignmentOffset(insetAlignment, end - start - finalDim, isRtl);
-        }
-        if (FloatMath.isDefined(startInset) || FloatMath.isDefined(endInset)) {
-            if (isRtl && FloatMath.isDefined(endInset)) {
-                return containerDim - borderEnd - finalDim - endInset - mEnd;
+            MutableStyle style = child.style;
+            if (style.display == Display.NONE) continue;
+            if (!style.position.isOutOfFlow()) {
+                PositionedLayout.collect(tx, child, candidates);
+                continue;
             }
-            if (FloatMath.isDefined(startInset)) {
-                return startInset + borderStart + (isRtl ? scrollGutter : 0.0f) + mStart;
-            }
-            return containerDim - borderEnd - (isRtl ? 0.0f : scrollGutter) - finalDim - endInset - mEnd;
+            Direction childDirection = childDir(child, c);
+            Align cross = Alignment.resolveSelfRelative(style.alignSelf == Align.AUTO ? c.alignItems : style.alignSelf,
+                childDirection, c.layoutDirection, !c.isRow);
+            Align crossKeyword = Alignment.bareKeyword(cross);
+            boolean flexRelative = crossKeyword == Align.STRETCH || crossKeyword == Align.FLEX_START || crossKeyword == Align.FLEX_END;
+            boolean crossReverse = (!c.isRow && rtl) ^ (c.isWrapReverse && flexRelative);
+            var crossAnchor = PositionedLayout.anchor(c.isRow ? yStart : xStart, c.isRow ? yEnd : xEnd, cross, crossReverse);
+            candidates.add(PositionedLayout.candidate(child, order, childDirection,
+                c.isRow ? mainAnchor : crossAnchor, c.isRow ? crossAnchor : mainAnchor));
         }
-        if (alignKind == 0) {
-            return flexStartRev ? (containerDim - insetEnd - finalDim - mEnd) : (insetStart + mStart);
-        }
-        if (alignKind == 2) {
-            return flexStartRev ? (insetStart + mStart) : (containerDim - insetEnd - finalDim - mEnd);
-        }
-        if (alignKind == 1) {
-            return (containerDim + insetStart - insetEnd - finalDim + mStart - mEnd) / 2.0f;
-        }
-        return insetStart + mStart;
+        if (candidates.isEmpty()) return output;
+        return PositionedLayout.resolve(tx, node, c.layoutDirection, output, candidates,
+            PositionedLayout.paddingBox(c.containerW(), c.containerH(), border, c.scrollGutterX, c.scrollGutterY, c.layoutDirection), null);
     }
 
     private static float sumAxisGaps(float gap, int numItems) {

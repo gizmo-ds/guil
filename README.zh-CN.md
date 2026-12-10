@@ -36,6 +36,8 @@ var row = Node.row(first, second).gap(10);
 row.computeLayout(800, 600); // second.layout().x() == 110
 ```
 
+节点现在默认使用 `Position.STATIC`。如果需要应用节点的 inset，或让它成为绝对定位后代的包含块，请添加 `.relative()`。绝对定位使用最近的定位祖先，固定定位使用传给 `computeLayout` 的视口。`Layout.x()` 和 `Layout.y()` 以直接父节点为原点。GUIL 的 UI 仍沿 UI 树应用滚动和裁剪，粘性偏移需要调用方提供滚动状态。
+
 ### UI
 
 ```java
@@ -67,7 +69,7 @@ runtime.render(canvas);
 
 ## 布局验证
 
-运行 `./gradlew check`。生成的测试集采用 Taffy `main` 提交 `6d53ad8f` 的 5,990 个用例，检查 Flexbox、Grid、Block、独立叶节点及混合布局的几何结果，并核对上游提供的滚动范围。用例涵盖两种文本方向和盒模型。[测试集清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)记录了排除项和上游版本。
+运行 `./gradlew check`。生成的测试集采用 Taffy `main` 提交 `6d53ad8f` 的 6,208 个用例，检查 Flexbox、Grid、Block、独立叶节点及混合布局的几何结果，并核对上游提供的滚动范围。用例涵盖两种文本方向和盒模型。[测试集清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)记录了排除项和上游版本。
 
 以下是提交 `6d721e0` 的 [JMH 1.37 基准结果](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java)，测试环境为 AMD Ryzen 7 5700X、Linux x86-64 和 Temurin 17.0.21.1。
 

@@ -14,7 +14,7 @@ class StyleTest {
         LayoutStyle s = LayoutStyle.DEFAULT;
         assertEquals(Display.FLEX, s.display());
         assertEquals(Direction.INHERIT, s.direction());
-        assertEquals(Position.RELATIVE, s.position());
+        assertEquals(Position.STATIC, s.position());
         assertEquals(BoxSizing.BORDER_BOX, s.boxSizing());
         assertEquals(Length.AUTO, s.width());
         assertEquals(Length.AUTO, s.height());

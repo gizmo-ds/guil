@@ -3,8 +3,7 @@ package dev.aika.guil.internal;
 import dev.aika.guil.*;
 
 /**
- * Core layout entry point, dispatch, caching, rounding, and hidden-subtree handling
- * matching Taffy v0.12.2 {@code src/compute/mod.rs} and {@code round_layout}.
+ * Root layout, dispatch, caching, rounding, and hidden-subtree handling.
  */
 public final class LayoutEngine {
 
@@ -24,6 +23,13 @@ public final class LayoutEngine {
         float parentW = FloatMath.intoOption(availableWidth);
         float parentH = FloatMath.intoOption(availableHeight);
         MutableStyle rootStyle = root.style;
+        Direction rootDirection = root.resolveDirection();
+        if (rootStyle.display != Display.NONE && rootStyle.position.isOutOfFlow()
+            && FloatMath.isDefined(parentW) && FloatMath.isDefined(parentH)) {
+            PositionedLayout.layoutRoot(tx, root, rootDirection, parentW, parentH);
+            publish(tx, root, round);
+            return;
+        }
 
         Edges margin = FloatMath.resolveEdgesOrZero(
             rootStyle.marginTop, rootStyle.marginRight, rootStyle.marginBottom, rootStyle.marginLeft, parentW);
@@ -82,7 +88,11 @@ public final class LayoutEngine {
             }
         }
 
-        Direction rootDirection = root.resolveDirection();
+        if (rootStyle.display == Display.GRID && !root.children.isEmpty()) {
+            availableWidth = FloatMath.maybeSub(availableWidth, margin.horizontalSum());
+            availableHeight = FloatMath.maybeSub(availableHeight, margin.verticalSum());
+        }
+
         LayoutInput rootInput = new LayoutInput(
             LayoutInput.RUN_PERFORM_LAYOUT,
             LayoutInput.SIZE_INHERENT,
@@ -96,15 +106,26 @@ public final class LayoutEngine {
 
         float scrollW = rootStyle.overflowY == Overflow.SCROLL ? rootStyle.scrollbarWidth : 0.0f;
         float scrollH = rootStyle.overflowX == Overflow.SCROLL ? rootStyle.scrollbarWidth : 0.0f;
-        float rootX = (rootDirection == Direction.RTL && FloatMath.isDefined(parentW))
-            ? (parentW - output.width) : 0.0f;
+        boolean rtl = rootDirection == Direction.RTL;
+        float rootX = rtl && FloatMath.isDefined(parentW) ? parentW - output.width - margin.right() : margin.left();
+        float rootY = margin.top();
+        if (rootStyle.position == Position.RELATIVE) {
+            float left = FloatMath.maybeResolve(rootStyle.insetLeft, parentW);
+            float right = FloatMath.maybeResolve(rootStyle.insetRight, parentW);
+            float top = FloatMath.maybeResolve(rootStyle.insetTop, parentH);
+            float bottom = FloatMath.maybeResolve(rootStyle.insetBottom, parentH);
+            rootX += FloatMath.or(rtl ? FloatMath.or(-right, left) : FloatMath.or(left, -right), 0f);
+            rootY += FloatMath.or(FloatMath.or(top, -bottom), 0f);
+        }
 
-        tx.stageUnrounded(root, new Layout(
-            0, rootX, 0.0f,
+        Layout layout = new Layout(
+            0, rootX, rootY,
             output.width, output.height,
             output.contentWidth, output.contentHeight,
             scrollW, scrollH, padding, border, margin
-        ));
+        );
+        tx.stageUnrounded(root, layout);
+        PositionedLayout.resolveInitial(tx, root, rootDirection, output, layout, parentW, parentH);
 
         publish(tx, root, round);
     }
@@ -166,113 +187,6 @@ public final class LayoutEngine {
                 performChildLayout(tx, child, LayoutInput.HIDDEN);
             }
         }
-    }
-
-    public static LayoutOutput layoutAbsolute(
-        LayoutTransaction tx, NodeState child, Direction childDir,
-        float insetRelW, float insetRelH, float availBaseW, float availBaseH,
-        float parentW, float parentH, Edges[] padBrdOut, float[] m
-    ) {
-        MutableStyle cs = child.style;
-        float ar = cs.aspectRatio;
-        float mTop = FloatMath.maybeResolve(cs.marginTop, insetRelW);
-        float mRight = FloatMath.maybeResolve(cs.marginRight, insetRelW);
-        float mBottom = FloatMath.maybeResolve(cs.marginBottom, insetRelW);
-        float mLeft = FloatMath.maybeResolve(cs.marginLeft, insetRelW);
-
-        Edges pad = FloatMath.resolveEdgesOrZero(cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft, insetRelW);
-        Edges brd = FloatMath.resolveEdgesOrZero(cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft, insetRelW);
-        float pbW = pad.horizontalSum() + brd.horizontalSum();
-        float pbH = pad.verticalSum() + brd.verticalSum();
-        boolean contentBox = cs.boxSizing == BoxSizing.CONTENT_BOX;
-        float adjW = contentBox ? pbW : 0.0f;
-        float adjH = contentBox ? pbH : 0.0f;
-
-        float left = FloatMath.maybeResolve(cs.insetLeft, insetRelW);
-        float right = FloatMath.maybeResolve(cs.insetRight, insetRelW);
-        float top = FloatMath.maybeResolve(cs.insetTop, insetRelH);
-        float bottom = FloatMath.maybeResolve(cs.insetBottom, insetRelH);
-
-        float rw = FloatMath.maybeResolve(cs.width, insetRelW);
-        float rh = FloatMath.maybeResolve(cs.height, insetRelH);
-        float styleW = FloatMath.arAddW(rw, rh, ar, adjW);
-        float styleH = FloatMath.arAddH(rw, rh, ar, adjH);
-
-        float rminW = FloatMath.maybeResolve(cs.minWidth, insetRelW);
-        float rminH = FloatMath.maybeResolve(cs.minHeight, insetRelH);
-        float minW = FloatMath.maybeMax(FloatMath.or(FloatMath.arAddW(rminW, rminH, ar, adjW), pbW), pbW);
-        float minH = FloatMath.maybeMax(FloatMath.or(FloatMath.arAddH(rminW, rminH, ar, adjH), pbH), pbH);
-
-        float rmaxW = FloatMath.maybeResolve(cs.maxWidth, insetRelW);
-        float rmaxH = FloatMath.maybeResolve(cs.maxHeight, insetRelH);
-        float maxW = FloatMath.arAddW(rmaxW, rmaxH, ar, adjW);
-        float maxH = FloatMath.arAddH(rmaxW, rmaxH, ar, adjH);
-
-        float knownW = FloatMath.maybeClamp(styleW, minW, maxW);
-        float knownH = FloatMath.maybeClamp(styleH, minH, maxH);
-
-        boolean keywordW = cs.width.isSizingKeyword();
-        boolean keywordH = cs.height.isSizingKeyword();
-        if (Float.isNaN(knownW) && !keywordW && Alignment.usesStretchSize(cs.justifySelf)
-            && FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
-            knownW = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelW, mLeft), mRight) - left - right, 0.0f);
-            knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
-            knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
-        }
-        if (Float.isNaN(knownH) && !keywordH && Alignment.usesStretchSize(cs.alignSelf)
-            && FloatMath.isDefined(top) && FloatMath.isDefined(bottom)) {
-            knownH = FloatMath.f32Max(FloatMath.maybeSub(FloatMath.maybeSub(insetRelH, mTop), mBottom) - top - bottom, 0.0f);
-            knownW = FloatMath.maybeClamp(FloatMath.applyAspectRatioWidth(knownW, knownH, ar), minW, maxW);
-            knownH = FloatMath.maybeClamp(FloatMath.applyAspectRatioHeight(knownW, knownH, ar), minH, maxH);
-        }
-
-        float insetAvailW = FloatMath.maybeSub(FloatMath.maybeSub(availBaseW, left), right);
-        float insetAvailH = FloatMath.maybeSub(FloatMath.maybeSub(availBaseH, top), bottom);
-        AvailableSpace availW = AvailableSpace.available(FloatMath.maybeClamp(insetAvailW, minW, maxW));
-        AvailableSpace availH = AvailableSpace.available(FloatMath.maybeClamp(insetAvailH, minH, maxH));
-
-        if (keywordW && Float.isNaN(knownW)) {
-            float margins = FloatMath.or(mLeft, 0.0f) + FloatMath.or(mRight, 0.0f);
-            float stretch = Math.max(0.0f, insetRelW - margins - FloatMath.or(left, 0.0f) - FloatMath.or(right, 0.0f));
-            if (cs.width.kind() == Length.Kind.STRETCH) {
-                knownW = FloatMath.maybeClamp(stretch, minW, maxW);
-            } else {
-                AvailableSpace space = SizingKeywords.measureSpace(cs.width, stretch, insetRelW);
-                if (space != null) availW = FloatMath.maybeAdd(space, margins);
-            }
-        }
-        if (keywordH && Float.isNaN(knownH)) {
-            float margins = FloatMath.or(mTop, 0.0f) + FloatMath.or(mBottom, 0.0f);
-            float stretch = Math.max(0.0f, insetRelH - margins - FloatMath.or(top, 0.0f) - FloatMath.or(bottom, 0.0f));
-            if (cs.height.kind() == Length.Kind.STRETCH) {
-                knownH = FloatMath.maybeClamp(stretch, minH, maxH);
-            } else {
-                AvailableSpace space = SizingKeywords.measureSpace(cs.height, stretch, insetRelH);
-                if (space != null) availH = FloatMath.maybeAdd(space, margins);
-            }
-        }
-
-        float finalW = knownW;
-        float finalH = knownH;
-        if (Float.isNaN(knownW) || Float.isNaN(knownH)) {
-            LayoutOutput measured = performChildLayout(tx, child, new LayoutInput(
-                LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
-                knownW, knownH, parentW, parentH, availW, availH, false, false, childDir
-            ));
-            finalW = FloatMath.maybeClamp(FloatMath.or(knownW, measured.width), minW, maxW);
-            finalH = FloatMath.maybeClamp(FloatMath.or(knownH, measured.height), minH, maxH);
-        }
-
-        padBrdOut[0] = pad;
-        padBrdOut[1] = brd;
-        m[0] = mTop; m[1] = mRight; m[2] = mBottom; m[3] = mLeft;
-        m[4] = left; m[5] = right; m[6] = top; m[7] = bottom;
-        m[8] = styleW; m[9] = styleH; m[10] = finalW; m[11] = finalH;
-
-        return performChildLayout(tx, child, new LayoutInput(
-            LayoutInput.RUN_PERFORM_LAYOUT, LayoutInput.SIZE_INHERENT, LayoutInput.AXIS_BOTH,
-            finalW, finalH, parentW, parentH, availW, availH, false, false, childDir, FloatMath.isDefined(knownH)
-        ));
     }
 
     public static void publish(LayoutTransaction tx, NodeState root, boolean round) {

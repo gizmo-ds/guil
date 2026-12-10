@@ -68,6 +68,10 @@ public final class LayoutCache {
     private int nextMeasureSlot;
     private boolean empty = true;
 
+    LayoutOutput lastLayout() {
+        return finalLayoutEntry == null ? null : finalLayoutEntry.output;
+    }
+
     public LayoutOutput get(LayoutInput input, long measureEpoch) {
         if (empty || input.runMode == LayoutInput.RUN_HIDDEN) {
             return null;

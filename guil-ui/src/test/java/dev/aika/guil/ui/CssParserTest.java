@@ -1,7 +1,9 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Align;
 import dev.aika.guil.FlexWrap;
 import dev.aika.guil.Length;
+import dev.aika.guil.Position;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CssParserTest {
+    @Test
+    void parsesFixedPositionAndExplicitUnsafeAlignment() {
+        UiStyle.Builder builder = UiStyle.builder();
+        new CssParser().parseDeclarations("position: fixed; justify-self: unsafe end").accept(builder);
+        var style = builder.build().layoutStyle();
+
+        assertEquals(Position.FIXED, style.position());
+        assertEquals(Align.UNSAFE_END, style.justifySelf());
+    }
+
     @Test
     void parsesBoxSizingKeywordsAndContentFlexBasis() {
         CssParser parser = new CssParser();

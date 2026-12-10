@@ -25,7 +25,7 @@ public final class ImplicitGrid {
 
         for (NodeState child : children) {
             MutableStyle cs = child.style;
-            if (cs.display == Display.NONE || cs.position == Position.ABSOLUTE) {
+            if (cs.display == Display.NONE || cs.position.isOutOfFlow()) {
                 continue;
             }
             int[] colRes = childMinLineMaxLineSpan(cs.gridColumnStart, cs.gridColumnEnd, explicitColCount);

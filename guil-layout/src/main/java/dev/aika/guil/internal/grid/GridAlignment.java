@@ -42,7 +42,14 @@ public final class GridAlignment {
             trackAlignment = Alignment.reversedForRtl(trackAlignment);
         }
 
-        float totalOffset = origin;
+        // If every track is collapsed then no track receives the alignment offset below, but the
+        // grid's lines should still be aligned within the container (e.g. at the inline-start edge
+        // for RTL), so apply the offset to the origin instead.
+        float emptyGridOffset = numTracks == 0
+            ? Alignment.computeAlignmentOffset(freeSpace, 0, 0.0f, trackAlignment, false, true)
+            : 0.0f;
+
+        float totalOffset = origin + emptyGridOffset;
         boolean seenNonCollapsed = false;
         for (int i = 0; i < tracks.size(); i++) {
             GridTrack track = tracks.get(i);
@@ -140,8 +147,7 @@ public final class GridAlignment {
         float keywordExactW = Float.NaN;
         AvailableSpace keywordAvailW = null;
         if (Float.isNaN(inhW) && cs.width.isSizingKeyword()) {
-            float stretch = pos == Position.ABSOLUTE
-                ? minusMarginsW - FloatMath.or(insetL, 0f) - FloatMath.or(insetR, 0f) : minusMarginsW;
+            float stretch = minusMarginsW;
             if (cs.width.kind() == Length.Kind.STRETCH) {
                 keywordExactW = Math.max(0f, stretch);
             } else {
@@ -151,8 +157,7 @@ public final class GridAlignment {
         float keywordExactH = Float.NaN;
         AvailableSpace keywordAvailH = null;
         if (Float.isNaN(inhH) && cs.height.isSizingKeyword()) {
-            float stretch = pos == Position.ABSOLUTE
-                ? minusMarginsH - FloatMath.or(insetT, 0f) - FloatMath.or(insetB, 0f) : minusMarginsH;
+            float stretch = minusMarginsH;
             if (cs.height.kind() == Length.Kind.STRETCH) {
                 keywordExactH = Math.max(0f, stretch);
             } else {
@@ -162,7 +167,7 @@ public final class GridAlignment {
 
         float keywordMeasuredW = Float.NaN;
         float keywordMeasuredH = Float.NaN;
-        if (keywordAvailW != null && keywordAvailH != null && pos != Position.ABSOLUTE) {
+        if (keywordAvailW != null && keywordAvailH != null) {
             LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
                 LayoutInput.RUN_COMPUTE_SIZE,
                 LayoutInput.SIZE_INHERENT,
@@ -175,10 +180,7 @@ public final class GridAlignment {
 
         float w = inhW;
         if (Float.isNaN(w)) {
-            if (pos == Position.ABSOLUTE && !cs.width.isSizingKeyword() && Alignment.usesStretchSize(justifySelf)
-                && FloatMath.isDefined(insetL) && FloatMath.isDefined(insetR)) {
-                w = FloatMath.f32Max(minusMarginsW - insetL - insetR, 0.0f);
-            } else if (FloatMath.isDefined(keywordExactW)) {
+            if (FloatMath.isDefined(keywordExactW)) {
                 w = keywordExactW;
             } else if (keywordAvailW != null) {
                 w = FloatMath.isDefined(keywordMeasuredW) ? keywordMeasuredW : LayoutEngine.performChildLayout(tx, node, new LayoutInput(
@@ -188,7 +190,7 @@ public final class GridAlignment {
                     Float.NaN, Float.NaN, areaW, areaH,
                     keywordAvailW, AvailableSpace.available(minusMarginsH), false, false, childDir
                 )).width;
-            } else if (FloatMath.isDefined(mLeft) && FloatMath.isDefined(mRight) && effJustify == Align.STRETCH && pos != Position.ABSOLUTE) {
+            } else if (FloatMath.isDefined(mLeft) && FloatMath.isDefined(mRight) && effJustify == Align.STRETCH) {
                 w = minusMarginsW;
             }
         }
@@ -199,10 +201,7 @@ public final class GridAlignment {
         // item must not resolve against it.
         boolean heightMeasured = false;
         if (Float.isNaN(h)) {
-            if (pos == Position.ABSOLUTE && !cs.height.isSizingKeyword() && Alignment.usesStretchSize(alignSelf)
-                && FloatMath.isDefined(insetT) && FloatMath.isDefined(insetB)) {
-                h = FloatMath.f32Max(minusMarginsH - insetT - insetB, 0.0f);
-            } else if (FloatMath.isDefined(keywordExactH)) {
+            if (FloatMath.isDefined(keywordExactH)) {
                 h = keywordExactH;
             } else if (keywordAvailH != null) {
                 heightMeasured = true;
@@ -213,7 +212,7 @@ public final class GridAlignment {
                     w, Float.NaN, areaW, areaH,
                     AvailableSpace.available(FloatMath.or(w, minusMarginsW)), keywordAvailH, false, false, childDir
                 )).height;
-            } else if (FloatMath.isDefined(mTop) && FloatMath.isDefined(mBottom) && effAlign == Align.STRETCH && pos != Position.ABSOLUTE) {
+            } else if (FloatMath.isDefined(mTop) && FloatMath.isDefined(mBottom) && effAlign == Align.STRETCH) {
                 h = minusMarginsH;
             }
         }
@@ -227,17 +226,6 @@ public final class GridAlignment {
         AvailableSpace availH = AvailableSpace.available(minusMarginsH);
         boolean definiteHeight = FloatMath.isDefined(h) && !heightMeasured;
 
-        if (pos == Position.ABSOLUTE && (Float.isNaN(w) || Float.isNaN(h))) {
-            LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
-                LayoutInput.RUN_COMPUTE_SIZE,
-                LayoutInput.SIZE_INHERENT,
-                LayoutInput.AXIS_BOTH,
-                w, h, areaW, areaH, availW, availH, false, false, childDir
-            ));
-            w = measured.width;
-            h = measured.height;
-        }
-
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
             LayoutInput.RUN_PERFORM_LAYOUT,
             LayoutInput.SIZE_INHERENT,
@@ -249,9 +237,9 @@ public final class GridAlignment {
         float finalH = FloatMath.maybeClamp(FloatMath.or(h, out.height), minH, maxH);
 
         float[] xRes = alignItemWithinArea(areaLeft, areaRight, effJustify, finalW, pos, insetL, insetR,
-            mLeft, mRight, 0.0f, direction, false, justifySelf != Align.AUTO);
+            mLeft, mRight, 0.0f, direction);
         float[] yRes = alignItemWithinArea(areaTop, areaBottom, effAlign, finalH, pos, insetT, insetB,
-            mTop, mBottom, baselineShim, Direction.LTR, true, alignSelf != Align.AUTO);
+            mTop, mBottom, baselineShim, Direction.LTR);
 
         float x = xRes[0];
         float y = yRes[0];
@@ -284,9 +272,7 @@ public final class GridAlignment {
         float mStart,
         float mEnd,
         float baselineShim,
-        Direction direction,
-        boolean verticalAxis,
-        boolean explicitSelfAlignment
+        Direction direction
     ) {
         float nonAutoStart = FloatMath.or(mStart, 0.0f) + baselineShim;
         float nonAutoEnd = FloatMath.or(mEnd, 0.0f);
@@ -312,48 +298,7 @@ public final class GridAlignment {
             default -> resStart;
         };
 
-        float offsetWithin;
-        if (pos == Position.ABSOLUTE) {
-            boolean startDefinite = FloatMath.isDefined(insetStart);
-            boolean endDefinite = FloatMath.isDefined(insetEnd);
-            if (startDefinite && endDefinite) {
-                // Both insets are definite: auto margins absorb the remaining space
-                // (CSS2.1 §10.3.7 / §10.6.4). On the inline axis negative space zeroes
-                // the physical left margin in LTR and the physical right margin in RTL
-                // instead of being shared; the block axis splits it equally between the
-                // two auto margins, matching Chromium.
-                float insetFreeSpace = areaSize - insetStart - insetEnd - resolvedSize - baselineShim;
-                if (!verticalAxis && autoCount == 2 && insetFreeSpace < 0.0f) {
-                    boolean rtl = direction == Direction.RTL;
-                    resStart = (rtl ? insetFreeSpace : 0.0f) + baselineShim;
-                    resEnd = rtl ? 0.0f : insetFreeSpace;
-                } else if (autoCount > 0) {
-                    float definiteMargins = FloatMath.or(mStart, 0.0f) + FloatMath.or(mEnd, 0.0f);
-                    float autoMargin = (insetFreeSpace - definiteMargins) / autoCount;
-                    resStart = FloatMath.or(mStart, autoMargin) + baselineShim;
-                    resEnd = FloatMath.or(mEnd, autoMargin);
-                } else {
-                    resStart = mStart + baselineShim;
-                    resEnd = mEnd;
-                }
-                Align alignment = explicitSelfAlignment && autoCount == 0 ? alignmentStyle : Align.AUTO;
-                float free = areaSize - insetStart - insetEnd - resolvedSize - resStart - resEnd;
-                offsetWithin = insetStart + resStart + Alignment.selfAlignmentOffset(alignment, free, direction == Direction.RTL);
-            } else if (startDefinite) {
-                // A lone inset resolves the position; auto margins are treated as zero.
-                resStart = FloatMath.or(mStart, 0.0f) + baselineShim;
-                resEnd = FloatMath.or(mEnd, 0.0f);
-                offsetWithin = insetStart + resStart;
-            } else if (endDefinite) {
-                resStart = FloatMath.or(mStart, 0.0f) + baselineShim;
-                resEnd = FloatMath.or(mEnd, 0.0f);
-                offsetWithin = areaSize - insetEnd - resolvedSize - resEnd;
-            } else {
-                offsetWithin = alignOffset;
-            }
-        } else {
-            offsetWithin = alignOffset;
-        }
+        float offsetWithin = alignOffset;
 
         float start = areaStart + offsetWithin;
         if (pos == Position.RELATIVE) {

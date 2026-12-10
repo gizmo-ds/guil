@@ -143,7 +143,7 @@ public final class GridPlacementEngine {
 
         for (int i = 0; i < childCount; i++) {
             MutableStyle cs = children.get(i).style;
-            if (cs.display == Display.NONE || cs.position == Position.ABSOLUTE) {
+            if (cs.display == Display.NONE || cs.position.isOutOfFlow()) {
                 continue;
             }
             inFlow[i] = true;

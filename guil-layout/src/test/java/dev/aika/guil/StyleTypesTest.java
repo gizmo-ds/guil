@@ -36,7 +36,7 @@ class StyleTypesTest {
     void enumsContainExpectedConstants() {
         assertEquals(5, Display.values().length);
         assertEquals(3, Direction.values().length);
-        assertEquals(2, Position.values().length);
+        assertEquals(5, Position.values().length);
         assertEquals(2, BoxSizing.values().length);
         assertEquals(4, Overflow.values().length);
         assertEquals(4, FlexDirection.values().length);

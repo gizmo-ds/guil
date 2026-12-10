@@ -20,6 +20,7 @@ public final class LayoutOutput {
     public final CollapsibleMarginSet topMargin;
     public final CollapsibleMarginSet bottomMargin;
     public final boolean marginsCanCollapseThrough;
+    final PositionedLayout.Result positioning;
 
     public LayoutOutput(
         float width,
@@ -31,6 +32,15 @@ public final class LayoutOutput {
         CollapsibleMarginSet bottomMargin,
         boolean marginsCanCollapseThrough
     ) {
+        this(width, height, contentWidth, contentHeight, firstBaselineY, topMargin, bottomMargin,
+            marginsCanCollapseThrough, null);
+    }
+
+    private LayoutOutput(
+        float width, float height, float contentWidth, float contentHeight, float firstBaselineY,
+        CollapsibleMarginSet topMargin, CollapsibleMarginSet bottomMargin, boolean marginsCanCollapseThrough,
+        PositionedLayout.Result positioning
+    ) {
         this.width = width;
         this.height = height;
         this.contentWidth = contentWidth;
@@ -39,6 +49,12 @@ public final class LayoutOutput {
         this.topMargin = topMargin;
         this.bottomMargin = bottomMargin;
         this.marginsCanCollapseThrough = marginsCanCollapseThrough;
+        this.positioning = positioning;
+    }
+
+    LayoutOutput withPositioning(float contentWidth, float contentHeight, PositionedLayout.Result positioning) {
+        return new LayoutOutput(width, height, contentWidth, contentHeight, firstBaselineY,
+            topMargin, bottomMargin, marginsCanCollapseThrough, positioning);
     }
 
     public static LayoutOutput fromOuterSize(float width, float height) {

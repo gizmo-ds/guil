@@ -74,7 +74,7 @@ public final class LeafLayout {
             style.display != Display.BLOCK
                 || FloatMath.isScrollContainer(style.overflowX)
                 || FloatMath.isScrollContainer(style.overflowY)
-                || style.position == Position.ABSOLUTE
+                || style.position.isOutOfFlow()
                 || padding.top() > 0.0f
                 || padding.bottom() > 0.0f
                 || border.top() > 0.0f

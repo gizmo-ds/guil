@@ -12,7 +12,7 @@ public final class MutableStyle implements Cloneable {
 
     public Display display = Display.FLEX;
     public Direction direction = Direction.INHERIT;
-    public Position position = Position.RELATIVE;
+    public Position position = Position.STATIC;
     public BoxSizing boxSizing = BoxSizing.BORDER_BOX;
     public boolean itemIsTable = false;
     public boolean itemIsReplaced = false;

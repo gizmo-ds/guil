@@ -56,7 +56,7 @@ public final class BlockLayout {
             this.maxH = FloatMath.arAddH(rmaxW, rmaxH, ar, adjH);
 
             boolean isScroll = FloatMath.isScrollContainer(cs.overflowX) || FloatMath.isScrollContainer(cs.overflowY);
-            this.isInSameBfc = cs.display == Display.BLOCK && !cs.itemIsTable && cs.position != Position.ABSOLUTE && !isScroll;
+            this.isInSameBfc = cs.display == Display.BLOCK && !cs.itemIsTable && !cs.position.isOutOfFlow() && !isScroll;
         }
     }
 
@@ -129,17 +129,17 @@ public final class BlockLayout {
 
         // Whether a child's margins could collapse through each block-axis edge of this box
         boolean childrenAdjoinTop = inputs.verticalMarginTopCollapsible
-            && !isScrollContainer && style.position == Position.RELATIVE
+            && !isScrollContainer && !style.position.isOutOfFlow()
             && padding.top() == 0.0f && border.top() == 0.0f;
         boolean childrenAdjoinBottom = inputs.verticalMarginBottomCollapsible
-            && !isScrollContainer && style.position == Position.RELATIVE
+            && !isScrollContainer && !style.position.isOutOfFlow()
             && padding.bottom() == 0.0f && border.bottom() == 0.0f;
         boolean ownCollapseStart = childrenAdjoinTop;
         boolean ownCollapseEnd = childrenAdjoinBottom && Float.isNaN(sizeH);
 
         boolean preventsCollapse =
             style.display != Display.BLOCK || effectiveBfcRoot || isScrollContainer
-                || style.position == Position.ABSOLUTE
+                || style.position.isOutOfFlow()
                 || padding.top() > 0.0f || padding.bottom() > 0.0f
                 || border.top() > 0.0f || border.bottom() > 0.0f
                 || (FloatMath.isDefined(sizeH) && sizeH > 0.0f)
@@ -195,7 +195,7 @@ public final class BlockLayout {
 
         for (BlockItem item : items) {
             MutableStyle cs = item.node.style;
-            if (cs.position == Position.ABSOLUTE) {
+            if (cs.position.isOutOfFlow()) {
                 item.staticY = yForAbsolute;
                 continue;
             }
@@ -250,10 +250,11 @@ public final class BlockLayout {
                 FloatMath.or(mLeft, autoXMargin)
             );
 
-            float insetL = FloatMath.maybeResolve(cs.insetLeft, containerInnerW);
-            float insetR = FloatMath.maybeResolve(cs.insetRight, containerInnerW);
-            float insetT = FloatMath.maybeResolve(cs.insetTop, relativeInsetHeight);
-            float insetB = FloatMath.maybeResolve(cs.insetBottom, relativeInsetHeight);
+            boolean relative = cs.position == Position.RELATIVE;
+            float insetL = relative ? FloatMath.maybeResolve(cs.insetLeft, containerInnerW) : Float.NaN;
+            float insetR = relative ? FloatMath.maybeResolve(cs.insetRight, containerInnerW) : Float.NaN;
+            float insetT = relative ? FloatMath.maybeResolve(cs.insetTop, relativeInsetHeight) : Float.NaN;
+            float insetB = relative ? FloatMath.maybeResolve(cs.insetBottom, relativeInsetHeight) : Float.NaN;
             float insetOffX = direction == Direction.RTL
                 ? FloatMath.or(FloatMath.or(-insetR, insetL), 0.0f)
                 : FloatMath.or(FloatMath.or(insetL, -insetR), 0.0f);
@@ -339,6 +340,7 @@ public final class BlockLayout {
                 inflowContentH = 0.0f;
                 for (BlockItem item : items) {
                     Layout l = item.pendingLayout;
+                    item.staticY += groupOffset;
                     if (l != null) {
                         Layout shifted = new Layout(
                             l.order(), l.x(), l.y() + groupOffset, l.width(), l.height(),
@@ -361,7 +363,7 @@ public final class BlockLayout {
 
         boolean allCollapseThrough = true;
         for (BlockItem item : items) {
-            if (item.node.style.position != Position.ABSOLUTE && !item.canBeCollapsedThrough) {
+            if (!item.node.style.position.isOutOfFlow() && !item.canBeCollapsedThrough) {
                 allCollapseThrough = false;
                 break;
             }
@@ -380,25 +382,28 @@ public final class BlockLayout {
             );
         }
 
+        ArrayList<PositionedLayout.Candidate> candidates = new ArrayList<>();
         for (BlockItem item : items) {
             if (item.pendingLayout != null) {
                 tx.stageUnrounded(item.node, item.pendingLayout);
+                PositionedLayout.collect(tx, item.node, candidates);
+            } else {
+                MutableStyle cs = item.node.style;
+                Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
+                Align justify = Alignment.resolveSelfRelative(cs.justifySelf == Align.AUTO ? style.justifyItems : cs.justifySelf,
+                    childDir, direction, true);
+                Align align = Alignment.resolveSelfRelative(cs.alignSelf, childDir, direction, false);
+                candidates.add(PositionedLayout.candidate(item.node, item.order, childDir,
+                    PositionedLayout.anchor(resInsetLeft, containerOuterW - resInsetRight, justify, direction == Direction.RTL),
+                    PositionedLayout.anchor(item.staticY, item.staticY, align, false)));
             }
         }
-
-        float absAreaW = containerOuterW - (resBorder.horizontalSum() + scrollGutterX);
-        float absAreaH = containerOuterH - (resBorder.verticalSum() + scrollGutterY);
-        Size absContent = performAbsoluteLayout(tx, items, absAreaW, absAreaH, resBorder.left() + gutterLeft,
-            resBorder.top(), resInsetLeft, containerInnerW, style.justifyItems, direction);
-
         LayoutEngine.stageHiddenChildren(tx, node);
 
-        return new LayoutOutput(
-            containerOuterW, containerOuterH,
-            FloatMath.f32Max(inflowContentW, absContent.width()),
-            FloatMath.f32Max(inflowContentH, absContent.height()),
-            Float.NaN, outTopMargin, outBottomMargin, canCollapseThrough
-        );
+        LayoutOutput output = new LayoutOutput(containerOuterW, containerOuterH, inflowContentW, inflowContentH,
+            Float.NaN, outTopMargin, outBottomMargin, canCollapseThrough);
+        return PositionedLayout.resolve(tx, node, direction, output, candidates,
+            PositionedLayout.paddingBox(containerOuterW, containerOuterH, resBorder, scrollGutterX, scrollGutterY, direction), null);
     }
 
     /**
@@ -462,7 +467,7 @@ public final class BlockLayout {
         float maxChildW = 0.0f;
         for (BlockItem item : items) {
             MutableStyle cs = item.node.style;
-            if (cs.position == Position.ABSOLUTE) continue;
+            if (cs.position.isOutOfFlow()) continue;
             float knownW = FloatMath.maybeClamp(item.sizeW, item.minW, item.maxW);
             float knownH = FloatMath.maybeClamp(item.sizeH, item.minH, item.maxH);
             float xMarginSum = FloatMath.resolveOrZero(cs.marginLeft, availWOpt) + FloatMath.resolveOrZero(cs.marginRight, availWOpt);
@@ -486,99 +491,5 @@ public final class BlockLayout {
             maxChildW = FloatMath.f32Max(maxChildW, FloatMath.f32Max(w, item.pbW) + xMarginSum);
         }
         return maxChildW;
-    }
-
-    private static Size performAbsoluteLayout(
-        LayoutTransaction tx, ArrayList<BlockItem> items,
-        float areaW, float areaH, float areaOffX, float areaOffY,
-        float contentLeft, float contentWidth, Align justifyItems, Direction direction
-    ) {
-        float absContentW = 0.0f;
-        float absContentH = 0.0f;
-        Edges[] padBrd = new Edges[2];
-        float[] m = new float[12];
-
-        for (BlockItem item : items) {
-            MutableStyle cs = item.node.style;
-            if (cs.position != Position.ABSOLUTE || cs.display == Display.NONE) continue;
-
-            Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
-            Align justifySelf = Alignment.resolveSelfRelative(cs.justifySelf, childDir, direction, true);
-            Align alignSelf = Alignment.resolveSelfRelative(cs.alignSelf, childDir, direction, false);
-            LayoutOutput out = LayoutEngine.layoutAbsolute(
-                tx, item.node, childDir, areaW, areaH, areaW, areaH, areaW, areaH, padBrd, m
-            );
-            Edges pad = padBrd[0], brd = padBrd[1];
-            float mTop = m[0], mRight = m[1], mBottom = m[2], mLeft = m[3];
-            float left = m[4], right = m[5], top = m[6], bottom = m[7];
-            float styleW = m[8], styleH = m[9], finalW = m[10], finalH = m[11];
-
-            float autoMarginW = absAutoMargin(mLeft, mRight, left, right, areaW, finalW, styleW);
-            float autoMarginH = absAutoMargin(mTop, mBottom, top, bottom, areaH, finalH, styleH);
-            Edges resolvedMargin = new Edges(
-                FloatMath.or(mTop, autoMarginH), FloatMath.or(mRight, autoMarginW),
-                FloatMath.or(mBottom, autoMarginH), FloatMath.or(mLeft, autoMarginW)
-            );
-
-            float xOffset;
-            if (FloatMath.isDefined(left) && FloatMath.isDefined(right)) {
-                float free = areaW - left - right - finalW - resolvedMargin.horizontalSum();
-                Align alignment = Float.isNaN(mLeft) || Float.isNaN(mRight) ? Align.AUTO : justifySelf;
-                xOffset = left + resolvedMargin.left() + Alignment.selfAlignmentOffset(alignment, free, direction == Direction.RTL);
-            } else if (FloatMath.isDefined(left)) {
-                xOffset = left + resolvedMargin.left();
-            } else if (FloatMath.isDefined(right)) {
-                xOffset = areaW - finalW - right - resolvedMargin.right();
-            } else {
-                Align alignment = justifySelf == Align.AUTO
-                    ? Alignment.resolveSelfRelative(justifyItems, childDir, direction, true) : justifySelf;
-                xOffset = contentLeft - areaOffX + resolvedMargin.left() + Alignment.selfAlignmentOffset(
-                    alignment, contentWidth - finalW - resolvedMargin.horizontalSum(), direction == Direction.RTL);
-            }
-
-            float locX = xOffset + areaOffX;
-            float locY;
-            if (FloatMath.isDefined(top)) {
-                locY = top + resolvedMargin.top() + areaOffY;
-                if (FloatMath.isDefined(bottom) && !Float.isNaN(mTop) && !Float.isNaN(mBottom)) {
-                    locY += Alignment.selfAlignmentOffset(alignSelf,
-                        areaH - top - bottom - finalH - resolvedMargin.verticalSum(), false);
-                }
-            } else if (FloatMath.isDefined(bottom)) {
-                locY = areaH - finalH - bottom - resolvedMargin.bottom() + areaOffY;
-            } else {
-                locY = item.staticY + resolvedMargin.top() + Alignment.selfAlignmentOffset(
-                    alignSelf, -finalH - resolvedMargin.verticalSum(), false);
-            }
-
-            float scrollW = cs.overflowY == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
-            float scrollH = cs.overflowX == Overflow.SCROLL ? cs.scrollbarWidth : 0.0f;
-
-            tx.stageUnrounded(item.node, new Layout(
-                item.order, locX, locY, finalW, finalH,
-                out.contentWidth, out.contentHeight, scrollW, scrollH, pad, brd, resolvedMargin
-            ));
-
-            Size contrib = FloatMath.computeContentSizeContribution(
-                locX - areaOffX, locY - areaOffY, finalW, finalH,
-                out.contentWidth, out.contentHeight, cs.overflowX, cs.overflowY
-            );
-            absContentW = FloatMath.f32Max(absContentW, contrib.width());
-            absContentH = FloatMath.f32Max(absContentH, contrib.height());
-        }
-        return new Size(absContentW, absContentH);
-    }
-
-    private static float absAutoMargin(
-        float mStart, float mEnd, float insetStart, float insetEnd,
-        float area, float finalDim, float styleDim
-    ) {
-        float nonAuto = (FloatMath.isDefined(insetStart) ? FloatMath.or(mStart, 0.0f) : 0.0f)
-            + (FloatMath.isDefined(insetEnd) ? FloatMath.or(mEnd, 0.0f) : 0.0f);
-        float autoSpace = FloatMath.isDefined(insetEnd) ? (area - insetEnd - FloatMath.or(insetStart, 0.0f)) : finalDim;
-        float free = autoSpace - finalDim - nonAuto;
-        int autoCount = (Float.isNaN(mStart) ? 1 : 0) + (Float.isNaN(mEnd) ? 1 : 0);
-        if (autoCount == 2 && (Float.isNaN(styleDim) || styleDim >= free)) return 0.0f;
-        return autoCount > 0 ? free / autoCount : 0.0f;
     }
 }

@@ -6,8 +6,9 @@ import dev.aika.guil.Edges;
 import dev.aika.guil.FlexDirection;
 import dev.aika.guil.Layout;
 import dev.aika.guil.Overflow;
-import dev.aika.guil.Position;
 import dev.aika.guil.ScrollableOverflow;
+
+import java.util.List;
 
 /** Computes scrollable overflow when publishing a newly laid-out node, after its children. */
 final class OverflowLayout {
@@ -65,7 +66,15 @@ final class OverflowLayout {
         float offsetY = layout.border().top();
         boolean block = style.display == Display.BLOCK || style.display == Display.FLOW_ROOT;
 
-        for (NodeState child : node.children) {
+        LayoutOutput output = node.cache.lastLayout();
+        List<PositionedLayout.Claimed> claimed = output == null || output.positioning == null
+            ? List.of() : output.positioning.claimed();
+        int childCount = node.children.size();
+        for (int i = 0; i < childCount + claimed.size(); i++) {
+            boolean outOfFlow = i >= childCount;
+            PositionedLayout.Claimed positioned = outOfFlow ? claimed.get(i - childCount) : null;
+            NodeState child = outOfFlow ? positioned.node() : node.children.get(i);
+            if (!outOfFlow && child.style.position.isOutOfFlow()) continue;
             Layout box = tx.getUnroundedForRounding(child);
             ScrollableOverflow overflow = box.scrollableOverflow();
             boolean propagate = !isScrollContainer(child.style);
@@ -75,8 +84,8 @@ final class OverflowLayout {
             float endY = propagateY ? Math.max(box.height(), overflow.bottom() + box.border().top()) : box.height();
             if (endX <= 0f || endY <= 0f) continue;
 
-            float x = box.x() - offsetX;
-            float y = box.y() - offsetY;
+            float x = (outOfFlow ? positioned.x() : box.x()) - offsetX;
+            float y = (outOfFlow ? positioned.y() : box.y()) - offsetY;
             float childLeft = x + (propagateX ? Math.min(0f, overflow.left() + box.border().left()) : 0f);
             float childTop = y + (propagateY ? Math.min(0f, overflow.top() + box.border().top()) : 0f);
             float childRight = x + endX;
@@ -84,7 +93,7 @@ final class OverflowLayout {
             if (scroll && ((reverseX ? childLeft >= clientW : childRight <= 0f)
                 || (reverseY ? childTop >= clientH : childBottom <= 0f))) continue;
 
-            if (scroll && child.style.position != Position.ABSOLUTE) {
+            if (scroll && !outOfFlow) {
                 float marginX = reverseX ? box.margin().left() : box.margin().right();
                 float marginY = reverseY ? box.margin().top() : box.margin().bottom();
                 if (block) {

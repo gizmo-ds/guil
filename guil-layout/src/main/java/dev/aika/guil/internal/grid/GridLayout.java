@@ -131,7 +131,7 @@ public final class GridLayout {
         });
         ExplicitGrid.initializeGridTracks(rows, finalRowCounts, rowRes[0], style, true, matrix::rowIsOccupied);
         if (direction == Direction.RTL) {
-            reverseNonGutterTracks(columns, finalColCounts);
+            reverseColumnTracks(columns, finalColCounts);
         }
 
         GridTrackSizing.resolveItemTrackIndexes(items, finalColCounts, finalRowCounts);
@@ -344,9 +344,27 @@ public final class GridLayout {
             item.height = res[3];
         }
 
+        Rect area = PositionedLayout.paddingBox(containerW, containerH, border, scrollGutterX, scrollGutterY, direction);
+        Rect contentArea = new Rect(
+            area.x() + padding.left(),
+            area.y() + padding.top(),
+            FloatMath.f32Max(0.0f, area.width() - padding.horizontalSum()),
+            FloatMath.f32Max(0.0f, area.height() - padding.verticalSum())
+        );
+        boolean positioned = style.position != Position.STATIC;
+        ArrayList<PositionedLayout.Candidate> candidates = new ArrayList<>();
+        AbsoluteGridAreas absoluteAreas = null;
+
         int order = items.size();
-        for (NodeState child : node.children) {
+        int itemCursor = 0;
+        for (int childIndex = 0; childIndex < node.children.size(); childIndex++) {
+            NodeState child = node.children.get(childIndex);
             MutableStyle cs = child.style;
+            if (itemCursor < items.size() && items.get(itemCursor).sourceOrder == childIndex) {
+                itemCursor++;
+                PositionedLayout.collect(tx, child, candidates);
+                continue;
+            }
             if (cs.display == Display.NONE) {
                 tx.stageUnrounded(child, new Layout(
                     order, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -356,59 +374,178 @@ public final class GridLayout {
                 order++;
                 continue;
             }
-            if (cs.position == Position.ABSOLUTE) {
-                GridPlacementEngine.OzPlacement colP = GridPlacementEngine.toOriginZero(
-                    nameResolver.resolveColumnNames(cs.gridColumnStart, cs.gridColumnEnd), finalColCounts.explicit);
-                int[] colOz = colP.resolveAbsPos(finalColCounts.explicit, direction == Direction.RTL);
-                int colIdxStart = colOz[0] == Integer.MIN_VALUE ? -1 : GridCoordinates.tryOriginZeroToTrackVecIndex(colOz[0], finalColCounts);
-                int colIdxEnd = colOz[1] == Integer.MIN_VALUE ? -1 : GridCoordinates.tryOriginZeroToTrackVecIndex(colOz[1], finalColCounts);
-
-                GridPlacementEngine.OzPlacement rowP = GridPlacementEngine.toOriginZero(
-                    nameResolver.resolveRowNames(cs.gridRowStart, cs.gridRowEnd), finalRowCounts.explicit);
-                int[] rowOz = rowP.resolveAbsPos(finalRowCounts.explicit, false);
-                int rowIdxStart = rowOz[0] == Integer.MIN_VALUE ? -1 : GridCoordinates.tryOriginZeroToTrackVecIndex(rowOz[0], finalRowCounts);
-                int rowIdxEnd = rowOz[1] == Integer.MIN_VALUE ? -1 : GridCoordinates.tryOriginZeroToTrackVecIndex(rowOz[1], finalRowCounts);
-
-                float areaTop = rowIdxStart >= 0 ? rows.get(rowIdxStart).offset : border.top();
-                float areaBottom = rowIdxEnd >= 0 ? rows.get(rowIdxEnd).offset : (containerH - border.bottom() - scrollGutterY);
-                float areaLeft = colIdxStart >= 0 ? columns.get(colIdxStart).offset : (direction == Direction.RTL ? border.left() + scrollGutterX : border.left());
-                float areaRight = colIdxEnd >= 0 ? columns.get(colIdxEnd).offset : (direction == Direction.RTL ? containerW - border.right() : containerW - border.right() - scrollGutterX);
-
-                float[] res = GridAlignment.alignAndPositionItem(
-                    tx, child, order,
-                    areaTop, areaRight, areaBottom, areaLeft,
-                    style.alignItems, style.justifyItems,
-                    0.0f, direction
-                );
-                contentW = FloatMath.f32Max(contentW, res[0]);
-                contentH = FloatMath.f32Max(contentH, res[1]);
+            if (cs.position.isOutOfFlow()) {
+                Rect staticArea = contentArea;
+                if (positioned && cs.position == Position.ABSOLUTE) {
+                    if (absoluteAreas == null) {
+                        absoluteAreas = new AbsoluteGridAreas(
+                            nameResolver, finalRowCounts, finalColCounts, rows, columns, direction == Direction.RTL);
+                    }
+                    staticArea = absoluteAreas.resolve(child, area);
+                }
+                Direction childDirection = child.resolveDirection();
+                Align justify = cs.justifySelf == Align.AUTO ? style.justifyItems : cs.justifySelf;
+                Align align = cs.alignSelf == Align.AUTO ? style.alignItems : cs.alignSelf;
+                justify = Alignment.resolveSelfRelative(justify, childDirection, direction, true);
+                align = Alignment.resolveSelfRelative(align, childDirection, direction, false);
+                candidates.add(PositionedLayout.candidate(child, order, childDirection,
+                    PositionedLayout.anchor(staticArea.x(), staticArea.x() + staticArea.width(), justify,
+                        direction == Direction.RTL),
+                    PositionedLayout.anchor(staticArea.y(), staticArea.y() + staticArea.height(), align, false)));
                 order++;
             }
         }
 
-        if (items.isEmpty()) {
-            return LayoutOutput.fromOuterSize(containerW, containerH);
+        if (absoluteAreas == null && (positioned || node.parent == null) && !candidates.isEmpty()) {
+            absoluteAreas = new AbsoluteGridAreas(
+                nameResolver, finalRowCounts, finalColCounts, rows, columns, direction == Direction.RTL);
         }
 
-        items.sort(Comparator.comparingInt(item -> item.rowIdxStart));
-        int firstRow = items.get(0).rowIdxStart;
-        GridItem baselineItem = null;
-        for (int i = 0; i < items.size() && items.get(i).rowIdxStart == firstRow; i++) {
-            if (items.get(i).alignSelf == Align.BASELINE) {
-                baselineItem = items.get(i);
-                break;
+        LayoutOutput output;
+        if (items.isEmpty()) {
+            output = LayoutOutput.fromOuterSize(containerW, containerH);
+        } else {
+            items.sort(Comparator.comparingInt(item -> item.rowIdxStart));
+            int firstRow = items.get(0).rowIdxStart;
+            GridItem baselineItem = null;
+            for (int i = 0; i < items.size() && items.get(i).rowIdxStart == firstRow; i++) {
+                if (items.get(i).alignSelf == Align.BASELINE) {
+                    baselineItem = items.get(i);
+                    break;
+                }
+            }
+            if (baselineItem == null) {
+                baselineItem = items.get(0);
+            }
+            float containerBaseline = baselineItem.yPosition + FloatMath.or(baselineItem.baseline, baselineItem.height);
+            output = new LayoutOutput(
+                containerW, containerH, contentW, contentH,
+                containerBaseline,
+                CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO, false
+            );
+        }
+        return PositionedLayout.resolve(tx, node, direction, output, candidates, area, absoluteAreas);
+    }
+
+    /**
+     * Resolve the static-position grid area of an out-of-flow child, matching Taffy's
+     * {@code resolve_static_position_grid_area}. The returned rectangle is in border-box
+     * coordinates; {@code fallback} supplies the edges of an auto line.
+     */
+    private static final class AbsoluteGridAreas implements PositionedLayout.GridArea {
+        private final NamedLineResolver nameResolver;
+        private final GridTrackCounts rowCounts;
+        private final GridTrackCounts columnCounts;
+        private final AxisEdges rowEdges;
+        private final AxisEdges columnEdges;
+
+        AbsoluteGridAreas(NamedLineResolver nameResolver, GridTrackCounts rowCounts, GridTrackCounts columnCounts,
+                          ArrayList<GridTrack> rows, ArrayList<GridTrack> columns, boolean columnsReversed) {
+            this.nameResolver = nameResolver;
+            this.rowCounts = rowCounts;
+            this.columnCounts = columnCounts;
+            this.rowEdges = new AxisEdges(rows, rowCounts, false);
+            this.columnEdges = new AxisEdges(columns, columnCounts, columnsReversed);
+        }
+
+        @Override
+        public Rect resolve(NodeState child, Rect fallback) {
+            MutableStyle cs = child.style;
+            GridPlacementEngine.OzPlacement colP = GridPlacementEngine.toOriginZero(
+                nameResolver.resolveColumnNames(cs.gridColumnStart, cs.gridColumnEnd), columnCounts.explicit);
+            int[] colOz = colP.resolveAbsPos(columnCounts.explicit, false);
+            int colIdxStart = colOz[0] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(colOz[0], columnCounts);
+            int colIdxEnd = colOz[1] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(colOz[1], columnCounts);
+
+            GridPlacementEngine.OzPlacement rowP = GridPlacementEngine.toOriginZero(
+                nameResolver.resolveRowNames(cs.gridRowStart, cs.gridRowEnd), rowCounts.explicit);
+            int[] rowOz = rowP.resolveAbsPos(rowCounts.explicit, false);
+            int rowIdxStart = rowOz[0] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(rowOz[0], rowCounts);
+            int rowIdxEnd = rowOz[1] == Integer.MIN_VALUE ? -1 : absoluteTrackIndex(rowOz[1], rowCounts);
+
+            float fallbackRight = fallback.x() + fallback.width();
+            float fallbackBottom = fallback.y() + fallback.height();
+            float colStart = columnEdges.startPosition(colIdxStart, fallback.x(), fallbackRight);
+            float colEnd = columnEdges.endPosition(colIdxEnd, fallback.x(), fallbackRight);
+            float rowStart = rowEdges.startPosition(rowIdxStart, fallback.y(), fallbackBottom);
+            float rowEnd = rowEdges.endPosition(rowIdxEnd, fallback.y(), fallbackBottom);
+
+            float left = columnEdges.reversed ? FloatMath.f32Min(colStart, colEnd) : colStart;
+            float right = columnEdges.reversed ? colStart : FloatMath.f32Max(colStart, colEnd);
+            return new Rect(left, rowStart, right - left, Math.max(0f, rowEnd - rowStart));
+        }
+    }
+
+    /**
+     * Precomputed absolute-positioning edges for one axis. Taffy resolves absolute grid areas
+     * against tracks in logical order; this engine stores columns physically reversed for RTL, so
+     * the logical-to-physical slot mapping is applied once here rather than per candidate.
+     */
+    private static final class AxisEdges {
+        private final float[] startEdges;
+        private final float[] endEdges;
+        private final int trackCount;
+        private final float firstStart;
+        private final float lastEnd;
+        private final boolean reversed;
+
+        AxisEdges(ArrayList<GridTrack> tracks, GridTrackCounts counts, boolean reversed) {
+            this.reversed = reversed;
+            int count = counts.len();
+            this.trackCount = count;
+            int reversedStart = counts.explicit <= 1 ? 0 : counts.negativeImplicit;
+            int reversedEnd = counts.explicit <= 1 ? count - 1 : reversedStart + counts.explicit - 1;
+            this.startEdges = new float[count];
+            this.endEdges = new float[count];
+            if (count == 0) {
+                this.firstStart = this.lastEnd = tracks.get(0).offset;
+                return;
+            }
+            GridTrack first = logicalTrack(tracks, 0, reversedStart, reversedEnd, reversed);
+            GridTrack last = logicalTrack(tracks, count - 1, reversedStart, reversedEnd, reversed);
+            this.firstStart = reversed ? first.offset + first.baseSize : first.offset;
+            this.lastEnd = reversed ? last.offset : last.offset + last.baseSize;
+
+            // A collapsed run shares its adjacent live edges, bypassing the overlapping gutter.
+            float previousEnd = Float.NaN;
+            for (int i = 0; i < count; i++) {
+                GridTrack track = logicalTrack(tracks, i, reversedStart, reversedEnd, reversed);
+                float end = reversed ? track.offset : track.offset + track.baseSize;
+                if (!track.isCollapsed) previousEnd = end;
+                endEdges[i] = FloatMath.or(previousEnd, end);
+            }
+            float nextStart = Float.NaN;
+            for (int i = count - 1; i >= 0; i--) {
+                GridTrack track = logicalTrack(tracks, i, reversedStart, reversedEnd, reversed);
+                float start = reversed ? track.offset + track.baseSize : track.offset;
+                if (!track.isCollapsed) nextStart = start;
+                startEdges[i] = FloatMath.or(nextStart, start);
             }
         }
-        if (baselineItem == null) {
-            baselineItem = items.get(0);
-        }
-        float containerBaseline = baselineItem.yPosition + FloatMath.or(baselineItem.baseline, baselineItem.height);
 
-        return new LayoutOutput(
-            containerW, containerH, contentW, contentH,
-            containerBaseline,
-            CollapsibleMarginSet.ZERO, CollapsibleMarginSet.ZERO, false
-        );
+        private static GridTrack logicalTrack(ArrayList<GridTrack> tracks, int index, int reversedStart,
+                                              int reversedEnd, boolean reversed) {
+            int physical = reversed && index >= reversedStart && index <= reversedEnd
+                ? reversedStart + reversedEnd - index : index;
+            return tracks.get(2 * physical + 1);
+        }
+
+        float startPosition(int startIndex, float paddingStart, float paddingEnd) {
+            if (startIndex < 0) return reversed ? paddingEnd : paddingStart;
+            return startIndex < trackCount ? startEdges[startIndex] : lastEnd;
+        }
+
+        float endPosition(int endIndex, float paddingStart, float paddingEnd) {
+            if (endIndex < 0) return reversed ? paddingStart : paddingEnd;
+            return endIndex > 0 ? endEdges[endIndex - 1] : firstStart;
+        }
+    }
+
+    private static int absoluteTrackIndex(int ozLine, GridTrackCounts counts) {
+        if (ozLine < -counts.negativeImplicit || ozLine > counts.explicit + counts.positiveImplicit) {
+            return -1;
+        }
+        return ozLine + counts.negativeImplicit;
     }
 
     private static float sumTrackBaseSizes(ArrayList<GridTrack> tracks) {
@@ -435,33 +572,14 @@ public final class GridLayout {
         return false;
     }
 
-    private static void reverseNonGutterTracks(ArrayList<GridTrack> tracks, GridTrackCounts counts) {
+    private static void reverseColumnTracks(ArrayList<GridTrack> tracks, GridTrackCounts counts) {
         if (counts.explicit <= 1) {
-            if (tracks.size() < 5) return;
-            int left = 1;
-            int right = tracks.size() - 2;
-            while (left < right) {
-                GridTrack tmp = tracks.get(left);
-                tracks.set(left, tracks.get(right));
-                tracks.set(right, tmp);
-                left += 2;
-                right -= 2;
-            }
+            java.util.Collections.reverse(tracks);
             return;
         }
-        int explicitCount = counts.explicit;
-        if (explicitCount < 2) return;
-        int left = counts.negativeImplicit;
-        int right = left + explicitCount - 1;
-        while (left < right) {
-            int li = 2 * left + 1;
-            int ri = 2 * right + 1;
-            GridTrack tmp = tracks.get(li);
-            tracks.set(li, tracks.get(ri));
-            tracks.set(ri, tmp);
-            left++;
-            right--;
-        }
+        int first = 2 * counts.negativeImplicit;
+        // Gutters collapse in logical order during auto-fit and move with the tracks they separate.
+        java.util.Collections.reverse(tracks.subList(first, first + 2 * counts.explicit + 1));
     }
 
     private static int rtlColOccIndex(int colIndex, GridTrackCounts counts) {
