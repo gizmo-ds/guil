@@ -40,7 +40,7 @@ class StyleTypesTest {
         assertEquals(2, BoxSizing.values().length);
         assertEquals(4, Overflow.values().length);
         assertEquals(4, FlexDirection.values().length);
-        assertEquals(3, FlexWrap.values().length);
+        assertEquals(5, FlexWrap.values().length);
         assertEquals(4, TextAlign.values().length);
         assertTrue(Align.values().length >= 13);
         assertTrue(Justify.values().length >= 15);

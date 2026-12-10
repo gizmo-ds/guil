@@ -275,6 +275,8 @@ public final class Node {
     public Node boxSizing(BoxSizing boxSizing) { return finish(mut().setBoxSizing(boxSizing)); }
     public Node flexDirection(FlexDirection flexDirection) { return finish(mut().setFlexDirection(flexDirection)); }
     public Node flexWrap(FlexWrap flexWrap) { return finish(mut().setFlexWrap(flexWrap)); }
+    /** Minimum number of lines a {@link FlexWrap#BALANCE} container is divided into. */
+    public Node flexLineCount(int flexLineCount) { return finish(mut().setFlexLineCount(flexLineCount)); }
 
     public Node overflow(Overflow overflow) {
         StyleValidator.nonNull(overflow, "overflow");

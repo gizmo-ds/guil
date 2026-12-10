@@ -148,7 +148,7 @@ public final class CssParser {
                  "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
                  "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
                  "gap", "row-gap", "column-gap",
-                 "flex-direction", "flex-wrap", "flex-basis", "flex-grow", "flex-shrink",
+                 "flex-direction", "flex-wrap", "flex-line-count", "flex-basis", "flex-grow", "flex-shrink",
                  "align-items", "align-self", "align-content",
                  "justify-items", "justify-self", "justify-content",
                  "overflow", "overflow-x", "overflow-y",
@@ -168,7 +168,13 @@ public final class CssParser {
             case "position" -> keyword(Position.class, value);
             case "box-sizing" -> keyword(BoxSizing.class, value);
             case "flex-direction" -> keyword(FlexDirection.class, value);
-            case "flex-wrap" -> value.equalsIgnoreCase("nowrap") ? FlexWrap.NO_WRAP : keyword(FlexWrap.class, value);
+            case "flex-wrap" -> switch (value.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ")) {
+                case "nowrap" -> FlexWrap.NO_WRAP;
+                case "balance", "wrap balance", "balance wrap" -> FlexWrap.BALANCE;
+                case "wrap-reverse balance", "balance wrap-reverse" -> FlexWrap.BALANCE_REVERSE;
+                default -> keyword(FlexWrap.class, value);
+            };
+            case "flex-line-count" -> Integer.parseInt(value);
             case "align-items", "align-self", "justify-items", "justify-self" ->
                 value.equalsIgnoreCase("normal") ? Align.AUTO : keyword(Align.class, value);
             case "align-content", "justify-content" -> value.equalsIgnoreCase("normal") ? Justify.AUTO : keyword(Justify.class, value);
@@ -225,6 +231,7 @@ public final class CssParser {
             case "column-gap" -> s.gapX((Length) v);
             case "flex-direction" -> s.flexDirection((FlexDirection) v);
             case "flex-wrap" -> s.flexWrap((FlexWrap) v);
+            case "flex-line-count" -> s.flexLineCount((Integer) v);
             case "flex-basis" -> s.flexBasis((Length) v);
             case "flex-grow" -> s.flexGrow((Float) v);
             case "flex-shrink" -> s.flexShrink((Float) v);

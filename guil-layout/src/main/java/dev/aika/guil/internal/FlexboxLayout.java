@@ -134,7 +134,10 @@ public final class FlexboxLayout {
 
     private static final class AlgoConstants {
         final Direction layoutDirection;
-        final boolean isRow, isReverse, isWrap, isWrapReverse, definiteHeight;
+        final boolean isRow, isReverse, isWrap, isWrapReverse, isBalance, definiteHeight;
+        /** Requested minimum line count; {@code 0} when the container does not wrap. */
+        final int lineCount;
+        final boolean knownMainSizeIsDefinite, hasDefiniteMainSize;
         final float minMain, minCross, maxMain, maxCross;
         final float marginCrossSum;
         final float insetMainSum, insetCrossSum;
@@ -162,8 +165,13 @@ public final class FlexboxLayout {
             this.layoutDirection = layoutDirection;
             this.isRow = dir == FlexDirection.ROW || dir == FlexDirection.ROW_REVERSE;
             this.isReverse = dir == FlexDirection.ROW_REVERSE || dir == FlexDirection.COLUMN_REVERSE;
-            this.isWrap = style.flexWrap == FlexWrap.WRAP || style.flexWrap == FlexWrap.WRAP_REVERSE;
-            this.isWrapReverse = style.flexWrap == FlexWrap.WRAP_REVERSE;
+            this.isWrap = style.flexWrap.isWrap();
+            this.isWrapReverse = style.flexWrap.isReverse();
+            this.isBalance = style.flexWrap.isBalance();
+            this.lineCount = isWrap ? Math.max(1, style.flexLineCount) : 0;
+            // A known width is always definite; a height is definite only when the parent said so.
+            this.knownMainSizeIsDefinite = isRow || definiteHeight;
+            this.hasDefiniteMainSize = knownMainSizeIsDefinite && FloatMath.isDefined(isRow ? knownW : knownH);
             this.definiteHeight = definiteHeight;
 
             Edges margin = FloatMath.resolveEdgesOrZero(style.marginTop, style.marginRight, style.marginBottom, style.marginLeft, parentW);
@@ -222,6 +230,18 @@ public final class FlexboxLayout {
 
         float clampOuterCross(float size) {
             return FloatMath.f32Max(FloatMath.maybeClamp(size, minCross, maxCross), insetCrossSum - scrollGutterCross);
+        }
+
+        /**
+         * Definite cross-axis available space is divided between the requested number of lines
+         * (after subtracting the cross-axis gaps between them) so that each line is measured
+         * against the space it will actually get.
+         */
+        float dividedCrossSpace(float crossAvailableSpace) {
+            if (lineCount > 1) {
+                return (crossAvailableSpace - (lineCount - 1.0f) * gapCross) / lineCount;
+            }
+            return crossAvailableSpace;
         }
 
         float nodeInnerW() { return isRow ? nodeInnerMain : nodeInnerCross; }
@@ -395,7 +415,8 @@ public final class FlexboxLayout {
 
             AvailableSpace crossAvail;
             if (availCross instanceof AvailableSpace.Definite d) {
-                crossAvail = AvailableSpace.available(FloatMath.maybeClamp(FloatMath.or(crossParent, d.value()), childMinCross, childMaxCross));
+                crossAvail = AvailableSpace.available(FloatMath.maybeClamp(
+                    c.dividedCrossSpace(FloatMath.or(crossParent, d.value())), childMinCross, childMaxCross));
             } else if (availCross == AvailableSpace.Intrinsic.MIN_CONTENT) {
                 crossAvail = FloatMath.isDefined(childMinCross) ? AvailableSpace.available(childMinCross) : AvailableSpace.minContent();
             } else {
@@ -459,6 +480,9 @@ public final class FlexboxLayout {
     }
 
     private static ArrayList<FlexLine> collectFlexLines(AlgoConstants c, AvailableSpace rawMainAvail, ArrayList<FlexItem> items) {
+        if (c.isBalance) {
+            return collectBalancedFlexLines(c, rawMainAvail, items);
+        }
         ArrayList<FlexLine> lines = new ArrayList<>();
         if (!c.isWrap) {
             lines.add(new FlexLine(0, items.size()));
@@ -489,6 +513,102 @@ public final class FlexboxLayout {
         return lines;
     }
 
+    /**
+     * Divide definite cross-axis available space between the requested number of flex lines, so that items
+     * are measured against the space a line will actually get.
+     */
+    private static AvailableSpace dividedCrossSpace(AvailableSpace crossAvailableSpace, AlgoConstants c) {
+        if (crossAvailableSpace instanceof AvailableSpace.Definite d) {
+            return AvailableSpace.available(c.dividedCrossSpace(d.value()));
+        }
+        return crossAvailableSpace;
+    }
+
+    /**
+     * Collect flex items into balanced lines ({@code flex-wrap: balance}), such that the largest line is as
+     * small as possible. See <a href="https://drafts.csswg.org/css-flexbox-2/#balance-values">balance values</a>.
+     */
+    private static ArrayList<FlexLine> collectBalancedFlexLines(
+        AlgoConstants c, AvailableSpace rawMainAvail, ArrayList<FlexItem> items
+    ) {
+        ArrayList<FlexLine> lines = new ArrayList<>();
+        if (items.isEmpty()) return lines;
+
+        // If the container's known main size is derived from its own content (and is thus indefinite) then
+        // items are balanced without a size limit, matching how the container was sized under a
+        // min/max-content constraint.
+        AvailableSpace mainAvail;
+        if (c.knownMainSizeIsDefinite) {
+            if (FloatMath.isDefined(c.maxMain)) {
+                // If the container's main size is not definite then it is at most the max main size, so the max
+                // size (and not the available space) is the limit that items wrap against.
+                float available = FloatMath.or(FloatMath.intoOption(rawMainAvail), c.maxMain);
+                if (!c.hasDefiniteMainSize) available = FloatMath.f32Min(available, c.maxMain);
+                mainAvail = AvailableSpace.available(FloatMath.maybeMax(available, c.minMain));
+            } else if (!c.isRow && !c.hasDefiniteMainSize && rawMainAvail instanceof AvailableSpace.Definite) {
+                // A column container's automatic main size is content-based, so definite available space handed
+                // down by an ancestor does not constrain where its lines wrap. Automatic widths resolve against
+                // available space, so rows do wrap against it.
+                mainAvail = AvailableSpace.Intrinsic.MAX_CONTENT;
+            } else {
+                mainAvail = rawMainAvail;
+            }
+        } else {
+            mainAvail = AvailableSpace.Intrinsic.MAX_CONTENT;
+        }
+
+        // Under a min-content constraint every wrapping opportunity is taken, the same as greedy wrapping.
+        if (mainAvail == AvailableSpace.Intrinsic.MIN_CONTENT) {
+            for (int i = 0; i < items.size(); i++) lines.add(new FlexLine(i, i + 1));
+            return lines;
+        }
+
+        float lineBreakSize = FloatMath.intoOption(mainAvail);
+        if (Float.isNaN(lineBreakSize)) lineBreakSize = Float.POSITIVE_INFINITY;
+        float[] itemSizes = new float[items.size()];
+        for (int i = 0; i < itemSizes.length; i++) itemSizes[i] = items.get(i).hypoOuterMain;
+
+        int start = 0;
+        for (int count : FlexBalance.lineItemCounts(itemSizes, lineBreakSize, c.gapMain, Math.max(1, c.lineCount))) {
+            lines.add(new FlexLine(start, start + count));
+            start += count;
+        }
+        return lines;
+    }
+
+    /**
+     * Fit-content main size of a balanced container: the longest line when the items are balanced across the
+     * requested minimum line count without a size limit, clamped to the available space. This lets a container
+     * produce several lines that all fit within the available space, instead of stretching to fill it.
+     */
+    private static float balancedFitContentMainSize(
+        float size, float available, ArrayList<FlexItem> items, AlgoConstants c
+    ) {
+        int itemCount = items.size();
+        if (itemCount == 0) return size;
+
+        boolean isRow = c.isRow;
+        float[] itemLengths = new float[itemCount];
+        for (int i = 0; i < itemCount; i++) {
+            FlexItem child = items.get(i);
+            itemLengths[i] = FloatMath.f32Max(
+                FloatMath.maybeMax(child.flexBasis, child.minMain) + child.marginMainSum(isRow), child.pbMain
+            );
+        }
+
+        float widestLine = 0.0f;
+        int index = 0;
+        for (int count : FlexBalance.lineItemCounts(itemLengths, Float.POSITIVE_INFINITY, c.gapMain, Math.max(1, c.lineCount))) {
+            float lineLength = sumAxisGaps(c.gapMain, count);
+            for (int i = index; i < index + count; i++) lineLength += itemLengths[i];
+            widestLine = FloatMath.f32Max(widestLine, lineLength);
+            index += count;
+        }
+
+        float maxContentSize = widestLine + c.insetMainSum;
+        return FloatMath.f32Max(size, FloatMath.f32Min(maxContentSize, available));
+    }
+
     private static void determineContainerMainSize(
         LayoutTransaction tx, AvailableSpace availMain, AvailableSpace availCross,
         ArrayList<FlexItem> items, ArrayList<FlexLine> lines, AlgoConstants c
@@ -500,7 +620,11 @@ public final class FlexboxLayout {
         if (Float.isNaN(outerMainSize)) {
             if (availMain instanceof AvailableSpace.Definite d) {
                 float size = longestLineMainSize(items, lines, c) + mainInset;
-                outerMainSize = lines.size() > 1 ? FloatMath.f32Max(size, d.value()) : size;
+                if (c.isBalance) {
+                    outerMainSize = balancedFitContentMainSize(size, d.value(), items, c);
+                } else {
+                    outerMainSize = lines.size() > 1 ? FloatMath.f32Max(size, d.value()) : size;
+                }
             } else if (availMain == AvailableSpace.Intrinsic.MIN_CONTENT && c.isWrap) {
                 outerMainSize = longestLineMainSize(items, lines, c) + mainInset;
             } else {
@@ -509,7 +633,7 @@ public final class FlexboxLayout {
                     for (int i = line.start; i < line.end; i++) {
                         FlexItem item = items.get(i);
                         MutableStyle cs = item.node.style;
-                        float clampingBasis = FloatMath.f32Max(item.flexBasis, Float.isNaN(item.sizeMain) ? item.flexBasis : item.sizeMain);
+                        float clampingBasis = isRow ? FloatMath.maybeMax(item.flexBasis, item.sizeMain) : item.flexBasis;
                         float flexBasisMin = cs.flexShrink == 0.0f ? clampingBasis : Float.NaN;
                         float flexBasisMax = cs.flexGrow == 0.0f ? clampingBasis : Float.NaN;
 
@@ -533,7 +657,7 @@ public final class FlexboxLayout {
                         } else {
                             AvailableSpace childCrossAvail = availCross;
                             if (childCrossAvail instanceof AvailableSpace.Definite d) {
-                                childCrossAvail = AvailableSpace.available(FloatMath.or(c.nodeInnerCross, d.value()));
+                                childCrossAvail = AvailableSpace.available(c.dividedCrossSpace(FloatMath.or(c.nodeInnerCross, d.value())));
                             }
                             childCrossAvail = FloatMath.maybeClamp(childCrossAvail,
                                 FloatMath.maybeAdd(item.minCross, c.marginCrossSum),
@@ -552,34 +676,40 @@ public final class FlexboxLayout {
                                 isRow ? availMain : childCrossAvail, isRow ? childCrossAvail : availMain,
                                 false, false, childDir(item.node, c)
                             ));
-                            float contentMain = (isRow ? out.width : out.height) + marginMain;
+                            float contentMain = isRow ? out.width : out.height;
                             float base = isRow ? contentMain : FloatMath.f32Max(contentMain, item.flexBasis);
-                            contentContribution = FloatMath.f32Max(FloatMath.maybeClamp(base, item.minMain, item.maxMain), mainInset);
+                            contentContribution = FloatMath.maybeClamp(base + marginMain, item.minMain, item.maxMain);
                         }
 
-                        float diff = contentContribution - item.flexBasis;
+                        float diff = contentContribution - marginMain - item.flexBasis;
                         if (diff > 0.0f) {
                             item.contentFlexFraction = diff / FloatMath.f32Max(1.0f, cs.flexGrow);
                         } else if (diff < 0.0f) {
-                            item.contentFlexFraction = diff / FloatMath.f32Max(1.0f, cs.flexShrink * item.innerFlexBasis);
+                            float scaledShrink = FloatMath.f32Max(1.0f, cs.flexShrink) * item.innerFlexBasis;
+                            item.contentFlexFraction = scaledShrink == 0.0f ? 0.0f : diff / scaledShrink;
                         } else {
                             item.contentFlexFraction = 0.0f;
                         }
                     }
 
                     float itemMainSum = 0.0f;
+                    float largestItem = 0.0f;
                     for (int i = line.start; i < line.end; i++) {
                         FlexItem item = items.get(i);
                         MutableStyle cs = item.node.style;
                         float frac = item.contentFlexFraction;
-                        float flexContrib = frac > 0.0f ? FloatMath.f32Max(1.0f, cs.flexGrow) * frac
-                            : frac < 0.0f ? FloatMath.f32Max(1.0f, cs.flexShrink) * item.innerFlexBasis * frac : 0.0f;
-                        float size = item.flexBasis + flexContrib;
-                        item.outerTargetMain = size;
-                        item.targetMain = size;
-                        itemMainSum += size;
+                        float contribution = frac > 0.0f ? FloatMath.f32Max(1.0f, cs.flexGrow) * frac
+                            : FloatMath.f32Max(1.0f, cs.flexShrink) * item.innerFlexBasis * frac;
+                        float size = item.flexBasis + (frac > 0.0f && cs.flexGrow == 0.0f ? 0.0f : contribution);
+                        float max = FloatMath.maybeMax(item.maxMain, item.resolvedMinimumMainSize);
+                        float margin = item.marginMainSum(isRow);
+                        itemMainSum += FloatMath.maybeClamp(size, item.resolvedMinimumMainSize, max) + margin;
+                        if (isRow && c.isWrap) {
+                            largestItem = FloatMath.f32Max(largestItem, item.flexBasis + contribution + margin);
+                        }
                     }
-                    mainSize = FloatMath.f32Max(mainSize, itemMainSum + sumAxisGaps(c.gapMain, line.end - line.start));
+                    float lineSize = itemMainSum + sumAxisGaps(c.gapMain, line.end - line.start);
+                    mainSize = FloatMath.f32Max(mainSize, FloatMath.f32Max(largestItem, lineSize));
                 }
                 outerMainSize = mainSize + mainInset;
             }
@@ -736,7 +866,8 @@ public final class FlexboxLayout {
             if (FloatMath.isDefined(childCross)) {
                 childInnerCross = childCross;
             } else {
-                AvailableSpace childAvailCross = FloatMath.maybeMax(FloatMath.maybeClamp(containerAvailCross, child.minCross, child.maxCross), child.pbCross);
+                AvailableSpace childAvailCross = FloatMath.maybeMax(FloatMath.maybeClamp(
+                    dividedCrossSpace(containerAvailCross, c), child.minCross, child.maxCross), child.pbCross);
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
                     LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT,
                     isRow ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,

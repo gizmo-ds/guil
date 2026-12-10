@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.FlexWrap;
 import dev.aika.guil.Length;
 import org.junit.jupiter.api.Test;
 
@@ -8,6 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CssParserTest {
+    @Test
+    void parsesBalancedFlexWrappingAndLineCount() {
+        CssParser parser = new CssParser();
+        UiStyle.Builder builder = UiStyle.builder();
+        parser.parseDeclarations("flex-wrap: balance wrap-reverse; flex-line-count: 3").accept(builder);
+
+        assertEquals(FlexWrap.BALANCE_REVERSE, builder.build().layoutStyle().flexWrap());
+        assertEquals(3, builder.build().layoutStyle().flexLineCount());
+        assertThrows(IllegalArgumentException.class, () -> parser.parseDeclarations("flex-line-count: 0"));
+    }
+
     @Test
     void inlineDeclarationsApplyLayoutAndVisualStylesToAComponent() {
         CssParser parser = new CssParser();

@@ -82,6 +82,11 @@ public final class LayoutStyle {
 
     public FlexDirection flexDirection() { return data.flexDirection; }
     public FlexWrap flexWrap() { return data.flexWrap; }
+    /**
+     * Minimum line count for balanced wrapping. All wrapping modes use this count when
+     * dividing definite cross-axis space for item measurement. Defaults to {@code 1}.
+     */
+    public int flexLineCount() { return data.flexLineCount; }
     public float flexGrow() { return data.flexGrow; }
     public float flexShrink() { return data.flexShrink; }
     public Length flexBasis() { return data.flexBasis; }
@@ -265,6 +270,7 @@ public final class LayoutStyle {
 
         public Builder flexDirection(FlexDirection flexDirection) { m.setFlexDirection(flexDirection); return this; }
         public Builder flexWrap(FlexWrap flexWrap) { m.setFlexWrap(flexWrap); return this; }
+        public Builder flexLineCount(int flexLineCount) { m.setFlexLineCount(flexLineCount); return this; }
         /** Sets {@code flexGrow} and switches {@code auto} {@code flexBasis} to {@code 0%}. */
         public Builder grow(float factor) { m.grow(factor); return this; }
         public Builder flexGrow(float flexGrow) { m.setFlexGrow(flexGrow); return this; }

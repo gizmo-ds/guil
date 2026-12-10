@@ -62,6 +62,8 @@ public final class MutableStyle implements Cloneable {
 
     public FlexDirection flexDirection = FlexDirection.ROW;
     public FlexWrap flexWrap = FlexWrap.NO_WRAP;
+    /** Minimum line count for balancing and divisor for cross-axis space when wrapping. */
+    public int flexLineCount = 1;
     public float flexGrow = 0.0f;
     public float flexShrink = 1.0f;
     public Length flexBasis = Length.AUTO;
@@ -385,6 +387,15 @@ public final class MutableStyle implements Cloneable {
         return true;
     }
 
+    public boolean setFlexLineCount(int v) {
+        if (v < 1) {
+            throw new IllegalArgumentException("flexLineCount must be at least 1: " + v);
+        }
+        if (flexLineCount == v) return false;
+        flexLineCount = v;
+        return true;
+    }
+
     public boolean grow(float factor) {
         float v = StyleValidator.requireNonNegativeFinite(factor, "grow");
         Length nextBasis = flexBasis.isAuto() ? Length.percent(0.0f) : flexBasis;
@@ -521,6 +532,7 @@ public final class MutableStyle implements Cloneable {
             && textAlign == other.textAlign
             && flexDirection == other.flexDirection
             && flexWrap == other.flexWrap
+            && flexLineCount == other.flexLineCount
             && !diffFloat(flexGrow, other.flexGrow)
             && !diffFloat(flexShrink, other.flexShrink)
             && Objects.equals(flexBasis, other.flexBasis)
@@ -581,6 +593,7 @@ public final class MutableStyle implements Cloneable {
         h = 31 * h + textAlign.hashCode();
         h = 31 * h + flexDirection.hashCode();
         h = 31 * h + flexWrap.hashCode();
+        h = 31 * h + flexLineCount;
         h = 31 * h + Float.floatToIntBits(flexGrow);
         h = 31 * h + Float.floatToIntBits(flexShrink);
         h = 31 * h + flexBasis.hashCode();

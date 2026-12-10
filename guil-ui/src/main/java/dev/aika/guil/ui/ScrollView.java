@@ -176,6 +176,7 @@ public class ScrollView extends UiNode {
             .display(grid ? Display.GRID : Display.FLEX)
             .flexDirection(s.flexDirection())
             .flexWrap(s.flexWrap())
+            .flexLineCount(s.flexLineCount())
             .flexShrink(0)
             .alignItems(s.alignItems())
             .justifyItems(s.justifyItems())

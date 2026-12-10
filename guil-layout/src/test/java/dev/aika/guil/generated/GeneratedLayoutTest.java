@@ -207,9 +207,12 @@ class GeneratedLayoutTest {
                 case "wrap" -> FlexWrap.WRAP;
                 case "wrap-reverse" -> FlexWrap.WRAP_REVERSE;
                 case "nowrap" -> FlexWrap.NO_WRAP;
+                case "balance" -> FlexWrap.BALANCE;
+                case "wrap-reverse balance" -> FlexWrap.BALANCE_REVERSE;
                 default -> throw new IllegalArgumentException("Unsupported flex-wrap: " + v);
             });
         }
+        if ((v = attrs.get("flex-line-count")) != null) b.flexLineCount(Integer.parseInt(v));
         if ((v = attrs.get("flex-grow")) != null) b.flexGrow(Float.parseFloat(v));
         if ((v = attrs.get("flex-shrink")) != null) b.flexShrink(Float.parseFloat(v));
         if ((v = attrs.get("flex-basis")) != null) b.flexBasis(parseLength(v));

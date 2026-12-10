@@ -131,6 +131,7 @@ public final class UiStyle {
         public Builder boxSizing(BoxSizing boxSizing) { layout.boxSizing(boxSizing); return this; }
         public Builder flexDirection(FlexDirection flexDirection) { layout.flexDirection(flexDirection); return this; }
         public Builder flexWrap(FlexWrap flexWrap) { layout.flexWrap(flexWrap); return this; }
+        public Builder flexLineCount(int flexLineCount) { layout.flexLineCount(flexLineCount); return this; }
 
         public Builder width(float width) { layout.width(width); return this; }
         public Builder width(Length width) { layout.width(width); return this; }
