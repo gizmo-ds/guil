@@ -169,6 +169,11 @@ public final class Ui {
         return textField().text(value);
     }
 
+    /** Creates a multiline editor where Enter inserts a line break. */
+    public static TextArea textArea() { return new TextArea(); }
+
+    public static TextArea textArea(State<String> value) { return textArea().text(value); }
+
     public static ScrollView scroll(UiNode... children) {
         return new ScrollView(false, true, children);
     }

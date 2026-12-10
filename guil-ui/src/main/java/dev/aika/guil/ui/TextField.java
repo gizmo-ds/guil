@@ -200,20 +200,19 @@ public final class TextField extends UiNode {
     }
 
     private static String limitCodePoints(String value, int limit) {
-        return value.codePointCount(0, value.length()) <= limit ? value : value.substring(0, value.offsetByCodePoints(0, limit));
+        return TextEditing.limitCodePoints(value, limit);
     }
 
     private static int floorBoundary(String value, int index) {
-        return index > 0 && index < value.length() && Character.isSurrogatePair(value.charAt(index - 1), value.charAt(index))
-            ? index - 1 : index;
+        return TextEditing.floorBoundary(value, index);
     }
 
     private static int previousBoundary(String value, int index) {
-        return index <= 0 ? 0 : index - Character.charCount(value.codePointBefore(index));
+        return TextEditing.previousBoundary(value, index);
     }
 
     private static int nextBoundary(String value, int index) {
-        return index >= value.length() ? value.length() : index + Character.charCount(value.codePointAt(index));
+        return TextEditing.nextBoundary(value, index);
     }
 
     private void moveCursor(int target, boolean extend) {
@@ -239,27 +238,12 @@ public final class TextField extends UiNode {
 
     private void paste(String value) {
         if (value == null || value.isEmpty()) return;
-        StringBuilder clean = new StringBuilder(value.length());
-        for (int i = 0; i < value.length();) {
-            int cp = value.codePointAt(i);
-            i += Character.charCount(cp);
-            if (!Character.isISOControl(cp) && !(cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE)) {
-                clean.appendCodePoint(cp);
-            }
-        }
-        if (!clean.isEmpty()) replaceSelection(clean.toString());
+        String clean = TextEditing.filterSingleLine(value);
+        if (!clean.isEmpty()) replaceSelection(clean);
     }
 
     private int wordBoundary(int from, int direction) {
-        int i = from;
-        if (direction < 0) {
-            while (i > 0 && Character.isWhitespace(text.codePointBefore(i))) i = previousBoundary(text, i);
-            while (i > 0 && !Character.isWhitespace(text.codePointBefore(i))) i = previousBoundary(text, i);
-        } else {
-            while (i < text.length() && !Character.isWhitespace(text.codePointAt(i))) i = nextBoundary(text, i);
-            while (i < text.length() && Character.isWhitespace(text.codePointAt(i))) i = nextBoundary(text, i);
-        }
-        return i;
+        return TextEditing.wordBoundary(text, from, direction);
     }
 
     private int caretOffset(TextMeasurer measurer) {

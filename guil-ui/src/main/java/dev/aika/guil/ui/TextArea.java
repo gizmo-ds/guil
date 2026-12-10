@@ -1,0 +1,531 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Node;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * A focusable multiline text input with hard line breaks, selection, clipboard support,
+ * and independent horizontal and vertical scrolling.
+ *
+ * <p>Plain Enter inserts a newline. Submission is bound to Ctrl/Cmd+Enter so that Enter
+ * remains available for editing.</p>
+ */
+public final class TextArea extends UiNode {
+    private static final long CARET_BLINK_NANOS = 500_000_000L;
+    private static final float WHEEL_STEP = 20.0f;
+
+    private String text = "";
+    private String placeholder = "";
+    private int cursor;
+    private int anchor;
+    private int scrollX;
+    private int scrollY;
+    private int maxLength = Integer.MAX_VALUE;
+    private int desiredCaretX = -1;
+    private int[] lineStarts = {0};
+    private String measuredText;
+    private TextMeasurer measuredWith;
+    private int widestLineWidth;
+    private State<String> boundState;
+    private Consumer<String> onChange;
+    private Consumer<String> onSubmit;
+    private CustomPainter painter;
+    private long lastEditNanos;
+    private boolean wasFocused;
+
+    public TextArea() {
+        super(Node.leaf().minWidth(160).height(60).padding(4, 6), List.of(), false);
+    }
+
+    public String text() { return text; }
+    public String placeholder() { return placeholder; }
+    public int cursor() { return cursor; }
+    /** Maximum input length in Unicode code points. */
+    public int maxLength() { return maxLength; }
+    /** Current horizontal scroll offset in logical pixels. */
+    public int scrollX() { return scrollX; }
+    /** Current vertical scroll offset in logical pixels. */
+    public int scrollY() { return scrollY; }
+    /** Number of hard lines, including a trailing empty line after a final newline. */
+    public int lineCount() { return lineStarts().length; }
+
+    public TextArea text(String value) {
+        Objects.requireNonNull(value, "text must not be null");
+        checkMutation();
+        String normalized = TextEditing.normalizeLineEndings(value);
+        String trimmed = TextEditing.limitCodePoints(normalized, maxLength);
+        if (this.text.equals(trimmed)) {
+            ensureCaretVisible();
+            return this;
+        }
+        this.text = trimmed;
+        rebuildLineStarts();
+        this.cursor = TextEditing.floorBoundary(this.text, Math.min(this.cursor, this.text.length()));
+        this.anchor = cursor;
+        this.desiredCaretX = -1;
+        ensureCaretVisible();
+        return this;
+    }
+
+    /** Two-way reactive binding to a string {@link State}. */
+    public TextArea text(State<String> state) {
+        Objects.requireNonNull(state, "state must not be null");
+        bindReplacing("text", state, v -> text(v == null ? "" : v));
+        this.boundState = state;
+        return this;
+    }
+
+    public TextArea placeholder(String placeholder) {
+        this.placeholder = Objects.requireNonNull(placeholder, "placeholder must not be null");
+        return this;
+    }
+
+    public TextArea maxLength(int maxLength) {
+        if (maxLength < 0) throw new IllegalArgumentException("maxLength must be non-negative");
+        this.maxLength = maxLength;
+        String limited = TextEditing.limitCodePoints(text, maxLength);
+        if (!limited.equals(text)) {
+            text = limited;
+            rebuildLineStarts();
+            cursor = TextEditing.floorBoundary(text, Math.min(cursor, text.length()));
+            anchor = cursor;
+            desiredCaretX = -1;
+            ensureCaretVisible();
+        }
+        return this;
+    }
+
+    public TextArea onChange(Consumer<String> listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        checkMutation();
+        this.onChange = listener;
+        return this;
+    }
+
+    public TextArea onSubmit(Consumer<String> listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        checkMutation();
+        this.onSubmit = listener;
+        return this;
+    }
+
+    public TextArea disabled(boolean disabled) { setDisabled(disabled); return this; }
+    public TextArea disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
+    public boolean disabled() { return disabled; }
+
+    public TextArea painter(CustomPainter painter) {
+        checkMutation();
+        this.painter = painter;
+        return this;
+    }
+
+    @Override public TextArea style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
+    @Override public TextArea style(UiStyle style) { super.style(style); return this; }
+    @Override public TextArea visible(boolean visible) { super.visible(visible); return this; }
+    @Override public TextArea visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
+
+    @Override boolean isFocusableNode() { return true; }
+
+    @Override boolean isScrollable() { return true; }
+
+    @Override
+    boolean onMouseDown(double x, double y, int button) {
+        if (button != 0 || disabled) return false;
+        desiredCaretX = -1;
+        moveCursor(cursorAt(x, y), false);
+        return true;
+    }
+
+    @Override
+    boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
+        if (button != 0 || disabled) return false;
+        desiredCaretX = -1;
+        moveCursor(cursorAt(x, y), true);
+        return true;
+    }
+
+    @Override
+    boolean onMouseUp(double x, double y, int button, boolean inside) { return button == 0; }
+
+    @Override
+    boolean onMouseScroll(double x, double y, double deltaX, double deltaY) {
+        if (disabled || runtime == null) return false;
+        int nextX = scrollTarget(scrollX, deltaX, maxScrollX());
+        int nextY = scrollTarget(scrollY, deltaY, maxScrollY());
+        if (nextX == scrollX && nextY == scrollY) return false;
+        scrollX = nextX;
+        scrollY = nextY;
+        return true;
+    }
+
+    @Override
+    boolean onCharTyped(int codePoint) {
+        if (disabled || Character.isISOControl(codePoint) || TextEditing.isSurrogateCodePoint(codePoint)) return false;
+        desiredCaretX = -1;
+        replaceSelection(new String(Character.toChars(codePoint)));
+        return true;
+    }
+
+    @Override
+    boolean onKeyDown(UiKey key, int modifiers) {
+        if (disabled) return false;
+        boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
+        boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL)
+            || KeyModifiers.has(modifiers, KeyModifiers.META);
+        if (command) {
+            if (key == UiKey.LEFT || key == UiKey.RIGHT) {
+                desiredCaretX = -1;
+                moveCursor(TextEditing.wordBoundary(text, cursor, key == UiKey.LEFT ? -1 : 1), shift);
+                return true;
+            }
+            if (key == UiKey.A) { desiredCaretX = -1; anchor = 0; moveCursor(text.length(), true); return true; }
+            if (key == UiKey.C || key == UiKey.X) {
+                copySelection(key == UiKey.X);
+                return true;
+            }
+            if (key == UiKey.V) { paste(runtime.clipboardText()); return true; }
+            if (key == UiKey.HOME) { desiredCaretX = -1; moveCursor(0, shift); return true; }
+            if (key == UiKey.END) { desiredCaretX = -1; moveCursor(text.length(), shift); return true; }
+            if (key == UiKey.ENTER) {
+                if (onSubmit != null) onSubmit.accept(text);
+                return true;
+            }
+        }
+        if (key == UiKey.ENTER) { replaceSelection("\n"); return true; }
+        if (key == UiKey.BACKSPACE) {
+            if (!deleteSelection() && cursor > 0) {
+                int previous = TextEditing.previousBoundary(text, cursor);
+                commitText(text.substring(0, previous) + text.substring(cursor), previous);
+            }
+            return true;
+        }
+        if (key == UiKey.DELETE) {
+            if (!deleteSelection() && cursor < text.length()) {
+                commitText(text.substring(0, cursor) + text.substring(TextEditing.nextBoundary(text, cursor)), cursor);
+            }
+            return true;
+        }
+        if (key == UiKey.LEFT) {
+            desiredCaretX = -1;
+            moveCursor(!shift && cursor != anchor
+                ? Math.min(cursor, anchor) : TextEditing.previousBoundary(text, cursor), shift);
+            return true;
+        }
+        if (key == UiKey.RIGHT) {
+            desiredCaretX = -1;
+            moveCursor(!shift && cursor != anchor
+                ? Math.max(cursor, anchor) : TextEditing.nextBoundary(text, cursor), shift);
+            return true;
+        }
+        if (key == UiKey.UP) { moveVertically(-1, shift); return true; }
+        if (key == UiKey.DOWN) { moveVertically(1, shift); return true; }
+        if (key == UiKey.PAGE_UP) { moveVertically(-pageLines(), shift); return true; }
+        if (key == UiKey.PAGE_DOWN) { moveVertically(pageLines(), shift); return true; }
+        if (key == UiKey.HOME) {
+            desiredCaretX = -1;
+            int[] starts = lineStarts();
+            moveCursor(starts[lineIndex(starts, cursor)], shift);
+            return true;
+        }
+        if (key == UiKey.END) {
+            desiredCaretX = -1;
+            int[] starts = lineStarts();
+            int line = lineIndex(starts, cursor);
+            moveCursor(lineEnd(starts, line), shift);
+            return true;
+        }
+        return false;
+    }
+
+    private void commitText(String next, int nextCursor) {
+        text = next;
+        rebuildLineStarts();
+        cursor = TextEditing.floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
+        anchor = cursor;
+        desiredCaretX = -1;
+        resetBlink();
+        ensureCaretVisible();
+        if (boundState != null) boundState.set(next);
+        if (onChange != null) onChange.accept(next);
+    }
+
+    private void moveCursor(int target, boolean extend) {
+        cursor = TextEditing.floorBoundary(text, Math.max(0, Math.min(text.length(), target)));
+        if (!extend) anchor = cursor;
+        resetBlink();
+        ensureCaretVisible();
+    }
+
+    private void moveVertically(int delta, boolean extend) {
+        if (runtime == null) return;
+        TextMeasurer measurer = runtime.textMeasurer();
+        int[] starts = lineStarts();
+        int line = lineIndex(starts, cursor);
+        int targetLine = clamp(line + delta, 0, starts.length - 1);
+        int x = desiredCaretX;
+        if (x < 0) x = caretX(measurer);
+        desiredCaretX = x;
+        moveCursor(indexAtLineX(starts, targetLine, x, measurer), extend);
+    }
+
+    private int pageLines() {
+        if (runtime == null) return 1;
+        int height = contentBounds().height();
+        return Math.max(1, height / lineHeight(runtime.textMeasurer()));
+    }
+
+    private boolean deleteSelection() {
+        if (cursor == anchor) return false;
+        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
+        commitText(text.substring(0, start) + text.substring(end), start);
+        return true;
+    }
+
+    private void replaceSelection(String insertion) {
+        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
+        int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
+        String accepted = TextEditing.limitCodePoints(insertion, Math.max(0, available));
+        if (accepted.isEmpty()) return;
+        commitText(text.substring(0, start) + accepted + text.substring(end), start + accepted.length());
+    }
+
+    private void copySelection(boolean cut) {
+        if (cursor == anchor) return;
+        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
+        runtime.clipboardText(text.substring(start, end));
+        resetBlink();
+        if (cut) deleteSelection();
+    }
+
+    private void paste(String value) {
+        if (value == null || value.isEmpty()) return;
+        String normalized = TextEditing.normalizeMultiline(value);
+        if (!normalized.isEmpty()) replaceSelection(normalized);
+    }
+
+    private int cursorAt(double x, double y) {
+        UiRect content = contentBounds();
+        TextMeasurer measurer = runtime.textMeasurer();
+        int[] starts = lineStarts();
+        int lineHeight = lineHeight(measurer);
+        int line = (int) Math.floor((y - content.top() + scrollY) / lineHeight);
+        line = clamp(line, 0, starts.length - 1);
+        double localX = x - content.left() + scrollX;
+        return indexAtLineX(starts, line, localX, measurer);
+    }
+
+    private int indexAtLineX(int[] starts, int line, double localX, TextMeasurer measurer) {
+        int start = starts[line], end = lineEnd(starts, line);
+        int bestIndex = start;
+        double bestDistance = Math.abs(localX);
+        for (int index = start; index < end;) {
+            index = TextEditing.nextBoundary(text, index);
+            double width = measurer.measure(text.substring(start, index)).width();
+            double distance = Math.abs(localX - width);
+            if (distance <= bestDistance) {
+                bestDistance = distance;
+                bestIndex = index;
+            } else if (width > localX) {
+                break;
+            }
+        }
+        return bestIndex;
+    }
+
+    private int caretX(TextMeasurer measurer) {
+        int[] starts = lineStarts();
+        int line = lineIndex(starts, cursor);
+        return Math.round(measurer.measure(text.substring(starts[line], cursor)).width());
+    }
+
+    private int caretLine() {
+        return lineIndex(lineStarts(), cursor);
+    }
+
+    private int lineHeight(TextMeasurer measurer) {
+        return Math.max(1, Math.round(measurer.lineHeight()));
+    }
+
+    private void rebuildLineStarts() {
+        int count = 1;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '\n') count++;
+        }
+        int[] starts = new int[count];
+        int line = 1;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '\n') starts[line++] = i + 1;
+        }
+        lineStarts = starts;
+        measuredText = null;
+    }
+
+    private int[] lineStarts() {
+        return lineStarts;
+    }
+
+    private int lineEnd(int[] starts, int line) {
+        return line + 1 < starts.length ? starts[line + 1] - 1 : text.length();
+    }
+
+    private int lineIndex(int[] starts, int index) {
+        int low = 0, high = starts.length - 1;
+        while (low < high) {
+            int middle = (low + high + 1) >>> 1;
+            if (starts[middle] <= index) low = middle;
+            else high = middle - 1;
+        }
+        return low;
+    }
+
+    private int maxScrollX() {
+        if (runtime == null) return 0;
+        int contentWidth = contentBounds().width();
+        if (contentWidth <= 0) return 0;
+        TextMeasurer measurer = runtime.textMeasurer();
+        if (measuredText != text || measuredWith != measurer) {
+            int widest = 0;
+            int[] starts = lineStarts();
+            for (int line = 0; line < starts.length; line++) {
+                int width = Math.round(measurer.measure(text.substring(starts[line], lineEnd(starts, line))).width());
+                if (width > widest) widest = width;
+            }
+            widestLineWidth = widest;
+            measuredText = text;
+            measuredWith = measurer;
+        }
+        return Math.max(0, widestLineWidth - contentWidth + 1);
+    }
+
+    private int maxScrollY() {
+        if (runtime == null) return 0;
+        int contentHeight = contentBounds().height();
+        if (contentHeight <= 0) return 0;
+        int lineHeight = lineHeight(runtime.textMeasurer());
+        long max = (long) lineStarts().length * lineHeight - contentHeight;
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, max));
+    }
+
+    private void ensureCaretVisible() {
+        if (runtime == null || !hasLayout()) return;
+        UiRect content = contentBounds();
+        if (content.width() <= 0 || content.height() <= 0) return;
+        TextMeasurer measurer = runtime.textMeasurer();
+        int lineHeight = lineHeight(measurer);
+        int caretX = caretX(measurer);
+        int caretTop = caretLine() * lineHeight;
+        int caretBottom = caretTop + lineHeight;
+        int nextX = scrollX;
+        if (caretX < nextX) nextX = caretX;
+        else if (caretX + 1 > nextX + content.width()) nextX = caretX + 1 - content.width();
+        int nextY = scrollY;
+        if (caretTop < nextY) nextY = caretTop;
+        else if (caretBottom > nextY + content.height()) nextY = caretBottom - content.height();
+        nextX = clamp(nextX, 0, maxScrollX());
+        nextY = clamp(nextY, 0, maxScrollY());
+        if (nextX != scrollX || nextY != scrollY) {
+            scrollX = nextX;
+            scrollY = nextY;
+        }
+    }
+
+    private void resetBlink() {
+        lastEditNanos = runtime == null ? System.nanoTime() : runtime.nanoTime();
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static int scrollTarget(int current, double delta, int max) {
+        double target = current - delta * WHEEL_STEP;
+        if (!(target > 0.0)) return 0;
+        if (target >= max) return max;
+        return (int) Math.round(target);
+    }
+
+    @Override
+    void onInvalidateTextMetrics() {
+        measuredText = null;
+        measuredWith = null;
+        widestLineWidth = 0;
+    }
+
+    @Override
+    void onAfterLayout() {
+        if (runtime == null || !hasLayout()) return;
+        scrollX = clamp(scrollX, 0, maxScrollX());
+        scrollY = clamp(scrollY, 0, maxScrollY());
+    }
+
+    @Override
+    void paintSelf(PaintContext context) {
+        UiRect visible = context.visibleBounds();
+        if (visible.isEmpty()) return;
+        if (painter != null) { painter.paint(context); return; }
+
+        UiTheme theme = context.theme();
+        PaintCanvas canvas = context.canvas();
+        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
+            style.background() != null ? style.background() : theme.controlBackground());
+        int borderColor = context.focused() && !context.disabled()
+            ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
+            : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
+        drawOutline(canvas, context.bounds(), visible, borderColor);
+
+        UiRect content = contentBounds();
+        UiRect inner = content.intersect(visible);
+        if (inner.isEmpty()) return;
+
+        TextMeasurer measurer = runtime.textMeasurer();
+        int lineHeight = lineHeight(measurer);
+        int[] starts = lineStarts();
+        int color = context.disabled() ? theme.disabledTextColor() : context.textColor();
+        if (context.focused() && !wasFocused) resetBlink();
+        wasFocused = context.focused();
+
+        canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
+        try {
+            if (text.isEmpty() && !placeholder.isEmpty()) {
+                canvas.drawText(placeholder, content.left(), content.top(), theme.placeholderColor(), context.textShadow());
+            } else {
+                int selectionStart = Math.min(cursor, anchor), selectionEnd = Math.max(cursor, anchor);
+                int firstLine = clamp((inner.top() - content.top() + scrollY) / lineHeight, 0, starts.length - 1);
+                int lastLine = clamp((inner.bottom() - 1 - content.top() + scrollY) / lineHeight,
+                    firstLine, starts.length - 1);
+                for (int line = firstLine; line <= lastLine; line++) {
+                    int lineTop = content.top() + line * lineHeight - scrollY;
+                    int start = starts[line], end = lineEnd(starts, line);
+                    if (selectionStart != selectionEnd) {
+                        int selectedStart = Math.max(selectionStart, start);
+                        int selectedEnd = Math.min(selectionEnd, end);
+                        if (selectedStart < selectedEnd) {
+                            int left = content.left() + Math.round(measurer.measure(
+                                text.substring(start, selectedStart)).width()) - scrollX;
+                            int right = content.left() + Math.round(measurer.measure(
+                                text.substring(start, selectedEnd)).width()) - scrollX;
+                            fillClipped(canvas, inner, left, lineTop, right, lineTop + lineHeight, theme.accentColor());
+                        }
+                    }
+                    if (start < end) {
+                        canvas.drawText(text.substring(start, end), content.left() - scrollX, lineTop,
+                            color, context.textShadow());
+                    }
+                }
+            }
+            if (context.focused() && !context.disabled()) {
+                long elapsed = context.nanoTime() - lastEditNanos;
+                if (elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0) {
+                    int caretX = content.left() + caretX(measurer) - scrollX;
+                    int caretTop = content.top() + caretLine() * lineHeight - scrollY;
+                    fillClipped(canvas, inner, caretX, caretTop, caretX + 1, caretTop + lineHeight, color);
+                }
+            }
+        } finally {
+            canvas.popClip();
+        }
+    }
+}
