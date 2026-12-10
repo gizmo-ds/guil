@@ -14,9 +14,8 @@ public final class Checkbox extends UiNode {
     private final UiNode boxNode;
     private UiNode labelNode;
     private boolean checked;
-    private boolean disabled;
     private State<Boolean> boundState;
-    private Consumer<Boolean> onChange = value -> { };
+    private Consumer<Boolean> onChange;
     private CustomPainter painter;
 
     Checkbox(String label) {
@@ -39,8 +38,7 @@ public final class Checkbox extends UiNode {
     public boolean checked() { return checked; }
 
     public Checkbox checked(boolean checked) {
-        if (runtime != null) runtime.checkUserMutation();
-        if (this.checked == checked) return this;
+        checkMutation();
         this.checked = checked;
         return this;
     }
@@ -67,90 +65,49 @@ public final class Checkbox extends UiNode {
 
     public Checkbox onChange(Consumer<Boolean> listener) {
         Objects.requireNonNull(listener, "listener must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.onChange = listener;
         return this;
     }
 
-    public Checkbox disabled(boolean disabled) {
-        if (runtime != null) runtime.checkUserMutation();
-        if (this.disabled == disabled) return this;
-        this.disabled = disabled;
-        if (runtime != null) runtime.nodeAvailabilityChanged(this);
-        return this;
-    }
-
-    public Checkbox disabled(ReadOnlyState<Boolean> state) {
-        bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
-        return this;
-    }
-
+    public Checkbox disabled(boolean disabled) { setDisabled(disabled); return this; }
+    public Checkbox disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
 
     public Checkbox painter(CustomPainter painter) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.painter = painter;
         return this;
     }
 
-    @Override
-    public Checkbox style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public Checkbox style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public Checkbox visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public Checkbox visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
-        return this;
-    }
+    @Override public Checkbox style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
+    @Override public Checkbox style(UiStyle style) { super.style(style); return this; }
+    @Override public Checkbox visible(boolean visible) { super.visible(visible); return this; }
+    @Override public Checkbox visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private void toggle() {
         if (disabled) return;
         boolean next = !checked;
         checked = next;
-        if (boundState != null) {
-            boundState.set(next);
-        }
+        if (boundState != null) boundState.set(next);
         if (runtime != null) runtime.feedback(UiHost.Feedback.CHECKBOX_TOGGLE, this);
-        onChange.accept(next);
+        if (onChange != null) onChange.accept(next);
     }
 
     @Override boolean isFocusableNode() { return true; }
-    @Override boolean isEnabled() { return !disabled; }
 
     @Override
-    boolean onMouseDown(double x, double y, int button) {
-        return button == 0 && !disabled;
-    }
+    boolean onMouseDown(double x, double y, int button) { return button == 0 && !disabled; }
 
     @Override
     boolean onMouseUp(double x, double y, int button, boolean inside) {
-        if (button == 0 && !disabled && inside) {
-            toggle();
-            return true;
-        }
+        if (button == 0 && !disabled && inside) { toggle(); return true; }
         return false;
     }
 
     @Override
     boolean onKeyDown(UiKey key, int modifiers) {
-        if (!disabled && (key == UiKey.ENTER || key == UiKey.SPACE)) {
-            toggle();
-            return true;
-        }
+        if (!disabled && (key == UiKey.ENTER || key == UiKey.SPACE)) { toggle(); return true; }
         return false;
     }
 
@@ -159,27 +116,19 @@ public final class Checkbox extends UiNode {
         super.paintSelf(context);
         if (context.visibleBounds().isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().checkboxPainter();
-        if (delegate != null) {
-            delegate.paint(context);
-            return;
-        }
+        if (delegate != null) { delegate.paint(context); return; }
         UiRect box = boxNode.visibleBounds;
         if (!box.isEmpty()) {
             UiTheme theme = context.theme();
             PaintCanvas canvas = context.canvas();
             canvas.fillRect(box.left(), box.top(), box.right(), box.bottom(), theme.controlBackground());
-            int borderColor = context.focused() && !context.disabled()
-                ? theme.controlFocusedBorder()
-                : theme.controlBorder();
-            drawOutline(canvas, boxNode.bounds(), box, borderColor);
+            drawOutline(canvas, boxNode.bounds(), box,
+                context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder());
             if (checked && box.width() > 4 && box.height() > 4) {
-                int fill = context.disabled() ? theme.disabledTextColor() : theme.accentColor();
-                canvas.fillRect(box.left() + 2, box.top() + 2, box.right() - 2, box.bottom() - 2, fill);
+                canvas.fillRect(box.left() + 2, box.top() + 2, box.right() - 2, box.bottom() - 2,
+                    context.disabled() ? theme.disabledTextColor() : theme.accentColor());
             }
         }
-        if (context.focused() && !context.disabled()) {
-            int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
-            drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), focusColor);
-        }
+        paintFocusOutline(context);
     }
 }

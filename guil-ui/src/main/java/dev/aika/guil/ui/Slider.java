@@ -15,10 +15,9 @@ public final class Slider extends UiNode {
     private final double max;
     private double value;
     private double step;
-    private boolean disabled;
     private State<Double> boundState;
-    private DoubleConsumer onChange = v -> { };
-    private DoubleConsumer onCommit = v -> { };
+    private DoubleConsumer onChange;
+    private DoubleConsumer onCommit;
     private CustomPainter painter;
     private boolean pointerGestureActive;
     private boolean pointerGestureChanged;
@@ -39,7 +38,7 @@ public final class Slider extends UiNode {
     public double step() { return step; }
 
     public Slider value(double value) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.value = clampAndSnap(value);
         return this;
     }
@@ -47,9 +46,7 @@ public final class Slider extends UiNode {
     /** Two-way reactive binding to a numeric {@link State}. */
     public Slider value(State<Double> state) {
         Objects.requireNonNull(state, "state must not be null");
-        bindReplacing("value", state, v -> {
-            if (v != null) value(v);
-        });
+        bindReplacing("value", state, v -> { if (v != null) value(v); });
         this.boundState = state;
         return this;
     }
@@ -65,7 +62,7 @@ public final class Slider extends UiNode {
 
     public Slider onChange(DoubleConsumer listener) {
         Objects.requireNonNull(listener, "listener must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.onChange = listener;
         return this;
     }
@@ -73,66 +70,37 @@ public final class Slider extends UiNode {
     /** Called once when a pointer gesture commits, or immediately after an actual keyboard adjustment. */
     public Slider onCommit(DoubleConsumer listener) {
         Objects.requireNonNull(listener, "listener must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.onCommit = listener;
         return this;
     }
 
-    public Slider disabled(boolean disabled) {
-        if (runtime != null) runtime.checkUserMutation();
-        if (this.disabled == disabled) return this;
-        this.disabled = disabled;
-        if (disabled) {
-            pointerGestureActive = false;
-            pointerGestureChanged = false;
-        }
-        if (runtime != null) runtime.nodeAvailabilityChanged(this);
-        return this;
-    }
-
-    public Slider disabled(ReadOnlyState<Boolean> state) {
-        bindReplacing("disabled", state, v -> disabled(Boolean.TRUE.equals(v)));
-        return this;
-    }
-
+    public Slider disabled(boolean disabled) { setDisabled(disabled); return this; }
+    public Slider disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
 
+    @Override
+    void onDisabled() {
+        pointerGestureActive = false;
+        pointerGestureChanged = false;
+    }
+
     public Slider painter(CustomPainter painter) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.painter = painter;
         return this;
     }
 
-    @Override
-    public Slider style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public Slider style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public Slider visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public Slider visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
-        return this;
-    }
+    @Override public Slider style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
+    @Override public Slider style(UiStyle style) { super.style(style); return this; }
+    @Override public Slider visible(boolean visible) { super.visible(visible); return this; }
+    @Override public Slider visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private double clampAndSnap(double raw) {
         if (!Double.isFinite(raw)) return min;
         double clamped = Math.max(min, Math.min(max, raw));
         if (step > 0.0) {
-            double snapped = min + Math.round((clamped - min) / step) * step;
-            clamped = Math.max(min, Math.min(max, snapped));
+            clamped = Math.max(min, Math.min(max, min + Math.round((clamped - min) / step) * step));
         }
         return clamped;
     }
@@ -142,22 +110,18 @@ public final class Slider extends UiNode {
         if (Double.doubleToLongBits(next) == Double.doubleToLongBits(value)) return false;
         value = next;
         if (pointerGestureActive) pointerGestureChanged = true;
-        if (boundState != null) {
-            boundState.set(next);
-        }
-        onChange.accept(next);
+        if (boundState != null) boundState.set(next);
+        if (onChange != null) onChange.accept(next);
         return true;
     }
 
     private void updateFromPointer(double x) {
         int usable = Math.max(1, bounds.width() - THUMB_WIDTH);
-        double t = (x - bounds.left() - THUMB_WIDTH / 2.0) / usable;
-        t = Math.max(0.0, Math.min(1.0, t));
+        double t = Math.max(0.0, Math.min(1.0, (x - bounds.left() - THUMB_WIDTH / 2.0) / usable));
         updateFromUser(min + t * (max - min));
     }
 
     @Override boolean isFocusableNode() { return true; }
-    @Override boolean isEnabled() { return !disabled; }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
@@ -181,7 +145,7 @@ public final class Slider extends UiNode {
         boolean commit = pointerGestureActive && pointerGestureChanged;
         pointerGestureActive = false;
         pointerGestureChanged = false;
-        if (commit) onCommit.accept(value);
+        if (commit && onCommit != null) onCommit.accept(value);
         return true;
     }
 
@@ -190,16 +154,14 @@ public final class Slider extends UiNode {
         if (disabled) return false;
         double delta = step > 0.0 ? step : (max - min) * 0.05;
         double next;
-        switch (key) {
-            case LEFT, DOWN -> next = value - delta;
-            case RIGHT, UP -> next = value + delta;
-            case HOME -> next = min;
-            case END -> next = max;
-            default -> { return false; }
-        }
+        if (key == UiKey.LEFT || key == UiKey.DOWN) next = value - delta;
+        else if (key == UiKey.RIGHT || key == UiKey.UP) next = value + delta;
+        else if (key == UiKey.HOME) next = min;
+        else if (key == UiKey.END) next = max;
+        else return false;
         if (updateFromUser(next)) {
             if (runtime != null) runtime.feedback(UiHost.Feedback.SLIDER_STEP, this);
-            onCommit.accept(value);
+            if (onCommit != null) onCommit.accept(value);
         }
         return true;
     }
@@ -207,39 +169,23 @@ public final class Slider extends UiNode {
     @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
-        if (context.visibleBounds().isEmpty()) return;
+        UiRect visible = context.visibleBounds();
+        if (visible.isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().sliderPainter();
-        if (delegate != null) {
-            delegate.paint(context);
-            return;
-        }
+        if (delegate != null) { delegate.paint(context); return; }
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
-        UiRect visible = context.visibleBounds();
         int trackHeight = Math.min(4, Math.max(2, bounds.height() / 3));
         int trackTop = bounds.top() + (bounds.height() - trackHeight) / 2;
         int trackBottom = trackTop + trackHeight;
-        UiRect trackRect = new UiRect(bounds.left(), trackTop, bounds.right(), trackBottom).intersect(visible);
-        if (!trackRect.isEmpty()) {
-            canvas.fillRect(trackRect.left(), trackRect.top(), trackRect.right(), trackRect.bottom(), theme.controlBackground());
-        }
+        fillClipped(canvas, visible, bounds.left(), trackTop, bounds.right(), trackBottom, theme.controlBackground());
         double ratio = max > min ? (value - min) / (max - min) : 0.0;
         int thumbLeft = bounds.left() + (int) Math.round(ratio * Math.max(0, bounds.width() - THUMB_WIDTH));
-        UiRect fillRect = new UiRect(bounds.left(), trackTop, thumbLeft + THUMB_WIDTH / 2, trackBottom).intersect(visible);
-        if (!fillRect.isEmpty()) {
-            int fillColor = context.disabled() ? theme.disabledTextColor() : theme.accentColor();
-            canvas.fillRect(fillRect.left(), fillRect.top(), fillRect.right(), fillRect.bottom(), fillColor);
-        }
-        UiRect thumbRect = new UiRect(thumbLeft, bounds.top() + 1, thumbLeft + THUMB_WIDTH, bounds.bottom() - 1).intersect(visible);
-        if (!thumbRect.isEmpty()) {
-            int thumbColor = context.disabled()
-                ? theme.buttonDisabledBackground()
-                : (context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground());
-            canvas.fillRect(thumbRect.left(), thumbRect.top(), thumbRect.right(), thumbRect.bottom(), thumbColor);
-        }
-        if (context.focused() && !context.disabled()) {
-            int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
-            drawOutline(canvas, context.bounds(), visible, focusColor);
-        }
+        fillClipped(canvas, visible, bounds.left(), trackTop, thumbLeft + THUMB_WIDTH / 2, trackBottom,
+            context.disabled() ? theme.disabledTextColor() : theme.accentColor());
+        int thumbColor = context.disabled() ? theme.buttonDisabledBackground()
+            : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
+        fillClipped(canvas, visible, thumbLeft, bounds.top() + 1, thumbLeft + THUMB_WIDTH, bounds.bottom() - 1, thumbColor);
+        paintFocusOutline(context);
     }
 }

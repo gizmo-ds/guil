@@ -12,14 +12,13 @@ public final class TextField extends UiNode {
     private static final long CARET_BLINK_NANOS = 500_000_000L;
     private String text = "";
     private String placeholder = "";
-    private int cursor = 0;
-    private int anchor = 0;
+    private int cursor;
+    private int anchor;
     private int scrollOffset;
     private int maxLength = Integer.MAX_VALUE;
-    private boolean disabled;
     private State<String> boundState;
-    private Consumer<String> onChange = s -> { };
-    private Consumer<String> onSubmit = s -> { };
+    private Consumer<String> onChange;
+    private Consumer<String> onSubmit;
     private CustomPainter painter;
     private long lastEditNanos;
     private boolean wasFocused;
@@ -36,7 +35,7 @@ public final class TextField extends UiNode {
 
     public TextField text(String value) {
         Objects.requireNonNull(value, "text must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         String trimmed = limitCodePoints(value, maxLength);
         if (this.text.equals(trimmed)) return this;
         this.text = trimmed;
@@ -72,77 +71,43 @@ public final class TextField extends UiNode {
 
     public TextField onChange(Consumer<String> listener) {
         Objects.requireNonNull(listener, "listener must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.onChange = listener;
         return this;
     }
 
     public TextField onSubmit(Consumer<String> listener) {
         Objects.requireNonNull(listener, "listener must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.onSubmit = listener;
         return this;
     }
 
-    public TextField disabled(boolean disabled) {
-        if (runtime != null) runtime.checkUserMutation();
-        if (this.disabled == disabled) return this;
-        this.disabled = disabled;
-        if (runtime != null) runtime.nodeAvailabilityChanged(this);
-        return this;
-    }
-
-    public TextField disabled(ReadOnlyState<Boolean> state) {
-        bindReplacing("disabled", state, v -> disabled(Boolean.TRUE.equals(v)));
-        return this;
-    }
-
+    public TextField disabled(boolean disabled) { setDisabled(disabled); return this; }
+    public TextField disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
 
     public TextField painter(CustomPainter painter) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         this.painter = painter;
         return this;
     }
 
-    @Override
-    public TextField style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public TextField style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public TextField visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public TextField visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
-        return this;
-    }
+    @Override public TextField style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
+    @Override public TextField style(UiStyle style) { super.style(style); return this; }
+    @Override public TextField visible(boolean visible) { super.visible(visible); return this; }
+    @Override public TextField visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private void commitText(String next, int nextCursor) {
         text = next;
-        cursor = Math.max(0, Math.min(next.length(), nextCursor));
-        cursor = floorBoundary(next, cursor);
+        cursor = floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
         anchor = cursor;
         resetBlink();
-        if (boundState != null) {
-            boundState.set(next);
-        }
-        onChange.accept(next);
+        if (boundState != null) boundState.set(next);
+        if (onChange != null) onChange.accept(next);
     }
 
     @Override boolean isFocusableNode() { return true; }
-    @Override boolean isEnabled() { return !disabled; }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
@@ -172,17 +137,13 @@ public final class TextField extends UiNode {
             if (distance <= bestDistance) {
                 bestDistance = distance;
                 bestIndex = index;
-            } else if (width > localX) {
-                break;
-            }
+            } else if (width > localX) break;
         }
         return bestIndex;
     }
 
     @Override
-    boolean onMouseUp(double x, double y, int button, boolean inside) {
-        return button == 0;
-    }
+    boolean onMouseUp(double x, double y, int button, boolean inside) { return button == 0; }
 
     @Override
     boolean onCharTyped(int codePoint) {
@@ -195,71 +156,56 @@ public final class TextField extends UiNode {
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
         boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
-        boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL) || KeyModifiers.has(modifiers, KeyModifiers.META);
-        if (command) {
+        if (KeyModifiers.has(modifiers, KeyModifiers.CONTROL) || KeyModifiers.has(modifiers, KeyModifiers.META)) {
             if (key == UiKey.LEFT || key == UiKey.RIGHT) {
                 moveCursor(wordBoundary(cursor, key == UiKey.LEFT ? -1 : 1), shift);
                 return true;
             }
-            if (key == UiKey.A) {
-                anchor = 0;
-                moveCursor(text.length(), true);
-                return true;
-            }
+            if (key == UiKey.A) { anchor = 0; moveCursor(text.length(), true); return true; }
             if (key == UiKey.C || key == UiKey.X) {
-                if (hasSelection()) {
-                    String selected = selectedText();
-                    runtime.clipboardText(selected);
+                if (cursor != anchor) {
+                    runtime.clipboardText(text.substring(Math.min(cursor, anchor), Math.max(cursor, anchor)));
                     resetBlink();
                     if (key == UiKey.X) deleteSelection();
                 }
                 return true;
             }
-            if (key == UiKey.V) {
-                paste(runtime.clipboardText());
-                return true;
-            }
+            if (key == UiKey.V) { paste(runtime.clipboardText()); return true; }
         }
-        return switch (key) {
-            case BACKSPACE -> {
-                if (!deleteSelection() && cursor > 0) {
-                    int previous = previousBoundary(text, cursor);
-                    commitText(text.substring(0, previous) + text.substring(cursor), previous);
-                }
-                yield true;
+        if (key == UiKey.BACKSPACE) {
+            if (!deleteSelection() && cursor > 0) {
+                int prev = previousBoundary(text, cursor);
+                commitText(text.substring(0, prev) + text.substring(cursor), prev);
             }
-            case DELETE -> {
-                if (!deleteSelection() && cursor < text.length()) {
-                    int nextIndex = nextBoundary(text, cursor);
-                    String next = text.substring(0, cursor) + text.substring(nextIndex);
-                    commitText(next, cursor);
-                }
-                yield true;
+            return true;
+        }
+        if (key == UiKey.DELETE) {
+            if (!deleteSelection() && cursor < text.length()) {
+                commitText(text.substring(0, cursor) + text.substring(nextBoundary(text, cursor)), cursor);
             }
-            case LEFT -> {
-                moveCursor(!shift && hasSelection() ? selectionStart() : previousBoundary(text, cursor), shift);
-                yield true;
-            }
-            case RIGHT -> {
-                moveCursor(!shift && hasSelection() ? selectionEnd() : nextBoundary(text, cursor), shift);
-                yield true;
-            }
-            case HOME -> { moveCursor(0, shift); yield true; }
-            case END -> { moveCursor(text.length(), shift); yield true; }
-            case ENTER -> { onSubmit.accept(text); yield true; }
-            default -> false;
-        };
+            return true;
+        }
+        if (key == UiKey.LEFT) {
+            moveCursor(!shift && cursor != anchor ? Math.min(cursor, anchor) : previousBoundary(text, cursor), shift);
+            return true;
+        }
+        if (key == UiKey.RIGHT) {
+            moveCursor(!shift && cursor != anchor ? Math.max(cursor, anchor) : nextBoundary(text, cursor), shift);
+            return true;
+        }
+        if (key == UiKey.HOME) { moveCursor(0, shift); return true; }
+        if (key == UiKey.END) { moveCursor(text.length(), shift); return true; }
+        if (key == UiKey.ENTER) { if (onSubmit != null) onSubmit.accept(text); return true; }
+        return false;
     }
 
     private static String limitCodePoints(String value, int limit) {
-        int count = value.codePointCount(0, value.length());
-        return count <= limit ? value : value.substring(0, value.offsetByCodePoints(0, limit));
+        return value.codePointCount(0, value.length()) <= limit ? value : value.substring(0, value.offsetByCodePoints(0, limit));
     }
+
     private static int floorBoundary(String value, int index) {
-        return index > 0 && index < value.length()
-            && Character.isSurrogatePair(value.charAt(index - 1), value.charAt(index))
-            ? index - 1
-            : index;
+        return index > 0 && index < value.length() && Character.isSurrogatePair(value.charAt(index - 1), value.charAt(index))
+            ? index - 1 : index;
     }
 
     private static int previousBoundary(String value, int index) {
@@ -270,49 +216,40 @@ public final class TextField extends UiNode {
         return index >= value.length() ? value.length() : index + Character.charCount(value.codePointAt(index));
     }
 
-    private boolean hasSelection() {
-        return cursor != anchor;
-    }
-
-    private int selectionStart() {
-        return Math.min(cursor, anchor);
-    }
-
-    private int selectionEnd() {
-        return Math.max(cursor, anchor);
-    }
-
-    private String selectedText() {
-        return text.substring(selectionStart(), selectionEnd());
-    }
     private void moveCursor(int target, boolean extend) {
         cursor = floorBoundary(text, Math.max(0, Math.min(text.length(), target)));
         if (!extend) anchor = cursor;
         resetBlink();
     }
+
     private boolean deleteSelection() {
-        if (!hasSelection()) return false;
-        int start = selectionStart(), end = selectionEnd();
+        if (cursor == anchor) return false;
+        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
         commitText(text.substring(0, start) + text.substring(end), start);
         return true;
     }
+
     private void replaceSelection(String insertion) {
-        int start = selectionStart(), end = selectionEnd();
+        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
         int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
         String accepted = limitCodePoints(insertion, Math.max(0, available));
         if (accepted.isEmpty()) return;
         commitText(text.substring(0, start) + accepted + text.substring(end), start + accepted.length());
     }
+
     private void paste(String value) {
         if (value == null || value.isEmpty()) return;
-        StringBuilder clean = new StringBuilder();
-        value.codePoints()
-            .filter(cp -> !Character.isISOControl(cp)
-                && !(cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE))
-            .forEach(clean::appendCodePoint);
-        if (clean.isEmpty()) return;
-        replaceSelection(clean.toString());
+        StringBuilder clean = new StringBuilder(value.length());
+        for (int i = 0; i < value.length();) {
+            int cp = value.codePointAt(i);
+            i += Character.charCount(cp);
+            if (!Character.isISOControl(cp) && !(cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE)) {
+                clean.appendCodePoint(cp);
+            }
+        }
+        if (!clean.isEmpty()) replaceSelection(clean.toString());
     }
+
     private int wordBoundary(int from, int direction) {
         int i = from;
         if (direction < 0) {
@@ -324,15 +261,13 @@ public final class TextField extends UiNode {
         }
         return i;
     }
+
     private int caretOffset(TextMeasurer measurer) {
         return cursor == 0 ? 0 : Math.round(measurer.measure(text.substring(0, cursor)).width());
     }
 
     private void updateScrollOffset(TextMeasurer measurer, int contentWidth, int caretX) {
-        if (text.isEmpty()) {
-            scrollOffset = 0;
-            return;
-        }
+        if (text.isEmpty()) { scrollOffset = 0; return; }
         int textWidth = Math.round(measurer.measure(text).width());
         int visibleCaretWidth = Math.max(0, contentWidth - 1);
         if (caretX < scrollOffset) scrollOffset = caretX;
@@ -340,26 +275,19 @@ public final class TextField extends UiNode {
         scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, textWidth - visibleCaretWidth)));
     }
 
-    private void resetBlink() {
-        lastEditNanos = runtime == null
-            ? System.nanoTime()
-            : runtime.nanoTime();
-    }
+    private void resetBlink() { lastEditNanos = runtime == null ? System.nanoTime() : runtime.nanoTime(); }
 
     @Override
     void paintSelf(PaintContext context) {
-        if (context.visibleBounds().isEmpty()) return;
+        UiRect visible = context.visibleBounds();
+        if (visible.isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().textFieldPainter();
-        if (delegate != null) {
-            delegate.paint(context);
-            return;
-        }
+        if (delegate != null) { delegate.paint(context); return; }
+
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
-        UiRect visible = context.visibleBounds();
-        int bg = style.background() != null ? style.background() : theme.controlBackground();
-        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
-
+        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
+            style.background() != null ? style.background() : theme.controlBackground());
         int borderColor = context.focused() && !context.disabled()
             ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
             : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
@@ -384,9 +312,10 @@ public final class TextField extends UiNode {
             if (text.isEmpty() && !placeholder.isEmpty()) {
                 canvas.drawText(placeholder, content.left(), textY, theme.placeholderColor(), context.textShadow());
             } else if (!text.isEmpty()) {
-                if (hasSelection()) {
-                    int left = content.left() + Math.round(measurer.measure(text.substring(0, selectionStart())).width()) - scrollOffset;
-                    int right = content.left() + Math.round(measurer.measure(text.substring(0, selectionEnd())).width()) - scrollOffset;
+                if (cursor != anchor) {
+                    int s = Math.min(cursor, anchor), e = Math.max(cursor, anchor);
+                    int left = content.left() + Math.round(measurer.measure(text.substring(0, s)).width()) - scrollOffset;
+                    int right = content.left() + Math.round(measurer.measure(text.substring(0, e)).width()) - scrollOffset;
                     canvas.fillRect(left, inner.top(), right, inner.bottom(), theme.accentColor());
                 }
                 canvas.drawText(text, content.left() - scrollOffset, textY, color, context.textShadow());
