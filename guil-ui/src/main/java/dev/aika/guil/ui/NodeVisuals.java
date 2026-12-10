@@ -1,0 +1,68 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.ui.animation.Transition;
+import dev.aika.guil.ui.animation.UiState;
+import dev.aika.guil.ui.animation.Visual;
+import dev.aika.guil.ui.animation.VisualMotion;
+
+import java.util.EnumMap;
+
+final class NodeVisuals {
+    Visual base = Visual.EMPTY;
+    Visual bound = Visual.EMPTY;
+    Transition transition = Transition.NONE;
+    final EnumMap<UiState, Visual> states = new EnumMap<>(UiState.class);
+    private VisualMotion track;
+    private Visual lastTarget;
+    private Transition lastTransition;
+    private Visual sampled = Visual.EMPTY;
+    Visual displayed = Visual.EMPTY;
+
+    void advance(long now) {
+        if (track != null && track.active()) {
+            track.advance(now);
+            sampled = track.value();
+        }
+    }
+
+    void resolve(UiNode node, UiTheme theme, boolean hovered, boolean pressed, boolean focused, long now) {
+        Visual target = target(node, theme, hovered, pressed, focused);
+        if (target.equals(lastTarget) && transition.equals(lastTransition)) return;
+        if (track == null) track = new VisualMotion(target(node, theme, false, false, false));
+        track.retarget(target, transition, now);
+        sampled = track.value();
+        lastTarget = target;
+        lastTransition = transition;
+    }
+
+    boolean publish() {
+        Visual next = (track == null ? base : sampled).combine(bound);
+        boolean geometryChanged = displayed.x() != next.x() || displayed.y() != next.y()
+            || displayed.zoom() != next.zoom();
+        displayed = next;
+        return geometryChanged;
+    }
+
+    void reset() {
+        track = null;
+        lastTarget = null;
+        lastTransition = null;
+        sampled = Visual.EMPTY;
+        displayed = Visual.EMPTY;
+    }
+
+    private Visual target(UiNode node, UiTheme theme, boolean hovered, boolean pressed, boolean focused) {
+        UiState state = !node.isEnabled() ? UiState.DISABLED : pressed ? UiState.PRESSED
+            : hovered ? UiState.HOVERED : focused ? UiState.FOCUSED : null;
+        Visual result = new Visual(null, null, null, null, node.backgroundColor(theme, state)).overlay(base);
+        if (state == UiState.DISABLED) return overlay(result, UiState.DISABLED);
+        if (focused) result = overlay(result, UiState.FOCUSED);
+        if (hovered) result = overlay(result, UiState.HOVERED);
+        return pressed ? overlay(result, UiState.PRESSED) : result;
+    }
+
+    private Visual overlay(Visual visual, UiState state) {
+        Visual patch = states.get(state);
+        return patch == null ? visual : visual.overlay(patch);
+    }
+}

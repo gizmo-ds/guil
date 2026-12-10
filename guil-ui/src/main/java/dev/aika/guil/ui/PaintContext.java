@@ -1,6 +1,9 @@
 package dev.aika.guil.ui;
 
-/** Per-node render state passed to a {@link CustomPainter}. */
+/**
+ * Per-node render state passed to a {@link CustomPainter}. Bounds, cursor coordinates, and
+ * canvas drawing and clip coordinates share the node's untransformed coordinate space.
+ */
 public record PaintContext(
     PaintCanvas canvas,
     UiNode node,

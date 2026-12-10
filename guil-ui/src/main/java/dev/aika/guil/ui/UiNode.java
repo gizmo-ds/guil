@@ -5,6 +5,9 @@ import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
+import dev.aika.guil.ui.animation.Transition;
+import dev.aika.guil.ui.animation.UiState;
+import dev.aika.guil.ui.animation.Visual;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,6 +36,10 @@ public class UiNode {
     UiRect bounds = UiRect.EMPTY;
     UiRect visibleBounds = UiRect.EMPTY;
     UiRect childClip = UiRect.EMPTY;
+    NodeVisuals visuals;
+    VisualGeometry geometry = VisualGeometry.IDENTITY;
+    VisualGeometry localGeometry = VisualGeometry.IDENTITY;
+    UiRect screenClip = UiRect.EMPTY;
 
     UiNode(Node layout, List<UiNode> initialChildren) {
         this(layout, initialChildren, true);
@@ -82,11 +89,18 @@ public class UiNode {
 
     public UiStyle style() { return style; }
 
-    /** Last computed unclipped bounds in viewport logical pixels. */
+    /** Last computed unclipped layout bounds, before visual transforms. */
     public UiRect bounds() { return bounds; }
 
     /** Last computed ancestor-clipped visible bounds in viewport logical pixels. */
-    public UiRect visibleBounds() { return visibleBounds; }
+    public UiRect visibleBounds() {
+        return geometry == VisualGeometry.IDENTITY || visibleBounds.isEmpty()
+            ? visibleBounds : geometry.screenRect(visibleBounds).intersect(screenClip);
+    }
+
+    boolean containsPointer(double x, double y) {
+        return screenClip.contains(x, y) && bounds.contains(geometry.localX(x), geometry.localY(y));
+    }
 
     public boolean hasLayout() { return layout.hasLayout(); }
 
@@ -144,6 +158,51 @@ public class UiNode {
     public <T> UiNode bindStyle(ReadOnlyState<T> state, BiConsumer<T, UiStyle.Builder> updater) {
         Objects.requireNonNull(updater, "updater must not be null");
         return bind(state, value -> style(b -> updater.accept(value, b)));
+    }
+
+    /** Sets the node's base paint-only properties. Scaling is centered on its layout box. */
+    public UiNode visual(Consumer<Visual.Builder> editor) {
+        visuals().base = describeVisual(editor);
+        return this;
+    }
+
+    /**
+     * Sets a paint-only override for an interaction state. For an enabled node the focused,
+     * hovered, and pressed overrides are applied in that order. Disabled nodes only use the disabled override.
+     */
+    public UiNode visualWhen(UiState state, Consumer<Visual.Builder> editor) {
+        Objects.requireNonNull(state, "state must not be null");
+        visuals().states.put(state, describeVisual(editor));
+        return this;
+    }
+
+    /** Binds a paint-only contribution. Translation adds, and scale and opacity multiply. */
+    public <T> UiNode bindVisual(ReadOnlyState<T> state, BiConsumer<T, Visual.Builder> updater) {
+        Objects.requireNonNull(updater, "updater must not be null");
+        bindReplacing("visual", state, value -> visuals().bound = describeVisual(builder -> updater.accept(value, builder)));
+        return this;
+    }
+
+    /** Sets how paint-only property changes interpolate. */
+    public UiNode transition(Transition transition) {
+        Objects.requireNonNull(transition, "transition must not be null");
+        visuals().transition = transition;
+        return this;
+    }
+
+    NodeVisuals visuals() {
+        if (runtime != null) runtime.checkUserMutation();
+        if (visuals == null) {
+            visuals = new NodeVisuals();
+            if (runtime != null) runtime.addVisualNode(this);
+        }
+        return visuals;
+    }
+
+    private static Visual describeVisual(Consumer<Visual.Builder> editor) {
+        Visual.Builder builder = Visual.builder();
+        Objects.requireNonNull(editor, "visual editor must not be null").accept(builder);
+        return builder.build();
     }
 
     public <T> UiNode bindChildren(ReadOnlyState<T> state, Function<T, List<? extends UiNode>> builder) {
@@ -349,6 +408,7 @@ public class UiNode {
         if (runtime != null) throw new IllegalArgumentException("A UiNode tree can only be mounted once");
         validateBindingsOwner(owner);
         runtime = owner;
+        if (visuals != null) owner.addVisualNode(this);
         onMount(owner);
         for (StateBinding<?> binding : List.copyOf(bindings)) {
             if (bindings.contains(binding)) binding.attach();
@@ -366,6 +426,9 @@ public class UiNode {
             child.unbind();
         }
         onUnmount();
+        if (visuals != null) visuals.reset();
+        geometry = VisualGeometry.IDENTITY;
+        localGeometry = VisualGeometry.IDENTITY;
         runtime = null;
         oldRuntime.nodeDetached(this);
     }
@@ -416,9 +479,15 @@ public class UiNode {
     void beforeChildBounds() { }
     void onAfterLayout() { }
 
+    Integer backgroundColor(UiTheme theme, UiState state) { return style.background(); }
+
+    Integer paintedBackground(PaintContext context) {
+        return visuals == null ? backgroundColor(context.theme(), null) : visuals.displayed.backgroundColor();
+    }
+
     void paintSelf(PaintContext context) {
         if (context.visibleBounds().isEmpty()) return;
-        Integer bg = style.background();
+        Integer bg = paintedBackground(context);
         if (bg != null) {
             context.canvas().fillRect(
                 context.visibleBounds().left(),

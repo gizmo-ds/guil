@@ -1,11 +1,14 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Layout;
+import dev.aika.guil.ui.animation.Visual;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /** Single-threaded retained UI runtime with cached layout, paint, focus, scroll, and pointer capture. */
@@ -20,6 +23,7 @@ public final class UiRuntime implements AutoCloseable {
     private final RuntimeScope scope;
     private final UiNode root;
     private final List<UiOverlay> overlays = new ArrayList<>();
+    private final Set<UiNode> visualNodes = new LinkedHashSet<>();
     private final List<Runnable> geometryUpdates = new ArrayList<>();
     private UiTheme theme;
     private UiRect viewport;
@@ -36,6 +40,7 @@ public final class UiRuntime implements AutoCloseable {
     private double hoverX = Double.NaN;
     private double hoverY = Double.NaN;
     private boolean needsViewportClip;
+    private boolean transforms;
     private UiNode tooltipAnchor;
     private Supplier<UiNode> tooltipContent;
     private UiOverlay hoverTooltip;
@@ -262,14 +267,21 @@ public final class UiRuntime implements AutoCloseable {
         ensureIdleDispatch();
         Objects.requireNonNull(canvas, "canvas must not be null");
         if (closed) return;
-        long frameTime = nanoTime();
-        phase = Phase.UPDATE;
-        try {
-            scope.advanceAnimations(frameTime);
-        } finally {
-            phase = Phase.IDLE;
+        boolean supportsTransforms = canvas.supportsTransforms();
+        if (transforms != supportsTransforms) {
+            transforms = supportsTransforms;
+            markBoundsDirty();
         }
+        long frameTime = nanoTime();
+        advanceAnimations(frameTime);
         if (closed) return;
+        ensureGeometryReady();
+        UiNode currentHover = hoverAt(mouseX, mouseY);
+        for (UiNode node : visualNodes) {
+            node.visuals.resolve(node, theme, currentHover == node, isPressed(node, mouseX, mouseY),
+                focused == node, frameTime);
+            publishVisual(node);
+        }
         ensureGeometryReady();
         updateHoverTooltip(mouseX, mouseY);
         ensureGeometryReady();
@@ -278,7 +290,7 @@ public final class UiRuntime implements AutoCloseable {
             if (viewport.isEmpty()) return;
             if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
             try {
-                UiNode currentHover = hoverAt(mouseX, mouseY);
+                currentHover = hoverAt(mouseX, mouseY);
                 renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), frameTime,
                     currentHover, mouseX, mouseY);
                 for (UiOverlay overlay : overlays) {
@@ -291,6 +303,27 @@ public final class UiRuntime implements AutoCloseable {
         } finally {
             phase = Phase.IDLE;
         }
+    }
+
+    private void advanceAnimations(long frameTime) {
+        phase = Phase.UPDATE;
+        try {
+            scope.advanceAnimations(frameTime);
+            for (UiNode node : visualNodes) {
+                node.visuals.advance(frameTime);
+                publishVisual(node);
+            }
+        } finally {
+            phase = Phase.IDLE;
+        }
+    }
+
+    private void publishVisual(UiNode node) {
+        if (node.visuals.publish() && transforms) markBoundsDirty();
+    }
+
+    private boolean isPressed(UiNode node, double x, double y) {
+        return capture == node && node.isEnabled() && node.containsPointer(x, y);
     }
 
     /** Dispatches a pointer press. Button {@code 0} is the primary button. */
@@ -312,7 +345,7 @@ public final class UiRuntime implements AutoCloseable {
             }
             UiNode target = hitInteractive(pointerRoot, x, y);
             for (UiNode node = target; node != null && node.runtime == this && topModal() == modal; node = node.parent) {
-                if (node.isEnabled() && node.onMouseDown(x, y, button)) {
+                if (node.isEnabled() && node.onMouseDown(node.geometry.localX(x), node.geometry.localY(y), button)) {
                     if (node.runtime == this && inFocusScope(node)) {
                         capture = node;
                         captureButton = button;
@@ -348,8 +381,7 @@ public final class UiRuntime implements AutoCloseable {
             UiNode target = capture;
             capture = null;
             captureButton = -1;
-            boolean inside = Double.isFinite(x) && Double.isFinite(y) && target.visibleBounds.contains(x, y);
-            target.onMouseUp(x, y, button, inside);
+            target.onMouseUp(target.geometry.localX(x), target.geometry.localY(y), button, target.containsPointer(x, y));
             return true;
         } finally {
             phase = Phase.IDLE;
@@ -368,9 +400,9 @@ public final class UiRuntime implements AutoCloseable {
             UiNode currentHover = hoverAt(x, y);
             if (capture != null && capture.isEnabled()) {
                 boolean blockedByOverlay = pointerRoot != root || !isSameOrDescendant(capture, root);
-                return capture.onMouseMove(x, y) || blockedByOverlay;
+                return capture.onMouseMove(capture.geometry.localX(x), capture.geometry.localY(y)) || blockedByOverlay;
             }
-            return (currentHover != null && currentHover.onMouseMove(x, y))
+            return (currentHover != null && currentHover.onMouseMove(currentHover.geometry.localX(x), currentHover.geometry.localY(y)))
                 || pointerRoot != root || topModal() != null;
         } finally {
             phase = Phase.IDLE;
@@ -391,7 +423,9 @@ public final class UiRuntime implements AutoCloseable {
         phase = Phase.INPUT;
         try {
             boolean blockedByOverlay = !isSameOrDescendant(capture, root) || pointerRoot(x, y) != root;
-            return (capture.isEnabled() && capture.onMouseDrag(x, y, button, deltaX, deltaY))
+            VisualGeometry geometry = capture.geometry;
+            return (capture.isEnabled() && capture.onMouseDrag(geometry.localX(x), geometry.localY(y), button,
+                deltaX / geometry.scale(), deltaY / geometry.scale()))
                 || blockedByOverlay;
         } finally {
             phase = Phase.IDLE;
@@ -412,7 +446,8 @@ public final class UiRuntime implements AutoCloseable {
             UiNode pointerRoot = pointerRoot(x, y);
             UiNode cur = hitDeepest(pointerRoot, x, y);
             while (cur != null) {
-                if (cur.isEnabled() && cur.isScrollable() && cur.onMouseScroll(x, y, deltaX, deltaY)) {
+                if (cur.isEnabled() && cur.isScrollable()
+                    && cur.onMouseScroll(cur.geometry.localX(x), cur.geometry.localY(y), deltaX, deltaY)) {
                     return true;
                 }
                 cur = cur.parent;
@@ -502,6 +537,7 @@ public final class UiRuntime implements AutoCloseable {
             if (failure == null) failure = error;
             else failure.addSuppressed(error);
         }
+        visualNodes.clear();
         if (failure instanceof RuntimeException runtimeException) throw runtimeException;
         if (failure instanceof Error error) throw error;
     }
@@ -553,6 +589,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     void nodeDetached(UiNode node) {
+        visualNodes.remove(node);
         invalidateHover();
         if (focused == node) focused = null;
         if (capture == node) {
@@ -560,6 +597,10 @@ public final class UiRuntime implements AutoCloseable {
             captureButton = -1;
         }
         if (hovered == node) hovered = null;
+    }
+
+    void addVisualNode(UiNode node) {
+        visualNodes.add(node);
     }
 
     private void ensureOpen() {
@@ -585,7 +626,7 @@ public final class UiRuntime implements AutoCloseable {
                     for (UiOverlay overlay : overlays) overlay.root.layout.computeLayout(width, height);
                 }
                 needsViewportClip = false;
-                updateBounds(root, viewport.left(), viewport.top(), viewport, viewport, relayout);
+                updateBounds(root, viewport.left(), viewport.top(), viewport, VisualGeometry.IDENTITY, relayout);
                 for (UiOverlay overlay : overlays) {
                     int x = overlay.x;
                     int y = overlay.y;
@@ -596,7 +637,8 @@ public final class UiRuntime implements AutoCloseable {
                             y = Math.max(0, y - 2 * TOOLTIP_CURSOR_OFFSET_Y - Math.round(layout.height()));
                         }
                     }
-                    updateBounds(overlay.root, viewport.left() + x, viewport.top() + y, viewport, viewport, relayout);
+                    updateBounds(overlay.root, viewport.left() + x, viewport.top() + y, viewport,
+                        VisualGeometry.IDENTITY, relayout);
                 }
                 dirty = false;
                 boundsDirty = false;
@@ -620,7 +662,8 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip, UiRect viewport, boolean relayout) {
+    private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip,
+                              VisualGeometry parentGeometry, boolean relayout) {
         Layout layout = node.layout.layout();
         int left = parentX + Math.round(layout.x());
         int top = parentY + Math.round(layout.y());
@@ -628,17 +671,24 @@ public final class UiRuntime implements AutoCloseable {
         int bottom = top + Math.round(layout.height());
         node.bounds = new UiRect(left, top, right, bottom);
         boolean hidden = !node.isEffectivelyVisible();
-        node.visibleBounds = hidden ? UiRect.EMPTY : node.bounds.intersect(inheritedClip);
-        if (!node.visibleBounds.isEmpty() && !viewport.contains(node.bounds)) {
+        node.localGeometry = transforms && node.visuals != null
+            ? VisualGeometry.local(node.bounds, node.visuals.displayed) : VisualGeometry.IDENTITY;
+        node.geometry = parentGeometry.append(node.localGeometry);
+        node.screenClip = hidden ? UiRect.EMPTY : inheritedClip;
+        UiRect localClip = node.geometry.localClip(node.screenClip);
+        node.visibleBounds = hidden ? UiRect.EMPTY : node.bounds.intersect(localClip);
+        if (!node.visibleBounds.isEmpty()
+            && (node.geometry != VisualGeometry.IDENTITY || !viewport.contains(node.bounds))) {
             needsViewportClip = true;
         }
         if (relayout) node.paintOrder = sortedChildren(node.children);
         node.beforeChildBounds();
-        node.childClip = hidden ? UiRect.EMPTY : node.clipChildrenTo(inheritedClip);
+        node.childClip = hidden ? UiRect.EMPTY
+            : node.screenClip.intersect(node.geometry.screenRect(node.clipChildrenTo(localClip)));
         int childOriginX = left + node.childOriginOffsetX();
         int childOriginY = top + node.childOriginOffsetY();
         for (UiNode child : orderedChildren(node)) {
-            updateBounds(child, childOriginX, childOriginY, node.childClip, viewport, relayout);
+            updateBounds(child, childOriginX, childOriginY, node.childClip, node.geometry, relayout);
         }
         node.onAfterLayout();
     }
@@ -669,9 +719,9 @@ public final class UiRuntime implements AutoCloseable {
 
         boolean isHovered = currentHover == node && node.isEnabled();
         boolean isFocused = focused == node && node.isEnabled();
-        boolean isPressed = capture == node && node.isEnabled() && node.visibleBounds.contains(mouseX, mouseY);
+        boolean isPressed = isPressed(node, mouseX, mouseY);
         PaintContext context = new PaintContext(
-            canvas,
+            node.geometry == VisualGeometry.IDENTITY ? canvas : new TransformedPaintCanvas(canvas, node.geometry),
             node,
             node.bounds,
             visible,
@@ -679,36 +729,44 @@ public final class UiRuntime implements AutoCloseable {
             isFocused,
             isPressed,
             !node.isEnabled(),
-            mouseX,
-            mouseY,
+            node.geometry.localX(mouseX),
+            node.geometry.localY(mouseY),
             effectiveTextColor,
             textShadow,
             frameTime,
             theme
         );
 
-        node.paintSelf(context);
-
-        UiRect childClip = node.childClip;
-        if (!childClip.isEmpty()) {
-            boolean clipped = !childClip.equals(inheritedClip);
-            if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
-            try {
-                for (UiNode child : orderedChildren(node)) {
-                    renderNode(child, canvas, childClip, textColor, disabledTextColor, textShadow, frameTime,
-                        currentHover, mouseX, mouseY);
+        Visual visual = node.visuals == null ? Visual.EMPTY : node.visuals.displayed;
+        if (transforms && visual.alpha() == 0) return;
+        VisualGeometry geometry = node.localGeometry;
+        boolean transformed = transforms && (geometry != VisualGeometry.IDENTITY || visual.alpha() != 1);
+        if (transformed) canvas.pushTransform(geometry.x(), geometry.y(), geometry.scale(), visual.alpha());
+        try {
+            node.paintSelf(context);
+            UiRect childClip = node.childClip;
+            if (!childClip.isEmpty()) {
+                boolean clipped = !childClip.equals(inheritedClip);
+                if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
+                try {
+                    for (UiNode child : orderedChildren(node)) {
+                        renderNode(child, canvas, childClip, textColor, disabledTextColor, textShadow, frameTime,
+                            currentHover, mouseX, mouseY);
+                    }
+                } finally {
+                    if (clipped) canvas.popClip();
                 }
-            } finally {
-                if (clipped) canvas.popClip();
             }
+            node.paintOverlay(context);
+        } finally {
+            if (transformed) canvas.popTransform();
         }
-
-        node.paintOverlay(context);
     }
 
     private UiNode hitInteractive(UiNode node, double x, double y) {
         if (!node.isEffectivelyVisible()) return null;
-        if (node.isEnabled() && node.visibleBounds.contains(x, y) && node.interceptsPointer(x, y)) return node;
+        if (node.isEnabled() && node.containsPointer(x, y)
+            && node.interceptsPointer(node.geometry.localX(x), node.geometry.localY(y))) return node;
         if (node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
@@ -716,7 +774,7 @@ public final class UiRuntime implements AutoCloseable {
                 if (childHit != null) return childHit;
             }
         }
-        return node.isInteractiveHit() && isInteractiveValid(node) && node.visibleBounds.contains(x, y) ? node : null;
+        return node.isInteractiveHit() && node.isEnabled() && node.containsPointer(x, y) ? node : null;
     }
 
     private UiNode hitDeepest(UiNode node, double x, double y) {
@@ -728,7 +786,7 @@ public final class UiRuntime implements AutoCloseable {
                 if (childHit != null) return childHit;
             }
         }
-        return node.visibleBounds.contains(x, y) ? node : null;
+        return node.containsPointer(x, y) ? node : null;
     }
 
     private boolean moveFocus(boolean backwards) {
@@ -843,7 +901,7 @@ public final class UiRuntime implements AutoCloseable {
     private boolean isInteractiveValid(UiNode node) {
         return node.isEnabled()
             && node.isEffectivelyVisible()
-            && !node.visibleBounds.isEmpty();
+            && !node.visibleBounds().isEmpty();
     }
 
     private static boolean isSameOrDescendant(UiNode candidate, UiNode ancestor) {

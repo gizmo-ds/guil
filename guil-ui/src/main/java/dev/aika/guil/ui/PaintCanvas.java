@@ -32,4 +32,19 @@ public interface PaintCanvas {
     void pushClip(int left, int top, int right, int bottom);
 
     void popClip();
+
+    /**
+     * Whether this backend supports translation, uniform scaling and cumulative opacity.
+     * The runtime omits these effects on backends that return false.
+     */
+    default boolean supportsTransforms() { return false; }
+
+    /**
+     * Pushes a local transform and multiplies the current opacity. Apply scale to drawing coordinates
+     * before translation, then apply the parent transform. Backend clip coordinates remain in viewport space.
+     */
+    default void pushTransform(double translateX, double translateY, double scale, double opacity) { }
+
+    /** Restores the transform and opacity before the last {@link #pushTransform} call. */
+    default void popTransform() { }
 }

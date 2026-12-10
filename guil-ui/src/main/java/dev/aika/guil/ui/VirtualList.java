@@ -106,7 +106,7 @@ final class VirtualList<T, K> extends ScrollView {
 
     private void refreshWindow() {
         int total = items.size();
-        UiRect visible = visibleBounds();
+        UiRect visible = visibleBounds;
         boolean hasVisibleArea = !visible.isEmpty();
         float pitch = rowPitch();
         int paddingTop = childContainerLayout().hasLayout()

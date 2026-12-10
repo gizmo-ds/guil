@@ -151,7 +151,7 @@ public final class Checkbox extends UiNode {
             delegate.paint(context);
             return;
         }
-        UiRect box = boxNode.visibleBounds();
+        UiRect box = boxNode.visibleBounds;
         if (!box.isEmpty()) {
             UiTheme theme = context.theme();
             PaintCanvas canvas = context.canvas();

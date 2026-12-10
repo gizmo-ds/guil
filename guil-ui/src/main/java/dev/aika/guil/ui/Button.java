@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.ui.animation.UiState;
+
 import dev.aika.guil.Node;
 
 import java.util.Arrays;
@@ -154,22 +156,29 @@ public final class Button extends UiNode {
         }
 
         UiTheme theme = context.theme();
-        int bg;
-        if (context.disabled()) {
-            bg = style.disabledBackground() != null ? style.disabledBackground() : theme.buttonDisabledBackground();
-        } else if (context.pressed()) {
-            bg = style.pressedBackground() != null ? style.pressedBackground() : theme.buttonPressedBackground();
-        } else if (context.hovered()) {
-            bg = style.hoverBackground() != null ? style.hoverBackground() : theme.buttonHoverBackground();
-        } else {
-            bg = style.background() != null ? style.background() : theme.buttonBackground();
-        }
+        UiState state = context.disabled() ? UiState.DISABLED : context.pressed() ? UiState.PRESSED
+            : context.hovered() ? UiState.HOVERED : null;
+        Integer bg = visuals == null ? backgroundColor(theme, state) : paintedBackground(context);
         UiRect visible = context.visibleBounds();
-        context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
+        if (bg != null) context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
 
         if (context.focused() && !context.disabled()) {
             int focusColor = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
             drawOutline(context.canvas(), context.bounds(), visible, focusColor);
         }
+    }
+
+    @Override
+    Integer backgroundColor(UiTheme theme, UiState state) {
+        if (state == UiState.DISABLED) {
+            return style.disabledBackground() != null ? style.disabledBackground() : theme.buttonDisabledBackground();
+        }
+        if (state == UiState.PRESSED) {
+            return style.pressedBackground() != null ? style.pressedBackground() : theme.buttonPressedBackground();
+        }
+        if (state == UiState.HOVERED) {
+            return style.hoverBackground() != null ? style.hoverBackground() : theme.buttonHoverBackground();
+        }
+        return style.background() != null ? style.background() : theme.buttonBackground();
     }
 }
