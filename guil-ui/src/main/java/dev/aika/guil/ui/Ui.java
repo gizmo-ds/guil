@@ -154,6 +154,13 @@ public final class Ui {
         return progressBar(min, max).value(value);
     }
 
+    /** Creates a validated numeric editor with step buttons. */
+    public static NumberField numberField(double min, double max) { return new NumberField(min, max); }
+
+    public static NumberField numberField(double min, double max, State<Double> value) {
+        return numberField(min, max).value(value);
+    }
+
     public static TextField textField() {
         return new TextField();
     }
