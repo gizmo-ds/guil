@@ -64,12 +64,33 @@ class DemoScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return runtime != null && button == InputConstants.MOUSE_BUTTON_LEFT && runtime.mouseDown(mouseX, mouseY, button);
+        return (runtime != null && runtime.mouseDown(mouseX, mouseY, button))
+            || super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return runtime != null && button == InputConstants.MOUSE_BUTTON_LEFT && runtime.mouseUp(mouseX, mouseY, button);
+        return (runtime != null && runtime.mouseUp(mouseX, mouseY, button))
+            || super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        if (runtime == null || !runtime.mouseMove(mouseX, mouseY)) {
+            super.mouseMoved(mouseX, mouseY);
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        return (runtime != null && runtime.mouseDrag(mouseX, mouseY, button, deltaX, deltaY))
+            || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        return (runtime != null && runtime.mouseScroll(mouseX, mouseY, 0.0, delta))
+            || super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override

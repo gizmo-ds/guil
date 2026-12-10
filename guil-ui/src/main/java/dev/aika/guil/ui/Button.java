@@ -48,6 +48,7 @@ public final class Button extends UiNode {
         this.labelNode = labelNode;
     }
 
+    @Override
     public Button onClick(Runnable action) {
         Objects.requireNonNull(action, "action must not be null");
         checkMutation();

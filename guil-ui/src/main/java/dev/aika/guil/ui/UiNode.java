@@ -12,8 +12,10 @@ import dev.aika.guil.ui.animation.Visual;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -27,6 +29,10 @@ public class UiNode {
     final List<UiNode> children;
     List<UiNode> paintOrder;
     Supplier<UiNode> tooltip;
+    Consumer<Boolean> hoverListener;
+    private Map<Integer, Runnable> pointerClicks;
+    private DragHandler dragHandler;
+    private int dragButton;
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
     private boolean inputEnabled = true;
@@ -137,6 +143,51 @@ public class UiNode {
         checkMutation();
         tooltip = content;
         return this;
+    }
+
+    /** Handles a primary-button press and release inside this node. */
+    public UiNode onClick(Runnable action) { return setPointerClick(0, action); }
+
+    /** Handles a press and release for a host button ID. */
+    public UiNode onClick(int button, Runnable action) {
+        return button == 0 ? onClick(action) : setPointerClick(button, action);
+    }
+
+    /** Handles a secondary-button click (button ID 1). */
+    public UiNode onRightClick(Runnable action) { return onClick(1, action); }
+
+    private UiNode setPointerClick(int button, Runnable action) {
+        checkMutation();
+        Objects.requireNonNull(action, "action must not be null");
+        if (pointerClicks == null) pointerClicks = new HashMap<>();
+        pointerClicks.put(button, action);
+        notifyAvailability();
+        return this;
+    }
+
+    /** Reports enter and leave for the nearest hover listener under the pointer while the node is mounted. */
+    public UiNode onHover(Consumer<Boolean> listener) {
+        checkMutation();
+        hoverListener = listener;
+        return this;
+    }
+
+    /** Handles drag updates after a press for this button and suppresses clicking after a drag. Pass null to clear it. */
+    public UiNode onDrag(int button, DragHandler handler) {
+        checkMutation();
+        dragButton = button;
+        dragHandler = handler;
+        notifyAvailability();
+        return this;
+    }
+
+    @FunctionalInterface
+    public interface DragHandler {
+        /** Receives the pointer and deltas in the node's untransformed coordinate space. */
+        void drag(double x, double y, double deltaX, double deltaY);
+
+        /** Receives the release position in host coordinates after a drag, including releases outside the node. */
+        default void end(double mouseX, double mouseY) { }
     }
 
     /** Toggles visibility ({@link Display#NONE} when hidden) without overwriting configured {@link Display}. */
@@ -519,6 +570,23 @@ public class UiNode {
     boolean isFocusableNode() { return false; }
     boolean isEnabled() { return !disabled; }
     boolean isInteractiveHit() { return isFocusableNode(); }
+    final boolean hasPointerAction() {
+        return dragHandler != null || pointerClicks != null;
+    }
+
+    final boolean acceptsPointerButton(int button) {
+        return (dragHandler != null && dragButton == button) || (pointerClicks != null && pointerClicks.containsKey(button));
+    }
+
+    final void pointerClick(int button) {
+        Runnable action = pointerClicks == null ? null : pointerClicks.get(button);
+        if (action != null) action.run();
+    }
+
+    final DragHandler dragHandler(int button) {
+        return dragButton == button ? dragHandler : null;
+    }
+
     boolean interceptsPointer(double x, double y) { return false; }
     boolean isScrollable() { return false; }
     int childOriginOffsetX() { return 0; }
