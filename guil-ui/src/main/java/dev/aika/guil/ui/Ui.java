@@ -2,9 +2,12 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Display;
 import dev.aika.guil.GridPlacement;
+import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Measure;
 import dev.aika.guil.Node;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +17,13 @@ import java.util.function.Function;
 
 /** Factories for retained GUIL UI elements and controls. */
 public final class Ui {
+    private static final LayoutStyle STACK_CELL_STYLE = LayoutStyle.builder()
+        .display(Display.GRID)
+        .gridColumn(GridPlacement.line(1), GridPlacement.line(2))
+        .gridRow(GridPlacement.line(1), GridPlacement.line(2))
+        .build();
+    private static final UiStyle DIVIDER_STYLE = UiStyle.builder().fillWidth().height(1).build();
+
     private Ui() { }
 
     /** Creates a vertical flex container with cross-axis stretch by default. */
@@ -24,7 +34,8 @@ public final class Ui {
 
     /** Creates a grid container using the layout engine's automatic grid placement. */
     public static UiNode grid(UiNode... children) {
-        return column(children).style(style -> style.display(Display.GRID));
+        return new UiNode(Node.column(UiNode.validateDetachedChildren(children)).display(Display.GRID),
+            Arrays.asList(children), true);
     }
 
     /** Layers children in one shared grid cell, sized to their maximum intrinsic width and height. */
@@ -33,10 +44,7 @@ public final class Ui {
         UiNode[] cells = new UiNode[children.length];
         for (int i = 0; i < children.length; i++) {
             UiNode child = children[i];
-            Node cellLayout = Node.grid(child.layout).editStyle(style -> style
-                .gridColumn(GridPlacement.line(1), GridPlacement.line(2))
-                .gridRow(GridPlacement.line(1), GridPlacement.line(2)));
-            cells[i] = new UiNode(cellLayout, List.of(child));
+            cells[i] = new UiNode(Node.grid(child.layout).style(STACK_CELL_STYLE), List.of(child));
         }
         return grid(cells);
     }
@@ -59,7 +67,7 @@ public final class Ui {
                 context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
                     context.theme().controlBorder());
             }
-        }).style(style -> style.fillWidth().height(1));
+        }).style(DIVIDER_STYLE);
     }
 
     public static TextNode text(String text) { return TextNode.plain(text, false); }
@@ -81,9 +89,7 @@ public final class Ui {
     }
 
     /** Creates a text node whose content is supplied by the active UI host. */
-    public static HostTextNode hostText(HostText text) {
-        return new HostTextNode(Objects.requireNonNull(text, "text must not be null"));
-    }
+    public static HostTextNode hostText(HostText text) { return new HostTextNode(text); }
 
     /** Creates host text from reactive state, applying the formatter initially and on each update. */
     public static <T> HostTextNode hostText(ReadOnlyState<T> state, Function<T, HostText> formatter) {
@@ -96,34 +102,16 @@ public final class Ui {
         return node;
     }
 
-    public static Button button(String label) {
-        return new Button(Objects.requireNonNull(label, "label must not be null"));
-    }
-
-    public static Button button(RichText label) {
-        return new Button(Objects.requireNonNull(label, "label must not be null"));
-    }
-
-    public static Button button(HostText label) {
-        return new Button(Objects.requireNonNull(label, "label must not be null"));
-    }
+    public static Button button(String label) { return new Button(label); }
+    public static Button button(RichText label) { return new Button(label); }
+    public static Button button(HostText label) { return new Button(label); }
 
     /** Creates a button with arbitrary retained child content. */
-    public static Button button(UiNode... content) {
-        return new Button(content);
-    }
+    public static Button button(UiNode... content) { return new Button(content); }
 
-    public static Checkbox checkbox(String label) {
-        return new Checkbox(Objects.requireNonNull(label, "label must not be null"));
-    }
-
-    public static Checkbox checkbox(String label, State<Boolean> checked) {
-        return checkbox(label).checked(checked);
-    }
-
-    public static Checkbox checkbox(HostText label) {
-        return new Checkbox(Objects.requireNonNull(label, "label must not be null"));
-    }
+    public static Checkbox checkbox(String label) { return new Checkbox(label); }
+    public static Checkbox checkbox(String label, State<Boolean> checked) { return new Checkbox(label).checked(checked); }
+    public static Checkbox checkbox(HostText label) { return new Checkbox(label); }
 
     public static Slider slider(double min, double max) {
         return new Slider(min, max);
@@ -171,7 +159,9 @@ public final class Ui {
         Objects.requireNonNull(itemBuilder, "itemBuilder must not be null");
         return column().bindChildren(items, list -> {
             if (list == null || list.isEmpty()) return List.of();
-            return list.stream().map(itemBuilder).toList();
+            List<UiNode> result = new ArrayList<>(list.size());
+            for (T item : list) result.add(itemBuilder.apply(item));
+            return result;
         });
     }
 

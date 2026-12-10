@@ -27,8 +27,9 @@ final class VirtualList<T, K> extends ScrollView {
     private final BiConsumer<T, UiNode> updater;
     private final UiNode topSpacer = spacer();
     private final UiNode bottomSpacer = spacer();
-    private Map<K, MountedRow<T>> retained = new HashMap<>();
-    private List<Entry<T, K>> items = List.of();
+    private Map<K, Object[]> retained = new HashMap<>();
+    private List<T> itemValues = List.of();
+    private List<K> itemKeys = List.of();
     private int first = -1;
     private int end = -1;
     private float mountedPitch = Float.NaN;
@@ -46,33 +47,44 @@ final class VirtualList<T, K> extends ScrollView {
     }
 
     private static UiNode spacer() {
-        return UiNode.container(false).style(style -> style.height(0).fillWidth());
+        return UiNode.container(false).style(spacerStyle(0f));
+    }
+
+    private static UiStyle spacerStyle(float height) {
+        return UiStyle.builder().height(height).fillWidth().build();
     }
 
     private void itemsChanged(List<T> nextItems) {
-        List<Entry<T, K>> next = new ArrayList<>(nextItems == null ? 0 : nextItems.size());
-        Set<K> seen = new HashSet<>();
+        int size = nextItems == null ? 0 : nextItems.size();
+        List<T> nextValues = new ArrayList<>(size);
+        List<K> nextKeys = new ArrayList<>(size);
+        Set<K> seen = new HashSet<>(size * 2);
         if (nextItems != null) {
             for (T item : nextItems) {
                 K itemKey = Objects.requireNonNull(key.apply(item), "list item key must not be null");
                 if (!seen.add(itemKey)) throw new IllegalArgumentException("Duplicate list item key: " + itemKey);
-                next.add(new Entry<>(item, itemKey));
+                nextValues.add(item);
+                nextKeys.add(itemKey);
             }
         }
-        itemExtent(next.size(), rowPitch());
-        Map<K, MountedRow<T>> kept = new HashMap<>();
-        for (Entry<T, K> entry : next) {
-            MountedRow<T> row = retained.get(entry.key());
+        itemExtent(size, rowPitch());
+        Map<K, Object[]> kept = new HashMap<>();
+        for (int i = 0; i < size; i++) {
+            K itemKey = nextKeys.get(i);
+            Object[] row = retained.get(itemKey);
             if (row == null) continue;
-            if (!Objects.equals(row.item(), entry.item())) {
-                updater.accept(entry.item(), row.wrapper().children.get(0));
+            T item = nextValues.get(i);
+            if (!Objects.equals(row[0], item)) {
+                updater.accept(item, ((UiNode) row[1]).children.get(0));
+                row[0] = item;
             }
-            kept.put(entry.key(), new MountedRow<>(entry.item(), row.wrapper()));
+            kept.put(itemKey, row);
         }
         retained = kept;
-        items = next;
+        itemValues = nextValues;
+        itemKeys = nextKeys;
         first = end = -1;
-        if (runtime != null) runtime.markLayoutDirty();
+        markDirty();
     }
 
     @Override
@@ -96,12 +108,11 @@ final class VirtualList<T, K> extends ScrollView {
     }
 
     @Override
-    void onGeometryReady() { refreshWindow();
-    }
+    void onGeometryReady() { refreshWindow(); }
 
     @Override
     int measuredContentHeight(Layout content) {
-        float extent = itemExtent(items.size(), rowPitch()) + content.padding().top() + content.padding().bottom();
+        float extent = itemExtent(itemValues.size(), rowPitch()) + content.padding().top() + content.padding().bottom();
         if (extent > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Virtual list total height exceeds supported layout extent");
         }
@@ -109,7 +120,7 @@ final class VirtualList<T, K> extends ScrollView {
     }
 
     private void refreshWindow() {
-        int total = items.size();
+        int total = itemValues.size();
         UiRect visible = visibleBounds;
         boolean hasVisibleArea = !visible.isEmpty();
         float pitch = rowPitch();
@@ -127,32 +138,35 @@ final class VirtualList<T, K> extends ScrollView {
         if (nextFirst == first && nextEnd == end && Float.floatToIntBits(pitch) == Float.floatToIntBits(mountedPitch)) return;
 
         List<UiNode> mounted = new ArrayList<>(Math.max(2, nextEnd - nextFirst + 2));
-        Map<K, MountedRow<T>> nextRetained = new HashMap<>();
+        Map<K, Object[]> nextRetained = new HashMap<>();
         float gap = Math.max(0f, pitch - rowHeight);
-        topSpacer.style(style -> style.height(hasVisibleArea ? nextFirst * pitch : 0f));
+        topSpacer.style(spacerStyle(hasVisibleArea ? nextFirst * pitch : 0f));
         mounted.add(topSpacer);
         for (int index = nextFirst; index < nextEnd; index++) {
-            Entry<T, K> entry = items.get(index);
+            T item = itemValues.get(index);
+            K itemKey = itemKeys.get(index);
             float rowMargin = index < total - 1 ? gap : 0f;
-            MountedRow<T> existing = retained.get(entry.key());
+            Object[] existing = retained.get(itemKey);
             UiNode wrapper;
             if (existing == null) {
-                UiNode node = Objects.requireNonNull(builder.apply(entry.item()), "item builder returned null");
-                wrapper = UiNode.container(false, node).style(style -> style
+                UiNode node = Objects.requireNonNull(builder.apply(item), "item builder returned null");
+                wrapper = UiNode.container(false, node).style(UiStyle.builder()
                     .height(rowHeight).fillWidth().flexShrink(0)
-                    .margin(0, 0, rowMargin, 0));
+                    .margin(0, 0, rowMargin, 0).build());
+                existing = new Object[]{item, wrapper};
             } else {
-                wrapper = existing.wrapper();
+                existing[0] = item;
+                wrapper = (UiNode) existing[1];
                 Length desiredMargin = Length.px(rowMargin);
                 if (!wrapper.style.layoutStyle().marginBottom().equals(desiredMargin)) {
-                    wrapper.style(style -> style.margin(Length.ZERO, Length.ZERO, desiredMargin, Length.ZERO));
+                    wrapper.style(wrapper.style.toBuilder().margin(Length.ZERO, Length.ZERO, desiredMargin, Length.ZERO).build());
                 }
             }
-            nextRetained.put(entry.key(), new MountedRow<>(entry.item(), wrapper));
+            nextRetained.put(itemKey, existing);
             mounted.add(wrapper);
         }
         float bottomHeight = itemExtent(hasVisibleArea ? total - nextEnd : total, pitch);
-        bottomSpacer.style(style -> style.height(bottomHeight));
+        bottomSpacer.style(spacerStyle(bottomHeight));
         mounted.add(bottomSpacer);
         setChildren(mounted);
         retained = nextRetained;
@@ -164,12 +178,12 @@ final class VirtualList<T, K> extends ScrollView {
     /** Virtual rows are fixed-height; percentage gaps resolve against the content inline size. */
     private float rowPitch() {
         Length gap = style.layoutStyle().gapY();
-        float resolved = switch (gap.kind()) {
-            case PX -> gap.pixels();
-            case PERCENT -> contentInlineSize() * gap.percent() / 100f;
-            case CALC -> gap.pixels() + contentInlineSize() * gap.percent() / 100f;
-            case AUTO -> 0f;
-        };
+        Length.Kind kind = gap.kind();
+        float resolved;
+        if (kind == Length.Kind.PX) resolved = gap.pixels();
+        else if (kind == Length.Kind.PERCENT) resolved = contentInlineSize() * gap.percent() / 100f;
+        else if (kind == Length.Kind.CALC) resolved = gap.pixels() + contentInlineSize() * gap.percent() / 100f;
+        else resolved = 0f;
         return rowHeight + Math.max(0f, resolved);
     }
 
@@ -187,7 +201,4 @@ final class VirtualList<T, K> extends ScrollView {
         Layout layout = childContainerLayout().layout();
         return Math.max(0f, layout.width() - layout.padding().left() - layout.padding().right());
     }
-
-    private record Entry<T, K>(T item, K key) { }
-    private record MountedRow<T>(T item, UiNode wrapper) { }
 }
