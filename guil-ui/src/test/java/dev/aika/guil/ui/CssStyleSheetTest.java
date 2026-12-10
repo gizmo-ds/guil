@@ -117,4 +117,17 @@ class CssStyleSheetTest {
 
         assertEquals(0xff123456, builder.build().background());
     }
+
+    @Test
+    void cascadesManyMatchingRulesBySpecificityAndSourceOrder() {
+        String css = "#target { width: 2px; height: 3px; }\n".repeat(1000)
+            + "#target { width: 5px; }\n"
+            + "* { width: 1px; height: 1px; }\n".repeat(1000);
+        CssStyleSheet sheet = new CssParser().parse(css);
+
+        UiStyle.Builder builder = UiStyle.builder();
+        sheet.styleFor("button#target").accept(builder);
+        assertEquals(5f, builder.build().layoutStyle().width().pixels());
+        assertEquals(3f, builder.build().layoutStyle().height().pixels());
+    }
 }

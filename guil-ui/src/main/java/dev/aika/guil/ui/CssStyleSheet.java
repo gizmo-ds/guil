@@ -1,17 +1,14 @@
 package dev.aika.guil.ui;
 
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 /** An immutable set of explicitly selected UI style rules. */
 public final class CssStyleSheet {
-    private static final Comparator<Specificity> SPECIFICITY_ORDER = Comparator
-        .comparingInt(Specificity::ids)
-        .thenComparingInt(Specificity::classes)
-        .thenComparingInt(Specificity::types);
+    private static final long SOURCE_ORDER_MASK = Integer.MAX_VALUE;
 
     private final List<Rule> rules;
 
@@ -49,27 +46,29 @@ public final class CssStyleSheet {
     public Consumer<UiStyle.Builder> styleFor(String target) {
         Objects.requireNonNull(target, "target must not be null");
         Selector descriptor = parseTarget(target);
-        List<MatchedRule> matches = new ArrayList<>();
-        for (int i = 0; i < rules.size(); i++) {
-            Rule rule = rules.get(i);
-            Specificity strongest = null;
-            for (Selector selector : rule.selectors()) {
-                if (selector.matches(descriptor)
-                    && (strongest == null || SPECIFICITY_ORDER.compare(selector.specificity(), strongest) > 0)) {
-                    strongest = selector.specificity();
-                }
+        int ruleCount = rules.size();
+        long[] matched = new long[ruleCount];
+        int matchCount = 0;
+        for (int i = 0; i < ruleCount; i++) {
+            long strongest = -1L;
+            List<Selector> selectors = rules.get(i).selectors();
+            for (int j = 0; j < selectors.size(); j++) {
+                Selector selector = selectors.get(j);
+                if (selector.matches(descriptor)) strongest = Math.max(strongest, selector.specificityKey());
             }
-            if (strongest != null) matches.add(new MatchedRule(strongest, i, rule.declarations()));
+            if (strongest >= 0L) matched[matchCount++] = strongest | i;
         }
 
-        matches.sort(Comparator.comparing(MatchedRule::specificity, SPECIFICITY_ORDER)
-            .thenComparingInt(MatchedRule::sourceOrder));
+        Arrays.sort(matched, 0, matchCount);
         List<Consumer<UiStyle.Builder>> edits = new ArrayList<>();
-        for (MatchedRule rule : matches) edits.addAll(rule.declarations());
+        for (int i = 0; i < matchCount; i++) {
+            int sourceOrder = (int) (matched[i] & SOURCE_ORDER_MASK);
+            edits.addAll(rules.get(sourceOrder).declarations());
+        }
         List<Consumer<UiStyle.Builder>> selected = List.copyOf(edits);
         return builder -> {
             Objects.requireNonNull(builder, "builder must not be null");
-            for (Consumer<UiStyle.Builder> declaration : selected) declaration.accept(builder);
+            for (int i = 0; i < selected.size(); i++) selected.get(i).accept(builder);
         };
     }
 
@@ -163,22 +162,26 @@ public final class CssStyleSheet {
     }
 
     private record Rule(List<Selector> selectors, List<Consumer<UiStyle.Builder>> declarations) { }
-    private record MatchedRule(Specificity specificity, int sourceOrder, List<Consumer<UiStyle.Builder>> declarations) { }
-    private record Specificity(int ids, int classes, int types) { }
 
     private record Selector(String type, String id, List<String> classes) {
         Selector {
             classes = List.copyOf(classes);
         }
 
-        Specificity specificity() {
-            return new Specificity(id == null ? 0 : 1, classes.size(), type == null ? 0 : 1);
+        long specificityKey() {
+            // Sort by ID, class count, then type. The low 31 bits hold the rule's source order.
+            return (id == null ? 0L : 1L << 62)
+                | ((long) classes.size() << 32)
+                | (type == null ? 0L : 1L << 31);
         }
 
         boolean matches(Selector target) {
             if (type != null && !type.equals(target.type)) return false;
             if (id != null && !id.equals(target.id)) return false;
-            return target.classes.containsAll(classes);
+            for (int i = 0; i < classes.size(); i++) {
+                if (!target.classes.contains(classes.get(i))) return false;
+            }
+            return true;
         }
     }
 }
