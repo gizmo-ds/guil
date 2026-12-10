@@ -93,7 +93,7 @@ public final class Track {
         return MAX_CONTENT;
     }
 
-    /** {@code fit-content(limit)} track; {@code limit} must be a non-negative pixel or percentage length. */
+    /** {@code fit-content(limit)} track with a pixel, percentage, or calculated limit. */
     public static Track fitContent(Length limit) {
         Objects.requireNonNull(limit, "limit must not be null");
         if (limit.isAuto()) {

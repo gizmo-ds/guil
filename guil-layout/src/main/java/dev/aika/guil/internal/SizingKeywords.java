@@ -16,6 +16,8 @@ public final class SizingKeywords {
             case FIT_CONTENT_PX -> AvailableSpace.available(length.pixels());
             case FIT_CONTENT_PERCENT -> Float.isNaN(percentBasis) ? null
                 : AvailableSpace.available(percentBasis * (length.percent() / 100.0f));
+            case FIT_CONTENT_CALC -> Float.isNaN(percentBasis) ? null
+                : AvailableSpace.available(Math.max(0.0f, length.pixels() + percentBasis * (length.percent() / 100.0f)));
             default -> null;
         };
     }

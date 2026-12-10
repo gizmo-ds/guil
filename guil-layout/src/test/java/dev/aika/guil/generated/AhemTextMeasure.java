@@ -1,6 +1,7 @@
 package dev.aika.guil.generated;
 
 import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.Baselines;
 import dev.aika.guil.Measure;
 import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Size;
@@ -89,5 +90,10 @@ final class AhemTextMeasure implements Measure {
             h = (float) input.knownHeight().getAsDouble();
         }
         return new Size(w, h);
+    }
+
+    @Override
+    public Baselines baselines(MeasureInput input, Size contentBox) {
+        return vertical ? Baselines.NONE : new Baselines(8.0f, Math.max(8.0f, contentBox.height() - 2.0f));
     }
 }

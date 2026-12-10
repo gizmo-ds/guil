@@ -2,6 +2,7 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Align;
 import dev.aika.guil.BoxSizing;
+import dev.aika.guil.Contain;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.FlexDirection;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -32,6 +34,7 @@ import java.util.regex.Pattern;
 public final class CssParser {
     private static final Pattern PROPERTY_NAME = Pattern.compile("[a-zA-Z_-][a-zA-Z0-9_-]*");
     private static final Pattern NUMBER = Pattern.compile("[+-]?(?:[0-9]+|[0-9]*\\.[0-9]+)(?:[eE][+-]?[0-9]+)?");
+    private static final Pattern CALC_TERM = Pattern.compile("(" + NUMBER + ")(px|%)");
     private static final Object INHERIT = new Object();
 
     private final Map<String, Function<String, Consumer<UiStyle.Builder>>> properties = new HashMap<>();
@@ -90,7 +93,7 @@ public final class CssParser {
         return color(value.strip());
     }
 
-    /** Decodes a pixel or percentage length, unitless zero, or a box sizing keyword. */
+    /** Decodes a length, a linear {@code calc()} expression, or a box sizing keyword. */
     public static Length parseLength(String value) {
         return dimension(value.strip());
     }
@@ -142,7 +145,7 @@ public final class CssParser {
 
     private static boolean isBuiltIn(String p) {
         return switch (p) {
-            case "display", "direction", "position", "box-sizing",
+            case "display", "direction", "position", "box-sizing", "contain",
                  "width", "height", "min-width", "min-height", "max-width", "max-height",
                  "top", "right", "bottom", "left", "inset",
                  "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
@@ -166,6 +169,7 @@ public final class CssParser {
             case "display" -> keyword(Display.class, value);
             case "direction" -> keyword(Direction.class, value);
             case "position" -> keyword(Position.class, value);
+            case "contain" -> contain(value);
             case "box-sizing" -> keyword(BoxSizing.class, value);
             case "flex-direction" -> keyword(FlexDirection.class, value);
             case "flex-wrap" -> switch (value.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ")) {
@@ -205,6 +209,7 @@ public final class CssParser {
             case "display" -> s.display((Display) v);
             case "direction" -> s.direction((Direction) v);
             case "position" -> s.position((Position) v);
+            case "contain" -> s.contain((Contain) v);
             case "box-sizing" -> s.boxSizing((BoxSizing) v);
             case "width" -> s.width((Length) v);
             case "height" -> s.height((Length) v);
@@ -278,13 +283,47 @@ public final class CssParser {
         throw new IllegalArgumentException("Expected true or false: " + value);
     }
 
+    private static Contain contain(String value) {
+        Set<String> keywords = Set.of(value.toLowerCase(Locale.ROOT).split("\\s+"));
+        if (keywords.size() == 1 && keywords.contains("content")) return Contain.CONTENT;
+        if (keywords.size() == 1 && keywords.contains("none")) return Contain.NONE;
+        if (!Set.of("layout", "paint", "style").containsAll(keywords)) {
+            throw new IllegalArgumentException("Unsupported containment: " + value);
+        }
+        if (!keywords.contains("layout")) return keywords.contains("paint") ? Contain.PAINT : Contain.NONE;
+        return keywords.contains("paint") ? Contain.CONTENT : Contain.LAYOUT;
+    }
+
     private static Length length(String value) {
         String unit = value.toLowerCase(Locale.ROOT);
         if (unit.equals("auto")) return Length.AUTO;
+        if (unit.startsWith("calc(") && unit.endsWith(")")) return calc(unit);
         if (unit.endsWith("px")) return Length.px(number(unit.substring(0, unit.length() - 2)));
         if (unit.endsWith("%")) return Length.percent(number(unit.substring(0, unit.length() - 1)));
         if (NUMBER.matcher(unit).matches() && number(unit) == 0) return Length.ZERO;
         throw new IllegalArgumentException("Expected a length in px or %: " + value);
+    }
+
+    private static Length calc(String value) {
+        String[] tokens = value.substring(5, value.length() - 1).strip().split("\\s+");
+        if (tokens.length % 2 == 0) throw new IllegalArgumentException("Invalid linear calc(): " + value);
+        float pixels = 0.0f;
+        float percent = 0.0f;
+        for (int i = 0; i < tokens.length; i += 2) {
+            var term = CALC_TERM.matcher(tokens[i]);
+            if (!term.matches()) throw new IllegalArgumentException("Invalid calc() term: " + tokens[i]);
+            float amount = number(term.group(1));
+            if (i > 0) {
+                amount = switch (tokens[i - 1]) {
+                    case "+" -> amount;
+                    case "-" -> -amount;
+                    default -> throw new IllegalArgumentException("Expected '+' or '-' in calc(): " + value);
+                };
+            }
+            if (term.group(2).equals("px")) pixels += amount;
+            else percent += amount;
+        }
+        return Length.calc(pixels, percent);
     }
 
     private static Length dimension(String value) {
@@ -302,10 +341,10 @@ public final class CssParser {
     }
 
     private static Length[] lengths(String value, int max) {
-        String[] parts = value.split("\\s+");
-        if (parts.length > max) throw new IllegalArgumentException("Expected up to " + max + " lengths");
-        Length[] out = new Length[parts.length];
-        for (int i = 0; i < parts.length; i++) out[i] = length(parts[i]);
+        List<String> parts = splitValues(value);
+        if (parts.isEmpty() || parts.size() > max) throw new IllegalArgumentException("Expected one to " + max + " lengths");
+        Length[] out = new Length[parts.size()];
+        for (int i = 0; i < parts.size(); i++) out[i] = length(parts.get(i));
         return out;
     }
 
@@ -328,20 +367,37 @@ public final class CssParser {
 
     private static Track[] tracks(String value) {
         if (value.equalsIgnoreCase("none")) return new Track[0];
-        String[] parts = value.split("\\s+");
-        Track[] out = new Track[parts.length];
-        for (int i = 0; i < parts.length; i++) {
-            String token = parts[i].toLowerCase(Locale.ROOT);
+        List<String> parts = splitValues(value);
+        if (parts.isEmpty()) throw new IllegalArgumentException("Expected a grid track list");
+        Track[] out = new Track[parts.size()];
+        for (int i = 0; i < parts.size(); i++) {
+            String token = parts.get(i).toLowerCase(Locale.ROOT);
             if (token.endsWith("fr")) out[i] = Track.fr(number(token.substring(0, token.length() - 2)));
             else if (token.equals("auto")) out[i] = Track.auto();
             else if (token.equals("min-content")) out[i] = Track.minContent();
             else if (token.equals("max-content")) out[i] = Track.maxContent();
+            else if (token.startsWith("fit-content(") && token.endsWith(")")) {
+                out[i] = Track.fitContent(length(token.substring(12, token.length() - 1).strip()));
+            }
             else {
                 Length size = length(token);
-                out[i] = size.isPercent() ? Track.percent(size.percent()) : Track.px(size.pixels());
+                if (size.isPercent()) out[i] = Track.percent(size.percent());
+                else if (size.isPx()) out[i] = Track.px(size.pixels());
+                else throw new IllegalArgumentException("Unsupported grid track size: " + token);
             }
         }
         return out;
+    }
+
+    private static List<String> splitValues(String value) {
+        CssSource source = new CssSource(value);
+        List<String> parts = new ArrayList<>();
+        source.skipTrivia();
+        while (!source.atEnd()) {
+            parts.add(source.readUntil(" \t\r\n\f"));
+            source.skipTrivia();
+        }
+        return parts;
     }
 
     private static int color(String value) {

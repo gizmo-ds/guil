@@ -1,6 +1,7 @@
 package dev.aika.guil.internal;
 
 import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.Contain;
 import dev.aika.guil.Edges;
 import dev.aika.guil.Length;
 import dev.aika.guil.Overflow;
@@ -81,7 +82,7 @@ public final class FloatMath {
     }
 
     public static float resolveOrZero(Length len, float context) {
-        float v = maybeResolve(len, context);
+        float v = maybeResolve(len, or(context, 0.0f));
         return Float.isNaN(v) ? 0.0f : v;
     }
 
@@ -187,11 +188,11 @@ public final class FloatMath {
         float sizeH,
         float contentW,
         float contentH,
-        Overflow overflowX,
-        Overflow overflowY
+        MutableStyle style
     ) {
-        float contribW = overflowX == Overflow.VISIBLE ? f32Max(sizeW, contentW) : sizeW;
-        float contribH = overflowY == Overflow.VISIBLE ? f32Max(sizeH, contentH) : sizeH;
+        boolean propagate = style.contain == Contain.NONE;
+        float contribW = propagate && style.overflowX == Overflow.VISIBLE ? f32Max(sizeW, contentW) : sizeW;
+        float contribH = propagate && style.overflowY == Overflow.VISIBLE ? f32Max(sizeH, contentH) : sizeH;
         if (contribW > 0.0f && contribH > 0.0f) {
             return new Size(
                 f32Max(locX + contribW, 0.0f) - f32Min(locX, 0.0f),

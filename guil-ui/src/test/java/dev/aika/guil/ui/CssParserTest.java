@@ -2,8 +2,10 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Align;
 import dev.aika.guil.FlexWrap;
+import dev.aika.guil.GridTemplate;
 import dev.aika.guil.Length;
 import dev.aika.guil.Position;
+import dev.aika.guil.Track;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,6 +13,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CssParserTest {
+    @Test
+    void parsesLinearCalcInBoxSizesShorthandsAndTrackLimits() {
+        UiStyle.Builder builder = UiStyle.builder();
+        new CssParser().parseDeclarations("width: fit-content(calc(50% - 10px)); padding: calc(5px + 10%) 2px;"
+            + "grid-template-columns: fit-content(100px) fit-content(calc(10% + 5px)) 1fr").accept(builder);
+        var style = builder.build().layoutStyle();
+
+        assertEquals(Length.fitContent(Length.calc(-10, 50)), style.width());
+        assertEquals(Length.calc(5, 10), style.paddingTop());
+        assertEquals(Length.px(2), style.paddingLeft());
+        assertEquals(GridTemplate.of(GridTemplate.track(Track.fitContent(Length.px(100))),
+            GridTemplate.track(Track.fitContent(Length.calc(5, 10))), GridTemplate.track(Track.fr(1))),
+            style.columnTemplate());
+        assertThrows(IllegalArgumentException.class, () -> CssParser.parseLength("calc(10% * 5px)"));
+    }
+
     @Test
     void parsesFixedPositionAndExplicitUnsafeAlignment() {
         UiStyle.Builder builder = UiStyle.builder();

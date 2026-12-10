@@ -16,7 +16,8 @@ public final class Length {
         FIT_CONTENT_PX,
         FIT_CONTENT_PERCENT,
         STRETCH,
-        CONTENT
+        CONTENT,
+        FIT_CONTENT_CALC
     }
 
     public static final Length ZERO = new Length(Kind.PX, 0.0f, 0.0f);
@@ -67,13 +68,13 @@ public final class Length {
     /** Content-based flex basis independent of the item's preferred main size. */
     public static Length content() { return CONTENT; }
 
-    /** {@code fit-content(limit)} with a non-negative pixel or percentage limit. */
+    /** {@code fit-content(limit)} with a pixel, percentage, or calculated limit. */
     public static Length fitContent(Length limit) {
         Objects.requireNonNull(limit, "limit must not be null");
-        if ((!limit.isPx() && !limit.isPercent()) || limit.pixels < 0.0f || limit.percent < 0.0f) {
-            throw new IllegalArgumentException("Length.fitContent requires a non-negative pixel or percentage limit: " + limit);
-        }
-        return new Length(limit.isPx() ? Kind.FIT_CONTENT_PX : Kind.FIT_CONTENT_PERCENT, limit.pixels, limit.percent);
+        if (limit.isCalc()) return new Length(Kind.FIT_CONTENT_CALC, limit.pixels, limit.percent);
+        if (limit.isPx() && limit.pixels >= 0.0f) return new Length(Kind.FIT_CONTENT_PX, limit.pixels, 0.0f);
+        if (limit.isPercent() && limit.percent >= 0.0f) return new Length(Kind.FIT_CONTENT_PERCENT, 0.0f, limit.percent);
+        throw new IllegalArgumentException("Invalid fit-content limit: " + limit);
     }
 
     /** Linear combination {@code calc(pixels + percent%)} where {@code 50} means {@code 50%}. */
@@ -107,7 +108,8 @@ public final class Length {
 
     public boolean isSizingKeyword() {
         return switch (kind) {
-            case MIN_CONTENT, MAX_CONTENT, FIT_CONTENT, FIT_CONTENT_PX, FIT_CONTENT_PERCENT, STRETCH, CONTENT -> true;
+            case MIN_CONTENT, MAX_CONTENT, FIT_CONTENT, FIT_CONTENT_PX, FIT_CONTENT_PERCENT, FIT_CONTENT_CALC,
+                STRETCH, CONTENT -> true;
             default -> false;
         };
     }
@@ -146,6 +148,7 @@ public final class Length {
             case FIT_CONTENT -> "fit-content";
             case FIT_CONTENT_PX -> "fit-content(" + pixels + "px)";
             case FIT_CONTENT_PERCENT -> "fit-content(" + percent + "%)";
+            case FIT_CONTENT_CALC -> "fit-content(" + calc(pixels, percent) + ")";
             case STRETCH -> "stretch";
             case CONTENT -> "content";
         };

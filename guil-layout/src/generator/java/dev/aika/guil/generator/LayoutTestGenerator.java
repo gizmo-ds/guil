@@ -33,10 +33,9 @@ public final class LayoutTestGenerator {
 
     private static final String UPSTREAM_COMMIT = "6d53ad8f1512974d8bdeb9d1a298702388106173";
     private static final List<String> GROUPS = List.of(
-        "leaf", "flex", "block", "grid", "blockflex", "blockgrid", "gridflex"
+        "leaf", "flex", "block", "grid", "blockflex", "blockgrid", "gridflex", "contain"
     );
     private static final Map<String, String> EXCLUDED_GROUPS = Map.of(
-        "contain", "CSS containment is unsupported",
         "float", "CSS float/clear is out of scope for GUIL"
     );
     private static final List<String> UNASSERTED_ATTRIBUTES = List.of(

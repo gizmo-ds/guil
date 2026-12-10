@@ -256,9 +256,10 @@ public final class GridAlignment {
 
         Size contrib = FloatMath.computeContentSizeContribution(
             x - areaLeft, y - areaTop, finalW, finalH,
-            out.contentWidth, out.contentHeight, cs.overflowX, cs.overflowY
+            out.contentWidth, out.contentHeight, cs
         );
-        return new float[] { contrib.width(), contrib.height(), y, finalH };
+        float baseline = Alignment.childFirstBaseline(out.firstBaselineY, finalH, cs.overflowY);
+        return new float[] { contrib.width(), contrib.height(), yRes[3], finalH, baseline };
     }
 
     private static float[] alignItemWithinArea(
@@ -307,6 +308,6 @@ public final class GridAlignment {
                 : FloatMath.or(FloatMath.or(insetStart, -insetEnd), 0.0f);
             start += relInset;
         }
-        return new float[] { start, resStart, resEnd };
+        return new float[] { start, resStart, resEnd, areaStart + offsetWithin };
     }
 }

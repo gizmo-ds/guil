@@ -153,11 +153,15 @@ public final class LayoutEngine {
         } else if (display == Display.FLEX) {
             output = FlexboxLayout.compute(tx, node, input);
         } else if (display == Display.BLOCK || display == Display.FLOW_ROOT) {
-            output = BlockLayout.compute(tx, node, input, isBfcRoot || display == Display.FLOW_ROOT);
+            output = BlockLayout.compute(tx, node, input,
+                isBfcRoot || display == Display.FLOW_ROOT || node.style.contain != Contain.NONE);
         } else {
             output = dev.aika.guil.internal.grid.GridLayout.compute(tx, node, input);
         }
 
+        if (node.style.contain == Contain.LAYOUT || node.style.contain == Contain.CONTENT) {
+            output = output.withoutBaselines();
+        }
         node.cache.store(input, node.measureEpoch, output);
         tx.markCacheWritten(node);
         return output;

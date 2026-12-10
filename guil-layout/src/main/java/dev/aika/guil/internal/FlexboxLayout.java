@@ -42,6 +42,10 @@ public final class FlexboxLayout {
         float outerTargetMain, outerTargetCross;
 
         float baseline;
+
+        boolean participatesInBaselineAlignment() {
+            return alignSelf == Align.BASELINE && !marginAutoCrossStart && !marginAutoCrossEnd;
+        }
         float offsetMain;
         float offsetCross;
 
@@ -366,15 +370,19 @@ public final class FlexboxLayout {
 
         float firstBaselineY = Float.NaN;
         if (!lines.isEmpty()) {
-            FlexLine firstLine = lines.get(0);
-            FlexItem chosen = null;
-            for (int i = firstLine.start; i < firstLine.end; i++) {
-                FlexItem item = items.get(i);
-                if (!c.isRow || item.alignSelf == Align.BASELINE) { chosen = item; break; }
-            }
-            if (chosen == null && firstLine.start < firstLine.end) chosen = items.get(firstLine.start);
-            if (chosen != null) {
-                firstBaselineY = (c.isRow ? chosen.offsetCross : chosen.offsetMain) + chosen.baseline;
+            FlexLine firstLine = lines.get(c.isWrapReverse ? lines.size() - 1 : 0);
+            if (firstLine.start < firstLine.end) {
+                FlexItem chosen = items.get(!c.isRow && c.isReverse ? firstLine.end - 1 : firstLine.start);
+                if (c.isRow) {
+                    for (int i = firstLine.start; i < firstLine.end; i++) {
+                        FlexItem item = items.get(i);
+                        if (item.participatesInBaselineAlignment()) {
+                            chosen = item;
+                            break;
+                        }
+                    }
+                }
+                firstBaselineY = chosen.baseline;
             }
         }
 
@@ -904,19 +912,20 @@ public final class FlexboxLayout {
         for (FlexLine line : lines) {
             int baselineCount = 0;
             for (int i = line.start; i < line.end; i++) {
-                if (items.get(i).alignSelf == Align.BASELINE) baselineCount++;
+                if (items.get(i).participatesInBaselineAlignment()) baselineCount++;
             }
             if (baselineCount <= 1) continue;
             for (int i = line.start; i < line.end; i++) {
                 FlexItem child = items.get(i);
-                if (child.alignSelf != Align.BASELINE) continue;
+                if (!child.participatesInBaselineAlignment()) continue;
                 LayoutOutput out = LayoutEngine.performChildLayout(tx, child.node, new LayoutInput(
                     LayoutInput.RUN_PERFORM_LAYOUT, LayoutInput.SIZE_CONTENT, LayoutInput.AXIS_BOTH,
                     child.targetMain, child.hypoInnerCross, c.nodeInnerW(), c.percentHeight(),
                     AvailableSpace.available(c.containerMain), FloatMath.maybeSet(availH, nodeH),
                     false, false, childDir(child.node, c), child.heightIsDefinite
                 ));
-                child.baseline = FloatMath.or(out.firstBaselineY, out.height) + child.marginTop;
+                float baseline = Alignment.childFirstBaseline(out.firstBaselineY, out.height, child.node.style.overflowY);
+                child.baseline = FloatMath.or(baseline, out.height) + child.marginTop;
             }
         }
     }
@@ -932,7 +941,7 @@ public final class FlexboxLayout {
             float lineCross = 0.0f;
             for (int i = line.start; i < line.end; i++) {
                 FlexItem child = items.get(i);
-                float itemCross = (child.alignSelf == Align.BASELINE && !child.marginAutoCrossStart && !child.marginAutoCrossEnd)
+                float itemCross = (c.isRow && child.participatesInBaselineAlignment())
                     ? (maxBaseline - child.baseline + child.hypoOuterCross) : child.hypoOuterCross;
                 lineCross = Math.max(lineCross, itemCross);
             }
@@ -1024,7 +1033,16 @@ public final class FlexboxLayout {
         boolean isRow = c.isRow;
         for (FlexLine line : lines) {
             float maxBaseline = 0.0f;
-            for (int i = line.start; i < line.end; i++) maxBaseline = Math.max(maxBaseline, items.get(i).baseline);
+            float maxBaselineToBottom = 0.0f;
+            for (int i = line.start; i < line.end; i++) {
+                FlexItem child = items.get(i);
+                if (isRow && child.participatesInBaselineAlignment()) {
+                    maxBaseline = Math.max(maxBaseline, child.baseline);
+                    if (c.isWrapReverse) {
+                        maxBaselineToBottom = Math.max(maxBaselineToBottom, child.outerTargetCross - child.baseline);
+                    }
+                }
+            }
             for (int i = line.start; i < line.end; i++) {
                 FlexItem child = items.get(i);
                 float freeSpace = line.crossSize - child.outerTargetCross;
@@ -1037,13 +1055,14 @@ public final class FlexboxLayout {
                 } else if (child.marginAutoCrossEnd) {
                     if (isRow) child.marginBottom = freeSpace; else child.marginRight = freeSpace;
                 } else {
-                    child.offsetCross = alignFlexItemAlongCrossAxis(child, freeSpace, maxBaseline, c);
+                    child.offsetCross = alignFlexItemAlongCrossAxis(child, freeSpace, maxBaseline, maxBaselineToBottom, c);
                 }
             }
         }
     }
 
-    private static float alignFlexItemAlongCrossAxis(FlexItem child, float freeSpace, float maxBaseline, AlgoConstants c) {
+    private static float alignFlexItemAlongCrossAxis(FlexItem child, float freeSpace,
+                                                     float maxBaseline, float maxBaselineToBottom, AlgoConstants c) {
         boolean crossRev = !c.isRow && c.layoutDirection == Direction.RTL;
         Align kw = Alignment.resolveSelfAlignmentSafety(child.alignSelf, freeSpace < 0.0f);
         if (kw == Align.START) return crossRev ? freeSpace : 0.0f;
@@ -1052,7 +1071,11 @@ public final class FlexboxLayout {
         if (kw == Align.FLEX_END) return (c.isWrapReverse ^ crossRev) ? 0.0f : freeSpace;
         if (kw == Align.CENTER) return freeSpace / 2.0f;
         if (kw == Align.BASELINE) {
-            if (c.isRow) return maxBaseline - child.baseline;
+            if (c.isRow) {
+                float lineBaseline = c.isWrapReverse
+                    ? freeSpace + child.outerTargetCross - maxBaselineToBottom : maxBaseline;
+                return lineBaseline - child.baseline;
+            }
             return (c.isWrapReverse ^ (crossRev && !c.isWrap)) ? freeSpace : 0.0f;
         }
         return 0.0f;
@@ -1129,7 +1152,8 @@ public final class FlexboxLayout {
 
                 float baseAxis = isRow ? (totalOffsetCross + item.offsetCross + effLineOffsetCross + mCrossStart)
                     : (totalOffsetMain + item.offsetMain + mStart);
-                item.baseline = baseAxis + FloatMath.or(out.firstBaselineY, out.height);
+                float innerBaseline = Alignment.childFirstBaseline(out.firstBaselineY, out.height, cs.overflowY);
+                item.baseline = baseAxis + FloatMath.or(innerBaseline, out.height);
 
                 float locX = isRow ? offMain : offCross;
                 float locY = isRow ? offCross : offMain;
@@ -1148,7 +1172,7 @@ public final class FlexboxLayout {
 
                 float contribLocX = c.layoutDirection == Direction.RTL ? (containerW - (locX + out.width)) : locX;
                 Size contrib = FloatMath.computeContentSizeContribution(
-                    contribLocX, locY, out.width, out.height, out.contentWidth, out.contentHeight, cs.overflowX, cs.overflowY
+                    contribLocX, locY, out.width, out.height, out.contentWidth, out.contentHeight, cs
                 );
                 contentW = FloatMath.f32Max(contentW, contrib.width());
                 contentH = FloatMath.f32Max(contentH, contrib.height());

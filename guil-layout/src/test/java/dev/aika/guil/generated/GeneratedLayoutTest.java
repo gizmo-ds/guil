@@ -22,7 +22,7 @@ class GeneratedLayoutTest {
 
     private static final float TOLERANCE = 0.1f;
     private static final List<String> GROUPS = List.of(
-        "leaf", "flex", "block", "grid", "blockflex", "blockgrid", "gridflex"
+        "leaf", "flex", "block", "grid", "blockflex", "blockgrid", "gridflex", "contain"
     );
 
     static final class TestCase {
@@ -158,6 +158,7 @@ class GeneratedLayoutTest {
             b.boxSizing("content-box".equals(v) ? BoxSizing.CONTENT_BOX : BoxSizing.BORDER_BOX);
         }
         if ((v = attrs.get("overflow-x")) != null) b.overflowX(parseOverflow(v));
+        if ((v = attrs.get("contain")) != null) b.contain(Contain.valueOf(v.toUpperCase(java.util.Locale.ROOT)));
         if ((v = attrs.get("overflow-y")) != null) b.overflowY(parseOverflow(v));
         if ((v = attrs.get("scrollbar-width")) != null) b.scrollbarWidth(Float.parseFloat(v));
         if ((v = attrs.get("position")) != null) {

@@ -1,5 +1,6 @@
 package dev.aika.guil.internal;
 
+import dev.aika.guil.Contain;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.Edges;
@@ -77,7 +78,7 @@ final class OverflowLayout {
             if (!outOfFlow && child.style.position.isOutOfFlow()) continue;
             Layout box = tx.getUnroundedForRounding(child);
             ScrollableOverflow overflow = box.scrollableOverflow();
-            boolean propagate = !isScrollContainer(child.style);
+            boolean propagate = child.style.contain == Contain.NONE && !isScrollContainer(child.style);
             boolean propagateX = propagate && child.style.overflowX == Overflow.VISIBLE;
             boolean propagateY = propagate && child.style.overflowY == Overflow.VISIBLE;
             float endX = propagateX ? Math.max(box.width(), overflow.right() + box.border().left()) : box.width();

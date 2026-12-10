@@ -89,7 +89,7 @@ public final class PositionedLayout {
                 if (direction == Direction.RTL) x = area.width() - x - geometry.width();
                 Size contribution = FloatMath.computeContentSizeContribution(x, geometry.y() - area.y(),
                     geometry.width(), geometry.height(), geometry.contentWidth(), geometry.contentHeight(),
-                    style.overflowX, style.overflowY);
+                    style);
                 contentW = Math.max(contentW, contribution.width());
                 contentH = Math.max(contentH, contribution.height());
             }

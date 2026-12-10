@@ -13,6 +13,7 @@ public final class MutableStyle implements Cloneable {
     public Display display = Display.FLEX;
     public Direction direction = Direction.INHERIT;
     public Position position = Position.STATIC;
+    public Contain contain = Contain.NONE;
     public BoxSizing boxSizing = BoxSizing.BORDER_BOX;
     public boolean itemIsTable = false;
     public boolean itemIsReplaced = false;
@@ -124,6 +125,13 @@ public final class MutableStyle implements Cloneable {
         StyleValidator.nonNull(v, "boxSizing");
         if (boxSizing == v) return false;
         boxSizing = v;
+        return true;
+    }
+
+    public boolean setContain(Contain v) {
+        StyleValidator.nonNull(v, "contain");
+        if (contain == v) return false;
+        contain = v;
         return true;
     }
 
@@ -499,6 +507,7 @@ public final class MutableStyle implements Cloneable {
         return display == other.display
             && direction == other.direction
             && position == other.position
+            && contain == other.contain
             && boxSizing == other.boxSizing
             && itemIsTable == other.itemIsTable
             && itemIsReplaced == other.itemIsReplaced
@@ -562,6 +571,7 @@ public final class MutableStyle implements Cloneable {
         h = 31 * h + display.hashCode();
         h = 31 * h + direction.hashCode();
         h = 31 * h + position.hashCode();
+        h = 31 * h + contain.hashCode();
         h = 31 * h + boxSizing.hashCode();
         h = 31 * h + (itemIsTable ? 1231 : 1237);
         h = 31 * h + (itemIsReplaced ? 1231 : 1237);

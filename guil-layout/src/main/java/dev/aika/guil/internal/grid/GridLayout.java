@@ -139,7 +139,7 @@ public final class GridLayout {
 
         boolean hasBaselineItem = false;
         for (GridItem item : items) {
-            if (item.alignSelf == Align.BASELINE) {
+            if (item.participatesInBaselineAlignment()) {
                 hasBaselineItem = true;
                 break;
             }
@@ -342,6 +342,7 @@ public final class GridLayout {
             contentH = FloatMath.f32Max(contentH, res[1]);
             item.yPosition = res[2];
             item.height = res[3];
+            item.baseline = res[4];
         }
 
         Rect area = PositionedLayout.paddingBox(containerW, containerH, border, scrollGutterX, scrollGutterY, direction);
@@ -409,7 +410,7 @@ public final class GridLayout {
             int firstRow = items.get(0).rowIdxStart;
             GridItem baselineItem = null;
             for (int i = 0; i < items.size() && items.get(i).rowIdxStart == firstRow; i++) {
-                if (items.get(i).alignSelf == Align.BASELINE) {
+                if (items.get(i).participatesInBaselineAlignment()) {
                     baselineItem = items.get(i);
                     break;
                 }

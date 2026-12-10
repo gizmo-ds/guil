@@ -56,7 +56,8 @@ public final class BlockLayout {
             this.maxH = FloatMath.arAddH(rmaxW, rmaxH, ar, adjH);
 
             boolean isScroll = FloatMath.isScrollContainer(cs.overflowX) || FloatMath.isScrollContainer(cs.overflowY);
-            this.isInSameBfc = cs.display == Display.BLOCK && !cs.itemIsTable && !cs.position.isOutOfFlow() && !isScroll;
+            this.isInSameBfc = cs.display == Display.BLOCK && !cs.itemIsTable && !cs.position.isOutOfFlow()
+                && !isScroll && cs.contain == Contain.NONE;
         }
     }
 
@@ -185,6 +186,7 @@ public final class BlockLayout {
         float parentPctH = FloatMath.maybeSub(containerPctResH, resInsetTop + resInsetBottom);
         float relativeInsetHeight = FloatMath.maybeMax(FloatMath.maybeSub(knownH, resInsetTop + resInsetBottom), 0.0f);
 
+        float firstBaselineY = Float.NaN;
         float inflowContentW = 0.0f;
         float inflowContentH = 0.0f;
         float committedY = resInsetTop;
@@ -298,10 +300,15 @@ public final class BlockLayout {
             Size contrib = FloatMath.computeContentSizeContribution(
                 locX - resInsetLeft, locY - resInsetTop,
                 itemOut.width, itemOut.height, itemOut.contentWidth, itemOut.contentHeight,
-                cs.overflowX, cs.overflowY
+                cs
             );
             inflowContentW = FloatMath.f32Max(inflowContentW, contrib.width());
             inflowContentH = FloatMath.f32Max(inflowContentH, contrib.height());
+
+            if (Float.isNaN(firstBaselineY)) {
+                float childBaseline = Alignment.childFirstBaseline(itemOut.firstBaselineY, itemOut.height, cs.overflowY);
+                firstBaselineY = locY - insetOffY + childBaseline;
+            }
 
             if (collapsingWithFirst) {
                 if (item.canBeCollapsedThrough) {
@@ -336,6 +343,7 @@ public final class BlockLayout {
                 float freeSpace = containerOuterH - intrinsicOuterH;
                 Justify kw = Alignment.applyAlignmentFallback(freeSpace, 1, style.alignContent);
                 float groupOffset = Alignment.computeAlignmentOffset(freeSpace, 1, 0.0f, kw, false, true);
+                firstBaselineY += groupOffset;
                 inflowContentW = 0.0f;
                 inflowContentH = 0.0f;
                 for (BlockItem item : items) {
@@ -352,7 +360,7 @@ public final class BlockLayout {
                         Size contrib = FloatMath.computeContentSizeContribution(
                             shifted.x() - resInsetLeft, shifted.y() - resInsetTop,
                             shifted.width(), shifted.height(), shifted.contentWidth(), shifted.contentHeight(),
-                            cs.overflowX, cs.overflowY
+                            cs
                         );
                         inflowContentW = FloatMath.f32Max(inflowContentW, contrib.width());
                         inflowContentH = FloatMath.f32Max(inflowContentH, contrib.height());
@@ -401,7 +409,7 @@ public final class BlockLayout {
         LayoutEngine.stageHiddenChildren(tx, node);
 
         LayoutOutput output = new LayoutOutput(containerOuterW, containerOuterH, inflowContentW, inflowContentH,
-            Float.NaN, outTopMargin, outBottomMargin, canCollapseThrough);
+            firstBaselineY, outTopMargin, outBottomMargin, canCollapseThrough);
         return PositionedLayout.resolve(tx, node, direction, output, candidates,
             PositionedLayout.paddingBox(containerOuterW, containerOuterH, resBorder, scrollGutterX, scrollGutterY, direction), null);
     }

@@ -3,6 +3,7 @@ package dev.aika.guil.internal;
 import dev.aika.guil.Align;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Justify;
+import dev.aika.guil.Overflow;
 
 /**
  * Shared CSS Box Alignment helpers matching Taffy v0.12.2 {@code src/compute/common/alignment.rs}.
@@ -15,6 +16,12 @@ public final class Alignment {
     private static final int JUSTIFY_SAFE_START = Justify.SAFE_START.ordinal();
 
     private Alignment() {
+    }
+
+    public static float childFirstBaseline(float baseline, float height, Overflow overflowY) {
+        return FloatMath.isScrollContainer(overflowY)
+            ? Math.max(0.0f, Math.min(FloatMath.or(baseline, height), height))
+            : baseline;
     }
 
     public static boolean isSafe(Align align) {
@@ -96,7 +103,9 @@ public final class Alignment {
         boolean isSafe = isSafe(alignmentMode);
 
         if (numItems <= 1 || freeSpace <= 0.0f) {
-            if (keyword == Justify.STRETCH || keyword == Justify.SPACE_BETWEEN) {
+            if (keyword == Justify.STRETCH) {
+                keyword = Justify.FLEX_START;
+            } else if (keyword == Justify.SPACE_BETWEEN) {
                 keyword = Justify.FLEX_START;
                 isSafe = true;
             } else if (keyword == Justify.SPACE_AROUND || keyword == Justify.SPACE_EVENLY) {

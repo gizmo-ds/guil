@@ -14,6 +14,10 @@ class SizingKeywordLayoutTest {
         leaf.computeLayout(120, 100);
 
         assertEquals(60f, leaf.layout().width());
+
+        leaf.width(Length.fitContent(Length.calc(10, 25)));
+        leaf.computeLayout(120, 100);
+        assertEquals(40f, leaf.layout().width());
     }
 
     @Test
@@ -26,5 +30,15 @@ class SizingKeywordLayoutTest {
 
         assertEquals(15f, child.layout().x());
         assertEquals(40f, child.layout().width());
+    }
+
+    @Test
+    void calculatedFitContentLimitsGridTrackSize() {
+        Node child = Node.leaf(input -> new Size(10, 400)).editStyle(style -> style.minHeight(Length.ZERO));
+        Node grid = Node.grid(child).size(100, 300).rowTracks(Track.fitContent(Length.calc(5, 10)));
+
+        grid.computeLayout(100, 300);
+
+        assertEquals(35f, child.layout().height());
     }
 }

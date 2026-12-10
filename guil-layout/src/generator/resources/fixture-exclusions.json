@@ -1,33 +1,4 @@
 {
-  "Ahem text baselines are unavailable through the GUIL measurement API": [
-    "flex/flex_align_items_baseline_text",
-    "flex/flex_container_baseline_wrap_reverse_multiline_text",
-    "grid/grid_align_items_baseline_text",
-    "grid/grid_minimum_contribution_baseline_shim_text_clamp",
-    "grid/grid_minimum_contribution_baseline_shim_text_clamp_floor",
-    "grid/grid_minimum_contribution_baseline_shim_text_clamp_margin"
-  ],
-  "Baseline selection, offset or overflow clamping differs": [
-    "block/block_container_baseline_ignores_relative_offset",
-    "blockflex/blockflex_baseline_overflow_hidden_clamp",
-    "flex/align_baseline_child_auto_margin_cross_end",
-    "flex/align_baseline_child_auto_margin_cross_start",
-    "flex/align_baseline_wrap_reverse",
-    "flex/align_baseline_wrap_reverse_overflow_margin_bottom",
-    "flex/align_baseline_wrap_reverse_overflow_margin_top",
-    "flex/flex_container_baseline_column_reverse",
-    "flex/flex_container_baseline_column_reverse_wrap_reverse",
-    "flex/flex_container_baseline_column_scroll_container_clamped",
-    "flex/flex_container_baseline_wrap_reverse_multiline",
-    "grid/grid_align_items_baseline_child_auto_margin",
-    "grid/grid_align_items_baseline_overflow_scroll",
-    "grid/grid_baseline_child_auto_margin_container_baseline",
-    "grid/grid_container_baseline_ignores_relative_offset",
-    "gridflex/gridflex_container_baseline_from_baseline_item_with_margin_top",
-    "gridflex/gridflex_container_baseline_from_non_baseline_item_center",
-    "gridflex/gridflex_container_baseline_from_non_baseline_item_end",
-    "gridflex/gridflex_container_baseline_from_non_baseline_item_start"
-  ],
   "Block percentage or intrinsic flex-item sizing differs": [
     "block/block_padding_percentage_nonstretch_width",
     "block/block_percentage_height_with_min_height_parent",
@@ -46,7 +17,10 @@
     "block/block_height_stretch_margins_float_child",
     "block/block_height_stretch_margins_next_to_float",
     "block/block_height_stretch_margins_next_to_float_clear",
-    "block/block_height_stretch_margins_next_to_float_flow_root"
+    "block/block_height_stretch_margins_next_to_float_flow_root",
+    "contain/contain_layout_block_avoids_float",
+    "contain/contain_layout_block_contains_floats",
+    "contain/contain_paint_block_contains_floats"
   ],
   "Flex automatic margins and main-axis alignment differ": [
     "flex/margin_auto_left_and_right_justify_center",
@@ -57,10 +31,6 @@
   ],
   "Flex non-stretch child shrink-to-fit differs": [
     "flex/flex_column_align_start_shrink_to_fit_excludes_margin"
-  ],
-  "Flex wrap or reverse-axis alignment differs": [
-    "flex/justify_content_row_reverse_stretch_overflow",
-    "flex/wrap_reverse_row_align_content_stretch_overflow"
   ],
   "Flexible Grid track minimums or intrinsic contributions differ": [
     "grid/grid_flex_track_intrinsic_sizes_001_span2_0fr_0fr_1fr",

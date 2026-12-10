@@ -2,6 +2,7 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Align;
 import dev.aika.guil.BoxSizing;
+import dev.aika.guil.Contain;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.FlexDirection;
@@ -126,6 +127,7 @@ public final class UiStyle {
         public Builder display(Display display) { layout.display(display); return this; }
         public Builder direction(Direction direction) { layout.direction(direction); return this; }
         public Builder position(Position position) { layout.position(position); return this; }
+        public Builder contain(Contain contain) { layout.contain(contain); return this; }
         public Builder absolute() { layout.absolute(); return this; }
         public Builder relative() { layout.relative(); return this; }
         public Builder boxSizing(BoxSizing boxSizing) { layout.boxSizing(boxSizing); return this; }

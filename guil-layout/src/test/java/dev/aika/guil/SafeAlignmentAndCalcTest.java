@@ -42,11 +42,24 @@ class SafeAlignmentAndCalcTest {
         definiteRoot.computeLayout(200, 100);
         assertEquals(120f, child.layout().width()); // 20 + 200 * 0.5
 
-        // Indefinite basis -> calc unresolved -> 0 + 0 fallback
+        // An indefinite preferred size falls back to the measured width.
         Node child2 = Node.leaf(in -> new Size(40, 30)).width(Length.calc(20, 50));
         Node indefRoot = Node.row(child2);
         indefRoot.computeLayout();
         assertEquals(40f, child2.layout().width());
+    }
+
+    @Test
+    void indefiniteCalcMarginAndPaddingKeepTheirPixelComponent() {
+        Length calc = Length.calc(100, 10);
+        Node blockMargin = Node.block(Node.block(Node.leaf().size(50, 10)).marginLeft(calc));
+        Node blockPadding = Node.block(Node.block(Node.leaf().size(50, 10)).paddingLeft(calc));
+        Node flexPadding = Node.row(Node.leaf(input -> new Size(50, 10)).paddingLeft(calc));
+
+        for (Node root : new Node[] {blockMargin, blockPadding, flexPadding}) {
+            root.computeLayout();
+            assertEquals(150f, root.layout().width());
+        }
     }
 
     @Test

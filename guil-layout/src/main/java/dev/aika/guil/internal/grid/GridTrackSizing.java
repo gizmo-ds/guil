@@ -196,7 +196,7 @@ public final class GridTrackSizing {
             }
             int baselineCount = 0;
             for (int k = i; k < end; k++) {
-                if (items.get(k).alignSelf == Align.BASELINE) {
+                if (items.get(k).participatesInBaselineAlignment()) {
                     baselineCount++;
                 }
             }
@@ -204,6 +204,7 @@ public final class GridTrackSizing {
                 float maxBaseline = 0.0f;
                 for (int k = i; k < end; k++) {
                     GridItem item = items.get(k);
+                    if (!item.participatesInBaselineAlignment()) continue;
                     Direction childDir = item.node.style.direction == Direction.INHERIT ? parentDir : item.node.style.direction;
                     LayoutOutput out = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
                         LayoutInput.RUN_PERFORM_LAYOUT,
@@ -213,14 +214,22 @@ public final class GridTrackSizing {
                         AvailableSpace.minContent(), AvailableSpace.minContent(),
                         false, false, childDir
                     ));
-                    float b = FloatMath.or(out.firstBaselineY, out.height)
+                    float baseline = Alignment.childFirstBaseline(out.firstBaselineY, out.height, item.node.style.overflowY);
+                    float b = FloatMath.or(baseline, out.height)
                         + FloatMath.resolveOrZero(item.node.style.marginTop, innerW);
                     item.baseline = b;
                     maxBaseline = Math.max(maxBaseline, b);
                 }
                 for (int k = i; k < end; k++) {
                     GridItem item = items.get(k);
-                    item.baselineShim = maxBaseline - FloatMath.or(item.baseline, 0.0f);
+                    if (!item.participatesInBaselineAlignment()) continue;
+                    float shim = maxBaseline - item.baseline;
+                    if (shim != item.baselineShim) {
+                        item.baselineShim = shim;
+                        item.cachedMinContentH = Float.NaN;
+                        item.cachedMinimumH = Float.NaN;
+                        item.cachedMaxContentH = Float.NaN;
+                    }
                 }
             }
             i = end;

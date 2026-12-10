@@ -32,6 +32,7 @@ public final class LayoutStyle {
     public Display display() { return data.display; }
     public Direction direction() { return data.direction; }
     public Position position() { return data.position; }
+    public Contain contain() { return data.contain; }
     public BoxSizing boxSizing() { return data.boxSizing; }
     public boolean itemIsTable() { return data.itemIsTable; }
     public boolean itemIsReplaced() { return data.itemIsReplaced; }
@@ -141,6 +142,7 @@ public final class LayoutStyle {
         public Builder display(Display display) { m.setDisplay(display); return this; }
         public Builder direction(Direction direction) { m.setDirection(direction); return this; }
         public Builder position(Position position) { m.setPosition(position); return this; }
+        public Builder contain(Contain contain) { m.setContain(contain); return this; }
         public Builder relative() { m.position = Position.RELATIVE; return this; }
         public Builder absolute() { m.position = Position.ABSOLUTE; return this; }
         public Builder boxSizing(BoxSizing boxSizing) { m.setBoxSizing(boxSizing); return this; }

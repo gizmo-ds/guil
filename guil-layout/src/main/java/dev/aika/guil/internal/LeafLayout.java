@@ -2,6 +2,7 @@ package dev.aika.guil.internal;
 
 import dev.aika.guil.*;
 
+import java.util.Objects;
 import java.util.OptionalDouble;
 
 /**
@@ -72,6 +73,7 @@ public final class LeafLayout {
 
         boolean preventsCollapse =
             style.display != Display.BLOCK
+                || style.contain != Contain.NONE
                 || FloatMath.isScrollContainer(style.overflowX)
                 || FloatMath.isScrollContainer(style.overflowY)
                 || style.position.isOutOfFlow()
@@ -88,6 +90,7 @@ public final class LeafLayout {
             && FloatMath.isDefined(nodeH);
 
         Size measuredSize = Size.ZERO;
+        MeasureInput measureInput = null;
         if (!skipMeasure && node.measure != null) {
             Edges margin = FloatMath.resolveEdgesOrZero(
                 style.marginTop, style.marginRight, style.marginBottom, style.marginLeft, parentW);
@@ -96,7 +99,8 @@ public final class LeafLayout {
             boolean isCompute = inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE;
             OptionalDouble passedW = isCompute && FloatMath.isDefined(knownW) ? OptionalDouble.of(knownW) : OptionalDouble.empty();
             OptionalDouble passedH = isCompute && FloatMath.isDefined(knownH) ? OptionalDouble.of(knownH) : OptionalDouble.empty();
-            measuredSize = node.measure.measure(new MeasureInput(passedW, passedH, avW, avH));
+            measureInput = new MeasureInput(passedW, passedH, avW, avH);
+            measuredSize = node.measure.measure(measureInput);
             if (measuredSize == null) {
                 throw new IllegalArgumentException("Measure callback must not return null");
             }
@@ -118,12 +122,20 @@ public final class LeafLayout {
             return LayoutOutput.fromOuterSize(finalW, finalH);
         }
 
+        Baselines baselines = measureInput != null && inputs.runMode == LayoutInput.RUN_PERFORM_LAYOUT
+            ? Objects.requireNonNull(node.measure.baselines(measureInput,
+                new Size(Math.max(0.0f, finalW - contentBoxInsetX), Math.max(0.0f, finalH - contentBoxInsetY))),
+                "Measure.baselines must not return null")
+            : Baselines.NONE;
+        float contentTop = border.top() + padding.top();
+
         return new LayoutOutput(
             finalW,
             finalH,
             measuredSize.width() + padding.horizontalSum(),
             measuredSize.height() + padding.verticalSum(),
-            Float.NaN,
+            baselines.first() + contentTop,
+            baselines.last() + contentTop,
             CollapsibleMarginSet.ZERO,
             CollapsibleMarginSet.ZERO,
             !preventsCollapse && finalH == 0.0f && measuredSize.height() == 0.0f
