@@ -117,6 +117,14 @@ public final class Ui {
         return new CycleButton<>(options, label);
     }
 
+    public static Dropdown<String> dropdown(String... options) {
+        return dropdown(List.of(options), Function.identity());
+    }
+
+    public static <T> Dropdown<T> dropdown(List<T> options, Function<? super T, String> label) {
+        return new Dropdown<>(options, label);
+    }
+
     public static Checkbox checkbox(String label) { return new Checkbox(label); }
     public static Checkbox checkbox(String label, State<Boolean> checked) { return new Checkbox(label).checked(checked); }
     public static Checkbox checkbox(HostText label) { return new Checkbox(label); }

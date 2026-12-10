@@ -21,6 +21,7 @@ public final class Button extends UiNode {
     private UiNode labelNode;
     private Runnable onClick;
     private CustomPainter painter;
+    private boolean focusable = true;
 
     Button(String label) {
         this(TextNode.plain(Objects.requireNonNull(label, "label must not be null"), false), false);
@@ -90,7 +91,11 @@ public final class Button extends UiNode {
     public Button disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
 
-    @Override boolean isFocusableNode() { return true; }
+    /** Lets a composite control manage keyboard focus for its own pointer targets. */
+    Button managedFocus() { focusable = false; return this; }
+
+    @Override boolean isFocusableNode() { return focusable; }
+    @Override boolean isInteractiveHit() { return true; }
 
     @Override
     boolean onMouseDown(double x, double y, int button) { return button == 0 && !disabled; }
