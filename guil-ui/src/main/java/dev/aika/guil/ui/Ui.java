@@ -129,6 +129,17 @@ public final class Ui {
         return slider(min, max).value(value);
     }
 
+    /** Creates a percentage indicator with an input range of 0 to 1. */
+    public static ProgressBar progressBar() { return progressBar(0, 1); }
+
+    public static ProgressBar progressBar(double min, double max) {
+        return new ProgressBar(min, max);
+    }
+
+    public static ProgressBar progressBar(double min, double max, ReadOnlyState<? extends Number> value) {
+        return progressBar(min, max).value(value);
+    }
+
     public static TextField textField() {
         return new TextField();
     }
