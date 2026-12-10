@@ -7,9 +7,9 @@ import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Size;
 
 /**
- * Port of Taffy's {@code AhemTextMeasureData} ({@code tests/common/src/lib.rs}) for generated XML parity tests.
+ * Port of Taffy's {@code AhemTextMeasureData} ({@code tests/common/src/lib.rs}) for layout parity tests.
  */
-final class AhemTextMeasure implements Measure {
+public final class AhemTextMeasure implements Measure {
 
     private static final float GLYPH_WIDTH = 10.0f;
     private static final float GLYPH_HEIGHT = 10.0f;
@@ -17,7 +17,7 @@ final class AhemTextMeasure implements Measure {
     private final String[] segments;
     private final boolean vertical;
 
-    AhemTextMeasure(String textContent, boolean vertical) {
+    public AhemTextMeasure(String textContent, boolean vertical) {
         this.segments = textContent.split("\u200B", -1);
         this.vertical = vertical;
     }
