@@ -229,4 +229,16 @@ class FlexboxLayoutTest {
         assertEquals(60f, label.layout().height());
         assertEquals(60f, label.layout().width());
     }
+
+    @Test
+    void columnReverseAutoMarginGapAccumulationMatchesBaselineRounding() {
+        Node first = Node.leaf().height(13.5f).marginTop(0.76f).marginBottom(2.25f);
+        Node second = Node.leaf().height(99.25f).marginTop(Length.AUTO).marginBottom(8.25f);
+        Node root = Node.column(first, second).flexDirection(FlexDirection.COLUMN_REVERSE)
+            .width(42).padding(2).gap(4).justifyContent(Justify.START);
+
+        root.computeLayout(AvailableSpace.available(210), AvailableSpace.available(150), LayoutOptions.DEFAULT);
+        assertEquals(108f, first.layout().y());
+        assertEquals(2f, second.layout().y());
+    }
 }
