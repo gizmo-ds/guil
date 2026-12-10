@@ -236,7 +236,7 @@ class FlexboxLayoutTest {
     void mainAxisOnlyQueryDoesNotMeasureItemCrossSizes() {
         // The outer row asks the inner row for its main (horizontal) size only. Sizing the inner
         // row's cross axis would measure the leaf's height at every width it is tried at, which is
-        // the expensive part of the query. (Without the short-circuit the leaf is measured 9 times.)
+        // the expensive part of the query. (Without the short-circuit the leaf is measured 8 times.)
         var calls = new AtomicInteger();
         Node leaf = Node.leaf(countingText(calls));
         Node root = Node.row(Node.row(leaf)).width(50);
@@ -245,7 +245,7 @@ class FlexboxLayoutTest {
 
         assertEquals(50f, leaf.layout().width());
         assertEquals(20f, leaf.layout().height());
-        assertEquals(7, calls.get());
+        assertEquals(6, calls.get());
     }
 
     @Test

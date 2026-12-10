@@ -693,6 +693,10 @@ public final class FlexboxLayout {
                             contentContribution = minMainSize + marginMain;
                         } else if (FloatMath.isScrollContainer(cs.overflowX) || FloatMath.isScrollContainer(cs.overflowY)) {
                             contentContribution = item.flexBasis + marginMain;
+                        } else if (FloatMath.isDefined(item.sizeMain)) {
+                            float contentMain = FloatMath.f32Max(item.sizeMain, item.pbMain);
+                            float base = isRow ? contentMain : FloatMath.f32Max(contentMain, item.flexBasis);
+                            contentContribution = FloatMath.maybeClamp(base + marginMain, item.minMain, item.maxMain);
                         } else {
                             float marginCross = item.marginCrossSum(isRow);
                             AvailableSpace childCrossAvail = availCross;
@@ -710,7 +714,7 @@ public final class FlexboxLayout {
                             AvailableSpace measureCross = measureSpaceFor(item, childCrossAvail, isRow);
 
                             LayoutOutput out = LayoutEngine.performChildLayout(tx, item.node, new LayoutInput(
-                                LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT,
+                                LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_CONTENT,
                                 isRow ? LayoutInput.AXIS_HORIZONTAL : LayoutInput.AXIS_VERTICAL,
                                 isRow ? Float.NaN : knownCross, isRow ? knownCross : Float.NaN,
                                 c.nodeInnerW(), c.percentHeight(),

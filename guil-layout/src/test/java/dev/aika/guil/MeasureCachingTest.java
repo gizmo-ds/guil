@@ -70,6 +70,22 @@ class MeasureCachingTest {
         assertEquals(6, calls.get());
     }
 
+    @Test
+    void measureCountFlexInGrid() {
+        for (FlexDirection direction : new FlexDirection[]{FlexDirection.ROW, FlexDirection.COLUMN}) {
+            AtomicInteger calls = new AtomicInteger();
+            Node leaf = Node.leaf(ahemText("HH\u200BHH\u200BHH\u200BHH", calls));
+            Node flex = Node.flex(leaf).editStyle(style -> style.flexDirection(direction));
+            Node grid = Node.grid(flex).width(50);
+
+            grid.computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent());
+
+            assertEquals(50f, leaf.layout().width(), direction.name());
+            assertEquals(20f, leaf.layout().height(), direction.name());
+            assertEquals(direction == FlexDirection.ROW ? 9 : 10, calls.get(), direction.name());
+        }
+    }
+
     /**
      * A grid item whose size in the axis being measured is already known (here: a definite width)
      * does not need to be measured to determine its contribution to the size of the tracks in that
