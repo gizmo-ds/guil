@@ -2,8 +2,18 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.ui.animation.Visual;
 
-record VisualGeometry(double x, double y, double scale) {
+final class VisualGeometry {
     static final VisualGeometry IDENTITY = new VisualGeometry(0, 0, 1);
+
+    final double x;
+    final double y;
+    final double scale;
+
+    VisualGeometry(double x, double y, double scale) {
+        this.x = x;
+        this.y = y;
+        this.scale = scale;
+    }
 
     static VisualGeometry local(UiRect bounds, Visual visual) {
         if (visual.x() == 0 && visual.y() == 0 && visual.zoom() == 1) return IDENTITY;

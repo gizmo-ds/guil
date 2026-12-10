@@ -5,6 +5,7 @@ import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
+import dev.aika.guil.Size;
 import dev.aika.guil.ui.animation.Transition;
 import dev.aika.guil.ui.animation.UiState;
 import dev.aika.guil.ui.animation.Visual;
@@ -34,6 +35,7 @@ public class UiNode {
     UiStyle style = UiStyle.DEFAULT;
     UiRuntime runtime;
     boolean visible = true;
+    boolean disabled;
     UiRect bounds = UiRect.EMPTY;
     UiRect visibleBounds = UiRect.EMPTY;
     UiRect childClip = UiRect.EMPTY;
@@ -85,9 +87,7 @@ public class UiNode {
     // ---- Read-only inspection ----
 
     public UiNode parent() { return parent; }
-
     public List<UiNode> children() { return List.copyOf(children); }
-
     public UiStyle style() { return style; }
 
     /** Last computed unclipped layout bounds, before visual transforms. */
@@ -104,16 +104,14 @@ public class UiNode {
     }
 
     public boolean hasLayout() { return layout.hasLayout(); }
-
     public Layout layoutSnapshot() { return layout.layout(); }
-
     public boolean visible() { return visible; }
 
     // ---- Style & visibility ----
 
     public UiNode style(Consumer<UiStyle.Builder> editor) {
         Objects.requireNonNull(editor, "editor must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         UiStyle.Builder builder = style.toBuilder();
         editor.accept(builder);
         applyStyle(builder.build());
@@ -122,32 +120,32 @@ public class UiNode {
 
     /** Replaces this node's style with an immutable style snapshot. */
     public UiNode style(UiStyle style) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         applyStyle(Objects.requireNonNull(style, "style must not be null"));
         return this;
     }
 
     public UiNode clip() {
-        return style(UiStyle.Builder::clip);
+        checkMutation();
+        applyStyle(style.toBuilder().clip().build());
+        return this;
     }
 
     /** Shows freshly created content in a top-level tooltip after hovering. Pass null to clear it. */
     public UiNode tooltip(Supplier<UiNode> content) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         tooltip = content;
         return this;
     }
 
     /** Toggles visibility ({@link Display#NONE} when hidden) without overwriting configured {@link Display}. */
     public UiNode visible(boolean visible) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         if (this.visible == visible) return this;
         this.visible = visible;
         syncLayoutStyle();
-        if (runtime != null) {
-            runtime.nodeAvailabilityChanged(this);
-            runtime.markLayoutDirty();
-        }
+        notifyAvailability();
+        markDirty();
         return this;
     }
 
@@ -165,10 +163,10 @@ public class UiNode {
      * For modal content, the overlay still controls backdrop input and dismissal.
      */
     public UiNode inputEnabled(boolean enabled) {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         if (inputEnabled == enabled) return this;
         inputEnabled = enabled;
-        if (runtime != null) runtime.nodeAvailabilityChanged(this);
+        notifyAvailability();
         return this;
     }
 
@@ -180,7 +178,12 @@ public class UiNode {
 
     public <T> UiNode bindStyle(ReadOnlyState<T> state, BiConsumer<T, UiStyle.Builder> updater) {
         Objects.requireNonNull(updater, "updater must not be null");
-        return bind(state, value -> style(b -> updater.accept(value, b)));
+        return bind(state, value -> {
+            checkMutation();
+            UiStyle.Builder b = style.toBuilder();
+            updater.accept(value, b);
+            applyStyle(b.build());
+        });
     }
 
     /** Sets the node's base paint-only properties. Scaling is centered on its layout box. */
@@ -189,20 +192,21 @@ public class UiNode {
         return this;
     }
 
-    /**
-     * Sets a paint-only override for an interaction state. For an enabled node the focused,
-     * hovered, and pressed overrides are applied in that order. Disabled nodes only use the disabled override.
-     */
+    /** Sets a paint-only override for an interaction state. */
     public UiNode visualWhen(UiState state, Consumer<Visual.Builder> editor) {
         Objects.requireNonNull(state, "state must not be null");
-        visuals().states.put(state, describeVisual(editor));
+        visuals().putState(state, describeVisual(editor));
         return this;
     }
 
     /** Binds a paint-only contribution. Translation adds, and scale and opacity multiply. */
     public <T> UiNode bindVisual(ReadOnlyState<T> state, BiConsumer<T, Visual.Builder> updater) {
         Objects.requireNonNull(updater, "updater must not be null");
-        bindReplacing("visual", state, value -> visuals().bound = describeVisual(builder -> updater.accept(value, builder)));
+        bindReplacing("visual", state, value -> {
+            Visual.Builder b = Visual.builder();
+            updater.accept(value, b);
+            visuals().bound = b.build();
+        });
         return this;
     }
 
@@ -214,7 +218,7 @@ public class UiNode {
     }
 
     NodeVisuals visuals() {
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
         if (visuals == null) {
             visuals = new NodeVisuals();
             if (runtime != null) runtime.addVisualNode(this);
@@ -231,10 +235,7 @@ public class UiNode {
     public <T> UiNode bindChildren(ReadOnlyState<T> state, Function<T, List<? extends UiNode>> builder) {
         Objects.requireNonNull(builder, "builder must not be null");
         ensureAcceptsChildren();
-        return bind(state, value -> {
-            List<? extends UiNode> next = Objects.requireNonNull(builder.apply(value), "children builder returned null");
-            setChildren(next);
-        });
+        return bind(state, value -> setChildren(Objects.requireNonNull(builder.apply(value), "children builder returned null")));
     }
 
     /** Observes {@code state} while mounted; unsubscribes automatically on detach or runtime close. */
@@ -274,33 +275,50 @@ public class UiNode {
         if (runtime != null) binding.attach();
     }
 
+    // ---- Shared control helpers ----
+
+    final void checkMutation() { if (runtime != null) runtime.checkUserMutation(); }
+    final void markDirty() { if (runtime != null) runtime.markLayoutDirty(); }
+    final void notifyAvailability() { if (runtime != null) runtime.nodeAvailabilityChanged(this); }
+
+    final void setDisabled(boolean disabled) {
+        checkMutation();
+        if (this.disabled == disabled) return;
+        this.disabled = disabled;
+        if (disabled) onDisabled();
+        notifyAvailability();
+    }
+
+    final void bindDisabled(ReadOnlyState<Boolean> state) {
+        bindReplacing("disabled", state, value -> setDisabled(Boolean.TRUE.equals(value)));
+    }
+
+    void onDisabled() { }
+
+    static Size validateSize(Size size, String name) {
+        if (size == null) throw new NullPointerException(name + " returned null");
+        if (!Float.isFinite(size.width()) || size.width() < 0f || !Float.isFinite(size.height()) || size.height() < 0f) {
+            throw new IllegalArgumentException(name + " must return a finite non-negative size");
+        }
+        return size;
+    }
+
     // ---- Dynamic child mutation ----
 
     public UiNode add(UiNode... nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         if (nodes.length == 0) return this;
         ensureAcceptsChildren();
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
 
-        Set<UiNode> seen = new HashSet<>(nodes.length * 2);
-        Node[] layoutNodes = new Node[nodes.length];
-        for (int i = 0; i < nodes.length; i++) {
-            UiNode child = Objects.requireNonNull(nodes[i], "child must not be null");
-            if (!seen.add(child)) throw new IllegalArgumentException("Duplicate child node in add()");
-            validateNewChild(child, false);
-            layoutNodes[i] = child.layout;
-        }
-        if (runtime != null) {
-            for (UiNode child : nodes) child.validateBindingsOwner(runtime);
-        }
-
+        Node[] layoutNodes = validateChildList(Arrays.asList(nodes), false, null);
         childContainerLayout().add(layoutNodes);
         for (UiNode child : nodes) {
             child.parent = this;
             children.add(child);
             if (runtime != null) child.bind(runtime);
         }
-        if (runtime != null) runtime.markLayoutDirty();
+        markDirty();
         return this;
     }
 
@@ -308,23 +326,17 @@ public class UiNode {
     public UiNode remove(UiNode child) {
         Objects.requireNonNull(child, "child must not be null");
         ensureAcceptsChildren();
-        if (runtime != null) runtime.checkUserMutation();
-        if (child.parent != this) {
-            throw new IllegalArgumentException("Node is not a direct child of this parent");
-        }
+        checkMutation();
+        if (child.parent != this) throw new IllegalArgumentException("Node is not a direct child of this parent");
         childContainerLayout().remove(child.layout);
         children.remove(child);
         child.parent = null;
-        if (runtime != null) {
-            child.unbind();
-            runtime.markLayoutDirty();
-        }
+        if (runtime != null) { child.unbind(); runtime.markLayoutDirty(); }
         return this;
     }
 
     public UiNode setChildren(UiNode... nodes) {
-        Objects.requireNonNull(nodes, "nodes must not be null");
-        return setChildren(Arrays.asList(nodes));
+        return setChildren(Arrays.asList(Objects.requireNonNull(nodes, "nodes must not be null")));
     }
 
     public UiNode setChildren(List<? extends UiNode> nodes) {
@@ -333,31 +345,15 @@ public class UiNode {
         return setChildrenInternal(nodes);
     }
 
-    /** Internal child replacement for fixed label slots, preserving validation and lifecycle. */
     UiNode setChildrenInternal(List<? extends UiNode> nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
-        if (runtime != null) runtime.checkUserMutation();
+        checkMutation();
 
         Set<UiNode> nextSet = new HashSet<>(nodes.size() * 2);
-        Node[] layoutNodes = new Node[nodes.size()];
-        for (int i = 0; i < nodes.size(); i++) {
-            UiNode child = Objects.requireNonNull(nodes.get(i), "child must not be null");
-            if (!nextSet.add(child)) throw new IllegalArgumentException("Duplicate child node in setChildren()");
-            validateNewChild(child, true);
-            layoutNodes[i] = child.layout;
-        }
-        if (runtime != null) {
-            for (UiNode child : nodes) {
-                if (child.runtime == null) child.validateBindingsOwner(runtime);
-            }
-        }
-
+        Node[] layoutNodes = validateChildList(nodes, true, nextSet);
         List<UiNode> removed = new ArrayList<>();
         for (UiNode old : children) {
-            if (!nextSet.contains(old)) {
-                old.parent = null;
-                removed.add(old);
-            }
+            if (!nextSet.contains(old)) { old.parent = null; removed.add(old); }
         }
         childContainerLayout().setChildren(layoutNodes);
         children.clear();
@@ -365,61 +361,61 @@ public class UiNode {
             boolean newlyAttached = child.parent != this;
             child.parent = this;
             children.add(child);
-            if (runtime != null && (newlyAttached || child.runtime == null)) {
-                child.bind(runtime);
-            }
+            if (runtime != null && (newlyAttached || child.runtime == null)) child.bind(runtime);
         }
-        for (UiNode old : removed) {
-            if (old.runtime != null) old.unbind();
-        }
-        if (runtime != null) runtime.markLayoutDirty();
+        for (UiNode old : removed) if (old.runtime != null) old.unbind();
+        markDirty();
         return this;
     }
 
-    public UiNode clearChildren() {
-        return setChildren(List.of());
+    private Node[] validateChildList(List<? extends UiNode> nodes, boolean allowOwn, Set<UiNode> outSeen) {
+        Set<UiNode> seen = outSeen != null ? outSeen : new HashSet<>(nodes.size() * 2);
+        Node[] layoutNodes = new Node[nodes.size()];
+        for (int i = 0; i < nodes.size(); i++) {
+            UiNode child = Objects.requireNonNull(nodes.get(i), "child must not be null");
+            if (!seen.add(child)) {
+                throw new IllegalArgumentException(allowOwn ? "Duplicate child node in setChildren()" : "Duplicate child node in add()");
+            }
+            if (child == this) throw new IllegalArgumentException("A UiNode cannot be its own child");
+            if (child.runtime != null && (child.runtime != runtime || child.parent != this)) {
+                throw new IllegalArgumentException("UI node is already mounted");
+            }
+            if (child.parent != null && !(allowOwn && child.parent == this)) {
+                throw new IllegalArgumentException("UiNode already has a parent");
+            }
+            for (UiNode cur = this.parent; cur != null; cur = cur.parent) {
+                if (cur == child) throw new IllegalArgumentException("Cannot create a cycle in the UI tree");
+            }
+            layoutNodes[i] = child.layout;
+        }
+        if (runtime != null) {
+            for (UiNode child : nodes) {
+                if (!allowOwn || child.runtime == null) child.validateBindingsOwner(runtime);
+            }
+        }
+        return layoutNodes;
     }
+
+    public UiNode clearChildren() { return setChildren(List.of()); }
 
     // ---- Internal lifecycle & hooks ----
 
     Node childContainerLayout() { return layout; }
 
-    boolean canAcceptChildren() {
-        return acceptsChildren && childContainerLayout().measure() == null;
-    }
+    boolean canAcceptChildren() { return acceptsChildren && childContainerLayout().measure() == null; }
 
     private void ensureAcceptsChildren() {
-        if (!canAcceptChildren()) {
-            throw new IllegalStateException("This UiNode does not accept children");
-        }
-    }
-
-    private void validateNewChild(UiNode child, boolean allowAlreadyOwnChild) {
-        if (child == this) throw new IllegalArgumentException("A UiNode cannot be its own child");
-        if (child.runtime != null && (child.runtime != runtime || child.parent != this)) {
-            throw new IllegalArgumentException("UI node is already mounted");
-        }
-        if (child.parent != null && !(allowAlreadyOwnChild && child.parent == this)) {
-            throw new IllegalArgumentException("UiNode already has a parent");
-        }
-        UiNode cur = this.parent;
-        while (cur != null) {
-            if (cur == child) throw new IllegalArgumentException("Cannot create a cycle in the UI tree");
-            cur = cur.parent;
-        }
+        if (!canAcceptChildren()) throw new IllegalStateException("This UiNode does not accept children");
     }
 
     void applyStyle(UiStyle next) {
         style = Objects.requireNonNull(next, "style must not be null");
         syncLayoutStyle();
-        if (runtime != null) runtime.markLayoutDirty();
+        markDirty();
     }
 
     void syncLayoutStyle() {
-        LayoutStyle effective = visible
-            ? style.layoutStyle()
-            : style.layoutStyle().toBuilder().display(Display.NONE).build();
-        layout.style(effective);
+        layout.style(visible ? style.layoutStyle() : style.layoutStyle().toBuilder().display(Display.NONE).build());
     }
 
     void validateBindingsOwner(UiRuntime owner) {
@@ -428,9 +424,7 @@ public class UiNode {
                 throw new IllegalArgumentException("State must belong to this UiRuntime's UiScope");
             }
         }
-        for (UiNode child : children) {
-            child.validateBindingsOwner(owner);
-        }
+        for (UiNode child : children) child.validateBindingsOwner(owner);
     }
 
     void bind(UiRuntime owner) {
@@ -451,9 +445,7 @@ public class UiNode {
         UiRuntime oldRuntime = runtime;
         if (oldRuntime == null) return;
         for (StateBinding<?> binding : bindings) binding.detach();
-        for (UiNode child : children) {
-            child.unbind();
-        }
+        for (UiNode child : children) child.unbind();
         onUnmount();
         if (visuals != null) visuals.reset();
         geometry = VisualGeometry.IDENTITY;
@@ -465,10 +457,9 @@ public class UiNode {
     void onMount(UiRuntime owner) { }
     void onUnmount() { }
     void onInvalidateTextMetrics() { }
+    void onGeometryReady() { }
 
-    boolean isEffectivelyVisible() {
-        return visible && layout.style().display() != Display.NONE;
-    }
+    boolean isEffectivelyVisible() { return visible && layout.style().display() != Display.NONE; }
 
     boolean isInputEnabledInTree() {
         for (UiNode node = this; node != null; node = node.parent) {
@@ -476,40 +467,32 @@ public class UiNode {
         }
         return true;
     }
-
     boolean isFocusableNode() { return false; }
-    boolean isEnabled() { return true; }
+    boolean isEnabled() { return !disabled; }
     boolean isInteractiveHit() { return isFocusableNode(); }
     boolean interceptsPointer(double x, double y) { return false; }
     boolean isScrollable() { return false; }
-
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
-
     boolean forcesChildClip() { return style.clips(); }
 
     UiRect clipChildrenTo(UiRect inheritedClip) {
-        LayoutStyle layoutStyle = layout.style();
-        Overflow x = layoutStyle.overflowX();
-        Overflow y = layoutStyle.overflowY();
+        LayoutStyle ls = layout.style();
+        Overflow x = ls.overflowX(), y = ls.overflowY();
         boolean forceClip = forcesChildClip();
         if (x == Overflow.VISIBLE && y == Overflow.VISIBLE) {
             return forceClip ? inheritedClip.intersect(bounds) : inheritedClip;
         }
-
-        // A scrollable overflow value also clips the other axis. A clip/visible pair does not.
-        boolean clipBoth = forceClip || x == Overflow.HIDDEN || x == Overflow.SCROLL
-            || y == Overflow.HIDDEN || y == Overflow.SCROLL;
+        boolean clipBoth = forceClip || x == Overflow.HIDDEN || x == Overflow.SCROLL || y == Overflow.HIDDEN || y == Overflow.SCROLL;
         boolean clipX = clipBoth || x == Overflow.CLIP;
         boolean clipY = clipBoth || y == Overflow.CLIP;
         Layout l = layout.layout();
-        // Use floor to ensure clip edges are fully inside the content area.
-        // This avoids 1px gaps when multiple adjacent nodes each round their borders.
-        int clipLeft = clipX ? bounds.left() + (int)Math.floor(l.border().left()) : inheritedClip.left();
-        int clipTop = clipY ? bounds.top() + (int)Math.floor(l.border().top()) : inheritedClip.top();
-        int clipRight = clipX ? bounds.right() - (int)Math.floor(l.border().right()) : inheritedClip.right();
-        int clipBottom = clipY ? bounds.bottom() - (int)Math.floor(l.border().bottom()) : inheritedClip.bottom();
-        return inheritedClip.intersect(new UiRect(clipLeft, clipTop, clipRight, clipBottom));
+        return inheritedClip.intersect(new UiRect(
+            clipX ? bounds.left() + (int) Math.floor(l.border().left()) : inheritedClip.left(),
+            clipY ? bounds.top() + (int) Math.floor(l.border().top()) : inheritedClip.top(),
+            clipX ? bounds.right() - (int) Math.floor(l.border().right()) : inheritedClip.right(),
+            clipY ? bounds.bottom() - (int) Math.floor(l.border().bottom()) : inheritedClip.bottom()
+        ));
     }
 
     void beforeChildBounds() { }
@@ -522,23 +505,26 @@ public class UiNode {
     }
 
     void paintSelf(PaintContext context) {
-        if (context.visibleBounds().isEmpty()) return;
+        UiRect visible = context.visibleBounds();
+        if (visible.isEmpty()) return;
         Integer bg = paintedBackground(context);
-        if (bg != null) {
-            context.canvas().fillRect(
-                context.visibleBounds().left(),
-                context.visibleBounds().top(),
-                context.visibleBounds().right(),
-                context.visibleBounds().bottom(),
-                bg
-            );
-        }
+        if (bg != null) context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
         if (style.borderColor() != null) {
-            drawBorder(context.canvas(), context.bounds(), context.visibleBounds(), layout.layout(), style.borderColor());
+            Layout l = layout.layout();
+            drawBorderEdges(context.canvas(), context.bounds(), visible,
+                Math.round(l.border().top()), Math.round(l.border().right()),
+                Math.round(l.border().bottom()), Math.round(l.border().left()), style.borderColor());
         }
     }
 
     void paintOverlay(PaintContext context) { }
+
+    final void paintFocusOutline(PaintContext context) {
+        if (context.focused() && !context.disabled()) {
+            int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
+            drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), color);
+        }
+    }
 
     boolean onMouseDown(double x, double y, int button) { return false; }
     boolean onMouseUp(double x, double y, int button, boolean inside) { return false; }
@@ -550,20 +536,16 @@ public class UiNode {
 
     UiRect contentBounds() {
         Layout l = layout.layout();
-        int left = Math.round(l.border().left() + l.padding().left());
-        int right = Math.round(l.border().right() + l.padding().right());
-        int top = Math.round(l.border().top() + l.padding().top());
-        int bottom = Math.round(l.border().bottom() + l.padding().bottom());
-        return new UiRect(bounds.left() + left, bounds.top() + top,
-            bounds.right() - right, bounds.bottom() - bottom);
+        return new UiRect(
+            bounds.left() + Math.round(l.border().left() + l.padding().left()),
+            bounds.top() + Math.round(l.border().top() + l.padding().top()),
+            bounds.right() - Math.round(l.border().right() + l.padding().right()),
+            bounds.bottom() - Math.round(l.border().bottom() + l.padding().bottom())
+        );
     }
 
     static void drawOutline(PaintCanvas canvas, UiRect rect, UiRect visible, int color) {
-        if (rect.isEmpty()) return;
-        fillClipped(canvas, visible, rect.left(), rect.top(), rect.right(), rect.top() + 1, color);
-        fillClipped(canvas, visible, rect.left(), rect.bottom() - 1, rect.right(), rect.bottom(), color);
-        fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + 1, rect.bottom(), color);
-        fillClipped(canvas, visible, rect.right() - 1, rect.top(), rect.right(), rect.bottom(), color);
+        drawBorderEdges(canvas, rect, visible, 1, 1, 1, 1, color);
     }
 
     static void fillClipped(PaintCanvas canvas, UiRect clip, int left, int top, int right, int bottom, int color) {
@@ -574,23 +556,19 @@ public class UiNode {
         if (left < right && top < bottom) canvas.fillRect(left, top, right, bottom, color);
     }
 
-    private static void drawBorder(PaintCanvas canvas, UiRect rect, UiRect visible, Layout layout, int color) {
+    private static void drawBorderEdges(PaintCanvas canvas, UiRect rect, UiRect visible, int t, int r, int b, int l, int color) {
         if (rect.isEmpty()) return;
-        int top = Math.round(layout.border().top());
-        int right = Math.round(layout.border().right());
-        int bottom = Math.round(layout.border().bottom());
-        int left = Math.round(layout.border().left());
-        if (top > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.right(), rect.top() + top, color);
-        if (bottom > 0) fillClipped(canvas, visible, rect.left(), rect.bottom() - bottom, rect.right(), rect.bottom(), color);
-        if (left > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + left, rect.bottom(), color);
-        if (right > 0) fillClipped(canvas, visible, rect.right() - right, rect.top(), rect.right(), rect.bottom(), color);
+        if (t > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.right(), rect.top() + t, color);
+        if (b > 0) fillClipped(canvas, visible, rect.left(), rect.bottom() - b, rect.right(), rect.bottom(), color);
+        if (l > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + l, rect.bottom(), color);
+        if (r > 0) fillClipped(canvas, visible, rect.right() - r, rect.top(), rect.right(), rect.bottom(), color);
     }
 
-    private static final class StateBinding<T> {
+    private static final class StateBinding<T> implements Consumer<T> {
         private final String slot;
         private final StateImpl<T> state;
         private final Consumer<T> consumer;
-        private Runnable unsubscribe;
+        private boolean attached;
 
         StateBinding(String slot, StateImpl<T> state, Consumer<T> consumer) {
             this.slot = slot;
@@ -598,18 +576,22 @@ public class UiNode {
             this.consumer = consumer;
         }
 
+        @Override
+        public void accept(T value) {
+            if (attached) consumer.accept(value);
+        }
+
         void attach() {
-            if (unsubscribe != null) return;
-            unsubscribe = state.observe(value -> {
-                if (unsubscribe != null) consumer.accept(value);
-            });
+            if (attached) return;
+            attached = true;
+            state.addObserver(this);
             consumer.accept(state.get());
         }
 
         void detach() {
-            if (unsubscribe == null) return;
-            unsubscribe.run();
-            unsubscribe = null;
+            if (!attached) return;
+            attached = false;
+            state.removeObserver(this);
         }
     }
 }

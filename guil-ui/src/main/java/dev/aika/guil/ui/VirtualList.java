@@ -92,7 +92,11 @@ final class VirtualList<T, K> extends ScrollView {
 
     @Override
     void onAfterLayout() {
-        if (runtime != null) runtime.afterGeometry(this::refreshWindow);
+        if (runtime != null) runtime.afterGeometry(this);
+    }
+
+    @Override
+    void onGeometryReady() { refreshWindow();
     }
 
     @Override

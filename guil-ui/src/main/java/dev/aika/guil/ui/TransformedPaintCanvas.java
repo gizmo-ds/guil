@@ -1,7 +1,15 @@
 package dev.aika.guil.ui;
 
 /** Keeps painter-supplied clips in the same coordinate system as drawing primitives. */
-record TransformedPaintCanvas(PaintCanvas backend, VisualGeometry geometry) implements PaintCanvas {
+final class TransformedPaintCanvas implements PaintCanvas {
+    private final PaintCanvas backend;
+    private final VisualGeometry geometry;
+
+    TransformedPaintCanvas(PaintCanvas backend, VisualGeometry geometry) {
+        this.backend = backend;
+        this.geometry = geometry;
+    }
+
     @Override
     public <T> T unwrap(Class<T> type) { return type.isInstance(this) ? type.cast(this) : backend.unwrap(type); }
 

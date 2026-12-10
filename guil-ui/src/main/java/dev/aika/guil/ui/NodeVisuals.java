@@ -5,19 +5,22 @@ import dev.aika.guil.ui.animation.UiState;
 import dev.aika.guil.ui.animation.Visual;
 import dev.aika.guil.ui.animation.VisualMotion;
 
-import java.util.EnumMap;
-
 final class NodeVisuals {
     Visual base = Visual.EMPTY;
     Visual bound = Visual.EMPTY;
     Visual presence = Visual.EMPTY;
     Transition transition = Transition.NONE;
-    final EnumMap<UiState, Visual> states = new EnumMap<>(UiState.class);
+    private Visual[] states;
     private VisualMotion track;
     private Visual lastTarget;
     private Transition lastTransition;
     private Visual sampled = Visual.EMPTY;
     Visual displayed = Visual.EMPTY;
+
+    void putState(UiState state, Visual visual) {
+        if (states == null) states = new Visual[4];
+        states[state.ordinal()] = visual;
+    }
 
     void advance(long now) {
         if (track != null && track.active()) {
@@ -56,6 +59,7 @@ final class NodeVisuals {
         UiState state = !node.isEnabled() ? UiState.DISABLED : pressed ? UiState.PRESSED
             : hovered ? UiState.HOVERED : focused ? UiState.FOCUSED : null;
         Visual result = new Visual(null, null, null, null, node.backgroundColor(theme, state)).overlay(base);
+        if (states == null) return result;
         if (state == UiState.DISABLED) return overlay(result, UiState.DISABLED);
         if (focused) result = overlay(result, UiState.FOCUSED);
         if (hovered) result = overlay(result, UiState.HOVERED);
@@ -63,7 +67,7 @@ final class NodeVisuals {
     }
 
     private Visual overlay(Visual visual, UiState state) {
-        Visual patch = states.get(state);
+        Visual patch = states[state.ordinal()];
         return patch == null ? visual : visual.overlay(patch);
     }
 }
