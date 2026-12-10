@@ -276,22 +276,23 @@ public final class LayoutEngine {
     }
 
     public static void publish(LayoutTransaction tx, NodeState root, boolean round) {
+        Direction direction = root.resolveDirection();
         if (round) {
-            roundInner(tx, root, 0.0f, 0.0f, 0.0f, 0.0f);
+            roundInner(tx, root, direction, 0.0f, 0.0f, 0.0f, 0.0f);
         } else {
-            publishUnroundedInner(tx, root);
+            publishUnroundedInner(tx, root, direction);
         }
     }
 
-    private static void publishUnroundedInner(LayoutTransaction tx, NodeState node) {
-        tx.stageFinal(node, tx.getUnroundedForRounding(node));
+    private static void publishUnroundedInner(LayoutTransaction tx, NodeState node, Direction direction) {
         for (NodeState child : node.children) {
-            publishUnroundedInner(tx, child);
+            publishUnroundedInner(tx, child, childDirection(child, direction));
         }
+        tx.stageFinal(node, OverflowLayout.update(tx, node, direction));
     }
 
     private static void roundInner(
-        LayoutTransaction tx, NodeState node, float cumulativeX, float cumulativeY,
+        LayoutTransaction tx, NodeState node, Direction direction, float cumulativeX, float cumulativeY,
         float parentRCumX, float parentRCumY
     ) {
         Layout u = tx.getUnroundedForRounding(node);
@@ -299,6 +300,10 @@ public final class LayoutEngine {
         float cumY = cumulativeY + u.y();
         float rCumX = FloatMath.round(cumX);
         float rCumY = FloatMath.round(cumY);
+        for (NodeState child : node.children) {
+            roundInner(tx, child, childDirection(child, direction), cumX, cumY, rCumX, rCumY);
+        }
+        u = OverflowLayout.update(tx, node, direction);
         float uw = u.width();
         float uh = u.height();
         float rRight = FloatMath.round(cumX + uw);
@@ -316,12 +321,13 @@ public final class LayoutEngine {
             FloatMath.round(u.scrollbarHeight()),
             roundEdges(u.padding(), cumX, cumY, rCumX, rCumY, uw, uh, rRight, rBottom),
             roundEdges(u.border(), cumX, cumY, rCumX, rCumY, uw, uh, rRight, rBottom),
-            u.margin()
+            u.margin(),
+            OverflowLayout.round(u.scrollableOverflow(), cumX, cumY, rCumX, rCumY)
         ));
+    }
 
-        for (NodeState child : node.children) {
-            roundInner(tx, child, cumX, cumY, rCumX, rCumY);
-        }
+    private static Direction childDirection(NodeState child, Direction parentDirection) {
+        return child.style.direction == Direction.INHERIT ? parentDirection : child.style.direction;
     }
 
     private static Edges roundEdges(

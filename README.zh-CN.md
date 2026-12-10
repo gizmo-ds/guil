@@ -4,7 +4,7 @@ GUIL 是一个零依赖的 Java 17 UI 与布局库，主要面向 Minecraft 模�
 
 [English](README.md) | 简体中文
 
-- [`guil-layout`](guil-layout) 基于 [Taffy 0.12.2（`bb351fc`）](https://github.com/DioxusLabs/taffy/commit/bb351fcc056c93dbb967292acc4242a5d1c46b3c)，提供 Flexbox、CSS Grid 与 Block 布局。
+- [`guil-layout`](guil-layout) 提供 Flexbox、CSS Grid 与 Block 布局，最初移植自 Taffy 0.12.2，随后引入了截至 [Taffy 0.16.1 与 `main`（`6d53ad8f`）](https://github.com/DioxusLabs/taffy/commit/6d53ad8f1512974d8bdeb9d1a298702388106173) 的修复和功能。
 - [`guil-ui`](guil-ui) 提供独立于宿主的 UI 运行时，支持响应式状态和内置控件。
 
 ## 安装
@@ -67,7 +67,7 @@ runtime.render(canvas);
 
 ## 布局验证
 
-运行 `./gradlew check`。生成的测试集采用 Taffy 0.16.1 后的 `main` 提交 `6d53ad8f`，运行 5,504 个几何用例，覆盖 Flexbox、Grid、Block、独立叶节点和混合布局，并涵盖两种文本方向和盒模型。[测试集清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)记录了排除项和上游版本。
+运行 `./gradlew check`。生成的测试集采用 Taffy `main` 提交 `6d53ad8f` 的 5,990 个用例，检查 Flexbox、Grid、Block、独立叶节点及混合布局的几何结果，并核对上游提供的滚动范围。用例涵盖两种文本方向和盒模型。[测试集清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)记录了排除项和上游版本。
 
 以下是提交 `6d721e0` 的 [JMH 1.37 基准结果](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java)，测试环境为 AMD Ryzen 7 5700X、Linux x86-64 和 Temurin 17.0.21.1。
 

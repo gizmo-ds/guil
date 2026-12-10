@@ -186,6 +186,27 @@ public final class GridItem {
         return mt + mb;
     }
 
+    private AvailableSpace keywordAdjustedAvailableSpace(
+        boolean forWidthAxis,
+        float gridAreaW,
+        float gridAreaH,
+        AvailableSpace fallback,
+        float avail
+    ) {
+        MutableStyle cs = node.style;
+        Length sizeStyle = forWidthAxis ? cs.width : cs.height;
+        if (sizeStyle.isSizingKeyword()) {
+            float axisSize = forWidthAxis ? gridAreaW : gridAreaH;
+            float marginSum = forWidthAxis ? marginsHorizontalSumWithShim(gridAreaW) : marginsVerticalSumWithShim(gridAreaW);
+            float stretchSize = Float.isNaN(axisSize) ? Float.NaN : FloatMath.f32Max(axisSize - marginSum, 0.0f);
+            AvailableSpace keyword = SizingKeywords.measureSpace(sizeStyle, stretchSize, axisSize);
+            if (keyword != null) {
+                return keyword;
+            }
+        }
+        return Float.isNaN(avail) ? fallback : AvailableSpace.available(avail);
+    }
+
     private float[] knownDimensions(float gridAreaW, float gridAreaH) {
         MutableStyle cs = node.style;
         float marW = marginsHorizontalSumWithShim(gridAreaW);
@@ -217,13 +238,27 @@ public final class GridItem {
         float maxH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rmaxW, rmaxH, ar), adjH);
 
         float w = inhW;
-        if (Float.isNaN(w) && !cs.marginLeft.isAuto() && !cs.marginRight.isAuto() && justifySelf == Align.STRETCH) {
-            w = FloatMath.maybeSub(gridAreaW, marW);
+        if (Float.isNaN(w)) {
+            // A sizing keyword is not `auto`, so it does not stretch. Only `stretch` itself
+            // resolves to an exact size here; the others resolve during content measurement.
+            if (cs.width.isSizingKeyword()) {
+                if (cs.width.kind() == Length.Kind.STRETCH) {
+                    w = FloatMath.maybeMax(FloatMath.maybeSub(gridAreaW, marW), 0f);
+                }
+            } else if (!cs.marginLeft.isAuto() && !cs.marginRight.isAuto() && justifySelf == Align.STRETCH) {
+                w = FloatMath.maybeSub(gridAreaW, marW);
+            }
         }
         w = FloatMath.applyAspectRatioWidth(w, inhH, ar);
         float h = FloatMath.applyAspectRatioHeight(w, inhH, ar);
-        if (Float.isNaN(h) && !cs.marginTop.isAuto() && !cs.marginBottom.isAuto() && alignSelf == Align.STRETCH) {
-            h = FloatMath.maybeSub(gridAreaH, marH);
+        if (Float.isNaN(h)) {
+            if (cs.height.isSizingKeyword()) {
+                if (cs.height.kind() == Length.Kind.STRETCH) {
+                    h = FloatMath.maybeMax(FloatMath.maybeSub(gridAreaH, marH), 0f);
+                }
+            } else if (!cs.marginTop.isAuto() && !cs.marginBottom.isAuto() && alignSelf == Align.STRETCH) {
+                h = FloatMath.maybeSub(gridAreaH, marH);
+            }
         }
         w = FloatMath.applyAspectRatioWidth(w, h, ar);
         h = FloatMath.applyAspectRatioHeight(w, h, ar);
@@ -260,8 +295,8 @@ public final class GridItem {
             isRowAxis ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,
             kd[0], kd[1],
             gridAreaW, gridAreaH,
-            Float.isNaN(availW) ? AvailableSpace.minContent() : AvailableSpace.available(availW),
-            Float.isNaN(availH) ? AvailableSpace.minContent() : AvailableSpace.available(availH),
+            keywordAdjustedAvailableSpace(true, gridAreaW, gridAreaH, AvailableSpace.minContent(), availW),
+            keywordAdjustedAvailableSpace(false, gridAreaW, gridAreaH, AvailableSpace.minContent(), availH),
             false, false, childDir
         ));
         float val = isRowAxis ? out.height : out.width;
@@ -296,8 +331,8 @@ public final class GridItem {
             isRowAxis ? LayoutInput.AXIS_VERTICAL : LayoutInput.AXIS_HORIZONTAL,
             kd[0], kd[1],
             gridAreaW, gridAreaH,
-            Float.isNaN(availW) ? AvailableSpace.maxContent() : AvailableSpace.available(availW),
-            Float.isNaN(availH) ? AvailableSpace.maxContent() : AvailableSpace.available(availH),
+            keywordAdjustedAvailableSpace(true, gridAreaW, gridAreaH, AvailableSpace.maxContent(), availW),
+            keywordAdjustedAvailableSpace(false, gridAreaW, gridAreaH, AvailableSpace.maxContent(), availH),
             false, false, childDir
         ));
         float val = isRowAxis ? out.height : out.width;
@@ -336,6 +371,13 @@ public final class GridItem {
             : FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rw, rh, ar), adjW);
 
         if (Float.isNaN(val)) {
+            Length sizeStyle = isRowAxis ? cs.height : cs.width;
+            // A non-stretch sizing keyword makes the content size the minimum.
+            if (sizeStyle.isSizingKeyword() && sizeStyle.kind() != Length.Kind.STRETCH) {
+                val = minContentContributionCached(tx, isRowAxis, gridAreaW, gridAreaH, gridAreaW, gridAreaH, parentDir);
+            }
+        }
+        if (Float.isNaN(val)) {
             float rminW = FloatMath.maybeResolve(cs.minWidth, gridAreaW);
             float rminH = FloatMath.maybeResolve(cs.minHeight, gridAreaH);
             val = isRowAxis
@@ -361,14 +403,18 @@ public final class GridItem {
                     float msz = FloatMath.maybeResolve(isRowAxis ? cs.maxHeight : cs.maxWidth, 0.0f);
                     minContrib = FloatMath.maybeMin(FloatMath.maybeMin(minContrib, sz), msz);
                 }
+                // Only the content-based minimum is clamped by the fixed max track sizing functions the item
+                // spans; it stretches the margin box into that limit without shrinking below padding + border.
+                float limit = spannedFixedTrackLimit(isRowAxis, axisTracks, isRowAxis ? innerNodeH : innerNodeW);
+                if (!Float.isNaN(limit)) {
+                    float marginSum = isRowAxis ? marginsVerticalSumWithShim(gridAreaW) : marginsHorizontalSumWithShim(gridAreaW);
+                    minContrib = FloatMath.maybeMin(minContrib, FloatMath.f32Max(limit - marginSum, isRowAxis ? pbH : pbW));
+                }
                 val = minContrib;
             } else {
                 val = 0.0f;
             }
         }
-
-        float limit = spannedFixedTrackLimit(isRowAxis, axisTracks, isRowAxis ? innerNodeH : innerNodeW);
-        val = FloatMath.maybeMin(val, limit);
 
         if (isRowAxis) cachedMinimumH = val; else cachedMinimumW = val;
         return val;

@@ -117,9 +117,11 @@ public final class GridAlignment {
         float maxH = FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rmaxW, rmaxH, ar), adjH);
 
         Align effJustify = justifySelf != Align.AUTO ? justifySelf
-            : (parentJustifyItems != Align.AUTO ? parentJustifyItems : (FloatMath.isDefined(inhW) ? Align.START : Align.STRETCH));
+            : (parentJustifyItems != Align.AUTO ? parentJustifyItems
+                : ((FloatMath.isDefined(inhW) || cs.width.isSizingKeyword()) ? Align.START : Align.STRETCH));
         Align effAlign = alignSelf != Align.AUTO ? alignSelf
-            : (parentAlignItems != Align.AUTO ? parentAlignItems : ((FloatMath.isDefined(inhH) || FloatMath.isDefined(ar)) ? Align.START : Align.STRETCH));
+            : (parentAlignItems != Align.AUTO ? parentAlignItems
+                : ((FloatMath.isDefined(inhH) || FloatMath.isDefined(ar) || cs.height.isSizingKeyword()) ? Align.START : Align.STRETCH));
         effJustify = Alignment.resolveSelfRelative(effJustify, cs.direction, direction, true);
         effAlign = Alignment.resolveSelfRelative(effAlign, cs.direction, direction, false);
 
@@ -131,11 +133,61 @@ public final class GridAlignment {
         float minusMarginsW = FloatMath.maybeSub(FloatMath.maybeSub(areaW, mLeft), mRight);
         float minusMarginsH = FloatMath.maybeSub(FloatMath.maybeSub(areaH, mTop), mBottom) - baselineShim;
 
+        Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
+
+        // A sizing keyword either resolves to an exact size or is resolved by measuring the item
+        // under the corresponding available space constraint.
+        float keywordExactW = Float.NaN;
+        AvailableSpace keywordAvailW = null;
+        if (Float.isNaN(inhW) && cs.width.isSizingKeyword()) {
+            float stretch = pos == Position.ABSOLUTE
+                ? minusMarginsW - FloatMath.or(insetL, 0f) - FloatMath.or(insetR, 0f) : minusMarginsW;
+            if (cs.width.kind() == Length.Kind.STRETCH) {
+                keywordExactW = Math.max(0f, stretch);
+            } else {
+                keywordAvailW = SizingKeywords.measureSpace(cs.width, stretch, areaW);
+            }
+        }
+        float keywordExactH = Float.NaN;
+        AvailableSpace keywordAvailH = null;
+        if (Float.isNaN(inhH) && cs.height.isSizingKeyword()) {
+            float stretch = pos == Position.ABSOLUTE
+                ? minusMarginsH - FloatMath.or(insetT, 0f) - FloatMath.or(insetB, 0f) : minusMarginsH;
+            if (cs.height.kind() == Length.Kind.STRETCH) {
+                keywordExactH = Math.max(0f, stretch);
+            } else {
+                keywordAvailH = SizingKeywords.measureSpace(cs.height, stretch, areaH);
+            }
+        }
+
+        float keywordMeasuredW = Float.NaN;
+        float keywordMeasuredH = Float.NaN;
+        if (keywordAvailW != null && keywordAvailH != null && pos != Position.ABSOLUTE) {
+            LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+                LayoutInput.RUN_COMPUTE_SIZE,
+                LayoutInput.SIZE_INHERENT,
+                LayoutInput.AXIS_BOTH,
+                Float.NaN, Float.NaN, areaW, areaH, keywordAvailW, keywordAvailH, false, false, childDir
+            ));
+            keywordMeasuredW = measured.width;
+            keywordMeasuredH = measured.height;
+        }
+
         float w = inhW;
         if (Float.isNaN(w)) {
-            if (pos == Position.ABSOLUTE && Alignment.usesStretchSize(justifySelf)
+            if (pos == Position.ABSOLUTE && !cs.width.isSizingKeyword() && Alignment.usesStretchSize(justifySelf)
                 && FloatMath.isDefined(insetL) && FloatMath.isDefined(insetR)) {
                 w = FloatMath.f32Max(minusMarginsW - insetL - insetR, 0.0f);
+            } else if (FloatMath.isDefined(keywordExactW)) {
+                w = keywordExactW;
+            } else if (keywordAvailW != null) {
+                w = FloatMath.isDefined(keywordMeasuredW) ? keywordMeasuredW : LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+                    LayoutInput.RUN_COMPUTE_SIZE,
+                    LayoutInput.SIZE_INHERENT,
+                    LayoutInput.AXIS_HORIZONTAL,
+                    Float.NaN, Float.NaN, areaW, areaH,
+                    keywordAvailW, AvailableSpace.available(minusMarginsH), false, false, childDir
+                )).width;
             } else if (FloatMath.isDefined(mLeft) && FloatMath.isDefined(mRight) && effJustify == Align.STRETCH && pos != Position.ABSOLUTE) {
                 w = minusMarginsW;
             }
@@ -143,10 +195,24 @@ public final class GridAlignment {
         w = FloatMath.applyAspectRatioWidth(w, inhH, ar);
         float h = FloatMath.applyAspectRatioHeight(w, inhH, ar);
 
+        // A height measured from the item's contents is not definite, so percentages within the
+        // item must not resolve against it.
+        boolean heightMeasured = false;
         if (Float.isNaN(h)) {
-            if (pos == Position.ABSOLUTE && Alignment.usesStretchSize(alignSelf)
+            if (pos == Position.ABSOLUTE && !cs.height.isSizingKeyword() && Alignment.usesStretchSize(alignSelf)
                 && FloatMath.isDefined(insetT) && FloatMath.isDefined(insetB)) {
                 h = FloatMath.f32Max(minusMarginsH - insetT - insetB, 0.0f);
+            } else if (FloatMath.isDefined(keywordExactH)) {
+                h = keywordExactH;
+            } else if (keywordAvailH != null) {
+                heightMeasured = true;
+                h = FloatMath.isDefined(keywordMeasuredH) ? keywordMeasuredH : LayoutEngine.performChildLayout(tx, node, new LayoutInput(
+                    LayoutInput.RUN_COMPUTE_SIZE,
+                    LayoutInput.SIZE_INHERENT,
+                    LayoutInput.AXIS_VERTICAL,
+                    w, Float.NaN, areaW, areaH,
+                    AvailableSpace.available(FloatMath.or(w, minusMarginsW)), keywordAvailH, false, false, childDir
+                )).height;
             } else if (FloatMath.isDefined(mTop) && FloatMath.isDefined(mBottom) && effAlign == Align.STRETCH && pos != Position.ABSOLUTE) {
                 h = minusMarginsH;
             }
@@ -157,10 +223,9 @@ public final class GridAlignment {
         w = FloatMath.maybeClamp(w, minW, maxW);
         h = FloatMath.maybeClamp(h, minH, maxH);
 
-        Direction childDir = cs.direction == Direction.INHERIT ? direction : cs.direction;
         AvailableSpace availW = AvailableSpace.available(minusMarginsW);
         AvailableSpace availH = AvailableSpace.available(minusMarginsH);
-        boolean definiteHeight = FloatMath.isDefined(h);
+        boolean definiteHeight = FloatMath.isDefined(h) && !heightMeasured;
 
         if (pos == Position.ABSOLUTE && (Float.isNaN(w) || Float.isNaN(h))) {
             LayoutOutput measured = LayoutEngine.performChildLayout(tx, node, new LayoutInput(

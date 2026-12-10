@@ -170,11 +170,6 @@
   "Grid non-stretch child shrink-to-fit differs": [
     "grid/grid_justify_self_start_shrink_to_fit_excludes_margin"
   ],
-  "Grid oversized track list or auto-repeat limits differ": [
-    "grid/grid_overlarge_auto_fill_zero_sized_tracks",
-    "grid/grid_overlarge_fixed_tracks_plus_auto_fill_repetition_over_limit",
-    "grid/grid_overlarge_fixed_tracks_plus_auto_fit_repetition_over_limit"
-  ],
   "Intrinsic Flexbox main-axis sizing differs": [
     "flex/flex_column_intrinsic_height_measures_child_at_max_width",
     "flex/flex_grow_flex_shrink_negative_margin_intrinsic_column",
@@ -188,21 +183,6 @@
     "flex/intrinsic_sizing_main_size_row_negative_margin_fractional_padding_border",
     "flex/intrinsic_sizing_main_size_row_negative_margin_multiple_items",
     "flex/intrinsic_sizing_main_size_row_negative_margin_padding_border"
-  ],
-  "Intrinsic and stretch sizing keywords are unsupported for box sizes or flex-basis": [
-    "grid/grid_absolute_percent_child_of_fit_content_height_is_auto",
-    "grid/grid_fit_content_height_column_flex_item_with_flex_1_children",
-    "grid/grid_item_height_keywords",
-    "grid/grid_item_width_keywords",
-    "grid/grid_item_width_stretch_margin",
-    "grid/grid_minmax_auto_fixed_item_height_max_content",
-    "grid/grid_minmax_auto_fixed_item_width_max_content",
-    "grid/grid_minmax_auto_fixed_item_width_min_content",
-    "grid/grid_percent_child_of_fit_content_height_item_is_auto",
-    "grid/grid_percent_child_of_fit_content_height_row_flex_item_is_auto",
-    "grid/grid_percent_child_of_max_content_height_item_is_auto",
-    "grid/grid_percent_child_of_min_content_height_item_is_auto",
-    "grid/grid_percent_child_of_stretch_height_item_resolves"
   ],
   "Nested Block content alignment differs": [
     "block/block_align_content_nested_independent"

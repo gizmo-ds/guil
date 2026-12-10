@@ -1,6 +1,7 @@
 package dev.aika.guil.generated;
 
 import com.google.gson.Gson;
+import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 import dev.aika.guil.*;
 import org.junit.jupiter.api.DynamicTest;
@@ -40,6 +41,8 @@ class GeneratedLayoutTest {
 
     static final class ExpectSpec {
         float x, y, width, height;
+        @SerializedName("scroll_width") Float scrollWidth;
+        @SerializedName("scroll_height") Float scrollHeight;
     }
 
     @TestFactory
@@ -114,6 +117,12 @@ class GeneratedLayoutTest {
                     actual.x(), actual.y(), actual.width(), actual.height()
                 )
             );
+            if (exp.scrollWidth != null) {
+                assertEquals(exp.scrollWidth, actual.scrollWidth(), TOLERANCE, "scroll_width");
+            }
+            if (exp.scrollHeight != null) {
+                assertEquals(exp.scrollHeight, actual.scrollHeight(), TOLERANCE, "scroll_height");
+            }
         });
         return node;
     }

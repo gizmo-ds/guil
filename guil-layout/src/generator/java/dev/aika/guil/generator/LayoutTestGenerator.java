@@ -40,7 +40,7 @@ public final class LayoutTestGenerator {
         "float", "CSS float/clear is out of scope for GUIL"
     );
     private static final List<String> UNASSERTED_ATTRIBUTES = List.of(
-        "resolved-columns", "resolved-rows", "scroll_height", "scroll_width"
+        "resolved-columns", "resolved-rows"
     );
 
     public static void main(String[] args) throws Exception {
@@ -207,6 +207,12 @@ public final class LayoutTestGenerator {
         expect.put("y", Float.parseFloat(expectEl.getAttribute("y")));
         expect.put("width", Float.parseFloat(expectEl.getAttribute("width")));
         expect.put("height", Float.parseFloat(expectEl.getAttribute("height")));
+        if (expectEl.hasAttribute("scroll_width")) {
+            expect.put("scroll_width", Float.parseFloat(expectEl.getAttribute("scroll_width")));
+        }
+        if (expectEl.hasAttribute("scroll_height")) {
+            expect.put("scroll_height", Float.parseFloat(expectEl.getAttribute("scroll_height")));
+        }
         for (String attribute : UNASSERTED_ATTRIBUTES) {
             if (expectEl.hasAttribute(attribute)) {
                 expect.put(attribute, expectEl.getAttribute(attribute));
