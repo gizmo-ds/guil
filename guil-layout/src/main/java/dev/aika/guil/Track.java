@@ -175,22 +175,17 @@ public final class Track {
     }
 
     private String minToString() {
-        return switch (minKind) {
-            case PX, PERCENT -> minLength.toString();
-            case AUTO -> "auto";
-            case MIN_CONTENT -> "min-content";
-            case MAX_CONTENT -> "max-content";
-        };
+        if (minKind == MinKind.PX || minKind == MinKind.PERCENT) return minLength.toString();
+        if (minKind == MinKind.AUTO) return "auto";
+        return minKind == MinKind.MIN_CONTENT ? "min-content" : "max-content";
     }
 
     private String maxToString() {
-        return switch (maxKind) {
-            case PX, PERCENT -> maxLength.toString();
-            case AUTO -> "auto";
-            case FR -> maxFr + "fr";
-            case MIN_CONTENT -> "min-content";
-            case MAX_CONTENT -> "max-content";
-            case FIT_CONTENT -> "fit-content(" + maxLength + ")";
-        };
+        if (maxKind == MaxKind.PX || maxKind == MaxKind.PERCENT) return maxLength.toString();
+        if (maxKind == MaxKind.AUTO) return "auto";
+        if (maxKind == MaxKind.FR) return maxFr + "fr";
+        if (maxKind == MaxKind.MIN_CONTENT) return "min-content";
+        if (maxKind == MaxKind.MAX_CONTENT) return "max-content";
+        return "fit-content(" + maxLength + ")";
     }
 }

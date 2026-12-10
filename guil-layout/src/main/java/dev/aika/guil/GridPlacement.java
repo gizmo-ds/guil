@@ -91,12 +91,10 @@ public final class GridPlacement {
 
     @Override
     public String toString() {
-        return switch (kind) {
-            case AUTO -> "auto";
-            case LINE -> Integer.toString(value);
-            case NAMED_LINE -> name + " " + value;
-            case SPAN -> "span " + value;
-            case NAMED_SPAN -> "span " + value + " " + name;
-        };
+        if (kind == Kind.AUTO) return "auto";
+        if (kind == Kind.LINE) return Integer.toString(value);
+        if (kind == Kind.NAMED_LINE) return name + " " + value;
+        if (kind == Kind.SPAN) return "span " + value;
+        return "span " + value + " " + name;
     }
 }

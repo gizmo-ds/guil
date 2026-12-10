@@ -8,43 +8,30 @@ import dev.aika.guil.Justify;
  */
 public final class Alignment {
 
+    private static final Align[] ALIGN_VALUES = Align.values();
+    private static final Justify[] JUSTIFY_VALUES = Justify.values();
+    private static final int ALIGN_SAFE_START = Align.SAFE_START.ordinal();
+    private static final int JUSTIFY_SAFE_START = Justify.SAFE_START.ordinal();
+
     private Alignment() {
     }
 
     public static boolean isSafe(Align align) {
-        return switch (align) {
-            case SAFE_START, SAFE_END, SAFE_FLEX_START, SAFE_FLEX_END, SAFE_CENTER -> true;
-            default -> false;
-        };
+        return align.ordinal() >= ALIGN_SAFE_START;
     }
 
     public static boolean isSafe(Justify justify) {
-        return switch (justify) {
-            case SAFE_START, SAFE_END, SAFE_FLEX_START, SAFE_FLEX_END, SAFE_CENTER -> true;
-            default -> false;
-        };
+        return justify.ordinal() >= JUSTIFY_SAFE_START;
     }
 
     public static Align bareKeyword(Align align) {
-        return switch (align) {
-            case SAFE_START -> Align.START;
-            case SAFE_END -> Align.END;
-            case SAFE_FLEX_START -> Align.FLEX_START;
-            case SAFE_FLEX_END -> Align.FLEX_END;
-            case SAFE_CENTER -> Align.CENTER;
-            default -> align;
-        };
+        int o = align.ordinal();
+        return o >= ALIGN_SAFE_START ? ALIGN_VALUES[o - (ALIGN_SAFE_START - 1)] : align;
     }
 
     public static Justify bareKeyword(Justify justify) {
-        return switch (justify) {
-            case SAFE_START -> Justify.START;
-            case SAFE_END -> Justify.END;
-            case SAFE_FLEX_START -> Justify.FLEX_START;
-            case SAFE_FLEX_END -> Justify.FLEX_END;
-            case SAFE_CENTER -> Justify.CENTER;
-            default -> justify;
-        };
+        int o = justify.ordinal();
+        return o >= JUSTIFY_SAFE_START ? JUSTIFY_VALUES[o - (JUSTIFY_SAFE_START - 1)] : justify;
     }
 
     public static Align resolveSelfAlignmentSafety(Align alignment, boolean overflows) {
@@ -55,13 +42,11 @@ public final class Alignment {
     }
 
     public static Justify reversedForRtl(Justify justify) {
-        return switch (justify) {
-            case START, STRETCH -> Justify.END;
-            case END -> Justify.START;
-            case FLEX_START -> Justify.FLEX_END;
-            case FLEX_END -> Justify.FLEX_START;
-            default -> justify;
-        };
+        if (justify == Justify.START || justify == Justify.STRETCH) return Justify.END;
+        if (justify == Justify.END) return Justify.START;
+        if (justify == Justify.FLEX_START) return Justify.FLEX_END;
+        if (justify == Justify.FLEX_END) return Justify.FLEX_START;
+        return justify;
     }
 
     public static Justify applyAlignmentFallback(float freeSpace, int numItems, Justify alignmentMode) {
@@ -69,17 +54,12 @@ public final class Alignment {
         boolean isSafe = isSafe(alignmentMode);
 
         if (numItems <= 1 || freeSpace <= 0.0f) {
-            switch (keyword) {
-                case STRETCH, SPACE_BETWEEN -> {
-                    keyword = Justify.FLEX_START;
-                    isSafe = true;
-                }
-                case SPACE_AROUND, SPACE_EVENLY -> {
-                    keyword = Justify.CENTER;
-                    isSafe = true;
-                }
-                default -> {
-                }
+            if (keyword == Justify.STRETCH || keyword == Justify.SPACE_BETWEEN) {
+                keyword = Justify.FLEX_START;
+                isSafe = true;
+            } else if (keyword == Justify.SPACE_AROUND || keyword == Justify.SPACE_EVENLY) {
+                keyword = Justify.CENTER;
+                isSafe = true;
             }
         }
 
@@ -99,23 +79,18 @@ public final class Alignment {
         boolean isFirst
     ) {
         if (isFirst) {
-            return switch (alignmentMode) {
-                case FLEX_START -> layoutIsFlexReversed ? freeSpace : 0.0f;
-                case END -> freeSpace;
-                case FLEX_END -> layoutIsFlexReversed ? 0.0f : freeSpace;
-                case CENTER -> freeSpace / 2.0f;
-                case SPACE_AROUND -> freeSpace >= 0.0f ? (freeSpace / numItems) / 2.0f : freeSpace / 2.0f;
-                case SPACE_EVENLY -> freeSpace >= 0.0f ? freeSpace / (numItems + 1) : freeSpace / 2.0f;
-                default -> 0.0f;
-            };
-        } else {
-            float clampedFree = Math.max(freeSpace, 0.0f);
-            return gap + switch (alignmentMode) {
-                case SPACE_BETWEEN -> clampedFree / (numItems - 1);
-                case SPACE_AROUND -> clampedFree / numItems;
-                case SPACE_EVENLY -> clampedFree / (numItems + 1);
-                default -> 0.0f;
-            };
+            if (alignmentMode == Justify.FLEX_START) return layoutIsFlexReversed ? freeSpace : 0.0f;
+            if (alignmentMode == Justify.END) return freeSpace;
+            if (alignmentMode == Justify.FLEX_END) return layoutIsFlexReversed ? 0.0f : freeSpace;
+            if (alignmentMode == Justify.CENTER) return freeSpace / 2.0f;
+            if (alignmentMode == Justify.SPACE_AROUND) return freeSpace >= 0.0f ? (freeSpace / numItems) / 2.0f : freeSpace / 2.0f;
+            if (alignmentMode == Justify.SPACE_EVENLY) return freeSpace >= 0.0f ? freeSpace / (numItems + 1) : freeSpace / 2.0f;
+            return 0.0f;
         }
+        float clampedFree = Math.max(freeSpace, 0.0f);
+        if (alignmentMode == Justify.SPACE_BETWEEN) return gap + clampedFree / (numItems - 1);
+        if (alignmentMode == Justify.SPACE_AROUND) return gap + clampedFree / numItems;
+        if (alignmentMode == Justify.SPACE_EVENLY) return gap + clampedFree / (numItems + 1);
+        return gap;
     }
 }

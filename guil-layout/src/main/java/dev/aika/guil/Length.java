@@ -100,11 +100,9 @@ public final class Length {
 
     @Override
     public String toString() {
-        return switch (kind) {
-            case PX -> pixels + "px";
-            case PERCENT -> percent + "%";
-            case AUTO -> "auto";
-            case CALC -> "calc(" + pixels + "px + " + percent + "%)";
-        };
+        if (kind == Kind.PX) return pixels + "px";
+        if (kind == Kind.PERCENT) return percent + "%";
+        if (kind == Kind.AUTO) return "auto";
+        return "calc(" + pixels + "px + " + percent + "%)";
     }
 }
