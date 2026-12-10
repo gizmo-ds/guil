@@ -125,6 +125,9 @@ public final class Ui {
         return new Dropdown<>(options, label);
     }
 
+    /** Creates tabs whose contents stay mounted when hidden. */
+    public static Tabs tabs(Tabs.Tab... tabs) { return new Tabs(tabs); }
+
     public static Checkbox checkbox(String label) { return new Checkbox(label); }
     public static Checkbox checkbox(String label, State<Boolean> checked) { return new Checkbox(label).checked(checked); }
     public static Checkbox checkbox(HostText label) { return new Checkbox(label); }
