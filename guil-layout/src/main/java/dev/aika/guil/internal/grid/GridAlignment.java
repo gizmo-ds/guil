@@ -222,8 +222,10 @@ public final class GridAlignment {
         w = FloatMath.maybeClamp(w, minW, maxW);
         h = FloatMath.maybeClamp(h, minH, maxH);
 
-        AvailableSpace availW = AvailableSpace.available(minusMarginsW);
-        AvailableSpace availH = AvailableSpace.available(minusMarginsH);
+        // Leaves and Flexbox subtract their own margins from the available space.
+        boolean childSubtractsMargins = node.children.isEmpty() || cs.display == Display.FLEX;
+        AvailableSpace availW = AvailableSpace.available(childSubtractsMargins ? areaW : minusMarginsW);
+        AvailableSpace availH = AvailableSpace.available(childSubtractsMargins ? areaH - baselineShim : minusMarginsH);
         boolean definiteHeight = FloatMath.isDefined(h) && !heightMeasured;
 
         LayoutOutput out = LayoutEngine.performChildLayout(tx, node, new LayoutInput(

@@ -97,12 +97,29 @@ public final class LayoutCache {
         if (input.runMode == LayoutInput.RUN_HIDDEN) {
             return;
         }
-        empty = false;
         if (input.runMode == LayoutInput.RUN_PERFORM_LAYOUT) {
+            empty = false;
             finalLayoutEntry = new Entry(input, measureEpoch, output);
         } else {
+            // Size-only entries cannot reconstruct a child's collapsed margins.
+            if (output.marginsCanCollapseThrough
+                || output.topMargin.positive != 0 || output.topMargin.negative != 0
+                || output.bottomMargin.positive != 0 || output.bottomMargin.negative != 0) {
+                return;
+            }
+            empty = false;
             if (measureEntries == null) {
                 measureEntries = new Entry[MEASURE_CACHE_SIZE];
+            } else {
+                for (int i = 0; i < MEASURE_CACHE_SIZE; i++) {
+                    Entry entry = measureEntries[i];
+                    if (entry == null) break;
+                    if (entry.matches(input, measureEpoch)) {
+                        measureEntries[i] = new Entry(input, measureEpoch, LayoutOutput.fromOuterSize(output.width, output.height));
+                        recentlyUsed |= 1 << i;
+                        return;
+                    }
+                }
             }
             int slot = nextMeasureSlot;
             while ((recentlyUsed & (1 << slot)) != 0) {

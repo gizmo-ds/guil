@@ -28,6 +28,13 @@ final class GridTrack {
     float growthLimitPlannedIncrease;
     boolean infinitelyGrowable;
 
+    /**
+     * Resolved {@code fit-content()} limit of the max track sizing function, or infinity when it is not
+     * {@code fit-content()} or its limit cannot be resolved. Resolved once per track sizing pass by
+     * {@link #resolveFitContentLimit(float)}.
+     */
+    float fitContentLimit = Float.POSITIVE_INFINITY;
+
     private GridTrack(boolean isGutter, Track.MinKind minKind, Length minLength, Track.MaxKind maxKind, Length maxLength, float maxFr) {
         this.isGutter = isGutter;
         this.minKind = minKind;
@@ -55,6 +62,7 @@ final class GridTrack {
         maxKind = Track.MaxKind.PX;
         maxLength = Length.ZERO;
         maxFr = 0.0f;
+        fitContentLimit = Float.POSITIVE_INFINITY;
     }
 
     boolean isFlexible() { return maxKind == Track.MaxKind.FR; }
@@ -72,7 +80,20 @@ final class GridTrack {
     }
     boolean maxIsIntrinsic() {
         return maxKind == Track.MaxKind.AUTO || maxKind == Track.MaxKind.MIN_CONTENT
-            || maxKind == Track.MaxKind.MAX_CONTENT || maxKind == Track.MaxKind.FIT_CONTENT || maxKind == Track.MaxKind.FR;
+            || maxKind == Track.MaxKind.MAX_CONTENT || maxKind == Track.MaxKind.FIT_CONTENT;
+    }
+
+    /**
+     * Resolves the {@code fit-content()} limit of the max track sizing function once per track sizing pass.
+     * Non-{@code fit-content()} tracks and unresolvable limits keep an infinite limit.
+     */
+    void resolveFitContentLimit(float axisInnerNodeSize) {
+        if (maxKind != Track.MaxKind.FIT_CONTENT) {
+            fitContentLimit = Float.POSITIVE_INFINITY;
+            return;
+        }
+        float resolved = FloatMath.maybeResolve(maxLength, axisInnerNodeSize);
+        fitContentLimit = Float.isNaN(resolved) ? Float.POSITIVE_INFINITY : resolved;
     }
 
     float minDefiniteValue(float parentSize) {
@@ -116,13 +137,11 @@ final class GridTrack {
         return maxKind == Track.MaxKind.FIT_CONTENT ? FloatMath.maybeResolve(maxLength, parentSize) : maxDefiniteValue(parentSize);
     }
 
-    float fitContentLimit(float axisAvailableGridSpace) {
-        if (maxKind != Track.MaxKind.FIT_CONTENT) return Float.POSITIVE_INFINITY;
-        float resolved = FloatMath.maybeResolve(maxLength, axisAvailableGridSpace);
-        return Float.isNaN(resolved) ? Float.POSITIVE_INFINITY : resolved;
+    float fitContentLimit() {
+        return fitContentLimit;
     }
 
-    float fitContentLimitedGrowthLimit(float axisAvailableGridSpace) {
-        return FloatMath.f32Min(growthLimit, fitContentLimit(axisAvailableGridSpace));
+    float fitContentLimitedGrowthLimit() {
+        return FloatMath.f32Min(growthLimit, fitContentLimit);
     }
 }

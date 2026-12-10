@@ -75,6 +75,10 @@ public final class GridLayout {
         float outerH = FloatMath.maybeMax(FloatMath.maybeClamp(knownOrPrefH, minH, maxH), pbH);
         float innerW = FloatMath.maybeSub(outerW, insetW);
         float innerH = FloatMath.maybeSub(outerH, insetH);
+        float innerMinW = FloatMath.maybeSub(minW, insetW);
+        float innerMaxW = FloatMath.maybeSub(maxW, insetW);
+        float innerMinH = FloatMath.maybeSub(minH, insetH);
+        float innerMaxH = FloatMath.maybeSub(maxH, insetH);
 
         if (inputs.runMode == LayoutInput.RUN_COMPUTE_SIZE) {
             if (FloatMath.isDefined(outerW) && FloatMath.isDefined(outerH)) {
@@ -146,7 +150,7 @@ public final class GridLayout {
         }
 
         GridTrackSizing.trackSizingAlgorithm(
-            tx, false, minW, maxW, justifyContent, alignContent,
+            tx, false, innerMinW, innerMaxW, justifyContent, alignContent,
             availGridW, availGridH, innerW, innerH,
             columns, rows, items,
             GridTrack::maxDefiniteValue,
@@ -167,7 +171,7 @@ public final class GridLayout {
         }
 
         GridTrackSizing.trackSizingAlgorithm(
-            tx, true, minH, maxH, alignContent, justifyContent,
+            tx, true, innerMinH, innerMaxH, alignContent, justifyContent,
             availGridW, availGridH, innerW, innerH,
             rows, columns, items,
             (t, av) -> t.baseSize,
@@ -239,7 +243,7 @@ public final class GridLayout {
         boolean intrinsicRowChanged = false;
         if (rerunCol) {
             GridTrackSizing.trackSizingAlgorithm(
-                tx, false, minW, maxW, justifyContent, alignContent,
+                tx, false, innerMinW, innerMaxW, justifyContent, alignContent,
                 availGridW, availGridH, innerW, innerH,
                 columns, rows, items,
                 (t, av) -> t.baseSize,
@@ -250,7 +254,7 @@ public final class GridLayout {
             boolean rerunRow = parentHIndef && hasPctRow;
             if (!rerunRow) {
                 for (GridItem item : items) {
-                    if (!item.crossesIntrinsicColumn) continue;
+                    if (!item.crossesIntrinsicRow) continue;
                     item.hasGridAreaCache = false;
                     item.computeGridAreaSizeCached(true, rows, columns, innerW, innerH, (t, av) -> t.baseSize);
                     float prev = item.cachedMinContentH;
@@ -274,7 +278,7 @@ public final class GridLayout {
 
             if (rerunRow) {
                 GridTrackSizing.trackSizingAlgorithm(
-                    tx, true, minH, maxH, alignContent, justifyContent,
+                    tx, true, innerMinH, innerMaxH, alignContent, justifyContent,
                     availGridW, availGridH, innerW, innerH,
                     rows, columns, items,
                     (t, av) -> t.baseSize,

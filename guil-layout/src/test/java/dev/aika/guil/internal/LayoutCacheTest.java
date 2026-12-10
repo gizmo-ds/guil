@@ -29,6 +29,30 @@ class LayoutCacheTest {
         assertNull(cache.get(input(1, LayoutInput.AXIS_HORIZONTAL), 0));
     }
 
+    @Test
+    void measurementWithCollapseMetadataIsNotCached() {
+        LayoutCache cache = new LayoutCache();
+        LayoutInput input = input(1, LayoutInput.AXIS_BOTH);
+        CollapsibleMarginSet margin = CollapsibleMarginSet.fromMargin(10);
+        CollapsibleMarginSet zero = CollapsibleMarginSet.ZERO;
+
+        cache.store(input, 0, new LayoutOutput(1, 0, 0, 0, Float.NaN, zero, zero, true));
+        assertNull(cache.get(input, 0));
+        cache.store(input, 0, new LayoutOutput(1, 0, 0, 0, Float.NaN, margin, zero, false));
+        assertNull(cache.get(input, 0));
+        cache.store(input, 0, new LayoutOutput(1, 0, 0, 0, Float.NaN, zero, margin, false));
+        assertNull(cache.get(input, 0));
+    }
+
+    @Test
+    void storingAnExistingMeasurementReplacesItsResult() {
+        LayoutCache cache = new LayoutCache();
+        LayoutInput input = input(1, LayoutInput.AXIS_BOTH);
+        cache.store(input, 0, LayoutOutput.fromOuterSize(1, 2));
+        cache.store(input, 0, LayoutOutput.fromOuterSize(1, 3));
+        assertEquals(3f, cache.get(input, 0).height);
+    }
+
     private static LayoutInput input(float width, byte axis) {
         return new LayoutInput(
             LayoutInput.RUN_COMPUTE_SIZE, LayoutInput.SIZE_INHERENT, axis,

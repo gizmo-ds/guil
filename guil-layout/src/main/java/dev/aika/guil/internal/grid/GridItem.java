@@ -202,16 +202,19 @@ public final class GridItem {
     ) {
         MutableStyle cs = node.style;
         Length sizeStyle = forWidthAxis ? cs.width : cs.height;
+        boolean subtractsMargins = node.children.isEmpty() || cs.display == Display.FLEX;
+        float margin = forWidthAxis ? marginsHorizontalSumWithShim(gridAreaW) : marginsVerticalSumWithShim(gridAreaW);
+        float shim = forWidthAxis ? 0.0f : baselineShim;
         if (sizeStyle.isSizingKeyword()) {
             float axisSize = forWidthAxis ? gridAreaW : gridAreaH;
-            float marginSum = forWidthAxis ? marginsHorizontalSumWithShim(gridAreaW) : marginsVerticalSumWithShim(gridAreaW);
-            float stretchSize = Float.isNaN(axisSize) ? Float.NaN : FloatMath.f32Max(axisSize - marginSum, 0.0f);
+            float stretchSize = Float.isNaN(axisSize) ? Float.NaN : FloatMath.f32Max(axisSize - margin, 0.0f);
             AvailableSpace keyword = SizingKeywords.measureSpace(sizeStyle, stretchSize, axisSize);
             if (keyword != null) {
-                return keyword;
+                return subtractsMargins ? FloatMath.maybeAdd(keyword, margin - shim) : keyword;
             }
         }
-        return Float.isNaN(avail) ? fallback : AvailableSpace.available(avail);
+        // Leaf and Flexbox measure from the margin box and deduct their own margins.
+        return Float.isNaN(avail) ? fallback : AvailableSpace.available(Math.max(0f, avail - (subtractsMargins ? shim : margin)));
     }
 
     private float[] knownDimensions(float gridAreaW, float gridAreaH) {
@@ -377,6 +380,23 @@ public final class GridItem {
             ? FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rw, rh, ar), adjH)
             : FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rw, rh, ar), adjW);
 
+        // A definite preferred size is clamped by the item's own resolved min and max sizes. Replaced
+        // items fall back to a zero percentage basis for max sizes, matching upstream.
+        if (FloatMath.isDefined(val)) {
+            Length minStyle = isRowAxis ? cs.minHeight : cs.minWidth;
+            Length maxStyle = isRowAxis ? cs.maxHeight : cs.maxWidth;
+            if (!minStyle.isAuto() || !maxStyle.isAuto()) {
+                float basis = isRowAxis ? gridAreaH : gridAreaW;
+                float maxBasis = cs.itemIsReplaced ? FloatMath.or(basis, 0.0f) : basis;
+                float adj = isRowAxis ? adjH : adjW;
+                val = FloatMath.maybeClamp(
+                    val,
+                    FloatMath.maybeAdd(FloatMath.maybeResolve(minStyle, basis), adj),
+                    FloatMath.maybeAdd(FloatMath.maybeResolve(maxStyle, maxBasis), adj)
+                );
+            }
+        }
+
         if (Float.isNaN(val)) {
             Length sizeStyle = isRowAxis ? cs.height : cs.width;
             // A non-stretch sizing keyword makes the content size the minimum.
@@ -385,8 +405,9 @@ public final class GridItem {
             }
         }
         if (Float.isNaN(val)) {
-            float rminW = FloatMath.maybeResolve(cs.minWidth, gridAreaW);
-            float rminH = FloatMath.maybeResolve(cs.minHeight, gridAreaH);
+            // The min-size fallback resolves against a zero basis when the grid area is indefinite.
+            float rminW = FloatMath.maybeResolve(cs.minWidth, FloatMath.or(gridAreaW, 0.0f));
+            float rminH = FloatMath.maybeResolve(cs.minHeight, FloatMath.or(gridAreaH, 0.0f));
             val = isRowAxis
                 ? FloatMath.maybeAdd(FloatMath.applyAspectRatioHeight(rminW, rminH, ar), adjH)
                 : FloatMath.maybeAdd(FloatMath.applyAspectRatioWidth(rminW, rminH, ar), adjW);
@@ -396,10 +417,13 @@ public final class GridItem {
         }
         if (Float.isNaN(val)) {
             int itemTrackCount = (idxEnd(isRowAxis) - (idxStart(isRowAxis) + 1));
+            // Only the spanned tracks decide whether the item contributes its content-based minimum.
+            float innerAxis = isRowAxis ? innerNodeH : innerNodeW;
             boolean spansAutoMin = false;
             boolean spansFlexible = false;
-            for (GridTrack t : axisTracks) {
-                if (t.minKind == Track.MinKind.AUTO) spansAutoMin = true;
+            for (int i = idxStart(isRowAxis) + 1; i < idxEnd(isRowAxis) && i < axisTracks.size(); i++) {
+                GridTrack t = axisTracks.get(i);
+                if (GridTrackSizing.behavesAsAuto(t, innerAxis)) spansAutoMin = true;
                 if (t.maxKind == Track.MaxKind.FR) spansFlexible = true;
             }
             boolean useContentBased = spansAutoMin && (itemTrackCount == 1 || !spansFlexible);
