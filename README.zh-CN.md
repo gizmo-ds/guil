@@ -1,10 +1,12 @@
 # Gizmo's UI Library
 
+GUIL 目前主要面向 Minecraft 模组开发，也能用于其他场景，但使用体验可能没那么顺手。
+
 [English](README.md) | 简体中文
 
 Gizmo's UI Library（GUIL）是一个零依赖的 Java 17 UI 与布局库。
 
-- [`guil-layout`](guil-layout) 提供 Flexbox、CSS Grid 与 Block 布局，移植自 [Taffy](https://github.com/DioxusLabs/taffy)。
+- [`guil-layout`](guil-layout) 提供 Flexbox、CSS Grid 与 Block 布局，移植自 [Taffy 0.12.2（`bb351fc`）](https://github.com/DioxusLabs/taffy/commit/bb351fcc056c93dbb967292acc4242a5d1c46b3c)。
 - [`guil-ui`](guil-ui) 在此基础上提供独立于宿主的保留式 UI 运行时，支持响应式状态、控件、主题和 CSS 样式。
 
 ## 安装
@@ -57,7 +59,28 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/web/build/site
 ./gradlew check
 ```
 
-`./gradlew publish` 默认发布快照版本，可用 `-PreleaseVersion=<version>` 指定版本。发布认证使用 `aikaReleasesAuthHeaderName` 和 `aikaReleasesAuthHeaderValue` 两项 Gradle 属性。
+### 布局测试覆盖
+
+生成式布局测试用 1,104 个 Taffy 测试场景验证节点位置和尺寸，每个场景各测 LTR、RTL 与 `border-box`、`content-box` 的四种组合。4,416 个用例覆盖 Flexbox（2,252）、Grid（1,132）、Block（868）、独立叶节点（56），以及 Block/Flexbox（28）、Block/Grid（56）、Grid/Flexbox（24）三类混合布局。
+
+[用例清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)将 CSS float/clear 布局和 Rust 专用的序列化测试列为排除项。
+
+### 布局性能基准
+
+以下数据来自一次本地 [JMH 1.37 基准测试](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java)，环境为 AMD Ryzen 7 5700X、Linux x86-64 和 Temurin 17.0.21.1。启动两个独立 JVM，每个 JVM 使用单线程，预热 3 轮、测量 5 轮，每轮 1 秒。
+
+| 场景 | 吞吐量（ops/s） | 分配量（B/op） |
+| --- | ---: | ---: |
+| 构建示例树 | 71,965 | 81,040 |
+| 新树首次布局 | 1,101 | 2,374,673 |
+| 无变更时重新布局 | 133,288,985 | 32 |
+| 一个叶节点测量失效后重新布局 | 1,408 | 1,741,777 |
+
+首次布局的分配量包含每次调用前构建新树的开销。
+
+```bash
+./gradlew :guil-layout:jmh --args="-bm thrpt -tu s -t 1 -wi 3 -w 1s -i 5 -r 1s -f 2 -jvmArgs '-Xms256m -Xmx512m' -prof gc"
+```
 
 ## 许可证
 
