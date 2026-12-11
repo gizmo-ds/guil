@@ -35,7 +35,8 @@ public interface PaintCanvas {
 
     /**
      * Whether this backend supports translation, uniform scaling and cumulative opacity.
-     * The runtime omits these effects on backends that return false.
+     * Visual effects are skipped on backends that return false. Layout-aware
+     * text scaling requires this support because the glyphs must match the measured size.
      */
     default boolean supportsTransforms() { return false; }
 

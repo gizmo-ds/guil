@@ -16,6 +16,7 @@ public final class TextNode extends UiNode {
     private RichText richText;
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
+    private float scale = 1.0f;
     private float preparedMaxWidth;
     private List<List<TextSpan>> preparedLines;
     private int[][] preparedSpanWidths;
@@ -81,6 +82,24 @@ public final class TextNode extends UiNode {
         return this;
     }
 
+    /** Returns the text scale factor, with {@code 1.0} as the default. */
+    public float scale() { return scale; }
+
+    /**
+     * Scales this text's intrinsic size and glyphs. The value must be positive and finite.
+     *
+     * <p>Painting a scaled node requires a {@link PaintCanvas} that advertises
+     * {@link PaintCanvas#supportsTransforms()}.
+     */
+    public TextNode scale(double scale) {
+        checkMutation();
+        float value = TextScale.validate(scale);
+        if (this.scale == value) return this;
+        this.scale = value;
+        invalidate();
+        return this;
+    }
+
     @Override
     public TextNode style(Consumer<UiStyle.Builder> editor) {
         super.style(editor);
@@ -124,8 +143,9 @@ public final class TextNode extends UiNode {
 
     private Size measureContent(MeasureInput input) {
         if (runtime == null) throw new IllegalStateException("Text node has not been mounted");
-        prepare(runtime.textMeasurer(), wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) : Float.NaN);
-        return preparedSize;
+        float maxWidth = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) : Float.NaN;
+        prepare(runtime.textMeasurer(), maxWidth / scale);
+        return TextScale.size(preparedSize, scale);
     }
 
     private void prepare(TextMeasurer measurer, float maxWidth) {
@@ -186,52 +206,62 @@ public final class TextNode extends UiNode {
         int startX = content.left();
         int startY = content.top();
         int contentWidth = content.width();
-        float maxW = wrap ? (contentWidth > 0 ? contentWidth : Float.POSITIVE_INFINITY) : Float.NaN;
+        float s = scale;
+        float available = contentWidth / s;
+        int textWidth = s == 1.0f ? contentWidth : Math.round(available);
+        float maxW = wrap ? (contentWidth > 0 ? available : Float.POSITIVE_INFINITY) : Float.NaN;
         prepare(runtime.textMeasurer(), maxW);
 
         int lineCount = preparedLines.size();
-        int paintedLeft = lineCount == 0 ? startX : Integer.MAX_VALUE;
-        int paintedRight = lineCount == 0 ? startX : Integer.MIN_VALUE;
+        int paintedLeft = lineCount == 0 ? 0 : Integer.MAX_VALUE;
+        int paintedRight = lineCount == 0 ? 0 : Integer.MIN_VALUE;
         for (int li = 0; li < lineCount; li++) {
             int lw = preparedLineWidths[li];
-            int lineX = startX + alignmentOffset(lw, contentWidth);
-            paintedLeft = Math.min(paintedLeft, lineX);
-            paintedRight = Math.max(paintedRight, lineX + lw);
+            int offset = alignmentOffset(lw, textWidth);
+            paintedLeft = Math.min(paintedLeft, offset);
+            paintedRight = Math.max(paintedRight, offset + lw);
         }
         float paintedHeight = lineCount <= 1
             ? preparedSize.height()
             : (lineCount - 1) * Math.round(preparedLineHeight) + preparedLineHeight;
 
         UiRect visible = context.visibleBounds();
-        boolean needsClip = visible.left() > paintedLeft || visible.top() > startY
-            || paintedRight > visible.right()
-            || startY + Math.ceil(paintedHeight) > visible.bottom();
+        boolean needsClip = visible.left() > startX + Math.floor(paintedLeft * (double) s) || visible.top() > startY
+            || startX + Math.ceil(paintedRight * (double) s) > visible.right()
+            || startY + Math.ceil(paintedHeight * (double) s) > visible.bottom();
         PaintCanvas canvas = context.canvas();
-        if (needsClip) canvas.pushClip(visible.left(), visible.top(), visible.right(), visible.bottom());
+        boolean scaled = s != 1.0f;
+        PaintCanvas backend = scaled ? TextScale.requireTransforms(canvas) : canvas;
+        if (scaled) backend.pushTransform(TextScale.translate(startX, s), TextScale.translate(startY, s), s, 1.0);
         try {
-            int fallbackColor = context.textColor();
-            boolean shadow = context.textShadow();
-            if (!wrap && richText.spans().size() == 1 && richText.spans().get(0).isPlain()) {
-                int x = startX + alignmentOffset(preparedLineWidths[0], contentWidth);
-                canvas.drawText(richText.plainText(), x, startY, fallbackColor, shadow);
-                return;
-            }
-            int y = startY;
-            int stepY = Math.round(preparedLineHeight);
-            for (int li = 0; li < lineCount; li++) {
-                List<TextSpan> lineSpans = preparedLines.get(li);
-                int[] widths = preparedSpanWidths[li];
-                int x = startX + alignmentOffset(preparedLineWidths[li], contentWidth);
-                for (int i = 0; i < lineSpans.size(); i++) {
-                    TextSpan span = lineSpans.get(i);
-                    if (span.text().isEmpty()) continue;
-                    canvas.drawSpan(span, x, y, fallbackColor, shadow);
-                    x += widths[i];
+            if (needsClip) canvas.pushClip(visible.left(), visible.top(), visible.right(), visible.bottom());
+            try {
+                int fallbackColor = context.textColor();
+                boolean shadow = context.textShadow();
+                if (!wrap && richText.spans().size() == 1 && richText.spans().get(0).isPlain()) {
+                    int x = startX + alignmentOffset(preparedLineWidths[0], textWidth);
+                    canvas.drawText(richText.plainText(), x, startY, fallbackColor, shadow);
+                    return;
                 }
-                y += stepY;
+                int y = startY;
+                int stepY = Math.round(preparedLineHeight);
+                for (int li = 0; li < lineCount; li++) {
+                    List<TextSpan> lineSpans = preparedLines.get(li);
+                    int[] widths = preparedSpanWidths[li];
+                    int x = startX + alignmentOffset(preparedLineWidths[li], textWidth);
+                    for (int i = 0; i < lineSpans.size(); i++) {
+                        TextSpan span = lineSpans.get(i);
+                        if (span.text().isEmpty()) continue;
+                        canvas.drawSpan(span, x, y, fallbackColor, shadow);
+                        x += widths[i];
+                    }
+                    y += stepY;
+                }
+            } finally {
+                if (needsClip) canvas.popClip();
             }
         } finally {
-            if (needsClip) canvas.popClip();
+            if (scaled) backend.popTransform();
         }
     }
 

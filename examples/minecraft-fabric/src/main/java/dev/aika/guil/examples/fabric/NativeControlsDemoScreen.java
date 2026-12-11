@@ -30,7 +30,7 @@ final class NativeControlsDemoScreen extends DemoScreen {
             var confirmed = scope.state(false);
             var compass = new ItemStack(Items.COMPASS);
             var panel = Ui.scroll(
-                Ui.hostText(new MinecraftText(font, title))
+                Ui.hostText(new MinecraftText(font, title)).scale(0.75f)
                     .style(style -> style.textColor(0xFF404040).textShadow(false)),
                 Ui.custom(context -> {
                     var graphics = context.canvas().unwrap(GuiGraphics.class);
