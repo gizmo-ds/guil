@@ -5,7 +5,7 @@ plugins {
     `maven-publish`
 }
 
-group = "dev.aika"
+group = "dev.aika.guil"
 val publicationVersion = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 version = publicationVersion
 val repositoryPath = if (publicationVersion.endsWith("-SNAPSHOT")) "snapshots" else "releases"
