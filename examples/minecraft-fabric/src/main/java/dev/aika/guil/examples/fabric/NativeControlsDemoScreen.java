@@ -2,6 +2,7 @@ package dev.aika.guil.examples.fabric;
 
 import dev.aika.guil.Align;
 import dev.aika.guil.Justify;
+import dev.aika.guil.Length;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiTheme;
@@ -20,7 +21,7 @@ final class NativeControlsDemoScreen extends DemoScreen {
 
     @Override
     protected UiTheme theme() {
-        return MinecraftUiHost.VANILLA_BUTTONS;
+        return MinecraftUiHost.VANILLA_CONTROLS;
     }
 
     @Override
@@ -28,8 +29,9 @@ final class NativeControlsDemoScreen extends DemoScreen {
         return scope -> {
             var confirmed = scope.state(false);
             var compass = new ItemStack(Items.COMPASS);
-            return Ui.column(
-                Ui.hostText(new MinecraftText(font, title)),
+            var panel = Ui.scroll(
+                Ui.hostText(new MinecraftText(font, title))
+                    .style(style -> style.textColor(0xFF404040).textShadow(false)),
                 Ui.custom(context -> {
                     var graphics = context.canvas().unwrap(GuiGraphics.class);
                     graphics.renderItem(compass, context.bounds().left(), context.bounds().top());
@@ -41,7 +43,11 @@ final class NativeControlsDemoScreen extends DemoScreen {
                     .style(style -> style.minWidth(96).height(20))
                     .disabled(scope.derived(confirmed, value -> !value))
                     .onClick(this::onClose)
-            ).style(style -> style.fill().alignItems(Align.CENTER).justifyContent(Justify.CENTER).gap(8));
+            ).style(style -> style.width(180).maxSize(Length.percent(100), Length.percent(100))
+                .padding(10).alignItems(Align.CENTER).gap(8))
+                .panelBackground(true);
+            return Ui.column(panel)
+                .style(style -> style.fill().padding(8).alignItems(Align.CENTER).justifyContent(Justify.CENTER));
         };
     }
 }

@@ -39,6 +39,7 @@ public class UiNode {
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
     private boolean inputEnabled = true;
+    private boolean panelBackground;
 
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
@@ -223,6 +224,25 @@ public class UiNode {
 
     public UiNode visible(ReadOnlyState<Boolean> state) {
         bindReplacing("visible", state, value -> visible(Boolean.TRUE.equals(value)));
+        return this;
+    }
+
+    /**
+     * Opts this node's background into the theme panel painter, for example a nine-slice frame
+     * supplied through {@link UiTheme.Builder#panelPainter(CustomPainter)}.
+     *
+     * <p>Off by default. When enabled and the active theme provides a panel painter, that painter
+     * replaces this node's style background and border painting, and the runtime clips it to the
+     * node's visible bounds so the panel cannot bleed onto siblings. When the theme has no panel
+     * painter, or this flag is off, the node keeps painting its style background and border.
+     *
+     * <p>Intended for surfaces that own a rectangular area, such as {@code Ui.column(...)},
+     * {@code Ui.row(...)} or scroll views. Controls that override {@code paintSelf} without calling
+     * {@code super} (for example {@code Ui.button(...)}) keep their own painting and ignore this flag.
+     */
+    public UiNode panelBackground(boolean enabled) {
+        checkMutation();
+        panelBackground = enabled;
         return this;
     }
 
@@ -644,6 +664,19 @@ public class UiNode {
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
+        if (panelBackground) {
+            CustomPainter panel = context.theme().panelPainter();
+            if (panel != null) {
+                PaintCanvas canvas = context.canvas();
+                canvas.pushClip(visible.left(), visible.top(), visible.right(), visible.bottom());
+                try {
+                    panel.paint(context);
+                } finally {
+                    canvas.popClip();
+                }
+                return;
+            }
+        }
         Integer bg = paintedBackground(context);
         if (bg != null) context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
         if (style.borderColor() != null) {

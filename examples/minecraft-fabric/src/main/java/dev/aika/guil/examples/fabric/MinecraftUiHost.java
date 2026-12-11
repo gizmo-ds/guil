@@ -7,13 +7,17 @@ import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiTheme;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 
 record MinecraftUiHost(Minecraft minecraft, UiTheme theme) implements UiHost {
-    static final UiTheme VANILLA_BUTTONS = UiTheme.DEFAULT.toBuilder()
+    private static final ResourceLocation PANEL_TEXTURE = new ResourceLocation("textures/gui/demo_background.png");
+    static final UiTheme VANILLA_CONTROLS = UiTheme.DEFAULT.toBuilder()
         .textShadow(true)
         .buttonPainter(MinecraftUiHost::paintVanillaButton)
+        .panelPainter(MinecraftUiHost::paintVanillaPanel)
         .build();
 
     @Override
@@ -33,7 +37,16 @@ record MinecraftUiHost(Minecraft minecraft, UiTheme theme) implements UiHost {
         // The 1.20.1 widget texture stores disabled, normal, and highlighted rows in this order.
         int textureY = context.disabled() ? 46 : (context.hovered() || context.focused() ? 86 : 66);
         if (canvas != null) {
-            canvas.drawVanillaButton(context.bounds(), textureY, context.opacity());
+            canvas.drawNineSliced(AbstractWidget.WIDGETS_LOCATION, context.bounds(), 20, 4,
+                200, 20, textureY, context.opacity());
+        }
+    }
+
+    private static void paintVanillaPanel(PaintContext context) {
+        DemoScreen.MinecraftCanvas canvas = context.canvas().unwrap(DemoScreen.MinecraftCanvas.class);
+        if (canvas != null) {
+            // The demo background occupies the upper-left 248×166 pixels of its texture.
+            canvas.drawNineSliced(PANEL_TEXTURE, context.bounds(), 4, 4, 248, 166, 0, context.opacity());
         }
     }
 }

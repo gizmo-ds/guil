@@ -23,6 +23,8 @@ public final class UiTheme {
     private final CustomPainter checkboxPainter;
     private final CustomPainter sliderPainter;
     private final CustomPainter textFieldPainter;
+    private final CustomPainter panelPainter;
+    private final ScrollbarPainter scrollbarPainter;
 
     private UiTheme(Builder b) {
         this.textColor = b.textColor;
@@ -44,6 +46,8 @@ public final class UiTheme {
         this.checkboxPainter = b.checkboxPainter;
         this.sliderPainter = b.sliderPainter;
         this.textFieldPainter = b.textFieldPainter;
+        this.panelPainter = b.panelPainter;
+        this.scrollbarPainter = b.scrollbarPainter;
     }
 
     public static Builder builder() { return new Builder(); }
@@ -68,6 +72,10 @@ public final class UiTheme {
     public CustomPainter checkboxPainter() { return checkboxPainter; }
     public CustomPainter sliderPainter() { return sliderPainter; }
     public CustomPainter textFieldPainter() { return textFieldPainter; }
+    /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
+    public CustomPainter panelPainter() { return panelPainter; }
+    /** Optional painter for {@link ScrollView} scrollbars. A {@code null} value uses track and thumb colors. */
+    public ScrollbarPainter scrollbarPainter() { return scrollbarPainter; }
 
     public static final class Builder {
         private int textColor = 0xFFFFFFFF;
@@ -89,6 +97,8 @@ public final class UiTheme {
         private CustomPainter checkboxPainter;
         private CustomPainter sliderPainter;
         private CustomPainter textFieldPainter;
+        private CustomPainter panelPainter;
+        private ScrollbarPainter scrollbarPainter;
 
         public Builder() { }
 
@@ -112,6 +122,8 @@ public final class UiTheme {
             this.checkboxPainter = t.checkboxPainter;
             this.sliderPainter = t.sliderPainter;
             this.textFieldPainter = t.textFieldPainter;
+            this.panelPainter = t.panelPainter;
+            this.scrollbarPainter = t.scrollbarPainter;
         }
 
         public Builder textColor(int argb) { this.textColor = argb; return this; }
@@ -133,6 +145,8 @@ public final class UiTheme {
         public Builder checkboxPainter(CustomPainter painter) { this.checkboxPainter = painter; return this; }
         public Builder sliderPainter(CustomPainter painter) { this.sliderPainter = painter; return this; }
         public Builder textFieldPainter(CustomPainter painter) { this.textFieldPainter = painter; return this; }
+        public Builder panelPainter(CustomPainter painter) { this.panelPainter = painter; return this; }
+        public Builder scrollbarPainter(ScrollbarPainter painter) { this.scrollbarPainter = painter; return this; }
 
         public UiTheme build() { return new UiTheme(this); }
     }

@@ -313,11 +313,25 @@ public class ScrollView extends UiNode {
         UiRect visible = context.visibleBounds();
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
+        ScrollbarPainter painter = theme.scrollbarPainter();
         int[] sb = new int[10];
         for (int pass = 0; pass < 2; pass++) {
-            if (fillScrollbar(pass == 0, sb) <= 0f) continue;
-            fillClipped(canvas, visible, sb[0], sb[1], sb[2], sb[3], theme.scrollbarTrack());
-            fillClipped(canvas, visible, sb[4], sb[5], sb[6], sb[7], theme.scrollbarThumb());
+            boolean vertical = pass == 0;
+            if (fillScrollbar(vertical, sb) <= 0f) continue;
+            if (painter == null) {
+                fillClipped(canvas, visible, sb[0], sb[1], sb[2], sb[3], theme.scrollbarTrack());
+                fillClipped(canvas, visible, sb[4], sb[5], sb[6], sb[7], theme.scrollbarThumb());
+                continue;
+            }
+            UiRect track = new UiRect(sb[0], sb[1], sb[2], sb[3]);
+            UiRect clip = track.intersect(visible);
+            if (clip.isEmpty()) continue;
+            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+            try {
+                painter.paint(context, vertical, track, new UiRect(sb[4], sb[5], sb[6], sb[7]));
+            } finally {
+                canvas.popClip();
+            }
         }
     }
 

@@ -10,9 +10,9 @@ import dev.aika.guil.ui.UiRuntime;
 import dev.aika.guil.ui.UiTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayDeque;
@@ -170,14 +170,15 @@ class DemoScreen extends Screen {
             return applyOpacity(argb);
         }
 
-        void drawVanillaButton(UiRect bounds, int textureY, double alpha) {
+        void drawNineSliced(ResourceLocation texture, UiRect bounds, int sliceWidth, int sliceHeight,
+                            int sourceWidth, int sourceHeight, int textureY, double alpha) {
             float[] previousColor = RenderSystem.getShaderColor().clone();
             graphics.setColor(1.0F, 1.0F, 1.0F, (float) alpha);
             try {
                 RenderSystem.enableBlend();
                 RenderSystem.enableDepthTest();
-                graphics.blitNineSliced(AbstractWidget.WIDGETS_LOCATION, bounds.left(), bounds.top(),
-                    bounds.width(), bounds.height(), 20, 4, 200, 20, 0, textureY);
+                graphics.blitNineSliced(texture, bounds.left(), bounds.top(), bounds.width(), bounds.height(),
+                    sliceWidth, sliceHeight, sourceWidth, sourceHeight, 0, textureY);
             } finally {
                 graphics.setColor(previousColor[0], previousColor[1], previousColor[2], previousColor[3]);
             }
