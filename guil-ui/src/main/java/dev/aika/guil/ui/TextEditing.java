@@ -2,6 +2,18 @@ package dev.aika.guil.ui;
 
 /** Shared code-point aware text editing helpers used by text controls. */
 final class TextEditing {
+    static void paintSurface(PaintContext context, UiStyle style) {
+        UiTheme theme = context.theme();
+        UiRect visible = context.visibleBounds();
+        PaintCanvas canvas = context.canvas();
+        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
+            style.background() != null ? style.background() : theme.controlBackground());
+        int borderColor = context.focused() && !context.disabled()
+            ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
+            : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
+        UiNode.drawOutline(canvas, context.bounds(), visible, borderColor);
+    }
+
     private TextEditing() {
     }
 

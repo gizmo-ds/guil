@@ -23,6 +23,12 @@ public final class UiTheme {
     private final CustomPainter checkboxPainter;
     private final CustomPainter sliderPainter;
     private final CustomPainter textFieldPainter;
+    private final CustomPainter textAreaPainter;
+    private final CustomPainter progressBarPainter;
+    private final CustomPainter dropdownButtonPainter;
+    private final CustomPainter dropdownMenuPainter;
+    private final Dropdown.OptionPainter dropdownOptionPainter;
+    private final Tabs.TabPainter tabPainter;
     private final CustomPainter panelPainter;
     private final ScrollbarPainter scrollbarPainter;
 
@@ -46,6 +52,12 @@ public final class UiTheme {
         this.checkboxPainter = b.checkboxPainter;
         this.sliderPainter = b.sliderPainter;
         this.textFieldPainter = b.textFieldPainter;
+        this.textAreaPainter = b.textAreaPainter;
+        this.progressBarPainter = b.progressBarPainter;
+        this.dropdownButtonPainter = b.dropdownButtonPainter;
+        this.dropdownMenuPainter = b.dropdownMenuPainter;
+        this.dropdownOptionPainter = b.dropdownOptionPainter;
+        this.tabPainter = b.tabPainter;
         this.panelPainter = b.panelPainter;
         this.scrollbarPainter = b.scrollbarPainter;
     }
@@ -72,6 +84,18 @@ public final class UiTheme {
     public CustomPainter checkboxPainter() { return checkboxPainter; }
     public CustomPainter sliderPainter() { return sliderPainter; }
     public CustomPainter textFieldPainter() { return textFieldPainter; }
+    /** Optional background and border painter for {@link TextArea}, drawn beneath the editor content. */
+    public CustomPainter textAreaPainter() { return textAreaPainter; }
+    /** Optional track and fill painter for {@link ProgressBar}. */
+    public CustomPainter progressBarPainter() { return progressBarPainter; }
+    /** Optional surface painter for a {@link Dropdown} trigger. Defaults to {@link #buttonPainter()}. */
+    public CustomPainter dropdownButtonPainter() { return dropdownButtonPainter; }
+    /** Optional background painter for the open {@link Dropdown} menu, drawn beneath its options. */
+    public CustomPainter dropdownMenuPainter() { return dropdownMenuPainter; }
+    /** Optional surface painter for {@link Dropdown} options. Defaults to button rendering. */
+    public Dropdown.OptionPainter dropdownOptionPainter() { return dropdownOptionPainter; }
+    /** Optional surface painter for {@link Tabs} labels. */
+    public Tabs.TabPainter tabPainter() { return tabPainter; }
     /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
     public CustomPainter panelPainter() { return panelPainter; }
     /** Optional painter for {@link ScrollView} scrollbars. A {@code null} value uses track and thumb colors. */
@@ -97,6 +121,12 @@ public final class UiTheme {
         private CustomPainter checkboxPainter;
         private CustomPainter sliderPainter;
         private CustomPainter textFieldPainter;
+        private CustomPainter textAreaPainter;
+        private CustomPainter progressBarPainter;
+        private CustomPainter dropdownButtonPainter;
+        private CustomPainter dropdownMenuPainter;
+        private Dropdown.OptionPainter dropdownOptionPainter;
+        private Tabs.TabPainter tabPainter;
         private CustomPainter panelPainter;
         private ScrollbarPainter scrollbarPainter;
 
@@ -122,6 +152,12 @@ public final class UiTheme {
             this.checkboxPainter = t.checkboxPainter;
             this.sliderPainter = t.sliderPainter;
             this.textFieldPainter = t.textFieldPainter;
+            this.textAreaPainter = t.textAreaPainter;
+            this.progressBarPainter = t.progressBarPainter;
+            this.dropdownButtonPainter = t.dropdownButtonPainter;
+            this.dropdownMenuPainter = t.dropdownMenuPainter;
+            this.dropdownOptionPainter = t.dropdownOptionPainter;
+            this.tabPainter = t.tabPainter;
             this.panelPainter = t.panelPainter;
             this.scrollbarPainter = t.scrollbarPainter;
         }
@@ -145,6 +181,12 @@ public final class UiTheme {
         public Builder checkboxPainter(CustomPainter painter) { this.checkboxPainter = painter; return this; }
         public Builder sliderPainter(CustomPainter painter) { this.sliderPainter = painter; return this; }
         public Builder textFieldPainter(CustomPainter painter) { this.textFieldPainter = painter; return this; }
+        public Builder textAreaPainter(CustomPainter painter) { this.textAreaPainter = painter; return this; }
+        public Builder progressBarPainter(CustomPainter painter) { this.progressBarPainter = painter; return this; }
+        public Builder dropdownButtonPainter(CustomPainter painter) { this.dropdownButtonPainter = painter; return this; }
+        public Builder dropdownMenuPainter(CustomPainter painter) { this.dropdownMenuPainter = painter; return this; }
+        public Builder dropdownOptionPainter(Dropdown.OptionPainter painter) { this.dropdownOptionPainter = painter; return this; }
+        public Builder tabPainter(Tabs.TabPainter painter) { this.tabPainter = painter; return this; }
         public Builder panelPainter(CustomPainter painter) { this.panelPainter = painter; return this; }
         public Builder scrollbarPainter(ScrollbarPainter painter) { this.scrollbarPainter = painter; return this; }
 

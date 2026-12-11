@@ -657,6 +657,8 @@ public class UiNode {
 
     Integer backgroundColor(UiTheme theme, UiState state) { return style.background(); }
 
+    Integer textColor(UiTheme theme) { return style.textColor(); }
+
     Integer paintedBackground(PaintContext context) {
         return visuals == null ? backgroundColor(context.theme(), null) : visuals.displayed.backgroundColor();
     }

@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Node;
+import dev.aika.guil.ui.animation.UiState;
 
 import java.util.List;
 import java.util.Objects;
@@ -9,6 +10,13 @@ import java.util.function.Function;
 
 /** A button that opens a scrollable, single-selection menu. */
 public final class Dropdown<T> extends UiNode {
+    /** Paints one option's surface beneath its label. Draw within the context's visible bounds. */
+    @FunctionalInterface
+    public interface OptionPainter {
+        /** {@code selected} marks the committed choice and {@code highlighted} marks the keyboard target. */
+        void paint(PaintContext context, int index, boolean selected, boolean highlighted);
+    }
+
     private final List<T> options;
     private final List<String> labels;
     private final Button button;
@@ -19,7 +27,7 @@ public final class Dropdown<T> extends UiNode {
     private UiOverlay popup;
 
     Dropdown(List<T> options, Function<? super T, String> label) {
-        this(List.copyOf(options), label, Ui.button(""));
+        this(List.copyOf(options), label, new Trigger());
     }
 
     private Dropdown(List<T> options, Function<? super T, String> label, Button button) {
@@ -32,7 +40,7 @@ public final class Dropdown<T> extends UiNode {
     }
 
     /** Returns the button that opens the menu and receives focus when it closes. */
-    public UiNode button() { return button; }
+    public Button button() { return button; }
 
     public int selectedIndex() { return selectedIndex; }
     public T selected() { return options.get(selectedIndex); }
@@ -101,11 +109,9 @@ public final class Dropdown<T> extends UiNode {
         int preferredWidth = 0;
         Button[] items = new Button[options.size()];
         for (int i = 0; i < items.length; i++) {
-            int index = i;
             String label = labels.get(i);
             preferredWidth = Math.max(preferredWidth, 24 + (int) Math.ceil(measurer.measure(label).width()));
-            items[i] = Ui.button(label).managedFocus().style(s -> s.height(rowHeight).flexShrink(0))
-                .onClick(() -> choose(index));
+            items[i] = new Option(label, i).managedFocus().style(s -> s.height(rowHeight).flexShrink(0));
         }
         menu = new Menu(items, rowHeight, preferredWidth);
         popup = runtime.showModal(menu, 0, 0).dismissOnBackdropClick(true).onClose(() -> {
@@ -146,8 +152,44 @@ public final class Dropdown<T> extends UiNode {
 
     private void close() { if (popup != null) popup.close(); }
 
+    static final class Trigger extends Button {
+        Trigger() { super(""); }
+
+        @Override CustomPainter themePainter(UiTheme theme) {
+            CustomPainter painter = theme.dropdownButtonPainter();
+            return painter != null ? painter : super.themePainter(theme);
+        }
+    }
+
+    final class Option extends Button {
+        private final int index;
+
+        Option(String label, int index) {
+            super(label);
+            this.index = index;
+            onClick(() -> choose(index));
+        }
+
+        private boolean highlighted() { return menu != null && menu.highlighted == index; }
+
+        @Override Integer backgroundColor(UiTheme theme, UiState state) {
+            return state == null && highlighted() ? theme.controlFocusedBorder() : super.backgroundColor(theme, state);
+        }
+
+        @Override Integer textColor(UiTheme theme) {
+            if (highlighted()) return theme.controlBackground();
+            return super.textColor(theme);
+        }
+
+        @Override void paintSelf(PaintContext context) {
+            if (context.visibleBounds().isEmpty()) return;
+            OptionPainter painter = context.theme().dropdownOptionPainter();
+            if (painter != null) painter.paint(context, index, index == selectedIndex, highlighted());
+            else super.paintSelf(context);
+        }
+    }
+
     private final class Menu extends ScrollView {
-        private final Button[] items;
         private final int rowHeight;
         private final int preferredWidth;
         private int width;
@@ -156,7 +198,6 @@ public final class Dropdown<T> extends UiNode {
 
         Menu(Button[] items, int rowHeight, int preferredWidth) {
             super(false, true, items);
-            this.items = items;
             this.rowHeight = rowHeight;
             this.preferredWidth = preferredWidth;
             scrollStep(rowHeight);
@@ -164,13 +205,15 @@ public final class Dropdown<T> extends UiNode {
 
         @Override boolean isFocusableNode() { return true; }
 
+        @Override void paintSelf(PaintContext context) {
+            if (context.visibleBounds().isEmpty()) return;
+            CustomPainter painter = context.theme().dropdownMenuPainter();
+            if (painter != null) painter.paint(context);
+            else super.paintSelf(context);
+        }
+
         void highlight(int index) {
-            if (highlighted != index) {
-                if (highlighted >= 0) items[highlighted].style(s -> s.noBackground().inheritTextColor());
-                highlighted = index;
-                items[index].style(s -> s.backgroundColor(runtime.theme().controlFocusedBorder())
-                    .textColor(runtime.theme().controlBackground()));
-            }
+            highlighted = index;
             float top = (float) index * rowHeight;
             if (top < scrollY()) scrollTo(0, top);
             else if (top + rowHeight > scrollY() + height) scrollTo(0, top + rowHeight - height);
@@ -180,9 +223,9 @@ public final class Dropdown<T> extends UiNode {
         boolean onKeyDown(UiKey key, int modifiers) {
             switch (key) {
                 case UP -> highlight(Math.max(0, highlighted - 1));
-                case DOWN -> highlight(Math.min(items.length - 1, highlighted + 1));
+                case DOWN -> highlight(Math.min(options.size() - 1, highlighted + 1));
                 case HOME -> highlight(0);
-                case END -> highlight(items.length - 1);
+                case END -> highlight(options.size() - 1);
                 case ENTER, SPACE -> choose(highlighted);
                 default -> { return false; }
             }

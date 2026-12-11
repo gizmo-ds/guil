@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A focusable, primary-pointer and keyboard-activatable button control. */
-public final class Button extends UiNode {
+public sealed class Button extends UiNode permits Dropdown.Trigger, Dropdown.Option {
     public static final int BACKGROUND = UiTheme.DEFAULT.buttonBackground();
     public static final int HOVER_BACKGROUND = UiTheme.DEFAULT.buttonHoverBackground();
     public static final int PRESSED_BACKGROUND = UiTheme.DEFAULT.buttonPressedBackground();
@@ -122,7 +122,7 @@ public final class Button extends UiNode {
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
-        CustomPainter delegate = painter != null ? painter : context.theme().buttonPainter();
+        CustomPainter delegate = painter != null ? painter : themePainter(context.theme());
         if (delegate != null) { delegate.paint(context); return; }
 
         UiTheme theme = context.theme();
@@ -132,6 +132,8 @@ public final class Button extends UiNode {
         if (bg != null) context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
         paintFocusOutline(context);
     }
+
+    CustomPainter themePainter(UiTheme theme) { return theme.buttonPainter(); }
 
     @Override
     Integer backgroundColor(UiTheme theme, UiState state) {

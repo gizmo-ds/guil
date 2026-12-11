@@ -270,12 +270,7 @@ public final class TextField extends UiNode {
 
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
-        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
-            style.background() != null ? style.background() : theme.controlBackground());
-        int borderColor = context.focused() && !context.disabled()
-            ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
-            : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
-        drawOutline(canvas, context.bounds(), visible, borderColor);
+        TextEditing.paintSurface(context, style);
 
         Layout l = layout.layout();
         UiRect content = contentBounds();

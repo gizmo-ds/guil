@@ -22,6 +22,13 @@ import java.util.function.Consumer;
  * last tab. The default selection is the first tab.</p>
  */
 public final class Tabs extends UiNode {
+    /** Paints one tab's surface beneath its label. Draw within the context's visible bounds. */
+    @FunctionalInterface
+    public interface TabPainter {
+        /** The context's node is the tab strip, and its bounds and interaction flags describe this tab. */
+        void paint(PaintContext context, int index, boolean selected);
+    }
+
     /** A tab label and its retained content node. */
     public record Tab(String label, UiNode content) {
         public Tab {
@@ -194,22 +201,33 @@ public final class Tabs extends UiNode {
         if (visible.isEmpty()) return;
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
+        TabPainter painter = theme.tabPainter();
         for (int i = 0; i < headers.length; i++) {
             UiRect bounds = headers[i].bounds();
             if (bounds.isEmpty()) continue;
-            if (i == selection) {
+            boolean selected = i == selection;
+            boolean hovered = context.hovered() && bounds.contains(context.mouseX(), context.mouseY());
+            if (painter != null) {
+                UiRect clipped = bounds.intersect(visible);
+                if (!clipped.isEmpty()) {
+                    PaintContext tab = new PaintContext(canvas, this, bounds, clipped,
+                        hovered, selected && context.focused(), i == pressedTab && hovered && context.pressed(),
+                        context.disabled(), context.mouseX(), context.mouseY(), context.textColor(),
+                        context.textShadow(), context.nanoTime(), theme, context.opacity());
+                    painter.paint(tab, i, selected);
+                }
+            } else if (selected) {
                 int background = disabled ? theme.buttonDisabledBackground() : theme.controlBackground();
                 fillClipped(canvas, visible, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(), background);
                 int underline = disabled ? theme.disabledTextColor() : theme.accentColor();
                 int top = Math.max(bounds.top(), bounds.bottom() - 2);
                 fillClipped(canvas, visible, bounds.left(), top, bounds.right(), bounds.bottom(), underline);
-            } else if (context.hovered() && !disabled
-                && bounds.contains(context.mouseX(), context.mouseY())) {
+            } else if (hovered && !disabled) {
                 fillClipped(canvas, visible, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(),
                     theme.buttonHoverBackground());
             }
         }
-        if (context.focused() && !disabled) {
+        if (painter == null && context.focused() && !disabled) {
             UiRect active = headers[selection].bounds();
             int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
             drawOutline(canvas, active, active.intersect(visible), color);

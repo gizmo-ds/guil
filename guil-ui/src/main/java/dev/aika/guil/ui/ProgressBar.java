@@ -55,7 +55,7 @@ public final class ProgressBar extends UiNode {
         return this;
     }
 
-    /** Replaces the default track and fill rendering. Pass null to restore it. */
+    /** Overrides the theme's track and fill painter. Pass null to use the theme again. */
     public ProgressBar painter(CustomPainter painter) {
         checkMutation();
         this.painter = painter;
@@ -76,7 +76,8 @@ public final class ProgressBar extends UiNode {
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
-        if (painter != null) { painter.paint(context); return; }
+        CustomPainter delegate = painter != null ? painter : context.theme().progressBarPainter();
+        if (delegate != null) { delegate.paint(context); return; }
         super.paintSelf(context);
         UiRect content = contentBounds();
         int right = content.left() + (int) Math.round(content.width() * progress());

@@ -116,6 +116,7 @@ public final class TextArea extends UiNode {
     public TextArea disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
 
+    /** Replaces all editor painting. Pass null to restore the editor and its themed surface. */
     public TextArea painter(CustomPainter painter) {
         checkMutation();
         this.painter = painter;
@@ -469,12 +470,9 @@ public final class TextArea extends UiNode {
 
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
-        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
-            style.background() != null ? style.background() : theme.controlBackground());
-        int borderColor = context.focused() && !context.disabled()
-            ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
-            : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
-        drawOutline(canvas, context.bounds(), visible, borderColor);
+        CustomPainter surface = theme.textAreaPainter();
+        if (surface != null) surface.paint(context);
+        else TextEditing.paintSurface(context, style);
 
         UiRect content = contentBounds();
         UiRect inner = content.intersect(visible);

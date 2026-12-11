@@ -786,7 +786,8 @@ public final class UiRuntime implements AutoCloseable {
         double alpha = transforms && node.visuals != null ? node.visuals.displayed.alpha() : 1.0;
         if (alpha == 0.0) return;
         double opacity = inheritedOpacity * alpha;
-        int textColor = node.style.textColor() == null ? inheritedTextColor : node.style.textColor();
+        Integer ownTextColor = node.textColor(theme);
+        int textColor = ownTextColor == null ? inheritedTextColor : ownTextColor;
         Integer disabledTextColor = inheritedDisabledTextColor;
         if (!node.isEnabled()) {
             disabledTextColor = node.style.disabledTextColor() != null ? node.style.disabledTextColor() : theme.disabledTextColor();
