@@ -43,7 +43,9 @@ The [Fabric example](examples/minecraft-fabric) includes a copyable client adapt
 
 Extend `MinecraftScreen` for a GUIL screen, or use `MinecraftUi` to embed GUIL in an existing screen. Call `init` on each screen initialization to refresh font metrics and keep the mounted state. Forward input to GUIL first, pass unhandled events to vanilla, and close the adapter when the screen is removed.
 
-Extend `MinecraftContainerScreen` to keep vanilla inventory rendering and gestures. After `super.init()`, use `bindSlot(slot, node)` to align a slot with a mounted node. Use `registerPanel(node)` for panels that should reserve space in JEI, REI, or EMI, then convert the screen-coordinate rectangles from `getExclusionRects()` to the viewer's rectangle type.
+Extend `MinecraftContainerScreen` to keep vanilla inventory rendering and gestures. After `super.init()`, use `bindSlot(slot, node)` to align a slot with a mounted node. Use `registerPanel(node)` to reserve space for a panel and `getExclusionRects()` to read its visible screen bounds. See the [EMI, JEI, and REI adapter snippets](examples/minecraft-fabric/README.md) for the rectangle conversions.
+
+Run `./gradlew :examples:minecraft-fabric:runClient` to try the example with EMI. Open the inventory in a Survival world, choose **GUIL EMI Demo**, and toggle the side panel to see the item list make room for it. Widen the window or lower the GUI scale if the toggle is hidden. The EMI plugin and its development dependencies live in the Fabric example.
 
 ## Compatibility & Benchmarks
 

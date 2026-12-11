@@ -6,6 +6,12 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(17))
 }
 
+repositories {
+    maven("https://maven.terraformersmc.com/releases/") {
+        content { includeGroup("dev.emi") }
+    }
+}
+
 sourceSets {
     main {
         java.srcDir("../shared/src/main/java")
@@ -17,6 +23,11 @@ dependencies {
     mappings(loom.officialMojangMappings())
     modImplementation("net.fabricmc:fabric-loader:0.20.1")
     modImplementation(fabricApi.module("fabric-screen-api-v1", "0.92.13+1.20.1"))
+
+    val emi = "dev.emi:emi-fabric:1.1.24+1.20.1"
+    modCompileOnly("$emi:api")
+    modLocalRuntime(emi)
+    modLocalRuntime("net.fabricmc.fabric-api:fabric-api:0.92.13+1.20.1")
 
     implementation(project(":guil-ui"))
     include(project(":guil-ui"))

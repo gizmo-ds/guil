@@ -6,7 +6,8 @@
   "environment": "client",
   "accessWidener": "guil.accesswidener",
   "entrypoints": {
-    "client": ["dev.aika.guil.examples.fabric.FabricDemo"]
+    "client": ["dev.aika.guil.examples.fabric.FabricDemo"],
+    "emi": ["dev.aika.guil.examples.fabric.DemoEmiPlugin"]
   },
   "depends": {
     "fabricloader": "*",

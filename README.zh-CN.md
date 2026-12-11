@@ -43,7 +43,9 @@ runtime.render(canvas);
 
 使用 `MinecraftScreen` 创建 GUIL 界面，或通过 `MinecraftUi` 接入现有界面。每次初始化界面时调用 `init`，以刷新字体度量并保留已挂载的状态。先把输入交给 GUIL，未消费的事件继续交给原版，界面移除时关闭适配器。
 
-容器界面可继承 `MinecraftContainerScreen`，保留原版物品栏绘制和操作。在 `super.init()` 后调用 `bindSlot(slot, node)`，使槽位跟随已挂载的节点。用 `registerPanel(node)` 注册需要为 JEI、REI 或 EMI 预留空间的面板，再将 `getExclusionRects()` 返回的屏幕坐标矩形转成查看器要求的类型。
+容器界面可继承 `MinecraftContainerScreen`，保留原版物品栏绘制和操作。在 `super.init()` 后调用 `bindSlot(slot, node)`，使槽位跟随已挂载的节点。用 `registerPanel(node)` 注册需避让的面板，再用 `getExclusionRects()` 取其可见屏幕坐标。类型转换见 [EMI、JEI、REI 接入片段](examples/minecraft-fabric/README.md)。
+
+运行 `./gradlew :examples:minecraft-fabric:runClient` 可以在带 EMI 的客户端试用。在生存世界打开物品栏，点击 **GUIL EMI Demo**，切换侧栏的显示状态，即可观察 EMI 物品列表如何避让。如果看不到切换按钮，可加宽窗口或调低 GUI 缩放。EMI 插件及其开发依赖都在 Fabric 示例中。
 
 ## 兼容性与基准测试
 
