@@ -14,7 +14,7 @@ public final class FabricDemo implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen) {
                 Screens.getButtons(screen).add(Button.builder(Component.literal("GUIL Example"),
-                    button -> client.setScreen(new DemoMenuScreen())).bounds(4, 4, 96, 20).build());
+                    button -> client.setScreen(DemoMenuScreen.root(screen))).bounds(4, 4, 96, 20).build());
             } else if (screen instanceof InventoryScreen) {
                 Screens.getButtons(screen).add(Button.builder(Component.literal("GUIL EMI Demo"), button -> {
                     var player = client.player;

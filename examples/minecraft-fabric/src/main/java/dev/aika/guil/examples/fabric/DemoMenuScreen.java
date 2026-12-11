@@ -1,6 +1,5 @@
 package dev.aika.guil.examples.fabric;
 
-import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Element;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -8,24 +7,52 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import java.util.List;
+import java.util.function.UnaryOperator;
+
+/** A vanilla button list that opens example sections and pages. */
 final class DemoMenuScreen extends Screen {
-    DemoMenuScreen() {
-        super(Component.literal("GUIL Example"));
+    private static final int ROW = 22;
+
+    private record Entry(String label, UnaryOperator<Screen> open) { }
+
+    private final Screen parent;
+    private final List<Entry> entries;
+
+    private DemoMenuScreen(Screen parent, String title, List<Entry> entries) {
+        super(Component.literal(title));
+        this.parent = parent;
+        this.entries = entries;
+    }
+
+    static DemoMenuScreen root(Screen parent) {
+        return new DemoMenuScreen(parent, "GUIL Example", List.of(
+            new Entry("Layout", screen -> new DemoMenuScreen(screen, "Layout", List.of(
+                page("Flexbox", LayoutDemos::flexbox),
+                page("Grid", LayoutDemos::grid),
+                page("Sizing", LayoutDemos::sizing),
+                page("Positioning", LayoutDemos::positioning),
+                page("Overflow", LayoutDemos::overflow)))),
+            new Entry("UI", screen -> new DemoMenuScreen(screen, "UI", List.of(
+                new Entry("Animation", AnimationDemoScreen::new),
+                new Entry("Native Controls", NativeControlsDemoScreen::new))))));
+    }
+
+    private static Entry page(String label, Element content) {
+        return new Entry(label, screen -> new DemoScreen(screen, Component.literal(label), content));
     }
 
     @Override
     protected void init() {
         int top = menuTop();
-        addDemo("Counter", scope -> DemoScenes.counter(scope), top);
-        addDemo("Flexbox", scope -> DemoScenes.flexbox(), top + 22);
-        addDemo("Grid", scope -> DemoScenes.grid(), top + 44);
-        addDemo("Block", scope -> DemoScenes.block(), top + 66);
-        addRenderableWidget(Button.builder(Component.literal("Animation"), button -> minecraft.setScreen(new AnimationDemoScreen(this)))
-            .bounds(width / 2 - 80, top + 88, 160, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Native Controls"), button -> minecraft.setScreen(new NativeControlsDemoScreen(this)))
-            .bounds(width / 2 - 80, top + 110, 160, 20).build());
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
+            addRenderableWidget(Button.builder(Component.literal(entry.label()),
+                    button -> minecraft.setScreen(entry.open().apply(this)))
+                .bounds(width / 2 - 80, top + i * ROW, 160, 20).build());
+        }
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
-            .bounds(width / 2 - 80, top + 132, 160, 20).build());
+            .bounds(width / 2 - 80, top + entries.size() * ROW + 6, 160, 20).build());
     }
 
     @Override
@@ -35,13 +62,12 @@ final class DemoMenuScreen extends Screen {
         super.render(graphics, mouseX, mouseY, delta);
     }
 
-    private int menuTop() {
-        return Math.max(20, height / 2 - 66);
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
     }
 
-    private void addDemo(String label, Element content, int y) {
-        Component name = Component.literal(label);
-        addRenderableWidget(Button.builder(name, button -> minecraft.setScreen(new DemoScreen(this, name, content)))
-            .bounds(width / 2 - 80, y, 160, 20).build());
+    private int menuTop() {
+        return Math.max(24, (height - (entries.size() + 1) * ROW) / 2);
     }
 }
