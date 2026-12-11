@@ -39,7 +39,7 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
-[Fabric 示例](examples/minecraft-fabric) 包含可复制的 Minecraft Java 1.20.1 客户端适配代码。**Native Controls** 界面演示原版按钮和面板皮肤、富文本与物品提示。[`examples`](examples) 中还包含 Java2D 和 Web 示例。
+[Fabric 示例](examples/minecraft-fabric) 包含可复制的 Minecraft Java 1.20.1 客户端适配代码。示例菜单分为两部分：**Layout** 演示 Flexbox、Grid、尺寸、定位和溢出；**UI** 演示状态、控件、容器、弹层、动画，以及使用原版皮肤和物品提示的 **Native Controls** 界面。[`examples`](examples) 中还包含 Java2D 和 Web 示例。
 
 使用 `MinecraftScreen` 创建 GUIL 界面，或通过 `MinecraftUi` 接入现有界面。每次初始化界面时调用 `init`，以刷新字体度量并保留已挂载的状态。先把输入交给 GUIL，未消费的事件继续交给原版，界面移除时关闭适配器。
 

@@ -34,6 +34,10 @@ final class DemoMenuScreen extends Screen {
                 page("Positioning", LayoutDemos::positioning),
                 page("Overflow", LayoutDemos::overflow)))),
             new Entry("UI", screen -> new DemoMenuScreen(screen, "UI", List.of(
+                page("State", UiDemos::state),
+                page("Controls", UiDemos::controls),
+                page("Containers", UiDemos::containers),
+                new Entry("Overlays", OverlayDemoScreen::new),
                 new Entry("Animation", AnimationDemoScreen::new),
                 new Entry("Native Controls", NativeControlsDemoScreen::new))))));
     }
