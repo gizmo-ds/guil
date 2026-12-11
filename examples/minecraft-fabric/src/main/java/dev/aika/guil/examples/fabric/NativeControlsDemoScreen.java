@@ -30,14 +30,25 @@ final class NativeControlsDemoScreen extends DemoScreen {
         return scope -> {
             var confirmed = scope.state(false);
             var compass = new ItemStack(Items.COMPASS);
+            var icon = Ui.custom(context -> context.canvas().unwrap(GuiGraphics.class)
+                .renderItem(compass, context.bounds().left(), context.bounds().top()))
+                .style(style -> style.size(16, 16)).tooltipDelay(250)
+                .hostTooltip((canvas, x, y) -> canvas.unwrap(GuiGraphics.class).renderTooltip(font, compass, x, y));
+            icon.onClick(() -> {
+                var bounds = icon.bounds();
+                runtime().showModal(Ui.column(Ui.text("Above the item model")
+                        .style(style -> style.textColor(0xFF404040).textShadow(false)))
+                    .style(style -> style.width(128).padding(6).alignItems(Align.CENTER))
+                    .panelBackground(true), Math.max(0, bounds.left() - 56), bounds.top() - 2)
+                    .dismissOnBackdropClick(true);
+            });
             var panel = Ui.scroll(
                 Ui.hostText(new MinecraftText(font, title)).scale(0.75f)
                     .style(style -> style.textColor(0xFF404040).textShadow(false)),
-                Ui.custom(context -> {
-                    var graphics = context.canvas().unwrap(GuiGraphics.class);
-                    graphics.renderItem(compass, context.bounds().left(), context.bounds().top());
-                }).style(style -> style.size(16, 16)).tooltipDelay(250)
-                    .hostTooltip((canvas, x, y) -> canvas.unwrap(GuiGraphics.class).renderTooltip(font, compass, x, y)),
+                Ui.text("Hover or click the compass")
+                    .style(style -> style.textColor(0xFF404040).textShadow(false)),
+                icon,
+                Ui.textField().placeholder("Type or paste").style(style -> style.width(128).height(20)),
                 Ui.checkbox(new MinecraftText(font, CommonComponents.GUI_YES.copy().withStyle(ChatFormatting.YELLOW)))
                     .checked(confirmed),
                 Ui.button(new MinecraftText(font, CommonComponents.GUI_DONE))
