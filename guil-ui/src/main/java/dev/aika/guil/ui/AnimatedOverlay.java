@@ -21,6 +21,7 @@ public final class AnimatedOverlay {
     private boolean disposed;
     private boolean dismissOnEscape = true;
     private boolean dismissOnBackdropClick;
+    private int backdrop;
 
     AnimatedOverlay(UiRuntime runtime, Supplier<UiNode> content, int x, int y, Presence presence) {
         this.runtime = runtime;
@@ -54,6 +55,15 @@ public final class AnimatedOverlay {
         return this;
     }
 
+    /** Dims lower layers while the modal is shown. The fill fades with the modal's presence opacity. */
+    public AnimatedOverlay backdrop(int argb) {
+        runtime.checkOverlayMutation();
+        if (disposed) throw new IllegalStateException("The modal's UiScope is disposed");
+        backdrop = argb;
+        if (overlay != null) overlay.backdrop = argb;
+        return this;
+    }
+
     /** Anchors this modal to a node until {@link #moveTo(int, int)} is called. */
     public AnimatedOverlay anchorTo(UiNode anchor) {
         runtime.checkOverlayMutation();
@@ -81,6 +91,7 @@ public final class AnimatedOverlay {
                 overlay.animation = this;
                 overlay.dismissOnEscape(dismissOnEscape);
                 overlay.dismissOnBackdropClick(dismissOnBackdropClick);
+                overlay.backdrop = backdrop;
                 overlay.anchor = anchor;
                 overlay.onClose(() -> {
                     overlay = null;

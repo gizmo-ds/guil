@@ -384,6 +384,26 @@ class AnimationRuntimeTest {
         }
     }
 
+    @Test
+    void modalBackdropsDimLowerLayersAndFadeWithAnimatedModals() {
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column().style(s -> s.size(100, 100).backgroundColor(0xFF000001)),
+            host, 100, 100)) {
+            assertThrows(IllegalStateException.class, () -> runtime.showOverlay(Ui.column(), 0, 0).backdrop(0x80000000));
+            runtime.showModal(Ui.column().style(s -> s.size(20, 20).backgroundColor(0xFF000002)), 10, 10).backdrop(0x80000000);
+            var modal = runtime.animatedModal(() -> Ui.column().style(s -> s.size(20, 20).backgroundColor(0xFF000003)), 40, 40,
+                Presence.builder().enter(TWEEN, v -> v.opacity(0)).build()).backdrop(0x80102030);
+            modal.setOpen(true);
+            host.millis(50);
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF000001, 0x80000000, 0xFF000002, 0x40102030, 0xFF000003), canvas.colors);
+
+            host.millis(100);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF000001, 0x80000000, 0xFF000002, 0x80102030, 0xFF000003), canvas.colors);
+        }
+    }
+
     private static final class Clock implements UiHost {
         private long nanos;
 

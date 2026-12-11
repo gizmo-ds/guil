@@ -19,6 +19,7 @@ public final class UiOverlay implements AutoCloseable {
     AnimatedOverlay animation;
     boolean dismissOnEscape;
     boolean dismissOnBackdropClick;
+    int backdrop;
     private List<Runnable> closeListeners;
 
     UiOverlay(UiRuntime runtime, UiNode root, int x, int y, boolean modal, boolean interactive, UiNode previousFocus) {
@@ -67,6 +68,14 @@ public final class UiOverlay implements AutoCloseable {
     public UiOverlay dismissOnBackdropClick(boolean enabled) {
         checkDismissal();
         dismissOnBackdropClick = enabled;
+        return this;
+    }
+
+    /** Fills the viewport below this modal's content, dimming lower layers. A zero alpha, the default, paints nothing. */
+    public UiOverlay backdrop(int argb) {
+        runtime.checkUserMutation();
+        if (closed || !modal) throw new IllegalStateException("A backdrop requires an open modal");
+        backdrop = argb;
         return this;
     }
 

@@ -327,9 +327,16 @@ public final class UiRuntime implements AutoCloseable {
                 }
                 int count = overlays.size() + (tooltipPainter == null ? 0 : 1);
                 for (int i = 0; i < overlays.size(); i++) {
+                    UiOverlay overlay = overlays.get(i);
                     canvas.pushLayer(i + 1, count);
                     try {
-                        renderNode(overlays.get(i).root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0,
+                        double alpha = (overlay.backdrop >>> 24) * (transforms && overlay.root.visuals != null
+                            ? overlay.root.visuals.displayed.alpha() : 1.0);
+                        if (alpha >= 0.5) {
+                            canvas.fillRect(viewport.left(), viewport.top(), viewport.right(), viewport.bottom(),
+                                (int) Math.round(alpha) << 24 | overlay.backdrop & 0xFFFFFF);
+                        }
+                        renderNode(overlay.root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0,
                             frameTime, currentHover, mouseX, mouseY);
                     } finally {
                         canvas.popLayer();
