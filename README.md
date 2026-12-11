@@ -7,6 +7,34 @@ Zero-dependency UI and layout library for Java 17, built primarily for Minecraft
 - [`guil-layout`](guil-layout) — Flexbox, CSS Grid, and Block layout engine aligned with [Taffy](https://github.com/DioxusLabs/taffy) (`6d53ad8f`, 0.16.1+).
 - [`guil-ui`](guil-ui) — Host-independent UI runtime with reactive state, CSS styling, and built-in controls.
 
+## Installation
+
+Add the repository to `build.gradle.kts`:
+
+```kotlin
+repositories {
+    maven("https://maven.aika.dev/releases")
+}
+```
+
+Then add the module you need, replacing `<version>` with the version shown in its badge.
+
+**Layout only** [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout)
+
+```kotlin
+dependencies {
+    implementation("dev.aika.guil:guil-layout:<version>")
+}
+```
+
+**UI runtime** (includes `guil-layout`) [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui)
+
+```kotlin
+dependencies {
+    implementation("dev.aika.guil:guil-ui:<version>")
+}
+```
+
 ## Quick Start
 
 ### Layout
@@ -72,14 +100,14 @@ See the [EMI, JEI, and REI adapter snippets](examples/minecraft-fabric/README.md
 
 `guil-layout` passes **6,604** generated layout fixtures from Taffy (`6d53ad8f`), covering Flexbox, Grid, Block, containment, LTR/RTL, and both box-sizing modes (excluding CSS `float`/`clear`; see [manifest.json](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)).
 
-[JMH 1.37](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java) on commit `7b1e49c` (AMD Ryzen 7 5700X, Linux x86-64, Temurin 17.0.21.1):
+[JMH 1.37](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java) results for `989e130` (AMD Ryzen 7 5700X, Linux x86-64, Temurin 17.0.21.1).
 
 | Scenario | Throughput (ops/s) | Allocation (B/op) |
 | --- | ---: | ---: |
-| Build sample tree | 72,068 | 76,672 |
-| First layout (fresh tree)* | 4,039 | 709,450 |
-| Relayout (unchanged) | 129,730,481 | 32 |
-| Relayout (single leaf invalidated) | 12,801 | 161,553 |
+| Build sample tree | 72,325 | 76,672 |
+| First layout (fresh tree)* | 4,024 | 709,450 |
+| Relayout (unchanged) | 130,120,099 | 32 |
+| Relayout (single leaf invalidated) | 12,570 | 161,552 |
 
 *\*First-layout allocations include building the tree during setup.*
 
