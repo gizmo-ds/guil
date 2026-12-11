@@ -13,4 +13,10 @@ pluginManagement {
 
 rootProject.name = "guil"
 
-include(":guil-layout", ":guil-ui", ":examples:java2d", ":examples:web", ":examples:minecraft-fabric")
+include(
+    ":guil-layout",
+    ":guil-ui",
+    ":examples:java2d",
+    ":examples:web",
+    ":examples:minecraft-fabric",
+)

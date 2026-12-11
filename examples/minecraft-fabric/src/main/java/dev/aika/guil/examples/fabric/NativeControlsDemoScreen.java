@@ -3,6 +3,7 @@ package dev.aika.guil.examples.fabric;
 import dev.aika.guil.Align;
 import dev.aika.guil.Justify;
 import dev.aika.guil.Length;
+import dev.aika.guil.minecraft.fabric.MinecraftText;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiTheme;
@@ -21,7 +22,7 @@ final class NativeControlsDemoScreen extends DemoScreen {
 
     @Override
     protected UiTheme theme() {
-        return MinecraftUiHost.VANILLA_CONTROLS;
+        return DemoTheme.VANILLA_CONTROLS;
     }
 
     @Override

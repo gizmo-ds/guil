@@ -1,4 +1,4 @@
-package dev.aika.guil.examples.fabric;
+package dev.aika.guil.minecraft.fabric;
 
 import dev.aika.guil.Size;
 import dev.aika.guil.ui.HostText;
@@ -12,8 +12,14 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 import java.util.Objects;
 
-record MinecraftText(Font font, Component component) implements HostText {
-    MinecraftText {
+/**
+ * {@link HostText} backed by a vanilla {@link Component} and {@link Font}.
+ *
+ * <p>Measurement and painting use the same font, so translated and styled chat components keep
+ * their vanilla wrapping and alignment behavior inside a GUIL layout.</p>
+ */
+public record MinecraftText(Font font, Component component) implements HostText {
+    public MinecraftText {
         Objects.requireNonNull(font, "font must not be null");
         Objects.requireNonNull(component, "component must not be null");
     }
@@ -29,7 +35,7 @@ record MinecraftText(Font font, Component component) implements HostText {
 
     @Override
     public void paint(PaintContext context, UiRect content, boolean wrap, TextHorizontalAlign align) {
-        DemoScreen.MinecraftCanvas canvas = context.canvas().unwrap(DemoScreen.MinecraftCanvas.class);
+        MinecraftCanvas canvas = context.canvas().unwrap(MinecraftCanvas.class);
         if (canvas == null) return;
         List<FormattedCharSequence> lines = wrap ? font.split(component, content.width())
             : List.of(component.getVisualOrderText());

@@ -39,7 +39,9 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
-完整的宿主接入（`UiHost`、`PaintCanvas` 与输入事件转发）见 [Fabric 示例](examples/minecraft-fabric/src/main/java/dev/aika/guil/examples/fabric/DemoScreen.java)。[`examples`](examples) 中还包含 Java2D 和 Web 示例。
+[Fabric 示例](examples/minecraft-fabric) 包含可复制的 Minecraft Java 1.20.1 客户端适配代码。**Native Controls** 界面演示原版按钮和面板皮肤、富文本与物品提示。[`examples`](examples) 中还包含 Java2D 和 Web 示例。
+
+使用 `MinecraftScreen` 创建 GUIL 界面，或通过 `MinecraftUi` 接入现有界面。每次初始化界面时调用 `init`，以刷新字体度量并保留已挂载的状态。先把输入交给 GUIL，未消费的事件继续交给原版，界面移除时关闭适配器。
 
 ## 兼容性与基准测试
 

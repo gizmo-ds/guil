@@ -39,7 +39,9 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
-See the [Fabric example](examples/minecraft-fabric/src/main/java/dev/aika/guil/examples/fabric/DemoScreen.java) for a full host integration (`UiHost`, `PaintCanvas`, and input forwarding). Additional Java2D and Web demos live in [`examples`](examples).
+The [Fabric example](examples/minecraft-fabric) includes a copyable client adapter for Minecraft Java 1.20.1 and a **Native Controls** screen with vanilla button and panel skins, rich text, and an item tooltip. Additional Java2D and Web demos live in [`examples`](examples).
+
+Extend `MinecraftScreen` for a GUIL screen, or use `MinecraftUi` to embed GUIL in an existing screen. Call `init` on each screen initialization to refresh font metrics and keep the mounted state. Forward input to GUIL first, pass unhandled events to vanilla, and close the adapter when the screen is removed.
 
 ## Compatibility & Benchmarks
 
