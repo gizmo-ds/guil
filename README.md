@@ -39,6 +39,8 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
+Use `node.theme(theme)` to set a theme for a subtree and `node.theme(null)` to resume inheritance. Build a variant with `UiTheme.DEFAULT.toBuilder()` or with `toBuilder()` on an existing theme. Dropdown menus, GUIL hover tooltips, and anchored overlays inherit the theme of their source node.
+
 The [Fabric example](examples/minecraft-fabric) includes a copyable client adapter for Minecraft Java 1.20.1. Its menu has two sections. **Layout** covers Flexbox, Grid, sizing, positioning, and overflow. **UI** covers state, controls, containers, overlays, animation, and a **Native Controls** screen with vanilla skins and an item tooltip. Additional Java2D and Web demos live in [`examples`](examples).
 
 Extend `MinecraftScreen` for a GUIL screen, or use `MinecraftUi` to embed GUIL in an existing screen. Call `init` on each screen initialization to refresh font metrics and keep the mounted state. Forward input to GUIL first, pass unhandled events to vanilla, and close the adapter when the screen is removed.

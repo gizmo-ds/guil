@@ -43,6 +43,7 @@ public class UiNode {
 
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
+    UiTheme themeOverride;
     UiRuntime runtime;
     private RuntimeScope elementScope;
     boolean visible = true;
@@ -119,6 +120,17 @@ public class UiNode {
     public boolean visible() { return visible; }
 
     // ---- Style & visibility ----
+
+    /**
+     * Sets the theme for this node and its descendants. A closer override takes precedence.
+     * Pass {@code null} to inherit again. Explicit style values still apply.
+     * Dropdown menus, GUIL hover tooltips and anchored overlays inherit their source node's theme.
+     */
+    public UiNode theme(UiTheme theme) {
+        checkMutation();
+        themeOverride = theme;
+        return this;
+    }
 
     public UiNode style(Consumer<UiStyle.Builder> editor) {
         Objects.requireNonNull(editor, "editor must not be null");

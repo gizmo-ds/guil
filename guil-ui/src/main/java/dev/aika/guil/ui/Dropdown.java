@@ -118,6 +118,7 @@ public final class Dropdown<T> extends UiNode {
             popup = null;
             menu = null;
         });
+        popup.themeOwner = button;
         positionMenu();
         menu.highlight(selectedIndex);
         runtime.focus(menu);

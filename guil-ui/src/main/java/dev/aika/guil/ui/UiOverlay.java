@@ -12,6 +12,7 @@ public final class UiOverlay implements AutoCloseable {
     final boolean interactive;
     UiNode previousFocus;
     UiNode anchor;
+    UiNode themeOwner;
     int x;
     int y;
     boolean closed;
@@ -87,7 +88,7 @@ public final class UiOverlay implements AutoCloseable {
     /**
      * Anchors this layer to a node, replacing fixed viewport placement until {@link #moveTo(int, int)} is called.
      * Placement follows the anchor's visible (transformed and clipped) bounds and closes when it leaves the tree
-     * or becomes invisible.
+     * or becomes invisible. The layer also inherits the anchor's theme.
      */
     public UiOverlay anchorTo(UiNode anchor) {
         runtime.checkUserMutation();
@@ -100,7 +101,7 @@ public final class UiOverlay implements AutoCloseable {
         return this;
     }
 
-    /** Moves this layer in viewport coordinates and clears any anchor. */
+    /** Moves this layer in viewport coordinates and stops following the anchor's position and theme. */
     public void moveTo(int x, int y) {
         runtime.checkUserMutation();
         if (closed) throw new IllegalStateException("Overlay is closed");

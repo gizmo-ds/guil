@@ -156,6 +156,7 @@ public final class UiRuntime implements AutoCloseable {
         boolean restoreFocus = overlay == topModal() || (focused != null && isSameOrDescendant(focused, overlay.root));
         overlay.closed = true;
         overlays.remove(overlay);
+        overlay.themeOwner = null;
         if (!overlay.exiting) releaseOverlayInput(overlay, restoreFocus);
         markBoundsDirty();
         Throwable failure = cleanup(null, overlay.root::unbind);
@@ -199,6 +200,33 @@ public final class UiRuntime implements AutoCloseable {
     public void theme(UiTheme theme) {
         checkOverlayMutation();
         this.theme = Objects.requireNonNull(theme, "theme must not be null");
+    }
+
+    private UiNode themeOwner(UiOverlay overlay) {
+        UiNode owner = overlay.anchor != null ? overlay.anchor : overlay.themeOwner;
+        return owner != null && owner.runtime == this ? owner : null;
+    }
+
+    private UiTheme themeFor(UiNode node) {
+        // Reparenting an anchor can create a cycle between overlay trees.
+        int remainingLayers = overlays.size();
+        while (node != null) {
+            if (node.themeOverride != null) return node.themeOverride;
+            if (node.parent != null) {
+                node = node.parent;
+            } else {
+                if (node == root || remainingLayers-- == 0) break;
+                UiNode layerRoot = node;
+                node = null;
+                for (UiOverlay overlay : overlays) {
+                    if (overlay.root == layerRoot) {
+                        node = themeOwner(overlay);
+                        break;
+                    }
+                }
+            }
+        }
+        return theme;
     }
 
     public UiNode root() { checkThread(); return root; }
@@ -304,7 +332,8 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
         UiNode currentHover = hoverAt(mouseX, mouseY);
         for (UiNode node : visualNodes) {
-            node.visuals.resolve(node, theme, currentHover == node, isPressed(node, mouseX, mouseY), focused == node, frameTime);
+            node.visuals.resolve(node, themeFor(node), currentHover == node, isPressed(node, mouseX, mouseY),
+                focused == node, frameTime);
             publishVisual(node);
         }
         ensureGeometryReady();
@@ -316,7 +345,7 @@ public final class UiRuntime implements AutoCloseable {
             pushViewportClip(canvas);
             try {
                 currentHover = hoverAt(mouseX, mouseY);
-                renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0, frameTime, currentHover, mouseX, mouseY);
+                renderTree(root, canvas, theme, frameTime, currentHover, mouseX, mouseY);
                 if (paintBehindOverlays != null) {
                     if (needsViewportClip) canvas.popClip();
                     try {
@@ -336,8 +365,7 @@ public final class UiRuntime implements AutoCloseable {
                             canvas.fillRect(viewport.left(), viewport.top(), viewport.right(), viewport.bottom(),
                                 (int) Math.round(alpha) << 24 | overlay.backdrop & 0xFFFFFF);
                         }
-                        renderNode(overlay.root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0,
-                            frameTime, currentHover, mouseX, mouseY);
+                        renderTree(overlay.root, canvas, themeFor(themeOwner(overlay)), frameTime, currentHover, mouseX, mouseY);
                     } finally {
                         canvas.popLayer();
                     }
@@ -778,31 +806,39 @@ public final class UiRuntime implements AutoCloseable {
         node.onAfterLayout();
     }
 
+    private void renderTree(UiNode node, PaintCanvas canvas, UiTheme theme,
+                            long frameTime, UiNode currentHover, double mouseX, double mouseY) {
+        renderNode(node, canvas, viewport, theme, null, null, null, false, 1.0, frameTime, currentHover, mouseX, mouseY);
+    }
+
     private void renderNode(
-        UiNode node, PaintCanvas canvas, UiRect inheritedClip,
-        int inheritedTextColor, Integer inheritedDisabledTextColor, boolean inheritedTextShadow,
+        UiNode node, PaintCanvas canvas, UiRect inheritedClip, UiTheme inheritedTheme,
+        Integer inheritedTextColor, Integer inheritedDisabledTextColor, Boolean inheritedTextShadow, boolean disabledAncestor,
         double inheritedOpacity, long frameTime, UiNode currentHover, double mouseX, double mouseY
     ) {
         double alpha = transforms && node.visuals != null ? node.visuals.displayed.alpha() : 1.0;
         if (alpha == 0.0) return;
         double opacity = inheritedOpacity * alpha;
-        Integer ownTextColor = node.textColor(theme);
-        int textColor = ownTextColor == null ? inheritedTextColor : ownTextColor;
-        Integer disabledTextColor = inheritedDisabledTextColor;
-        if (!node.isEnabled()) {
-            disabledTextColor = node.style.disabledTextColor() != null ? node.style.disabledTextColor() : theme.disabledTextColor();
-        }
-        int effectiveTextColor = disabledTextColor != null ? disabledTextColor : textColor;
+        UiTheme theme = node.themeOverride != null ? node.themeOverride : inheritedTheme;
+        Integer textColor = node.textColor(theme);
+        if (textColor == null) textColor = inheritedTextColor;
+        boolean enabled = node.isEnabled();
+        boolean disabledInTree = disabledAncestor || !enabled;
+        Integer disabledTextColor = enabled ? inheritedDisabledTextColor : node.style.disabledTextColor();
+        int effectiveTextColor = disabledInTree
+            ? (disabledTextColor != null ? disabledTextColor : theme.disabledTextColor())
+            : (textColor != null ? textColor : theme.textColor());
         Boolean shadow = node.style.textShadow();
-        boolean textShadow = shadow == null ? inheritedTextShadow : shadow;
+        if (shadow == null) shadow = inheritedTextShadow;
+        boolean textShadow = shadow == null ? theme.textShadow() : shadow;
 
         PaintContext context = new PaintContext(
             node.geometry == VisualGeometry.IDENTITY ? canvas : new TransformedPaintCanvas(canvas, node.geometry),
             node, node.bounds, node.visibleBounds,
-            currentHover == node && node.isEnabled(),
-            focused == node && node.isEnabled(),
+            currentHover == node && enabled,
+            focused == node && enabled,
             isPressed(node, mouseX, mouseY),
-            !node.isEnabled(),
+            !enabled,
             node.geometry.localX(mouseX), node.geometry.localY(mouseY),
             effectiveTextColor, textShadow, frameTime, theme, opacity
         );
@@ -818,7 +854,8 @@ public final class UiRuntime implements AutoCloseable {
                 if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
                 try {
                     for (UiNode child : orderedChildren(node)) {
-                        renderNode(child, canvas, childClip, textColor, disabledTextColor, textShadow, opacity, frameTime, currentHover, mouseX, mouseY);
+                        renderNode(child, canvas, childClip, theme, textColor, disabledTextColor, shadow, disabledInTree,
+                            opacity, frameTime, currentHover, mouseX, mouseY);
                     }
                 } finally {
                     if (clipped) canvas.popClip();
@@ -1002,7 +1039,10 @@ public final class UiRuntime implements AutoCloseable {
             int tipX = (int) (x - viewport.left()) + 8;
             int tipY = (int) (y - viewport.top()) + TOOLTIP_CURSOR_OFFSET_Y;
             if (hoverTooltip != null) hoverTooltip.moveTo(tipX, tipY);
-            else hoverTooltip = showTooltip(tooltipAnchor.tooltip.get(), tipX, tipY);
+            else {
+                hoverTooltip = showTooltip(tooltipAnchor.tooltip.get(), tipX, tipY);
+                hoverTooltip.themeOwner = tooltipAnchor;
+            }
             return null;
         } finally {
             phase = PHASE_IDLE;

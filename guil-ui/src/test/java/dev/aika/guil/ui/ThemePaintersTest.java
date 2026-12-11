@@ -295,6 +295,109 @@ class ThemePaintersTest {
         }
     }
 
+    @Test
+    void nearestThemeSuppliesDefaultsAndExplicitStylesStillInherit() {
+        int global = 0xFFFFFFFF, local = 0xFF113355, nested = 0xFF335577, explicit = 0xFF557799;
+        UiTheme base = UiTheme.builder().textColor(global).textShadow(false).build();
+        UiTheme sectionTheme = base.toBuilder().textColor(local).textShadow(true).build();
+        UiTheme nestedTheme = base.toBuilder().textColor(nested).build();
+        UiNode leaf = Ui.text("Nested").theme(nestedTheme);
+        UiNode styled = Ui.column(Ui.text("Styled").theme(nestedTheme)).style(s -> s.textColor(explicit).textShadow(true));
+        UiNode section = Ui.column(Ui.text("Local"), leaf, styled).theme(sectionTheme);
+        UiNode root = Ui.column(section, Ui.text("Global"));
+
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(base), 100, 80)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("Local", local), new Label("Nested", nested),
+                new Label("Styled", explicit), new Label("Global", global)), canvas.labels);
+            assertEquals(List.of(true, false, true, false), canvas.shadows);
+
+            leaf.theme(null);
+            runtime.theme(base.toBuilder().textColor(nested).build());
+            canvas.labels.clear();
+            canvas.shadows.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("Local", local), new Label("Nested", local),
+                new Label("Styled", explicit), new Label("Global", nested)), canvas.labels);
+            assertEquals(List.of(true, true, true, false), canvas.shadows);
+        }
+    }
+
+    @Test
+    void themedButtonVisualsAndOpenDropdownFollowTheirSubtree() {
+        int localBackground = 0xFF113355, newBackground = 0xFF335577;
+        List<UiTheme> menuThemes = new ArrayList<>();
+        UiTheme local = UiTheme.DEFAULT.toBuilder()
+            .buttonBackground(localBackground).dropdownMenuPainter(ctx -> menuThemes.add(ctx.theme())).build();
+        UiTheme replacement = local.toBuilder().buttonBackground(newBackground).build();
+        Button button = Ui.button("Visual");
+        button.visual(v -> v.opacity(1));
+        Dropdown<String> dropdown = Ui.dropdown("First", "Second");
+        UiNode section = Ui.column(button, dropdown).theme(local);
+
+        try (UiRuntime runtime = new UiRuntime(scope -> section, host(UiTheme.DEFAULT), 100, 120)) {
+            RecordingCanvas canvas = new RecordingCanvas(true);
+            runtime.render(canvas);
+            assertTrue(canvas.fills.contains(new Fill(button.bounds(), localBackground)));
+
+            UiRect trigger = dropdown.button().bounds();
+            assertTrue(runtime.mouseDown(trigger.left() + 1, trigger.top() + 1, 0));
+            assertTrue(runtime.mouseUp(trigger.left() + 1, trigger.top() + 1, 0));
+            runtime.render(canvas);
+            section.theme(replacement);
+            canvas.fills.clear();
+            runtime.render(canvas);
+            assertTrue(canvas.fills.contains(new Fill(button.bounds(), newBackground)));
+            assertEquals(List.of(local, replacement), menuThemes);
+        }
+    }
+
+    @Test
+    void subtreeThemeSuppliesDisabledTextColorUnlessStyled() {
+        int local = 0xFF113355, explicit = 0xFF335577;
+        UiTheme theme = UiTheme.DEFAULT.toBuilder().disabledTextColor(local).build();
+        UiNode section = Ui.column(
+            Ui.button("Local").disabled(true),
+            Ui.button("Styled").disabled(true).style(s -> s.disabledTextColor(explicit))
+        ).theme(theme);
+
+        try (UiRuntime runtime = new UiRuntime(scope -> section, host(UiTheme.DEFAULT), 100, 80)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("Local", local), new Label("Styled", explicit)), canvas.labels);
+        }
+    }
+
+    @Test
+    void tooltipsAndAnchoredLayersUseTheSourceTheme() {
+        List<UiTheme> painted = new ArrayList<>();
+        CustomPainter capture = ctx -> painted.add(ctx.theme());
+        UiTheme local = UiTheme.builder().build();
+        UiTheme override = UiTheme.builder().build();
+        UiNode anchor = Ui.button("Anchor").theme(local)
+            .tooltip(() -> Ui.custom(capture).style(s -> s.size(20, 10))).tooltipDelay(0);
+
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(anchor), host(UiTheme.DEFAULT), 120, 100)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, anchor.bounds().left() + 1, anchor.bounds().top() + 1);
+            assertEquals(List.of(local), painted);
+
+            var first = runtime.showOverlay(Ui.custom(capture).style(s -> s.size(20, 10)), 0, 0).anchorTo(anchor);
+            var second = runtime.showOverlay(Ui.custom(capture).style(s -> s.size(20, 10)), 0, 0).anchorTo(first.root());
+            runtime.showOverlay(Ui.custom(capture).style(s -> s.size(20, 10)).theme(override), 0, 0).anchorTo(second.root());
+            runtime.showOverlay(Ui.custom(capture).style(s -> s.size(20, 10)), 0, 0);
+            painted.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(local, local, override, UiTheme.DEFAULT), painted);
+
+            first.moveTo(0, 30);
+            painted.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(UiTheme.DEFAULT, UiTheme.DEFAULT, override, UiTheme.DEFAULT), painted);
+        }
+    }
+
     private static UiHost host(UiTheme theme) {
         return new UiHost() {
             @Override public TextMeasurer textMeasurer() { return text -> new Size(8, 10); }
@@ -313,6 +416,7 @@ class ThemePaintersTest {
     private static final class RecordingCanvas implements PaintCanvas {
         private final List<Fill> fills = new ArrayList<>();
         private final List<Label> labels = new ArrayList<>();
+        private final List<Boolean> shadows = new ArrayList<>();
         private final List<UiRect> clips = new ArrayList<>();
         private final List<UiRect> clipStack = new ArrayList<>();
         private final boolean transforms;
@@ -329,6 +433,11 @@ class ThemePaintersTest {
         }
 
         @Override public void drawText(String text, int x, int y, int argb) { labels.add(new Label(text, argb)); }
+
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
+            drawText(text, x, y, argb);
+            shadows.add(shadow);
+        }
 
         @Override public void pushClip(int left, int top, int right, int bottom) {
             UiRect next = new UiRect(left, top, right, bottom);
