@@ -190,6 +190,7 @@ class UiRuntimeTest {
             assertTrue(runtime.keyDown(UiKey.TAB, false));
             UiOverlay lower = runtime.showModal(Ui.button("lower"), 20, 20).dismissOnBackdropClick(true);
             UiOverlay upper = runtime.showModal(Ui.button("upper"), 10, 10).dismissOnEscape(false);
+            assertTrue(runtime.capturesKeyboard());
             assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
             assertFalse(upper.closed);
             upper.dismissOnEscape(true);
@@ -198,6 +199,7 @@ class UiRuntimeTest {
             assertFalse(lower.closed);
             assertTrue(runtime.mouseDown(0, 0, 0));
             assertTrue(lower.closed);
+            assertFalse(runtime.capturesKeyboard());
             assertTrue(runtime.mouseDrag(1, 1, 0, 1, 1));
             assertTrue(runtime.mouseUp(1, 1, 0));
             assertSame(base, runtime.focused());

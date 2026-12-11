@@ -259,6 +259,12 @@ public final class UiRuntime implements AutoCloseable {
         return pointerRoot(x, y) != root || hitInteractive(root, x, y) != null;
     }
 
+    /** Reports whether a modal blocks keyboard input that the host cannot map to a {@link UiKey}. */
+    public boolean capturesKeyboard() {
+        checkThread();
+        return !closed && topModal() != null;
+    }
+
     /** Invalidates all retained text measurements after a host font or scale change. */
     public void invalidateTextMetrics() {
         checkOverlayMutation();
@@ -268,11 +274,22 @@ public final class UiRuntime implements AutoCloseable {
         boundsDirty = true;
     }
 
+    /** Resolves pending geometry when idle, without painting or advancing animations. */
+    public void layout() {
+        checkThread();
+        if (!closed && phase == PHASE_IDLE) ensureGeometryReady();
+    }
+
     /** Paints the last committed tree, recomputing layout only when dirty. */
     public void render(PaintCanvas canvas) { render(canvas, Double.NaN, Double.NaN); }
 
     /** Paints the scene with a cursor in host logical coordinates. */
     public void render(PaintCanvas canvas, double mouseX, double mouseY) {
+        render(canvas, mouseX, mouseY, null);
+    }
+
+    /** Paints the scene. The optional host drawing runs between the root and overlays, outside the viewport clip. */
+    public void render(PaintCanvas canvas, double mouseX, double mouseY, Runnable paintBehindOverlays) {
         checkDispatch();
         Objects.requireNonNull(canvas, "canvas must not be null");
         if (closed) return;
@@ -296,20 +313,47 @@ public final class UiRuntime implements AutoCloseable {
         phase = PHASE_PAINT;
         try {
             if (viewport.isEmpty()) return;
-            if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
+            pushViewportClip(canvas);
             try {
                 currentHover = hoverAt(mouseX, mouseY);
                 renderNode(root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0, frameTime, currentHover, mouseX, mouseY);
-                for (UiOverlay overlay : overlays) {
-                    renderNode(overlay.root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0, frameTime, currentHover, mouseX, mouseY);
+                if (paintBehindOverlays != null) {
+                    if (needsViewportClip) canvas.popClip();
+                    try {
+                        paintBehindOverlays.run();
+                    } finally {
+                        pushViewportClip(canvas);
+                    }
+                }
+                int count = overlays.size() + (tooltipPainter == null ? 0 : 1);
+                for (int i = 0; i < overlays.size(); i++) {
+                    canvas.pushLayer(i + 1, count);
+                    try {
+                        renderNode(overlays.get(i).root, canvas, viewport, theme.textColor(), null, theme.textShadow(), 1.0,
+                            frameTime, currentHover, mouseX, mouseY);
+                    } finally {
+                        canvas.popLayer();
+                    }
                 }
             } finally {
                 if (needsViewportClip) canvas.popClip();
             }
-            if (tooltipPainter != null) tooltipPainter.paint(canvas, (int) mouseX, (int) mouseY);
+            if (tooltipPainter != null) {
+                int layer = overlays.size() + 1;
+                canvas.pushLayer(layer, layer);
+                try {
+                    tooltipPainter.paint(canvas, (int) mouseX, (int) mouseY);
+                } finally {
+                    canvas.popLayer();
+                }
+            }
         } finally {
             phase = PHASE_IDLE;
         }
+    }
+
+    private void pushViewportClip(PaintCanvas canvas) {
+        if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
     }
 
     private void advanceAnimations(long frameTime) {

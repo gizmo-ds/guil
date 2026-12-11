@@ -58,12 +58,32 @@ class TooltipPainterTest {
         }
     }
 
+    @Test
+    void paintsNativeContentOutsideTheViewportClipBeforeStackedOverlaysAndTooltip() {
+        RecordingCanvas canvas = new RecordingCanvas();
+        UiNode root = Ui.custom(context -> canvas.events.add("root"))
+            .style(style -> style.fill())
+            .hostTooltip((backend, x, y) -> canvas.events.add("tooltip")).tooltipDelay(0);
+        try (UiRuntime runtime = new UiRuntime(scope -> root, () -> text -> new Size(text.length(), 10), 10, 10, 60, 40);
+             UiOverlay first = runtime.showOverlay(Ui.custom(context -> canvas.events.add("first"))
+                 .style(style -> style.size(4, 4)), 58, 10);
+             UiOverlay second = runtime.showOverlay(Ui.custom(context -> canvas.events.add("second"))
+                 .style(style -> style.size(4, 4)), 30, 10)) {
+            runtime.render(canvas, 12, 12, () -> canvas.events.add("native"));
+            assertEquals(List.of("clip", "root", "unclip", "native", "clip", "1/3", "first", "pop",
+                "2/3", "second", "pop", "unclip", "3/3", "tooltip", "pop"), canvas.events);
+        }
+    }
+
     private static final class RecordingCanvas implements PaintCanvas {
         private final List<String> texts = new ArrayList<>();
+        private final List<String> events = new ArrayList<>();
 
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
         @Override public void drawText(String text, int x, int y, int argb) { texts.add(text); }
-        @Override public void pushClip(int left, int top, int right, int bottom) { }
-        @Override public void popClip() { }
+        @Override public void pushClip(int left, int top, int right, int bottom) { events.add("clip"); }
+        @Override public void popClip() { events.add("unclip"); }
+        @Override public void pushLayer(int index, int count) { events.add(index + "/" + count); }
+        @Override public void popLayer() { events.add("pop"); }
     }
 }

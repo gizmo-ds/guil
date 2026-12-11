@@ -33,6 +33,12 @@ public interface PaintCanvas {
 
     void popClip();
 
+    /** Enters an overlay or tooltip layer. The index runs from one to {@code count}, back to front. */
+    default void pushLayer(int index, int count) { }
+
+    /** Leaves the current overlay or tooltip layer. */
+    default void popLayer() { }
+
     /**
      * Whether this backend supports translation, uniform scaling and cumulative opacity.
      * Visual effects are skipped on backends that return false. Layout-aware
