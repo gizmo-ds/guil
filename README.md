@@ -43,6 +43,8 @@ The [Fabric example](examples/minecraft-fabric) includes a copyable client adapt
 
 Extend `MinecraftScreen` for a GUIL screen, or use `MinecraftUi` to embed GUIL in an existing screen. Call `init` on each screen initialization to refresh font metrics and keep the mounted state. Forward input to GUIL first, pass unhandled events to vanilla, and close the adapter when the screen is removed.
 
+Extend `MinecraftContainerScreen` to keep vanilla inventory rendering and gestures. After `super.init()`, use `bindSlot(slot, node)` to align a slot with a mounted node. Use `registerPanel(node)` for panels that should reserve space in JEI, REI, or EMI, then convert the screen-coordinate rectangles from `getExclusionRects()` to the viewer's rectangle type.
+
 ## Compatibility & Benchmarks
 
 `guil-layout` passes **6,604** generated layout fixtures from Taffy (`6d53ad8f`), covering Flexbox, Grid, Block, containment, LTR/RTL, and both box-sizing modes (excluding CSS `float`/`clear`; see [manifest.json](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)).

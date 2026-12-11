@@ -43,6 +43,8 @@ runtime.render(canvas);
 
 使用 `MinecraftScreen` 创建 GUIL 界面，或通过 `MinecraftUi` 接入现有界面。每次初始化界面时调用 `init`，以刷新字体度量并保留已挂载的状态。先把输入交给 GUIL，未消费的事件继续交给原版，界面移除时关闭适配器。
 
+容器界面可继承 `MinecraftContainerScreen`，保留原版物品栏绘制和操作。在 `super.init()` 后调用 `bindSlot(slot, node)`，使槽位跟随已挂载的节点。用 `registerPanel(node)` 注册需要为 JEI、REI 或 EMI 预留空间的面板，再将 `getExclusionRects()` 返回的屏幕坐标矩形转成查看器要求的类型。
+
 ## 兼容性与基准测试
 
 `guil-layout` 通过了来自 Taffy（`6d53ad8f`）的 **6,604** 个生成测试用例，覆盖 Flexbox、Grid、Block、containment、LTR/RTL 及两种盒模型（不含 CSS `float`/`clear`，详见 [manifest.json](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)）。

@@ -28,6 +28,7 @@ dependencies {
 }
 
 loom {
+    accessWidenerPath = file("src/main/resources/guil.accesswidener")
     runs.named("client") {
         runDir("build/run-1.20.1")
     }

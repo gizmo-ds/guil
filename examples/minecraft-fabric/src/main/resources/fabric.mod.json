@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "name": "GUIL Example",
   "environment": "client",
+  "accessWidener": "guil.accesswidener",
   "entrypoints": {
     "client": ["dev.aika.guil.examples.fabric.FabricDemo"]
   },
