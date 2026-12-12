@@ -10,6 +10,11 @@ GUIL 尚未声明遵循[语义化版本规范](https://semver.org/lang/zh-CN/)�
 
 ### 新增
 
+- 可选模块 [`guil-graph`](docs/graph.zh-CN.md) 提供可拖动、可折叠的节点、自定义端口和参数控件，以及支持原子重连的图模型。Fabric 示例新增 **UI → Node Graph**。
+- `NodeType.Builder.icon` 支持固定标题图标，也可根据当前节点快照动态绘制。
+- `NodeType.CollapseMode.TITLE_ONLY` 可让节点折叠后仅显示标题栏，保留已有连线。
+- `GraphEditor.builder` 支持画布、节点和端口右键菜单，`GraphInput` 可自定义鼠标和键盘操作。`UiNode.showPopup` 可在指针处挂载任意 `Element`。
+- `PaintCanvas.strokePolyline` 默认用矩形绘制折线。`UiNode.DragHandler` 可获取释放目标、处理捕获取消，并可选择用 Esc 取消拖动。
 - `UiNode.transformOrigin(x, y)` 可指定视觉缩放的原点，例如用 `(0.5, 1)` 固定底边中心。
 - `UiNode.mount(Element)` 可挂载带独立作用域的子树，并返回子树根节点。挂载失败时自动移除新节点并释放作用域。
 - 绘制后端可通过 `PaintCanvas.interceptsSubtree` 和 `PaintCanvas.paintSubtree` 在指定子树绘制前后执行自定义操作，实现离屏渲染等效果。

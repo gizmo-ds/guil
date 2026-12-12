@@ -1,0 +1,114 @@
+# Gizmo's UI Library · 节点编辑器
+
+[返回首页](../README.zh-CN.md) · [English](graph.md) | 简体中文 · [UI 运行时](ui.zh-CN.md)
+
+在 Fabric 示例中打开 **GUIL Example → UI → Node Graph**。右键单击 **Above limit** 的蓝色输入端，选择 **Disconnect**，输入值将从连线提供的 75 切回本地值 10，指示器随之变为 `false`。比较逻辑全部写在 [GraphDemo.java](../examples/graph/src/main/java/dev/aika/guil/examples/GraphDemo.java) 中。
+
+![数值 75 超过阈值 50，布尔输出连接到指示器](images/graph.svg)
+
+## 创建并挂载
+
+添加 `implementation("dev.aika.guil:guil-graph:<version>")`，会传递引入同版本的 `guil-ui` 和 `guil-layout`。下例的 `host` 见[接入宿主](ui.zh-CN.md#接入宿主)。关闭页面时调用 `runtime.close()`。
+
+```java
+import dev.aika.guil.graph.*;
+import dev.aika.guil.graph.NodeType.*;
+import dev.aika.guil.ui.*;
+
+var number = new PortType("number", 0xFF54CAFF);
+var local = new Parameter<>("limit", 50.0, value -> scope -> Ui.slider(0, 100, value));
+var source = NodeType.builder("source").title("Source").output("out", number).build();
+var target = NodeType.builder("target").title("Target").color(0xFF86DAA5)
+    .input("in", "Limit", number, local).build();
+
+Graph graph = new Graph();
+long a = graph.add(source, 12, 12);
+long b = graph.add(target, 260, 48);
+graph.connect(graph.node(a).port("out"), graph.node(b).port("in"));
+var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
+```
+
+嵌入已有页面时，给外层容器明确的尺寸。例如在 `Ui.column` 中用 `GraphEditor.create(graph).mount(scope).style(s -> s.grow(1).flexBasis(0))` 占满剩余高度。每次挂载独立保存平移、缩放、层级和折叠状态。节点位置由图共享。
+
+- 拖动空白区域平移，滚轮以指针为中心缩放。按下标题或端口置顶，拖标题移动。
+- 折叠默认使用 `NodeType.CollapseMode.PORTS`，保留全部端口供接线。像示例中的 **Indicator** 一样，在节点类型上设置 `.collapseMode(NodeType.CollapseMode.TITLE_ONLY)` 可仅保留标题栏。已有连线接到标题栏两侧，左入右出。展开后恢复端口交互和参数值。
+- 从任一端口拖到相反方向的端口接线。从已连接的输入拖到另一输出可更换来源。松开时才校验，目标无效、按 Esc 或丢失捕获都会保留原边。
+- 默认右键单击输入断线。自定义策略允许多条入边时，重连和断开均针对最后添加的入边。全部断开后恢复本地编辑器及其值。
+
+## 标题图标
+
+固定图标传入 `CustomPainter`。动态图标用 `(node, ctx)` 在每次绘制时读取当前 `Graph.Node`。下例的进度条使用上文取值范围为 0 到 100 的 `local` 滑块。
+
+```java
+var fixed = NodeType.builder("fixed").icon(ctx -> {
+    var r = ctx.bounds();
+    ctx.canvas().fillRect(r.left() + 3, r.top() + 3, r.right() - 3, r.bottom() - 3, 0xFF54CAFF);
+}).build();
+
+var meter = NodeType.builder("meter").parameter(local).icon((node, ctx) -> {
+    var r = ctx.bounds();
+    int width = (int) Math.round(r.width() * node.value(local) / 100);
+    ctx.canvas().fillRect(r.left(), r.top() + 5, r.left() + width, r.bottom() - 5, 0xFF86DAA5);
+}).build();
+```
+
+图标裁剪到 16 × 16 逻辑像素，与标题间隔 4 逻辑像素。未设置图标时不占空间。折叠后仍显示图标，在图标上拖动或右键按下与操作标题栏相同。
+
+## 右键菜单与输入
+
+把上例的 `GraphEditor.create(graph)` 换成下面的 `editor`。右键按下时按区域打开菜单，中键拖动也可以平移。示例页面里，右键空白处选 **Add number** 添加数值节点，右键它的标题选 **Remove number** 删除。
+
+```java
+Element editor = GraphEditor.builder(graph)
+    .onCanvasContextMenu(ctx -> ctx.showMenu(scope -> Ui.button("Add source").onClick(() -> {
+        ctx.closeMenu();
+        graph.add(source, ctx.worldX(), ctx.worldY());
+    })))
+    .onNodeContextMenu(ctx -> ctx.showMenu(scope -> Ui.button("Delete").onClick(() -> {
+        graph.remove(ctx.node().id());
+    })))
+    .onPortContextMenu(ctx -> ctx.showMenu(scope -> Ui.text(ctx.port().port())
+        .style(s -> s.padding(6).backgroundColor(0xFF202733))))
+    .onInput(new GraphInput() {
+        @Override public boolean onMouseDown(GraphEditor.Context ctx, int button) {
+            return button == 2;
+        }
+        @Override public boolean onMouseDrag(GraphEditor.Context ctx, int button, double dx, double dy) {
+            if (button != 2) return false;
+            ctx.panBy(dx, dy);
+            return true;
+        }
+    }).build();
+```
+
+`ctx.part()` 区分 `CANVAS`、`NODE`、`HEADER` 和 `PORT`。主体和标题共用节点菜单。`node()` 是事件发生时的节点快照，画布上为 `null`。`port()` 仅在端口上返回 `Graph.Endpoint`。用 `worldX()` 和 `worldY()` 放置节点，用 `hostX()` 和 `hostY()` 获取宿主坐标。
+
+`showMenu` 接收任意 `Element`，在指针处弹出，靠近边缘时自动调整位置。按 Esc、左键点外部、删除目标节点或卸载编辑器都会关闭菜单并释放作用域。注册 `onPortContextMenu` 会替换默认右键断线操作。
+
+参数控件先处理自己的输入。`GraphInput` 返回 `true` 可消费事件，按下时消费会接管后续拖动和松开。未消费的事件沿用默认操作。`onDoubleClick` 在同一区域第二次按下主键时触发，距上次单击不超过 350 毫秒、4 个宿主像素。注册 `onInput` 后图区域可获得焦点，`onKeyDown` 接收 `UiKey` 和 `KeyModifiers`，坐标取焦点区域中心。文本框有焦点时快捷键交给文本框。
+
+## 扩展节点与连接规则
+
+`Parameter` 的工厂接收双向绑定的 `State<T>`，可返回任意 `Element`。用 `.parameter(local)` 添加独立参数，或像上例一样交给 `.input` 自动注册。传入非空、不可变的值，快照只复制集合结构。`PortType` 第三个参数可传 `CustomPainter` 自绘端口，参见示例的橙色菱形。
+
+默认按类型 ID 匹配，单输入、多输出连接，禁止自连，允许不同节点间形成环。可额外限制每个输出只接一条线。
+
+```java
+var limited = new Graph((view, edge) -> Graph.DEFAULT.allows(view, edge)
+    && view.edges().stream().noneMatch(e -> e.output().equals(edge.output())));
+```
+
+策略可自行判断类型、数量、自连和环。图先检查端点、方向和重复边，`reconnect(old, out, in)` 提供给策略的快照已排除 `old`。成功后只通知一次。`disconnect(edge)` 删除指定边，`remove(id)` 同时删除关联边。
+
+```java
+Runnable unsubscribe = graph.onChange(snapshot -> System.out.println(snapshot.edges()));
+graph.set(b, local, 25.0);
+graph.move(b, 280, 60);
+unsubscribe.run(); // 在 Element 中也可以用 scope.onDispose(unsubscribe)
+```
+
+用 `graph.snapshot()` 读取当前状态。节点 ID 在图内稳定，端口由节点 ID 和端口 ID 标识。读写参数时复用声明时的 `Parameter` 实例。挂载后在 UI 线程修改图，避开测量、绘制、策略和变更回调。通知发生在提交后，监听器异常不会撤销变更。
+
+## 宿主要求
+
+`PaintCanvas` 需支持变换和裁剪，转发按下、拖动、松开、滚轮及键盘事件。先渲染一帧，再按该帧的视觉变换做命中测试。`strokePolyline` 默认用 `fillRect` 绘制，可覆盖为原生描边，传入的坐标数组仅在本次调用期间有效。现有 Java2D 和 Web 示例未提供完整交互支持。

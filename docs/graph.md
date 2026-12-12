@@ -1,0 +1,114 @@
+# Gizmo's UI Library · Node editor
+
+[Back to README](../README.md) · English | [简体中文](graph.zh-CN.md) · [UI runtime](ui.md)
+
+Open **GUIL Example → UI → Node Graph** in the Fabric example. Right-click the blue input on **Above limit** and choose **Disconnect**. The input switches from the connected value of 75 to its local value of 10 and the indicator changes to `false`. [GraphDemo.java](../examples/graph/src/main/java/dev/aika/guil/examples/GraphDemo.java) implements the entire comparison.
+
+![The number 75 exceeds the limit of 50 and the Boolean output feeds the indicator](images/graph.svg)
+
+## Create and mount
+
+Add `implementation("dev.aika.guil:guil-graph:<version>")` to bring in matching `guil-ui` and `guil-layout` versions. Use a [UI host](ui.md#connect-a-host) for `host` below. Call `runtime.close()` when the page closes.
+
+```java
+import dev.aika.guil.graph.*;
+import dev.aika.guil.graph.NodeType.*;
+import dev.aika.guil.ui.*;
+
+var number = new PortType("number", 0xFF54CAFF);
+var local = new Parameter<>("limit", 50.0, value -> scope -> Ui.slider(0, 100, value));
+var source = NodeType.builder("source").title("Source").output("out", number).build();
+var target = NodeType.builder("target").title("Target").color(0xFF86DAA5)
+    .input("in", "Limit", number, local).build();
+
+Graph graph = new Graph();
+long a = graph.add(source, 12, 12);
+long b = graph.add(target, 260, 48);
+graph.connect(graph.node(a).port("out"), graph.node(b).port("in"));
+var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
+```
+
+When embedding in a page, give the parent a definite size. For example, use `GraphEditor.create(graph).mount(scope).style(s -> s.grow(1).flexBasis(0))` to take the remaining height in a `Ui.column`. Each mount keeps its own pan, zoom, stacking order and collapsed state. Node positions are shared.
+
+- Drag the background to pan and scroll to zoom around the pointer. Press a header or port to bring the card forward. Drag the header to move it.
+- The default `NodeType.CollapseMode.PORTS` keeps every port active when collapsed. Set `.collapseMode(NodeType.CollapseMode.TITLE_ONLY)` on a node type to keep just the header, as in the **Indicator** demo node. Existing wires meet the header on the left for inputs and the right for outputs. Expand to access the ports and retained parameter values again.
+- Drag between opposite ports in either direction. To replace a source, drag a connected input to a new output. Validation runs on release. Invalid drops, Escape and lost capture preserve the original edge.
+- By default, right-click an input to disconnect. With multiple incoming edges, replacement and removal target the most recent one. Removing the last edge restores the local editor and its value.
+
+## Header icons
+
+Pass a `CustomPainter` for a fixed icon. Use `(node, ctx)` to read the current `Graph.Node` on each paint. The meter uses the `local` slider above, with values from 0 to 100.
+
+```java
+var fixed = NodeType.builder("fixed").icon(ctx -> {
+    var r = ctx.bounds();
+    ctx.canvas().fillRect(r.left() + 3, r.top() + 3, r.right() - 3, r.bottom() - 3, 0xFF54CAFF);
+}).build();
+
+var meter = NodeType.builder("meter").parameter(local).icon((node, ctx) -> {
+    var r = ctx.bounds();
+    int width = (int) Math.round(r.width() * node.value(local) / 100);
+    ctx.canvas().fillRect(r.left(), r.top() + 5, r.left() + width, r.bottom() - 5, 0xFF86DAA5);
+}).build();
+```
+
+The editor clips icons to 16 × 16 logical pixels and leaves a 4-pixel gap before the title. Omitting the icon reserves no space. Icons stay visible when collapsed and share the header’s drag and context menu gestures.
+
+## Context menus and input
+
+Use `editor` below in place of `GraphEditor.create(graph)` above. A secondary press opens a menu for the target, and dragging with the middle button also pans. In the demo, right-click the background and choose **Add number**, then right-click its header and choose **Remove number**.
+
+```java
+Element editor = GraphEditor.builder(graph)
+    .onCanvasContextMenu(ctx -> ctx.showMenu(scope -> Ui.button("Add source").onClick(() -> {
+        ctx.closeMenu();
+        graph.add(source, ctx.worldX(), ctx.worldY());
+    })))
+    .onNodeContextMenu(ctx -> ctx.showMenu(scope -> Ui.button("Delete").onClick(() -> {
+        graph.remove(ctx.node().id());
+    })))
+    .onPortContextMenu(ctx -> ctx.showMenu(scope -> Ui.text(ctx.port().port())
+        .style(s -> s.padding(6).backgroundColor(0xFF202733))))
+    .onInput(new GraphInput() {
+        @Override public boolean onMouseDown(GraphEditor.Context ctx, int button) {
+            return button == 2;
+        }
+        @Override public boolean onMouseDrag(GraphEditor.Context ctx, int button, double dx, double dy) {
+            if (button != 2) return false;
+            ctx.panBy(dx, dy);
+            return true;
+        }
+    }).build();
+```
+
+`ctx.part()` distinguishes `CANVAS`, `NODE`, `HEADER` and `PORT`. The body and header share the node menu. `node()` gives the node snapshot at dispatch time or `null` on the canvas. Only a port supplies a `Graph.Endpoint` through `port()`. Place nodes at `worldX()` and `worldY()`. Use `hostX()` and `hostY()` for host coordinates.
+
+`showMenu` mounts any `Element` at the pointer and adjusts placement near viewport edges. Escape, a primary click outside, removing the target node or unmounting the editor dismisses the menu and disposes its scope. Registering `onPortContextMenu` replaces right-click disconnection.
+
+Embedded controls handle their own input first. Return `true` from `GraphInput` to consume an event. Consuming a press claims subsequent drags and release. Unconsumed events retain their default behavior. `onDoubleClick` runs on a second primary press on the same surface within 350 ms and four host pixels of a click. Registering `onInput` makes graph surfaces focusable. `onKeyDown` receives a `UiKey` and `KeyModifiers` with coordinates at the focused surface’s center. Focused text fields keep their shortcuts.
+
+## Extend nodes and connection rules
+
+A `Parameter` factory receives a two-way `State<T>` binding and can return any `Element`. Use `.parameter(local)` for a standalone field or let `.input` register it as above. Use immutable, non-null values because snapshots copy only the collections. Pass a `CustomPainter` as the third argument to `PortType` for a custom socket like the orange diamond in the demo.
+
+The default policy matches type IDs, allows one edge per input and multiple edges per output, and permits cycles between distinct nodes. Self-links are rejected. To also limit each output to one edge, use the following policy.
+
+```java
+var limited = new Graph((view, edge) -> Graph.DEFAULT.allows(view, edge)
+    && view.edges().stream().noneMatch(e -> e.output().equals(edge.output())));
+```
+
+A policy can decide type compatibility, capacity, self-links and cycles. The graph first checks endpoints, direction and duplicates. `reconnect(old, out, in)` excludes `old` from the policy snapshot and publishes one change on success. `disconnect(edge)` removes a specific edge. `remove(id)` also removes the node’s incident edges.
+
+```java
+Runnable unsubscribe = graph.onChange(snapshot -> System.out.println(snapshot.edges()));
+graph.set(b, local, 25.0);
+graph.move(b, 280, 60);
+unsubscribe.run(); // Inside an Element, register scope.onDispose(unsubscribe) instead.
+```
+
+Read the current state with `graph.snapshot()`. Node IDs are stable within the graph. A node ID and port ID identify a socket. Reuse the original `Parameter` instance to read or write a value. Once mounted, mutate the graph on the UI thread outside measurement, painting, policy and change callbacks. Changes are committed before notification and survive listener exceptions.
+
+## Host requirements
+
+Implement transforms and clipping on `PaintCanvas` and forward presses, drags, releases, wheel and keyboard input. Render a frame to apply its visual transforms before hit testing. `strokePolyline` defaults to `fillRect` strokes. Native implementations can override it and must only borrow the coordinate array for the call. The existing Java2D and Web examples lack full interaction support.

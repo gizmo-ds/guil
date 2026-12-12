@@ -10,6 +10,11 @@ GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec
 
 ### Added
 
+- The optional [`guil-graph`](docs/graph.md) module adds draggable, collapsible nodes, custom ports and controls, and a graph model with atomic rewiring. Try **UI → Node Graph** in the Fabric example.
+- `NodeType.Builder.icon` supports fixed header icons and icons drawn from the current node snapshot.
+- `NodeType.CollapseMode.TITLE_ONLY` collapses a node to its header and keeps existing wires visible.
+- `GraphEditor.builder` accepts canvas, node and port context menus. `GraphInput` customizes pointer and keyboard actions. `UiNode.showPopup` mounts an `Element` at the pointer.
+- `PaintCanvas.strokePolyline` draws connected segments with a rectangle fallback. `UiNode.DragHandler` can receive the drop target, handle capture loss and opt into Escape cancellation.
 - `UiNode.transformOrigin(x, y)` sets the visual scale origin. Use `(0.5, 1)` to keep the bottom center fixed.
 - `UiNode.mount(Element)` appends a subtree with its own scope and returns its root. A failed mount cleans up the new scope and removes the failed child.
 - Paint backends can wrap selected subtrees with `PaintCanvas.interceptsSubtree` and `PaintCanvas.paintSubtree` for effects such as offscreen rendering.
