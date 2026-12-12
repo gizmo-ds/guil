@@ -39,6 +39,7 @@ final class DemoMenuScreen extends Screen {
                 page("Controls", UiDemos::controls),
                 page("Containers", UiDemos::containers),
                 page("Node Graph", GraphDemo::create),
+                page("Themed Graph", GraphDemo::themed),
                 new Entry("Overlays", OverlayDemoScreen::new),
                 new Entry("Animation", AnimationDemoScreen::new),
                 new Entry("Native Controls", NativeControlsDemoScreen::new))))));

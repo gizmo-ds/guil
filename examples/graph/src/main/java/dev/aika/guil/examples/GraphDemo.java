@@ -2,6 +2,7 @@ package dev.aika.guil.examples;
 
 import dev.aika.guil.graph.Graph;
 import dev.aika.guil.graph.GraphEditor;
+import dev.aika.guil.graph.GraphTheme;
 import dev.aika.guil.graph.NodeType;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
@@ -14,6 +15,14 @@ public final class GraphDemo {
     private GraphDemo() { }
 
     public static UiNode create(UiScope scope) {
+        return create(scope, GraphTheme.DEFAULT);
+    }
+
+    public static UiNode themed(UiScope scope) {
+        return create(scope, BeveledGraphTheme.create());
+    }
+
+    private static UiNode create(UiScope scope, GraphTheme theme) {
         var number = new PortType("number", 0xFF54CAFF);
         var flag = new PortType("boolean", 0xFFFFAD52, ctx -> {
             var r = ctx.bounds();
@@ -64,7 +73,7 @@ public final class GraphDemo {
         }));
         graph.connect(first.output(), first.input());
         graph.connect(second.output(), second.input());
-        var editor = GraphEditor.builder(graph)
+        var editor = GraphEditor.builder(graph).theme(theme)
             .onCanvasContextMenu(ctx -> action(ctx, "Add number",
                 () -> graph.add(source, ctx.worldX(), ctx.worldY())))
             .onNodeContextMenu(ctx -> {

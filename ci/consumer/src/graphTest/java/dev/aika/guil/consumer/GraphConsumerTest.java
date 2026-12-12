@@ -16,6 +16,23 @@ class GraphConsumerTest implements PaintCanvas {
     private final List<double[]> wires = new ArrayList<>();
 
     @Test
+    void themedDemoUsesOutlinedElbowsAndTheSameGraphActions() {
+        try (var runtime = new UiRuntime(GraphDemo::themed, () -> text -> new Size(6 * text.length(), 10), 800, 300)) {
+            runtime.render(this);
+            assertEquals(4, wires.size());
+            var first = wires.get(0);
+            assertEquals(8, first.length);
+            assertArrayEquals(first, wires.get(1));
+            assertEquals(first[1], first[3]);
+            assertEquals(first[2], first[4]);
+            assertEquals(first[5], first[7]);
+            choose(runtime, first[6], first[7], "Disconnect");
+            assertEquals(2, wires.size());
+            assertTrue(labels.contains("Indicator: 10.0 > 50.0 = false"), labels::toString);
+        }
+    }
+
+    @Test
     void renderAndDisconnectThresholdDemo() {
         try (var runtime = new UiRuntime(GraphDemo::create, () -> text -> new Size(6 * text.length(), 10), 800, 300)) {
             runtime.render(this);
