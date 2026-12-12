@@ -2,16 +2,21 @@ package dev.aika.guil.graph;
 
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /** Reusable node declaration. Port and parameter IDs are local to this type. */
 public final class NodeType {
+    /** PORTS keeps sockets interactive. TITLE_ONLY routes existing wires to the card edges. */
+    public enum CollapseMode { PORTS, TITLE_ONLY }
+
     public record PortType(String id, int color, CustomPainter painter) {
         public PortType { checkId(id); }
         public PortType(String id, int color) { this(id, color, null); }
@@ -36,6 +41,8 @@ public final class NodeType {
 
     private final String id, title;
     private final int color;
+    private final BiConsumer<Graph.Node, PaintContext> icon;
+    private final CollapseMode collapseMode;
     private final List<Port> ports;
     private final List<Parameter<?>> parameters;
 
@@ -43,6 +50,8 @@ public final class NodeType {
         id = b.id;
         title = b.title;
         color = b.color;
+        icon = b.icon;
+        collapseMode = b.collapseMode;
         ports = List.copyOf(b.ports.values());
         parameters = List.copyOf(b.parameters.values());
     }
@@ -50,6 +59,9 @@ public final class NodeType {
     public String id() { return id; }
     public String title() { return title; }
     public int color() { return color; }
+    /** The header icon painter, or null when the title has no icon. */
+    public BiConsumer<Graph.Node, PaintContext> icon() { return icon; }
+    public CollapseMode collapseMode() { return collapseMode; }
     public List<Port> ports() { return ports; }
     public List<Parameter<?>> parameters() { return parameters; }
     public Port port(String id) {
@@ -66,6 +78,8 @@ public final class NodeType {
         private final String id;
         private String title;
         private int color = 0xFF50B8DA;
+        private BiConsumer<Graph.Node, PaintContext> icon;
+        private CollapseMode collapseMode = CollapseMode.PORTS;
         private final Map<String, Port> ports = new LinkedHashMap<>();
         private final Map<String, Parameter<?>> parameters = new LinkedHashMap<>();
 
@@ -76,6 +90,21 @@ public final class NodeType {
 
         public Builder title(String title) { this.title = Objects.requireNonNull(title); return this; }
         public Builder color(int color) { this.color = color; return this; }
+
+        /** Paints a shared icon in a clipped 16 by 16 slot before the title. */
+        public Builder icon(CustomPainter painter) {
+            Objects.requireNonNull(painter);
+            return icon((node, context) -> painter.paint(context));
+        }
+
+        /** Paints the same slot with the current node snapshot on each frame. */
+        public Builder icon(BiConsumer<Graph.Node, PaintContext> painter) {
+            icon = Objects.requireNonNull(painter);
+            return this;
+        }
+
+        /** Sets what remains visible after collapsing. Defaults to {@link CollapseMode#PORTS}. */
+        public Builder collapseMode(CollapseMode mode) { collapseMode = Objects.requireNonNull(mode); return this; }
         public Builder input(String id, PortType type) { return input(id, id, type, null); }
         public Builder input(String id, String label, PortType type, Parameter<?> local) {
             return port(new Port(id, label, true, type, local));

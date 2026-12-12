@@ -47,6 +47,34 @@ class GraphInputTest {
     }
 
     @Test
+    void staticIconLeavesHeaderDragAndContextMenuIntact() {
+        var painted = new ArrayList<UiRect>();
+        var withIcon = NodeType.builder("icon").icon(ctx -> painted.add(ctx.bounds())).build();
+        long id = graph.add(withIcon, 20, 150);
+        try (var ui = open(GraphEditor.builder(graph).onNodeContextMenu(this::show).build())) {
+            var plain = world(ui).children().get(0).children().get(0).children().get(0);
+            var header = world(ui).children().get(2).children().get(0).children().get(0);
+            var icon = painted.get(0);
+            assertEquals(16, icon.width());
+            assertEquals(16, icon.height());
+            assertEquals(plain.bounds().height(), header.bounds().height());
+            assertEquals(plain.children().get(0).bounds().left(), icon.left());
+            assertEquals(icon.right() + 4, header.children().get(1).bounds().left());
+            int x = icon.left() + 8, y = icon.top() + 8;
+            assertSame(header, ui.hitTest(x, y));
+            assertTrue(ui.mouseDown(x, y, 0));
+            ui.mouseDrag(x + 12, y + 5, 0, 12, 5);
+            ui.mouseUp(x + 12, y + 5, 0);
+            assertEquals(32, graph.node(id).x());
+            assertEquals(155, graph.node(id).y());
+            ui.render(canvas);
+            assertTrue(ui.mouseDown(x + 12, y + 5, 1));
+            assertEquals(Part.HEADER, presses.get(0).part());
+            assertEquals(id, presses.get(0).node().id());
+        }
+    }
+
+    @Test
     void canvasMenuUsesHostCoordinatesButAddsAtWorldPosition() {
         var builder = GraphEditor.builder(graph).onCanvasContextMenu(this::show);
         var editor = builder.build();

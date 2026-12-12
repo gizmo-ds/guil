@@ -32,15 +32,22 @@ final class NodeCard {
         .backgroundColor(0xFF1A212C).border(1, 0, 0, 0).borderColor(BORDER)).visible(false);
     private final Map<String, UiNode> editors = new HashMap<>();
     private final Set<String> connectedPorts = new HashSet<>();
+    private final NodeType.CollapseMode collapseMode;
     private boolean collapsed;
 
-    NodeCard(String title, int color) {
+    NodeCard(NodeType type, CustomPainter icon) {
+        collapseMode = type.collapseMode();
+        int color = type.color();
         root = Ui.custom().style(s -> s.absolute().width(WIDTH).direction(Direction.LTR)
             .flexDirection(FlexDirection.COLUMN).backgroundColor(SURFACE).border(1).borderColor(BORDER).clip());
 
-        header = Ui.custom().style(s -> s.grow(1).minWidth(0).alignItems(Align.CENTER)
-            .border(0, 0, 0, 3).borderColor(color).padding(4, 7));
-        header.add(Ui.multilineText(title).style(s -> s.minWidth(0).textColor(0xFFF6F9FF).textShadow(false)));
+        header = Ui.custom().style(s -> s.grow(1).minWidth(0).flexDirection(FlexDirection.ROW)
+            .alignItems(Align.CENTER).gap(4).border(0, 0, 0, 3).borderColor(color).padding(4, 7));
+        if (icon != null) {
+            header.add(Ui.custom(CustomPainter.clipped(icon))
+                .style(s -> s.size(16, 16).flexShrink(0)).inputEnabled(false));
+        }
+        header.add(Ui.multilineText(type.title()).style(s -> s.minWidth(0).textColor(0xFFF6F9FF).textShadow(false)));
         var toggle = Ui.button(Ui.custom(CustomPainter.clipped(this::paintChevron)).style(s -> s.size(9, 9)))
             .style(s -> s.width(24).flexShrink(0).padding(0).backgroundColor(0x16000000)
                 .hoverBackgroundColor(0x26FFFFFF).pressedBackgroundColor(0x40000000))
@@ -89,9 +96,15 @@ final class NodeCard {
             .style(s -> s.grow(1).minWidth(0).textColor(LABEL).textShadow(false));
     }
 
+    boolean titleOnly() { return collapsed && collapseMode == NodeType.CollapseMode.TITLE_ONLY; }
+
     private void toggle() {
         collapsed = !collapsed;
-        ports.style(s -> s.padding(collapsed ? 2 : 5, 0).gap(collapsed ? 1 : 4));
+        if (collapseMode == NodeType.CollapseMode.TITLE_ONLY) {
+            show(ports, !collapsed && !ports.children().isEmpty());
+        } else {
+            ports.style(s -> s.padding(collapsed ? 2 : 5, 0).gap(collapsed ? 1 : 4));
+        }
         show(parameters, !collapsed && !parameters.children().isEmpty());
         editors.forEach(this::updateEditor);
     }

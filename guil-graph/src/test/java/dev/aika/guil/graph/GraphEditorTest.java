@@ -116,6 +116,73 @@ class GraphEditorTest {
     }
 
     @Test
+    void dynamicIconsReadEachCurrentNodeEvenWhenCollapsed() {
+        var painted = new java.util.HashMap<Long, String>();
+        var dynamic = NodeType.builder("dynamic").parameter(local)
+            .collapseMode(NodeType.CollapseMode.TITLE_ONLY)
+            .icon((node, ctx) -> painted.put(node.id(), node.value(local))).build();
+        long first = graph.add(dynamic, 20, 150), second = graph.add(dynamic, 340, 150);
+        try (var ui = open()) {
+            assertEquals("base", painted.get(first));
+            var card = world(ui).children().get(2);
+            click(ui, card.children().get(0).children().get(1));
+            painted.clear();
+            graph.set(first, local, "new");
+            ui.render(canvas);
+            assertEquals("new", painted.get(first));
+            assertEquals("base", painted.get(second));
+            graph.remove(first);
+            painted.clear();
+            ui.render(canvas);
+            assertEquals(java.util.Set.of(second), painted.keySet());
+        }
+    }
+
+    @Test
+    void titleOnlyCollapseHidesSocketsAndKeepsWiresAttachedWithoutChangingTheGraph() {
+        assertEquals(NodeType.CollapseMode.PORTS, type.collapseMode());
+        var compact = NodeType.builder("compact").collapseMode(NodeType.CollapseMode.TITLE_ONLY)
+            .input("in", number).output("out", number).parameter(local).build();
+        long left = graph.add(compact, 20, 150), right = graph.add(compact, 340, 170);
+        graph.connect(graph.node(left).port("out"), graph.node(right).port("in"));
+        graph.set(left, local, "preserved");
+        var before = graph.snapshot();
+        try (var ui = open()) {
+            var source = world(ui).children().get(2);
+            var target = world(ui).children().get(3);
+            var output = socket(source, false);
+            var input = socket(target, true);
+            var toggle = source.children().get(0).children().get(1);
+            int oldX = x(output), oldY = y(output);
+            var expanded = canvas.lines.get(0);
+            click(ui, toggle);
+            assertEquals(source.children().get(0).bounds().height() + 2, source.bounds().height());
+            assertTrue(output.visibleBounds().isEmpty());
+            assertTrue(socket(source, true).visibleBounds().isEmpty());
+            assertTrue(editors.get(2).visibleBounds().isEmpty());
+            assertNotSame(output, ui.hitTest(oldX, oldY));
+            click(ui, target.children().get(0).children().get(1));
+            canvas.lines.clear();
+            ui.render(canvas);
+            assertEquals(1, canvas.lines.size());
+            double[] line = canvas.lines.get(0);
+            assertEquals(source.bounds().right(), line[0]);
+            assertEquals(source.bounds().top() + source.bounds().height() / 2.0, line[1]);
+            assertEquals(target.bounds().left(), line[line.length - 2]);
+            assertEquals(target.bounds().top() + target.bounds().height() / 2.0, line[line.length - 1]);
+            click(ui, toggle);
+            click(ui, target.children().get(0).children().get(1));
+            canvas.lines.clear();
+            ui.render(canvas);
+            assertArrayEquals(expanded, canvas.lines.get(0));
+            assertSame(output, ui.hitTest(oldX, oldY));
+            assertSame(input, ui.hitTest(x(input), y(input)));
+            assertEquals("preserved", values.get(2).get());
+            assertEquals(before, graph.snapshot());
+        }
+    }
+
+    @Test
     void zoomAnchorsAtPointerAndLocalDragScalesOnlyOnce() {
         try (UiRuntime ui = open()) {
             UiNode card = world(ui).children().get(0);

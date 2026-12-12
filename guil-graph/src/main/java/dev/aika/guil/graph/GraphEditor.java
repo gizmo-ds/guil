@@ -196,7 +196,9 @@ public final class GraphEditor {
 
         Card(Node node) {
             initial = node;
-            view = new NodeCard(node.type().title(), node.type().color());
+            var icon = node.type().icon();
+            view = new NodeCard(node.type(), icon == null ? null
+                : ctx -> icon.accept(snapshot.nodes().get(node.id()), ctx));
         }
 
         void raise() {
@@ -394,10 +396,13 @@ public final class GraphEditor {
             ctx.canvas().fillRect(r.left(), top, r.right(), top + 1, 0xFF263141);
         }
         for (Edge edge : snapshot.edges()) {
-            CustomNode output = sockets.get(edge.output()), input = sockets.get(edge.input());
-            if (output == null || input == null) continue; // A user-supplied editor failed to mount.
-            UiRect from = output.bounds(), to = input.bounds();
-            wire(ctx, centerX(from), centerY(from), centerX(to), centerY(to), edge.output());
+            Card source = cards.get(edge.output().node()), target = cards.get(edge.input().node());
+            if (source == null || target == null) continue; // A user-supplied editor failed to mount.
+            boolean fromTitle = source.view.titleOnly(), toTitle = target.view.titleOnly();
+            UiRect from = fromTitle ? source.view.root.bounds() : source.ports.get(edge.output()).bounds();
+            UiRect to = toTitle ? target.view.root.bounds() : target.ports.get(edge.input()).bounds();
+            wire(ctx, fromTitle ? from.right() : centerX(from), centerY(from),
+                toTitle ? to.left() : centerX(to), centerY(to), edge.output());
         }
         if (preview != null) {
             UiRect socket = sockets.get(preview.port).bounds();
