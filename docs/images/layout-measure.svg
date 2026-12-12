@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="472" height="196" viewBox="0 0 472 196" font-family="sans-serif" font-size="17" text-anchor="middle" fill="#14324c">
+  <rect width="472" height="196" rx="12" fill="#f5f8fc"/>
+  <path d="M24 33V22H58 M150 22H184V33 M248 33V22H302 M394 22H448V33" fill="none" stroke="#678197" stroke-width="1.5"/>
+  <text x="104" y="28">32 × 20</text>
+  <text x="348" y="28">40 × 20</text>
+  <rect x="24" y="44" width="160" height="100" rx="6" fill="#dbe4ed"/>
+  <rect x="44" y="64" width="120" height="60" rx="4" fill="#08695f"/>
+  <rect x="248" y="44" width="200" height="100" rx="6" fill="#dbe4ed"/>
+  <rect x="268" y="64" width="160" height="60" rx="4" fill="#08695f"/>
+  <g font-family="monospace" font-size="32" fill="#fff">
+    <text x="104" y="104">Map</text>
+    <text x="348" y="104">Maps</text>
+  </g>
+  <path d="M200 94H232 M221 83L232 94L221 105" fill="none" stroke="#48627b" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M44 124V168H60 M148 168H164V124 M268 124V168H304 M392 168H428V124" fill="none" stroke="#678197" stroke-width="1.5"/>
+  <text x="104" y="174">24 × 12</text>
+  <text x="348" y="174">32 × 12</text>
+</svg>

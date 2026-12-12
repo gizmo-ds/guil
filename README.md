@@ -71,6 +71,7 @@ runtime.render(canvas);
 
 ## Guides
 
+- [Layout](docs/layout.md) — Size a sidebar, span grid columns, position a badge and remeasure content.
 - [UI runtime](docs/ui.md) — Connect a host, apply themes, mount elements and wrap subtree painting.
 - [Minecraft integration](docs/minecraft.md) — Use the Fabric 1.20.1 adapter, bind inventory slots and reserve panel space in recipe viewers.
 

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="232" viewBox="0 0 920 290" font-family="sans-serif" font-size="21" text-anchor="middle" fill="#14324c">
+  <rect width="920" height="290" rx="16" fill="#f5f8fc"/>
+  <path d="M30 37V23H118 M262 23H350V37 M410 37V23H578 M722 23H890V37" fill="none" stroke="#678197" stroke-width="2"/>
+  <text x="190" y="31">320 × 180</text>
+  <text x="650" y="31">480 × 180</text>
+  <rect x="30" y="50" width="80" height="180" rx="5" fill="#08695f"/>
+  <rect x="118" y="50" width="232" height="180" rx="5" fill="#bbdefd"/>
+  <rect x="410" y="50" width="80" height="180" rx="5" fill="#08695f"/>
+  <rect x="498" y="50" width="392" height="180" rx="5" fill="#bbdefd"/>
+  <g fill="#fff">
+    <text x="70" y="130" font-size="17">sidebar</text>
+    <text x="70" y="163" font-weight="bold">80</text>
+    <text x="450" y="130" font-size="17">sidebar</text>
+    <text x="450" y="163" font-weight="bold">80</text>
+  </g>
+  <text x="234" y="130">content</text>
+  <text x="234" y="163" font-weight="bold">232</text>
+  <text x="694" y="130">content</text>
+  <text x="694" y="163" font-weight="bold">392</text>
+  <path d="M366 140H394 M383 129L394 140L383 151" fill="none" stroke="#48627b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M114 212V258H134 M494 212V258H514" fill="none" stroke="#678197" stroke-width="2"/>
+  <text x="174" y="265">gap 8</text>
+  <text x="554" y="265">gap 8</text>
+</svg>

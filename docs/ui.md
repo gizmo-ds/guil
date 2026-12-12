@@ -1,63 +1,187 @@
 # Gizmo's UI Library · UI runtime
 
-[Back to README](../README.md) · English | [简体中文](ui.zh-CN.md)
+[Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-The [counter example](../README.md#ui) defines an `Element`. Each time GUIL mounts it, the element receives a fresh `UiScope` and builds a tree of `UiNode` objects. Keep the `UiRuntime` alive across frames so the counter retains its value.
-
-> `guil-ui` 0.2.0 lacks the text capture query, control bounds helpers, text field surface painter, `UiNode.mount` and subtree rendering hooks described below. These APIs are available on this branch.
+[Lists](#filter-a-list-as-you-type) · [CSS](#reuse-css-styles) · [Modals](#show-a-modal) · [Input](#route-keyboard-shortcuts) · [Themes](#apply-a-theme) · [Mounting](#mount-a-subtree) · [Painting](#wrap-subtree-painting)
 
 ## Connect a host
 
-The host supplies two objects to the counter example.
+Run `Settings.java` with `guil-ui` and `guil-layout` on the classpath. The first frame prints `Volume: 50`. The simulated click checks the box and the next frame prints `Muted`.
 
-- [`UiHost`](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) measures text. Use the same font and scale for measurement and drawing. You can also provide a theme, clipboard access and interaction feedback.
-- [`PaintCanvas`](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) draws rectangles and text and manages the clip stack. Use the same logical coordinates for drawing and input.
+![Clicking Mute changes Volume: 50 to Muted and leaves the slider halfway.](images/ui-settings.svg)
 
-Create the runtime on the UI thread. On that thread, call `runtime.resize(width, height)` when the viewport changes and `runtime.render(canvas, mouseX, mouseY)` each frame. Forward input events such as `mouseDown`, `mouseUp`, `keyDown` and `charTyped`. When the UI goes away, call `runtime.close()`.
+```java
+import dev.aika.guil.Size;
+import dev.aika.guil.ui.*;
 
-See [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java) for a complete Java2D implementation or follow the [Minecraft guide](minecraft.md).
+public class Settings implements PaintCanvas {
+    public static void main(String[] args) {
+        UiHost host = () -> text -> new Size(text.length() * 6, 10);
+        var canvas = new Settings();
+        Element settings = scope -> {
+            var mute = scope.state(false);
+            var volume = scope.state(50.0);
+            var status = scope.derived(mute, volume,
+                (off, level) -> off ? "Muted" : "Volume: " + level.intValue());
+            return Ui.column(
+                Ui.checkbox("Mute", mute),
+                Ui.slider(0, 100, volume).step(1),
+                Ui.text(status, value -> value)
+            ).style(s -> s.fillWidth().gap(4));
+        };
 
-Before running a host shortcut for an unhandled key, check `runtime.capturesKeyboard() || runtime.capturesTextInput()`. The first query detects a modal layer. The second detects a focused `TextField`, `TextArea` or custom editor. For a focusable custom node, override `CustomInputHandler.capturesTextInput(UiNode)` to return `true` while editing. The default is `false`. Keep forwarding `charTyped` regardless of this setting.
+        try (var runtime = new UiRuntime(settings, host, 240, 120)) {
+            runtime.render(canvas);
+            runtime.mouseDown(8, 8, 0);
+            runtime.mouseUp(8, 8, 0);
+            runtime.render(canvas);
+        }
+    }
+
+    public void drawText(String text, int x, int y, int color) { System.out.println(text); }
+    public void fillRect(int left, int top, int right, int bottom, int color) {}
+    public void pushClip(int left, int top, int right, int bottom) {}
+    public void popClip() {}
+}
+```
+
+This console host skips fills and clipping. For a window, implement [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) with a clip stack. Use the same font and scale for [UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) measurements and drawing. See [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java) for Java2D.
+
+Keep one `UiRuntime` on the UI thread. Call `runtime.resize(width, height)` on resize, `runtime.render(canvas, mouseX, mouseY)` each frame and `runtime.close()` on removal. Use the same logical coordinates for input and drawing.
+
+## Filter a list as you type
+
+Use `search` in place of `settings` in the example above. `scope.derived` recomputes the results whenever the query changes.
+
+![Typing C leaves only Compass and Clock in the list.](images/ui-search.svg)
+
+```java
+Element search = scope -> {
+    var items = java.util.List.of("Compass", "Clock", "Map", "Torch");
+    var query = scope.state("");
+    var matches = scope.derived(query, q -> items.stream()
+        .filter(name -> name.startsWith(q)).toList());
+    return Ui.column(
+        Ui.textField(query).placeholder("Search"),
+        Ui.scroll(Ui.list(matches, Ui::text)).style(s -> s.height(60)),
+        Ui.button("Clear").onClick(() -> query.set(""))
+    ).style(s -> s.gap(4));
+};
+```
+
+For long lists, replace the `Ui.scroll` line with a fixed-height `Ui.virtualList`. Use a unique, stable key per row. Here the names are unique and each row is 16 pixels tall.
+
+```java
+Ui.virtualList(matches, 16, name -> name, Ui::text,
+    (name, row) -> ((TextNode) row).text(name)).style(s -> s.height(60)),
+```
+
+## Reuse CSS styles
+
+Parse the rules once. Pass a selector to `styleFor` for each node you want to style.
+
+```java
+var sheet = new CssParser().parse("""
+    button { height: 22px; }
+    .primary { background-color: #345578; color: #ffffff; }
+    """);
+var actions = Ui.row(
+    Ui.button("Cancel").style(sheet.styleFor("button")),
+    Ui.button("Save").style(sheet.styleFor("button.primary"))
+).style(s -> s.gap(6));
+```
+
+## Show a modal
+
+Run this in a click handler. The button, Escape and a click outside the panel all close the modal.
+
+```java
+var close = Ui.button("OK");
+var panel = Ui.column(Ui.text("Saved"), close)
+    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830));
+var dialog = runtime.showModal(panel, 24, 16)
+    .backdrop(0x80000000).dismissOnBackdropClick(true);
+close.onClick(dialog::close);
+```
+
+> The next four examples use APIs on this branch that `guil-ui` 0.2.0 does not include.
+
+## Route keyboard shortcuts
+
+In the host’s key handler, return `true` to block the host shortcut if GUIL consumed the key, a modal is open or a text editor has focus.
+
+```java
+boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
+    return runtime.keyDown(key, modifiers)
+        || runtime.capturesKeyboard()
+        || runtime.capturesTextInput();
+}
+```
+
+Always forward character events to `runtime.charTyped(codePoint)`. `TextField` and `TextArea` report text capture automatically. A focusable custom editor can override `CustomInputHandler.capturesTextInput(UiNode)` to return `true` while editing.
 
 ## Apply a theme
 
-Start with `UiTheme.DEFAULT.toBuilder()` or copy the active theme to preserve the host's custom painters. This example gives buttons a different hover color throughout the UI.
+Copy the current theme to preserve other host painters. This paints a field background, a full-height slider thumb and a checkbox indicator.
 
 ```java
 var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
-    .build();
+    .textFieldSurfacePainter(ctx -> {
+        var b = ctx.bounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
+    })
+    .sliderPainter(ctx -> {
+        var b = ctx.bounds();
+        var thumb = ((Slider) ctx.node()).thumbBounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF303840);
+        ctx.canvas().fillRect(thumb.left(), b.top(), thumb.right(), b.bottom(), 0xFF77CCFF);
+    })
+    .checkboxPainter(ctx -> {
+        var box = (Checkbox) ctx.node();
+        var b = box.indicatorBounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(),
+            box.checked() ? 0xFF77CCFF : 0xFF303840);
+    }).build();
 runtime.theme(theme);
 ```
 
-To limit the change to a panel, use `panel.theme(theme)` instead. The nearest override wins. Call `panel.theme(null)` to resume inheritance. Dropdown menus, GUIL hover tooltips and anchored overlays inherit the theme of their source node.
-
-In a custom painter, use `Slider.thumbBounds()` and `Checkbox.indicatorBounds()` to position artwork. Both return unclipped rectangles in the same untransformed coordinates as `PaintContext.bounds()`. For a full-height slider texture, use the thumb's horizontal edges and the slider's vertical edges.
-
-Use `textFieldSurfacePainter` on the theme builder to replace just the background and border. GUIL still draws the placeholder, text, selection and caret. A full painter set with `TextField.painter` takes precedence over the theme's `textFieldPainter`. Either full painter replaces both the surface and the editor content. For multiline fields, `textAreaPainter` already paints just the surface.
+- `textFieldSurfacePainter` keeps the placeholder, text, selection and caret. Full painters take priority, first `TextField.painter`, then `textFieldPainter`. `textAreaPainter` already paints only the surface.
+- Both control rectangles are unclipped and share the untransformed coordinates of `PaintContext.bounds()`.
+- Use `panel.theme(theme)` for one subtree and `panel.theme(null)` to inherit again. Menus, tooltips and anchored overlays follow their source node.
 
 ## Mount a subtree
 
-To display a second independent counter, reuse the `counter` element from the [quick start](../README.md#ui). Its root is a column that accepts children.
+Append a second settings panel with its own state. `mount` returns the actual child, so you can remove it directly.
 
 ```java
 var parent = runtime.root();
-var secondCounter = parent.mount(counter);
-
-// When the second counter is no longer needed
-parent.remove(secondCounter);
+var extra = parent.mount(settings);
+var remove = Ui.button("Remove").onClick(() -> parent.remove(extra));
+extra.add(remove);
 ```
 
-`mount` appends the element's root as a direct child and returns it. Call it on a mounted container outside measurement and painting. Detaching the subtree or closing the runtime releases its bindings, stops its animations and runs its `onDispose` callbacks.
-
-If construction or initial binding throws, GUIL removes the failed child and disposes its scope. Other changes made by your callbacks remain in effect.
+Call `mount` on a mounted container outside measurement and painting. Detaching the subtree or closing the runtime releases bindings, stops animations and runs `scope.onDispose` callbacks. If creation or initial binding fails, GUIL discards the candidate and its scope. Other callback changes remain.
 
 ## Wrap subtree painting
 
-For effects such as rendering a panel into an offscreen surface, override two methods on the host's `PaintCanvas`.
+Add these methods to a `PaintCanvas` implementation to log painting of direct children of the root. GUIL skips scene and overlay roots and asks about each child before checking opacity.
 
-1. In `interceptsSubtree(node)`, return `true` for the panels to capture. GUIL asks about each child before checking its opacity. Scene and overlay roots are excluded.
-2. In `paintSubtree(node, paint)`, save the current surface and select the target. The parent's clip and transform are already active.
-3. Call `paint.run()` exactly once before returning. GUIL applies the node's local transform and draws the node, its descendants and its foreground. Descendants can trigger nested captures, so restore the previous surface in `finally`.
+```java
+@Override
+public boolean interceptsSubtree(UiNode node) {
+    return node.parent().parent() == null;
+}
 
-These effects leave layout and hit testing unchanged. [SubtreePaintingTest](../guil-ui/src/test/java/dev/aika/guil/ui/SubtreePaintingTest.java) shows the order of nested calls and how to restore state after a drawing error.
+@Override
+public void paintSubtree(UiNode node, Runnable paint) {
+    System.out.println("Begin " + node.bounds());
+    try {
+        paint.run();
+    } finally {
+        System.out.println("End " + node.bounds());
+    }
+}
+```
+
+The parent’s clip and transform are active. Call `paint.run()` synchronously once to apply the local transform and draw the subtree. Restore host state in `finally`, including for [nested calls](../guil-ui/src/test/java/dev/aika/guil/ui/SubtreePaintingTest.java). Host effects leave layout and hit testing unchanged.

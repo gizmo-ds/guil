@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="550" height="268" viewBox="0 0 550 268" font-family="sans-serif" font-size="17" text-anchor="middle" fill="#14324c">
+  <rect width="550" height="268" rx="12" fill="#f5f8fc"/>
+  <path d="M24 33V22H164 M284 22H424V33" fill="none" stroke="#678197" stroke-width="1.5"/>
+  <text x="224" y="28">200 × 100</text>
+  <rect x="24" y="44" width="400" height="200" rx="6" fill="#dbe4ed"/>
+  <rect x="40" y="60" width="368" height="40" rx="4" fill="#08695f"/>
+  <rect x="40" y="108" width="368" height="120" rx="4" fill="#bbdefd"/>
+  <text x="224" y="86" fill="#fff">title&#160;&#160;184 × 20</text>
+  <text x="224" y="174">body&#160;&#160;184 × 60</text>
+  <path d="M384 104H440 M416 180H440" fill="none" stroke="#48627b" stroke-width="1.5"/>
+  <circle cx="384" cy="104" r="2.5"/>
+  <circle cx="416" cy="180" r="2.5"/>
+  <text x="448" y="110" text-anchor="start">margin 4</text>
+  <text x="448" y="186" text-anchor="start">padding 8</text>
+</svg>

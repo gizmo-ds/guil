@@ -71,6 +71,7 @@ runtime.render(canvas);
 
 ## 使用指南
 
+- [布局](docs/layout.zh-CN.md) — 固定侧栏宽度、跨列布局、定位角标和重新测量内容。
 - [UI 运行时](docs/ui.zh-CN.md) — 接入宿主、应用主题、动态挂载与子树渲染。
 - [Minecraft 接入](docs/minecraft.zh-CN.md) — 使用 Fabric 1.20.1 适配器、绑定物品栏槽位、让配方查看器避让面板。
 
