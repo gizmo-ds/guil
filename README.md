@@ -1,15 +1,15 @@
 # Gizmo's UI Library
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Guides](#guides) · [Examples](#run-the-examples) · [Benchmarks](#compatibility-and-benchmarks)
 
 Zero-dependency UI and layout library for Java 17, built primarily for Minecraft mods.
 
-- [`guil-layout`](guil-layout) — Flexbox, CSS Grid, and Block layout engine aligned with [Taffy](https://github.com/DioxusLabs/taffy) (`6d53ad8f`, 0.16.1+).
+- [`guil-layout`](guil-layout) — Flexbox, CSS Grid, and Block layout engine aligned with [Taffy](https://github.com/DioxusLabs/taffy).
 - [`guil-ui`](guil-ui) — Host-independent UI runtime with reactive state, CSS styling, and built-in controls.
 
 ## Installation
 
-Add the repository to `build.gradle.kts`:
+Add the repository to `build.gradle.kts`.
 
 ```kotlin
 repositories {
@@ -50,6 +50,8 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
+Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing. See [Connecting a host](docs/ui.md#connect-a-host) for a working example.
+
 ```java
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.Ui;
@@ -67,66 +69,33 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
-### Mounting a subtree
+## Guides
 
-Call `mount` on a mounted container to append an element with its own state. Each call returns the element's root as a direct child, so you can remove it by identity.
+- [UI runtime](docs/ui.md) — Connect a host, apply themes, mount elements and wrap subtree painting.
+- [Minecraft integration](docs/minecraft.md) — Use the Fabric 1.20.1 adapter, bind inventory slots and reserve panel space in recipe viewers.
 
-```java
-var parent = runtime.root();
-var secondCounter = parent.mount(counter);
-// Later, when the second counter is no longer needed
-parent.remove(secondCounter);
-```
+## Run the examples
 
-Detaching the subtree or closing the runtime releases its bindings and animations and runs its `onDispose` callbacks. If construction or initial binding throws, GUIL removes the failed child and disposes its scope. Other changes made by your callbacks remain in effect.
+- [Fabric](examples/minecraft-fabric) — Run `./gradlew :examples:minecraft-fabric:runClient` and choose **GUIL Example** on the title screen.
+- [Java2D](examples/java2d) — Run `./gradlew :examples:java2d:run`.
+- [Web](examples/web) — Run `./gradlew :examples:web:webSite` to build the TeaVM WebAssembly site in `examples/web/build/site`.
 
-### Subtree rendering
+## Compatibility and benchmarks
 
-To draw a panel into an offscreen surface, select it in `PaintCanvas.interceptsSubtree(node)` and override `paintSubtree(node, paint)`. The parent clip and transform are already active. Call `paint.run()` once before returning to draw the panel with its local transform, children and foreground. Restore the previous surface in `finally`. The runtime skips these hooks for scene and overlay roots. Host effects leave layout and hit testing unchanged.
-
-## Theming
-
-Build a theme with `UiTheme.DEFAULT.toBuilder()`, or call `toBuilder()` on an existing theme. Apply it to the whole runtime with `runtime.theme(theme)`, or to a subtree with `node.theme(theme)`. Pass `null` to `node.theme` to resume inheritance. Dropdown menus, GUIL hover tooltips, and anchored overlays inherit the theme of their source node.
-
-## Minecraft
-
-The [Fabric example](examples/minecraft-fabric) includes a copyable client adapter for Minecraft Java 1.20.1.
-
-### Screens
-
-Extend `MinecraftScreen` for a GUIL screen, or use `MinecraftUi` to embed GUIL in an existing screen. Call `init` on each screen initialization to refresh font metrics and keep the mounted state. Forward input to GUIL first, pass unhandled events to vanilla, and close the adapter when the screen is removed.
-
-### Container Screens
-
-Extend `MinecraftContainerScreen` to keep vanilla inventory rendering and gestures. After `super.init()`:
-
-- `bindSlot(slot, node)` aligns a slot with a mounted node.
-- `registerPanel(node)` reserves space for a panel, and `getExclusionRects()` returns its visible screen bounds.
-
-See the [EMI, JEI, and REI adapter snippets](examples/minecraft-fabric/README.md) for the rectangle conversions.
-
-## Examples
-
-- **Fabric** — run `./gradlew :examples:minecraft-fabric:runClient`.
-  - Choose **GUIL Example** on the title screen. **Layout** covers Flexbox, Grid, sizing, positioning, and overflow. **UI** covers state, controls, containers, overlays, animation, and **Native Controls** with vanilla skins and an item tooltip.
-  - To try the EMI integration, open the inventory in a Survival world, choose **GUIL EMI Demo**, and toggle the side panel to see the item list make room for it. Widen the window or lower the GUI scale if the toggle is hidden. EMI is a dependency of the example only.
-- **Java2D** — run `./gradlew :examples:java2d:run`.
-- **Web** — run `./gradlew :examples:web:webSite` to build a TeaVM WebAssembly site into `examples/web/build/site`.
-
-## Compatibility & Benchmarks
-
-`guil-layout` passes **6,604** generated layout fixtures from Taffy (`6d53ad8f`), covering Flexbox, Grid, Block, containment, LTR/RTL, and both box-sizing modes (excluding CSS `float`/`clear`; see [manifest.json](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)).
+`guil-layout` passes **6,604** layout fixtures generated from Taffy 0.16.1+ (`6d53ad8f`). They cover Flexbox, Grid, Block, containment, LTR/RTL and both box-sizing modes. The [fixture manifest](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json) lists the excluded CSS `float` and `clear` cases.
 
 [JMH 1.37](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java) results for `989e130` (AMD Ryzen 7 5700X, Linux x86-64, Temurin 17.0.21.1).
 
 | Scenario | Throughput (ops/s) | Allocation (B/op) |
 | --- | ---: | ---: |
 | Build sample tree | 72,325 | 76,672 |
-| First layout (fresh tree)* | 4,024 | 709,450 |
+| First layout (fresh tree) | 4,024 | 709,450 |
 | Relayout (unchanged) | 130,120,099 | 32 |
 | Relayout (single leaf invalidated) | 12,570 | 161,552 |
 
-*\*First-layout allocations include building the tree during setup.*
+The first-layout allocation figure includes building the tree during setup.
+
+Run `./gradlew :guil-layout:jmh` from the repository root to benchmark your checkout. The default run reports average time per operation. The table above reports throughput.
 
 ## License
 
