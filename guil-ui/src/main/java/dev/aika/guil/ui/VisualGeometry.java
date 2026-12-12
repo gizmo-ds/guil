@@ -10,17 +10,21 @@ final class VisualGeometry {
     final double scale;
 
     VisualGeometry(double x, double y, double scale) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(scale) || scale <= 0) {
+            throw new IllegalArgumentException("Visual transform overflowed or lost its positive scale");
+        }
         this.x = x;
         this.y = y;
         this.scale = scale;
     }
 
-    static VisualGeometry local(UiRect bounds, Visual visual) {
+    static VisualGeometry local(UiRect bounds, NodeVisuals visuals) {
+        Visual visual = visuals.displayed;
         if (visual.x() == 0 && visual.y() == 0 && visual.zoom() == 1) return IDENTITY;
-        double centerX = bounds.left() + bounds.width() * 0.5;
-        double centerY = bounds.top() + bounds.height() * 0.5;
+        double pivotX = bounds.left() + bounds.width() * visuals.originX;
+        double pivotY = bounds.top() + bounds.height() * visuals.originY;
         double offset = 1 - visual.zoom();
-        return new VisualGeometry(visual.x() + centerX * offset, visual.y() + centerY * offset, visual.zoom());
+        return new VisualGeometry(visual.x() + pivotX * offset, visual.y() + pivotY * offset, visual.zoom());
     }
 
     VisualGeometry append(VisualGeometry local) {

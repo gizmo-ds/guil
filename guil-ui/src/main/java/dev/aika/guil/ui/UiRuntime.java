@@ -797,7 +797,7 @@ public final class UiRuntime implements AutoCloseable {
         node.bounds = new UiRect(left, top, left + Math.round(layout.width()), top + Math.round(layout.height()));
         boolean hidden = !node.isEffectivelyVisible();
         node.localGeometry = transforms && node.visuals != null
-            ? VisualGeometry.local(node.bounds, node.visuals.displayed) : VisualGeometry.IDENTITY;
+            ? VisualGeometry.local(node.bounds, node.visuals) : VisualGeometry.IDENTITY;
         node.geometry = parentGeometry.append(node.localGeometry);
         node.screenClip = hidden ? UiRect.EMPTY : inheritedClip;
         UiRect localClip = node.geometry.localClip(node.screenClip);

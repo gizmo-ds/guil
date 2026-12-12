@@ -10,6 +10,7 @@ GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec
 
 ### Added
 
+- `UiNode.transformOrigin(x, y)` sets the visual scale origin. Use `(0.5, 1)` to keep the bottom center fixed.
 - `UiNode.mount(Element)` appends a subtree with its own scope and returns its root. A failed mount cleans up the new scope and removes the failed child.
 - Paint backends can wrap selected subtrees with `PaintCanvas.interceptsSubtree` and `PaintCanvas.paintSubtree` for effects such as offscreen rendering.
 - Theme painters can position artwork using `Slider.thumbBounds()` and `Checkbox.indicatorBounds()`.

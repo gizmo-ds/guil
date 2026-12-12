@@ -10,6 +10,7 @@ GUIL 尚未声明遵循[语义化版本规范](https://semver.org/lang/zh-CN/)�
 
 ### 新增
 
+- `UiNode.transformOrigin(x, y)` 可指定视觉缩放的原点，例如用 `(0.5, 1)` 固定底边中心。
 - `UiNode.mount(Element)` 可挂载带独立作用域的子树，并返回子树根节点。挂载失败时自动移除新节点并释放作用域。
 - 绘制后端可通过 `PaintCanvas.interceptsSubtree` 和 `PaintCanvas.paintSubtree` 在指定子树绘制前后执行自定义操作，实现离屏渲染等效果。
 - 主题可通过 `Slider.thumbBounds()` 和 `Checkbox.indicatorBounds()` 获取滑块和复选框标记的位置与尺寸。

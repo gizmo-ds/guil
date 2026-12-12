@@ -291,9 +291,31 @@ public class UiNode {
         });
     }
 
-    /** Sets the node's base paint-only properties. Scaling is centered on its layout box. */
+    /** Sets the node's base paint-only properties. Scaling uses {@link #transformOrigin(double, double)}. */
     public UiNode visual(Consumer<Visual.Builder> editor) {
         visuals().base = describeVisual(editor);
+        return this;
+    }
+
+    /**
+     * Sets the visual scale origin as fractions of the unclipped layout box, measured
+     * from its top left. The default is the center {@code (0.5, 0.5)}. Use
+     * {@code (0.5, 1)} to keep the bottom center fixed while scaling, before translation.
+     * Changes apply without interpolation or relayout, even during a transition.
+     *
+     * @throws IllegalArgumentException if either coordinate is non-finite or outside [0, 1]
+     */
+    public UiNode transformOrigin(double x, double y) {
+        checkMutation();
+        if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) {
+            throw new IllegalArgumentException("Transform origin must be in [0, 1]: " + x + ", " + y);
+        }
+        if (visuals == null && x == 0.5 && y == 0.5) return this;
+        NodeVisuals state = visuals == null ? visuals() : visuals;
+        if (state.originX == x && state.originY == y) return this;
+        state.originX = x;
+        state.originY = y;
+        if (runtime != null) runtime.markBoundsDirty();
         return this;
     }
 

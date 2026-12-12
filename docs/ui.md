@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Lists](#filter-a-list-as-you-type) · [CSS](#reuse-css-styles) · [Modals](#show-a-modal) · [Input](#route-keyboard-shortcuts) · [Themes](#apply-a-theme) · [Mounting](#mount-a-subtree) · [Painting](#wrap-subtree-painting)
+[Lists](#filter-a-list-as-you-type) · [CSS](#reuse-css-styles) · [Modals](#show-a-modal) · [Input](#route-keyboard-shortcuts) · [Themes](#apply-a-theme) · [Mounting](#mount-a-subtree) · [Scaling](#set-the-scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Connect a host
 
@@ -104,7 +104,7 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
-> The next four examples use APIs on this branch that `guil-ui` 0.2.0 does not include.
+> The next five examples use APIs on this branch that `guil-ui` 0.2.0 does not include.
 
 ## Route keyboard shortcuts
 
@@ -162,6 +162,18 @@ extra.add(remove);
 ```
 
 Call `mount` on a mounted container outside measurement and painting. Detaching the subtree or closing the runtime releases bindings, stops animations and runs `scope.onDispose` callbacks. If creation or initial binding fails, GUIL discards the candidate and its scope. Other callback changes remain.
+
+## Set the scale origin
+
+Keep the bottom center of a marker fixed while scaling it.
+
+```java
+var marker = Ui.column(Ui.text("20 / 20"))
+    .transformOrigin(0.5, 1)
+    .visual(v -> v.scale(0.75));
+```
+
+`transformOrigin(x, y)` measures fractions of the layout box from its top left. Both coordinates must be in `[0, 1]` and default to `(0.5, 0.5)`. The origin follows the box as it resizes. Translation applies after scaling. Changing the origin skips layout and takes effect without interpolation, even during a transition. The backend must return `true` from `PaintCanvas.supportsTransforms()`.
 
 ## Wrap subtree painting
 

@@ -106,6 +106,48 @@ class AnimationRuntimeTest {
     }
 
     @Test
+    void nestedOriginsRespectParentClipAndInverseHitTesting() {
+        UiNode child = Ui.button().style(s -> s.size(16, 16).flexShrink(0))
+            .transformOrigin(0.5, 1).visual(v -> v.scale(2));
+        UiNode parent = Ui.column(child).style(s -> s.size(30, 30).clip())
+            .transformOrigin(1, 0).visual(v -> v.scale(2));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(parent).style(s -> s.padding(50)),
+            host, 160, 160)) {
+            runtime.render(canvas);
+            // The child maps to (4,18,68,82) before the parent's (20,50,80,110) clip.
+            assertEquals(new UiRect(20, 50, 68, 82), child.visibleBounds());
+            assertSame(child, runtime.hitTest(64, 78));
+            assertNotSame(child, runtime.hitTest(12, 60));
+        }
+    }
+
+    @Test
+    void changingOriginImmediatelyReanchorsBoundScaleWithoutRestartingHoverTransition() {
+        UiNode button = Ui.button().style(s -> s.size(20, 20))
+            .transformOrigin(0.5, 1)
+            .visualWhen(UiState.HOVERED, v -> v.scale(2))
+            .transition(Transition.of(Transition.Property.SCALE, TWEEN));
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            button.bindVisual(scope.state(2.0), (scale, v) -> v.scale(scale));
+            return Ui.column(button).style(s -> s.padding(60));
+        }, host, 180, 180)) {
+            runtime.render(canvas, 70, 70);
+            assertEquals(new UiRect(50, 40, 90, 80), button.visibleBounds());
+            host.millis(50);
+            runtime.render(canvas, 70, 70);
+            // At 1.5 × 2 the bottom centre stays at (70,80).
+            assertEquals(new UiRect(40, 20, 100, 80), button.visibleBounds());
+
+            button.transformOrigin(0.5, 0);
+            runtime.render(canvas, 70, 70);
+            assertEquals(new UiRect(40, 60, 100, 120), button.visibleBounds());
+            host.millis(100);
+            runtime.render(canvas, 70, 70);
+            assertEquals(new UiRect(30, 60, 110, 140), button.visibleBounds());
+        }
+    }
+
+    @Test
     void animatedModalScrollViewClipsToTransformedViewportAtFractionalProgress() {
         var insideClicks = new AtomicInteger();
         var overflowClicks = new AtomicInteger();
