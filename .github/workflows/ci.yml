@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
       - name: Check project
         run: ./gradlew check
-      - name: Publish layout snapshot to Maven Local
-        run: ./gradlew :guil-layout:publishToMavenLocal
+      - name: Publish library snapshots to Maven Local
+        run: ./gradlew :guil-layout:publishToMavenLocal :guil-ui:publishToMavenLocal :guil-graph:publishToMavenLocal
       - name: Test standalone consumer
         run: ./gradlew -p ci/consumer check
