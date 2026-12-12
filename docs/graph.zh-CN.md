@@ -35,6 +35,34 @@ var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 - 从任一端口拖到相反方向的端口接线。从已连接的输入拖到另一输出可更换来源。松开时才校验，目标无效、按 Esc 或丢失捕获都会保留原边。
 - 默认右键单击输入断线。自定义策略允许多条入边时，重连和断开均针对最后添加的入边。全部断开后恢复本地编辑器及其值。
 
+## 编辑器主题
+
+在 **UI → Themed Graph** 中查看同一示例的另一套外观。[BeveledGraphTheme.java](../examples/graph/src/main/java/dev/aika/guil/examples/BeveledGraphTheme.java) 只用 `PaintCanvas` 的矩形绘制面板和端口。
+
+![浅色凹凸面板和带描边的直角连线](images/graph-theme.svg)
+
+将上例的 `GraphEditor.create(graph)` 换成下面的 `themed`。同一张图可以挂载到不同主题的编辑器中，未设置的选项保持默认外观。
+
+```java
+var wire = WireStyle.builder().path(WirePath.ORTHOGONAL)
+    .width(2).outline(1, 0xFF202020).build();
+var theme = GraphTheme.builder()
+    .metrics(GraphMetrics.builder().nodeWidth(224).socketSize(18).build())
+    .canvas((ctx, view) -> {
+        var r = ctx.visibleBounds();
+        ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom(), 0xFF383838);
+    })
+    .wire(wire).previewWire(wire.toBuilder().color(0xFFFFDD85).build())
+    .build();
+Element themed = GraphEditor.builder(graph).theme(theme).build();
+```
+
+- `canvas` 同时替换画布背景和网格。图原点位于 `ctx.bounds()` 左上角加上 `view.panX()`、`view.panY()` 的位置。在这里将世界距离乘以 `view.zoom()`。节点绘制已经应用变换。
+- `node`、`header`、`parameters`、`toggle` 分别替换对应区域的绘制。标题背景覆盖整行，折叠按钮自行绘制箭头和焦点提示。各回调都能读取最新节点快照和折叠状态。用 `bounds()` 定位，用 `visibleBounds()` 限制绘制量。修改图的操作放在输入回调中。
+- `titleColor`、`labelColor` 和 `textShadow` 控制节点文字。`GraphMetrics` 决定实际布局，包括边框占位、命中区域和间距。内嵌控件沿用 `UiTheme`。
+- `port` 接收端口声明及是否有连线。`PortType` 显式指定的绘制回调优先。
+- 默认使用 `BEZIER` 曲线。`ORTHOGONAL` 绘制直角线，不自动避让节点。线宽及每侧描边厚度随缩放变化，内线至少占一个逻辑像素。颜色默认取输出端口，预览时取起拖端口。省略 `previewWire` 时预览沿用 `wire`。
+
 ## 标题图标
 
 固定图标传入 `CustomPainter`。动态图标用 `(node, ctx)` 在每次绘制时读取当前 `Graph.Node`。下例的进度条使用上文取值范围为 0 到 100 的 `local` 滑块。
@@ -52,7 +80,7 @@ var meter = NodeType.builder("meter").parameter(local).icon((node, ctx) -> {
 }).build();
 ```
 
-图标裁剪到 16 × 16 逻辑像素，与标题间隔 4 逻辑像素。未设置图标时不占空间。折叠后仍显示图标，在图标上拖动或右键按下与操作标题栏相同。
+默认将图标裁剪到 16 × 16 逻辑像素，与标题间隔 4 逻辑像素。未设置图标时不占空间。折叠后仍显示图标，在图标上拖动或右键按下与操作标题栏相同。
 
 ## 右键菜单与输入
 

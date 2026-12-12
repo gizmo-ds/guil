@@ -8,6 +8,10 @@ GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
+### Added
+
+- [Graph editor themes](docs/graph.md#theme-an-editor) customize each view's canvas, cards, ports, spacing and wires. Try outlined orthogonal connections in **UI → Themed Graph**.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

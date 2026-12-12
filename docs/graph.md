@@ -35,6 +35,34 @@ When embedding in a page, give the parent a definite size. For example, use `Gra
 - Drag between opposite ports in either direction. To replace a source, drag a connected input to a new output. Validation runs on release. Invalid drops, Escape and lost capture preserve the original edge.
 - By default, right-click an input to disconnect. With multiple incoming edges, replacement and removal target the most recent one. Removing the last edge restores the local editor and its value.
 
+## Theme an editor
+
+Open **UI → Themed Graph** to see the same demo with [BeveledGraphTheme.java](../examples/graph/src/main/java/dev/aika/guil/examples/BeveledGraphTheme.java). The example uses only `PaintCanvas` rectangles for the panels and sockets.
+
+![Light beveled panels with outlined orthogonal wires](images/graph-theme.svg)
+
+Use `themed` in place of `GraphEditor.create(graph)` above. Each editor can use a different theme for the same graph. Unset options retain the default appearance.
+
+```java
+var wire = WireStyle.builder().path(WirePath.ORTHOGONAL)
+    .width(2).outline(1, 0xFF202020).build();
+var theme = GraphTheme.builder()
+    .metrics(GraphMetrics.builder().nodeWidth(224).socketSize(18).build())
+    .canvas((ctx, view) -> {
+        var r = ctx.visibleBounds();
+        ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom(), 0xFF383838);
+    })
+    .wire(wire).previewWire(wire.toBuilder().color(0xFFFFDD85).build())
+    .build();
+Element themed = GraphEditor.builder(graph).theme(theme).build();
+```
+
+- `canvas` replaces both background and grid. The graph origin is at `ctx.bounds()`’s top left plus `view.panX()` and `view.panY()`. Multiply world distances by `view.zoom()` here. Card painters already have the transform applied.
+- `node`, `header`, `parameters` and `toggle` replace individual surfaces. The header spans the full row. The toggle painter draws its own arrow and focus indication. Each receives the current node snapshot and collapsed state. Paint within `bounds()` using `visibleBounds()` to limit work. Keep graph edits in input handlers.
+- `titleColor`, `labelColor` and `textShadow` style the card text. `GraphMetrics` controls actual layout, including border space, hit areas and spacing. Embedded controls keep their `UiTheme`.
+- `port` receives the port declaration and whether any edge touches it. An explicit `PortType` painter takes priority.
+- `BEZIER` is the default. `ORTHOGONAL` draws axis-aligned segments without obstacle detection. Width and outline thickness per side scale with zoom. The inner stroke is at least one logical pixel wide. Colors inherit the output port (the dragged port during preview). Omit `previewWire` to reuse `wire`.
+
 ## Header icons
 
 Pass a `CustomPainter` for a fixed icon. Use `(node, ctx)` to read the current `Graph.Node` on each paint. The meter uses the `local` slider above, with values from 0 to 100.
@@ -52,7 +80,7 @@ var meter = NodeType.builder("meter").parameter(local).icon((node, ctx) -> {
 }).build();
 ```
 
-The editor clips icons to 16 × 16 logical pixels and leaves a 4-pixel gap before the title. Omitting the icon reserves no space. Icons stay visible when collapsed and share the header’s drag and context menu gestures.
+By default the editor clips icons to 16 × 16 logical pixels and leaves a 4-pixel gap before the title. Omitting the icon reserves no space. Icons stay visible when collapsed and share the header’s drag and context menu gestures.
 
 ## Context menus and input
 
