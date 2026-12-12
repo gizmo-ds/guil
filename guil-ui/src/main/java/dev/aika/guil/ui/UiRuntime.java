@@ -797,6 +797,10 @@ public final class UiRuntime implements AutoCloseable {
                             overlay.x = x;
                             overlay.y = y;
                         }
+                    } else if (overlay.clampToViewport) {
+                        Layout layout = overlay.root.layout.layout();
+                        x = Math.max(0, Math.min(x, width - Math.round(layout.width())));
+                        y = Math.max(0, Math.min(y, height - Math.round(layout.height())));
                     } else if (overlay == hoverTooltip) {
                         Layout layout = overlay.root.layout.layout();
                         x = Math.max(0, Math.min(x, width - Math.round(layout.width())));

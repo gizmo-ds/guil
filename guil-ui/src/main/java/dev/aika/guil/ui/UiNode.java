@@ -106,6 +106,18 @@ public class UiNode {
     /** Last computed unclipped layout bounds, before visual transforms. */
     public UiRect bounds() { return bounds; }
 
+    /** Converts an untransformed layout X coordinate to host space using the last computed geometry. */
+    public double hostX(double x) { return geometry.x + geometry.scale * x; }
+
+    /** Converts an untransformed layout Y coordinate to host space using the last computed geometry. */
+    public double hostY(double y) { return geometry.y + geometry.scale * y; }
+
+    /** Converts host X to the layout coordinate received by pointer handlers, without subtracting the node origin. */
+    public double localX(double hostX) { return geometry.localX(hostX); }
+
+    /** Converts host Y to the layout coordinate received by pointer handlers, without subtracting the node origin. */
+    public double localY(double hostY) { return geometry.localY(hostY); }
+
     /** Last computed ancestor-clipped visible bounds in viewport logical pixels. */
     public UiRect visibleBounds() {
         return geometry == VisualGeometry.IDENTITY || visibleBounds.isEmpty()
@@ -437,6 +449,32 @@ public class UiNode {
             throw new IllegalArgumentException(name + " must return a finite non-negative size");
         }
         return size;
+    }
+
+    /**
+     * Opens a modal popup at an absolute host position, clamped to the viewport after layout.
+     * A primary click outside or unhandled Escape closes it and disposes the content scope.
+     * The caller owns the overlay even if this node is detached.
+     */
+    public UiOverlay showPopup(double hostX, double hostY, Element content) {
+        Objects.requireNonNull(content, "content must not be null");
+        UiRuntime owner = runtime;
+        if (owner == null || unbinding) throw new IllegalStateException("Popup source must be mounted");
+        if (!Double.isFinite(hostX) || !Double.isFinite(hostY)) {
+            throw new IllegalArgumentException("Popup coordinates must be finite");
+        }
+        UiRect viewport = owner.viewport();
+        UiOverlay popup = owner.showModal(Ui.column(), (int) Math.floor(hostX - viewport.left()),
+            (int) Math.floor(hostY - viewport.top()));
+        try {
+            popup.clampToViewport = true;
+            popup.dismissOnBackdropClick(true);
+            popup.root().mount(content);
+            return popup;
+        } catch (RuntimeException | Error failure) {
+            UiRuntime.cleanup(failure, popup::close);
+            throw failure;
+        }
     }
 
     // ---- Dynamic child mutation ----

@@ -20,6 +20,7 @@ public final class UiOverlay implements AutoCloseable {
     AnimatedOverlay animation;
     boolean dismissOnEscape;
     boolean dismissOnBackdropClick;
+    boolean clampToViewport;
     int backdrop;
     private List<Runnable> closeListeners;
 
