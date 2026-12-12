@@ -1,0 +1,117 @@
+package dev.aika.guil.graph;
+
+import java.util.Objects;
+
+/**
+ * Immutable appearance of a graph view. A null painter keeps the built-in rendering for that
+ * surface. Embedded controls and menus still use their own UI theme. Painters may be shared
+ * across mounts and must not change the graph.
+ */
+public final class GraphTheme {
+    public static final GraphTheme DEFAULT = builder().build();
+
+    /** Translation in viewport units. World (0, 0) maps to the canvas top left plus this translation. */
+    public record Viewport(double panX, double panY, double zoom) { }
+
+    @FunctionalInterface
+    public interface CanvasPainter {
+        void paint(GraphPaintContext context, Viewport view);
+    }
+
+    @FunctionalInterface
+    public interface NodePainter {
+        void paint(GraphPaintContext context, Graph.Node node, boolean collapsed);
+    }
+
+    @FunctionalInterface
+    public interface PortPainter {
+        void paint(GraphPaintContext context, NodeType.Port port, boolean connected);
+    }
+
+    private final CanvasPainter canvas;
+    private final NodePainter node, header, parameters, toggle;
+    private final PortPainter port;
+    private final int titleColor, labelColor;
+    private final boolean textShadow;
+    private final GraphMetrics metrics;
+    private final WireStyle wire, previewWire;
+
+    private GraphTheme(Builder b) {
+        canvas = b.canvas;
+        node = b.node;
+        header = b.header;
+        parameters = b.parameters;
+        toggle = b.toggle;
+        port = b.port;
+        titleColor = b.titleColor;
+        labelColor = b.labelColor;
+        textShadow = b.textShadow;
+        metrics = b.metrics;
+        wire = b.wire;
+        previewWire = b.previewWire;
+    }
+
+    public static Builder builder() { return new Builder(); }
+    public Builder toBuilder() { return new Builder(this); }
+
+    public CanvasPainter canvas() { return canvas; }
+    public NodePainter node() { return node; }
+    public NodePainter header() { return header; }
+    public NodePainter parameters() { return parameters; }
+    public NodePainter toggle() { return toggle; }
+    public PortPainter port() { return port; }
+    public int titleColor() { return titleColor; }
+    public int labelColor() { return labelColor; }
+    public boolean textShadow() { return textShadow; }
+    public GraphMetrics metrics() { return metrics; }
+    public WireStyle wire() { return wire; }
+    public WireStyle previewWire() { return previewWire == null ? wire : previewWire; }
+
+    public static final class Builder {
+        private CanvasPainter canvas;
+        private NodePainter node, header, parameters, toggle;
+        private PortPainter port;
+        private int titleColor = 0xFFF6F9FF, labelColor = 0xFFD7E1ED;
+        private boolean textShadow;
+        private GraphMetrics metrics = GraphMetrics.DEFAULT;
+        private WireStyle wire = WireStyle.DEFAULT, previewWire;
+
+        private Builder() { }
+
+        private Builder(GraphTheme theme) {
+            canvas = theme.canvas;
+            node = theme.node;
+            header = theme.header;
+            parameters = theme.parameters;
+            toggle = theme.toggle;
+            port = theme.port;
+            titleColor = theme.titleColor;
+            labelColor = theme.labelColor;
+            textShadow = theme.textShadow;
+            metrics = theme.metrics;
+            wire = theme.wire;
+            previewWire = theme.previewWire;
+        }
+
+        /** Replaces both the background and grid, underneath all wires. */
+        public Builder canvas(CanvasPainter painter) { canvas = painter; return this; }
+        /** Replaces the card background and border. */
+        public Builder node(NodePainter painter) { node = painter; return this; }
+        /** Paints the full title row including the area beneath the toggle. */
+        public Builder header(NodePainter painter) { header = painter; return this; }
+        /** Replaces the independent parameter section's fill and separator. */
+        public Builder parameters(NodePainter painter) { parameters = painter; return this; }
+        /** Replaces the entire disclosure button, including its arrow and focus indication. */
+        public Builder toggle(NodePainter painter) { toggle = painter; return this; }
+        /** Used for sockets without an explicit {@link NodeType.PortType#painter()}. */
+        public Builder port(PortPainter painter) { port = painter; return this; }
+        public Builder titleColor(int argb) { titleColor = argb; return this; }
+        public Builder labelColor(int argb) { labelColor = argb; return this; }
+        public Builder textShadow(boolean shadow) { textShadow = shadow; return this; }
+        public Builder metrics(GraphMetrics metrics) { this.metrics = Objects.requireNonNull(metrics); return this; }
+        public Builder wire(WireStyle style) { wire = Objects.requireNonNull(style); return this; }
+        /** Pass null to follow the normal wire style again. */
+        public Builder previewWire(WireStyle style) { previewWire = style; return this; }
+        public GraphTheme build() { return new GraphTheme(this); }
+    }
+}
