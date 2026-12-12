@@ -4,6 +4,8 @@
 
 首页的[计数器示例](../README.zh-CN.md#ui)定义了一个 `Element`。GUIL 每次挂载它时，都会传入新的 `UiScope`，由元素构建一棵 `UiNode` 树。让各帧共用同一个 `UiRuntime`，计数器的值就会保留下来。
 
+> 下文的文本输入捕获查询、控件绘制几何接口、单行输入框背景绘制、`UiNode.mount` 和子树渲染钩子已在当前分支提供。`guil-ui` 0.2.0 尚未包含这些 API。
+
 ## 接入宿主
 
 计数器示例需要宿主提供两个对象。
@@ -32,9 +34,9 @@ runtime.theme(theme);
 
 自定义绘制时，用 `Slider.thumbBounds()` 和 `Checkbox.indicatorBounds()` 定位滑块和复选框图标。两者返回的矩形都未经裁剪，与 `PaintContext.bounds()` 一样使用变换前的坐标。要让滑块贴图占满控件高度，可以取滑块的左右边界和控件的上下边界。
 
-## 动态挂载子树
+在主题构建器上设置 `textFieldSurfacePainter`，即可只替换背景和边框。GUIL 仍会绘制占位文字、正文、选区和光标。控件的 `TextField.painter` 优先于主题的 `textFieldPainter`，两者都会接管整个输入框的绘制。多行输入框的 `textAreaPainter` 已经只负责背景和边框。
 
-> 当前分支已提供 `UiNode.mount` 和下节的子树渲染钩子。`guil-ui` 0.2.0 尚未包含这些 API。
+## 动态挂载子树
 
 复用[快速上手](../README.zh-CN.md#ui)中的 `counter`，可以在原有计数器下方再添加一个计数器。两者各自保存计数值。
 

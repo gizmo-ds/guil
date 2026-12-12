@@ -266,12 +266,14 @@ public final class TextField extends UiNode {
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
-        CustomPainter delegate = painter != null ? painter : context.theme().textFieldPainter();
+        UiTheme theme = context.theme();
+        CustomPainter delegate = painter != null ? painter : theme.textFieldPainter();
         if (delegate != null) { delegate.paint(context); return; }
 
-        UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
-        TextEditing.paintSurface(context, style);
+        CustomPainter surface = theme.textFieldSurfacePainter();
+        if (surface != null) surface.paint(context);
+        else TextEditing.paintSurface(context, style);
 
         Layout l = layout.layout();
         UiRect content = contentBounds();

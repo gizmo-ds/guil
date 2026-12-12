@@ -305,6 +305,53 @@ class ThemePaintersTest {
     }
 
     @Test
+    void textFieldSurfaceKeepsPlaceholderTextSelectionAndCaret() {
+        TextField field = Ui.textField().placeholder("Hint");
+        int background = 0xFF123456;
+        UiTheme theme = UiTheme.builder().textFieldSurfacePainter(ctx -> {
+            UiRect b = ctx.bounds();
+            ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), background);
+        }).build().toBuilder().build();
+        UiHost host = () -> text -> new Size(text.length() * 8, 10);
+        try (UiRuntime runtime = new UiRuntime(scope -> field, host, 150, 20)) {
+            runtime.theme(theme);
+            RecordingCanvas empty = new RecordingCanvas();
+            runtime.render(empty);
+            assertEquals(List.of(new Label("Hint", theme.placeholderColor())), empty.labels);
+            assertEquals(List.of(new Fill(field.bounds(), background)), empty.fills);
+
+            field.text("abc");
+            assertTrue(runtime.focus(field));
+            assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.CONTROL));
+            RecordingCanvas selected = new RecordingCanvas();
+            runtime.render(selected);
+            assertEquals(List.of(new Label("abc", theme.textColor())), selected.labels);
+            assertEquals(List.of(background, theme.accentColor(), theme.textColor()),
+                selected.fills.stream().map(Fill::argb).toList());
+            assertEquals(24, selected.fills.get(1).rect().width());
+            assertEquals(1, selected.fills.get(2).rect().width());
+        }
+    }
+
+    @Test
+    void fullFieldPaintersTakePrecedenceOverSurfaceAndEditorContent() {
+        TextField field = Ui.textField().text("abc");
+        List<String> calls = new ArrayList<>();
+        UiTheme theme = UiTheme.builder().textFieldSurfacePainter(ctx -> calls.add("surface"))
+            .textFieldPainter(ctx -> calls.add("theme")).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> field, host(theme), 150, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            field.painter(ctx -> calls.add("field"));
+            runtime.render(canvas);
+            field.painter(null);
+            runtime.render(canvas);
+            assertEquals(List.of("field", "theme"), calls);
+            assertTrue(canvas.labels.isEmpty());
+            assertTrue(canvas.fills.isEmpty());
+        }
+    }
+
+    @Test
     void textAreaThemePainterReplacesOnlyTheSurface() {
         TextArea editor = Ui.textArea().text("First\nSecond");
         List<UiNode> surfaces = new ArrayList<>();

@@ -4,6 +4,8 @@
 
 The [counter example](../README.md#ui) defines an `Element`. Each time GUIL mounts it, the element receives a fresh `UiScope` and builds a tree of `UiNode` objects. Keep the `UiRuntime` alive across frames so the counter retains its value.
 
+> `guil-ui` 0.2.0 lacks the text capture query, control bounds helpers, text field surface painter, `UiNode.mount` and subtree rendering hooks described below. These APIs are available on this branch.
+
 ## Connect a host
 
 The host supplies two objects to the counter example.
@@ -32,9 +34,9 @@ To limit the change to a panel, use `panel.theme(theme)` instead. The nearest ov
 
 In a custom painter, use `Slider.thumbBounds()` and `Checkbox.indicatorBounds()` to position artwork. Both return unclipped rectangles in the same untransformed coordinates as `PaintContext.bounds()`. For a full-height slider texture, use the thumb's horizontal edges and the slider's vertical edges.
 
-## Mount a subtree
+Use `textFieldSurfacePainter` on the theme builder to replace just the background and border. GUIL still draws the placeholder, text, selection and caret. A full painter set with `TextField.painter` takes precedence over the theme's `textFieldPainter`. Either full painter replaces both the surface and the editor content. For multiline fields, `textAreaPainter` already paints just the surface.
 
-> `UiNode.mount` and the rendering hooks below are available in this branch. They are absent from `guil-ui` 0.2.0.
+## Mount a subtree
 
 To display a second independent counter, reuse the `counter` element from the [quick start](../README.md#ui). Its root is a column that accepts children.
 

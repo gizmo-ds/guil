@@ -23,6 +23,7 @@ public final class UiTheme {
     private final CustomPainter checkboxPainter;
     private final CustomPainter sliderPainter;
     private final CustomPainter textFieldPainter;
+    private final CustomPainter textFieldSurfacePainter;
     private final CustomPainter textAreaPainter;
     private final CustomPainter progressBarPainter;
     private final CustomPainter dropdownButtonPainter;
@@ -52,6 +53,7 @@ public final class UiTheme {
         this.checkboxPainter = b.checkboxPainter;
         this.sliderPainter = b.sliderPainter;
         this.textFieldPainter = b.textFieldPainter;
+        this.textFieldSurfacePainter = b.textFieldSurfacePainter;
         this.textAreaPainter = b.textAreaPainter;
         this.progressBarPainter = b.progressBarPainter;
         this.dropdownButtonPainter = b.dropdownButtonPainter;
@@ -83,7 +85,10 @@ public final class UiTheme {
     public CustomPainter buttonPainter() { return buttonPainter; }
     public CustomPainter checkboxPainter() { return checkboxPainter; }
     public CustomPainter sliderPainter() { return sliderPainter; }
+    /** Optional full replacement for {@link TextField} rendering, including editor content. */
     public CustomPainter textFieldPainter() { return textFieldPainter; }
+    /** Optional background and border painter beneath the built-in {@link TextField} content. */
+    public CustomPainter textFieldSurfacePainter() { return textFieldSurfacePainter; }
     /** Optional background and border painter for {@link TextArea}, drawn beneath the editor content. */
     public CustomPainter textAreaPainter() { return textAreaPainter; }
     /** Optional track and fill painter for {@link ProgressBar}. */
@@ -121,6 +126,7 @@ public final class UiTheme {
         private CustomPainter checkboxPainter;
         private CustomPainter sliderPainter;
         private CustomPainter textFieldPainter;
+        private CustomPainter textFieldSurfacePainter;
         private CustomPainter textAreaPainter;
         private CustomPainter progressBarPainter;
         private CustomPainter dropdownButtonPainter;
@@ -152,6 +158,7 @@ public final class UiTheme {
             this.checkboxPainter = t.checkboxPainter;
             this.sliderPainter = t.sliderPainter;
             this.textFieldPainter = t.textFieldPainter;
+            this.textFieldSurfacePainter = t.textFieldSurfacePainter;
             this.textAreaPainter = t.textAreaPainter;
             this.progressBarPainter = t.progressBarPainter;
             this.dropdownButtonPainter = t.dropdownButtonPainter;
@@ -181,6 +188,8 @@ public final class UiTheme {
         public Builder checkboxPainter(CustomPainter painter) { this.checkboxPainter = painter; return this; }
         public Builder sliderPainter(CustomPainter painter) { this.sliderPainter = painter; return this; }
         public Builder textFieldPainter(CustomPainter painter) { this.textFieldPainter = painter; return this; }
+        /** Replaces the field background and border when neither the field nor the theme supplies a full painter. */
+        public Builder textFieldSurfacePainter(CustomPainter painter) { this.textFieldSurfacePainter = painter; return this; }
         public Builder textAreaPainter(CustomPainter painter) { this.textAreaPainter = painter; return this; }
         public Builder progressBarPainter(CustomPainter painter) { this.progressBarPainter = painter; return this; }
         public Builder dropdownButtonPainter(CustomPainter painter) { this.dropdownButtonPainter = painter; return this; }
