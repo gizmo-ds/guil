@@ -37,6 +37,15 @@ public final class Slider extends UiNode {
     public double value() { return value; }
     public double step() { return step; }
 
+    /** Unclipped default thumb for the current value, in the same untransformed space as {@link #bounds()}. */
+    public UiRect thumbBounds() {
+        if (bounds.isEmpty()) return UiRect.EMPTY;
+        double ratio = max > min ? (value - min) / (max - min) : 0.0;
+        int left = bounds.left() + (int) Math.round(ratio * Math.max(0, bounds.width() - THUMB_WIDTH));
+        int top = bounds.top() + 1;
+        return new UiRect(left, top, left + THUMB_WIDTH, Math.max(top, bounds.bottom() - 1));
+    }
+
     public Slider value(double value) {
         checkMutation();
         this.value = clampAndSnap(value);
@@ -179,13 +188,12 @@ public final class Slider extends UiNode {
         int trackTop = bounds.top() + (bounds.height() - trackHeight) / 2;
         int trackBottom = trackTop + trackHeight;
         fillClipped(canvas, visible, bounds.left(), trackTop, bounds.right(), trackBottom, theme.controlBackground());
-        double ratio = max > min ? (value - min) / (max - min) : 0.0;
-        int thumbLeft = bounds.left() + (int) Math.round(ratio * Math.max(0, bounds.width() - THUMB_WIDTH));
-        fillClipped(canvas, visible, bounds.left(), trackTop, thumbLeft + THUMB_WIDTH / 2, trackBottom,
+        UiRect thumb = thumbBounds();
+        fillClipped(canvas, visible, bounds.left(), trackTop, thumb.left() + thumb.width() / 2, trackBottom,
             context.disabled() ? theme.disabledTextColor() : theme.accentColor());
         int thumbColor = context.disabled() ? theme.buttonDisabledBackground()
             : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
-        fillClipped(canvas, visible, thumbLeft, bounds.top() + 1, thumbLeft + THUMB_WIDTH, bounds.bottom() - 1, thumbColor);
+        fillClipped(canvas, visible, thumb.left(), thumb.top(), thumb.right(), thumb.bottom(), thumbColor);
         paintFocusOutline(context);
     }
 }

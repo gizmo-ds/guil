@@ -28,6 +28,8 @@ runtime.theme(theme);
 
 如果只想修改某个面板，改用 `panel.theme(theme)`。节点优先使用离自己最近的主题，调用 `panel.theme(null)` 可恢复继承。下拉菜单、GUIL 悬停提示和锚定弹层会继承来源节点的主题。
 
+自定义绘制时，用 `Slider.thumbBounds()` 和 `Checkbox.indicatorBounds()` 定位滑块和复选框图标。两者返回的矩形都未经裁剪，与 `PaintContext.bounds()` 一样使用变换前的坐标。要让滑块贴图占满控件高度，可以取滑块的左右边界和控件的上下边界。
+
 ## 动态挂载子树
 
 > 当前分支已提供 `UiNode.mount` 和下节的子树渲染钩子。`guil-ui` 0.2.0 尚未包含这些 API。

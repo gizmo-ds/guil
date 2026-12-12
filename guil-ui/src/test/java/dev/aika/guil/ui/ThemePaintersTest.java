@@ -15,6 +15,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Covers theme painter dispatch and fallback drawing. */
 class ThemePaintersTest {
     @Test
+    void thumbBoundsMatchDefaultPaintingAndTrackTheCurrentValue() {
+        Slider slider = Ui.slider(-1, 1).value(0).style(s -> s.size(101, 20));
+        assertEquals(UiRect.EMPTY, slider.thumbBounds());
+        try (UiRuntime runtime = new UiRuntime(scope -> slider, host(UiTheme.DEFAULT), 101, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(new UiRect(47, 1, 55, 19), slider.thumbBounds());
+            assertTrue(canvas.fills.contains(new Fill(slider.thumbBounds(), UiTheme.DEFAULT.buttonHoverBackground())));
+            assertEquals(0, slider.value(-1).thumbBounds().left());
+            assertEquals(101, slider.value(1).thumbBounds().right());
+        }
+    }
+
+    @Test
+    void themePaintersSeeUnclippedControlPartsBeforeVisualTransforms() {
+        List<UiRect> parts = new ArrayList<>();
+        UiTheme theme = UiTheme.builder()
+            .sliderPainter(ctx -> parts.add(((Slider) ctx.node()).thumbBounds()))
+            .checkboxPainter(ctx -> parts.add(((Checkbox) ctx.node()).indicatorBounds()))
+            .build();
+        Slider slider = Ui.slider(1, 1).style(s -> s.size(100, 20));
+        Checkbox checkbox = Ui.checkbox("Label").style(s -> s.size(100, 20));
+        UiNode root = Ui.column(slider, checkbox).style(s -> s.size(100, 40));
+        root.visual(v -> v.translateX(-6));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(theme), 100, 40)) {
+            runtime.render(new RecordingCanvas(true));
+            assertEquals(List.of(new UiRect(0, 1, 8, 19), new UiRect(4, 24, 16, 36)), parts);
+        }
+    }
+
+    @Test
     void panelPainterAppliesOnlyToOptedInNodesAndClipsToVisibleBounds() {
         List<UiNode> painted = new ArrayList<>();
         UiTheme theme = UiTheme.builder()

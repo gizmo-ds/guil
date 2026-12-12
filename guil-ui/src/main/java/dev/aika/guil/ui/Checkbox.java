@@ -37,6 +37,9 @@ public final class Checkbox extends UiNode {
 
     public boolean checked() { return checked; }
 
+    /** Unclipped indicator box in the same untransformed space as {@link #bounds()}. */
+    public UiRect indicatorBounds() { return boxNode.bounds(); }
+
     public Checkbox checked(boolean checked) {
         checkMutation();
         this.checked = checked;
@@ -122,7 +125,7 @@ public final class Checkbox extends UiNode {
             UiTheme theme = context.theme();
             PaintCanvas canvas = context.canvas();
             canvas.fillRect(box.left(), box.top(), box.right(), box.bottom(), theme.controlBackground());
-            drawOutline(canvas, boxNode.bounds(), box,
+            drawOutline(canvas, indicatorBounds(), box,
                 context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder());
             if (checked && box.width() > 4 && box.height() > 4) {
                 canvas.fillRect(box.left() + 2, box.top() + 2, box.right() - 2, box.bottom() - 2,

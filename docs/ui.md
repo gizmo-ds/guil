@@ -28,6 +28,8 @@ runtime.theme(theme);
 
 To limit the change to a panel, use `panel.theme(theme)` instead. The nearest override wins. Call `panel.theme(null)` to resume inheritance. Dropdown menus, GUIL hover tooltips and anchored overlays inherit the theme of their source node.
 
+In a custom painter, use `Slider.thumbBounds()` and `Checkbox.indicatorBounds()` to position artwork. Both return unclipped rectangles in the same untransformed coordinates as `PaintContext.bounds()`. For a full-height slider texture, use the thumb's horizontal edges and the slider's vertical edges.
+
 ## Mount a subtree
 
 > `UiNode.mount` and the rendering hooks below are available in this branch. They are absent from `guil-ui` 0.2.0.
