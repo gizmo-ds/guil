@@ -36,7 +36,7 @@ dependencies {
 }
 ```
 
-**Node editor** (includes `guil-ui` and `guil-layout`)
+**Node editor** (includes `guil-ui` and `guil-layout`) [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph)
 
 ```kotlin
 dependencies {

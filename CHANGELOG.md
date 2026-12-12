@@ -8,6 +8,8 @@ GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 
 - The optional [`guil-graph`](docs/graph.md) module adds draggable, collapsible nodes, custom ports and controls, and a graph model with atomic rewiring. Try **UI → Node Graph** in the Fabric example.
@@ -42,5 +44,6 @@ GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec
 - `dev.aika.guil:guil-ui` provides reactive state, built-in controls, CSS styling, themes, overlays and animations.
 - Java2D, WebAssembly and Minecraft Fabric 1.20.1 examples show how to integrate GUIL. The Fabric example includes inventory slot binding and EMI panel exclusions.
 
-[Unreleased]: https://github.com/gizmo-ds/guil/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/gizmo-ds/guil/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/gizmo-ds/guil/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/gizmo-ds/guil/tree/0.2.0

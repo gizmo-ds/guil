@@ -8,6 +8,8 @@ GUIL 尚未声明遵循[语义化版本规范](https://semver.org/lang/zh-CN/)�
 
 ## [未发布]
 
+## [0.3.0] - 2026-12-13
+
 ### 新增
 
 - 可选模块 [`guil-graph`](docs/graph.zh-CN.md) 提供可拖动、可折叠的节点、自定义端口和参数控件，以及支持原子重连的图模型。Fabric 示例新增 **UI → Node Graph**。
@@ -42,5 +44,6 @@ GUIL 尚未声明遵循[语义化版本规范](https://semver.org/lang/zh-CN/)�
 - `dev.aika.guil:guil-ui` 提供响应式状态、内置控件、CSS 样式、主题、弹层和动画。
 - Java2D、WebAssembly 和 Minecraft Fabric 1.20.1 接入示例。Fabric 示例包含物品栏槽位绑定和 EMI 面板避让。
 
-[未发布]: https://github.com/gizmo-ds/guil/compare/0.2.0...HEAD
+[未发布]: https://github.com/gizmo-ds/guil/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/gizmo-ds/guil/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/gizmo-ds/guil/tree/0.2.0

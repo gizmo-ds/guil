@@ -6,7 +6,7 @@
 
 [Fabric 示例](../examples/minecraft-fabric)面向 Minecraft Java 1.20.1，使用 Mojang 映射。[客户端适配器](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric)随示例提供。把适配器复制到模组中，再按[安装说明](../README.zh-CN.md#安装)添加 `guil-ui` 依赖。
 
-> 适配器版本要与库一致。使用 `guil-ui` 0.2.0 时，请从 `0.2.0` 标签复制适配器。当前分支用到了新版的 `UiRuntime.capturesTextInput()`。
+> 适配器版本要与库一致。当前适配器对应 `guil-ui` 0.3.0；使用 `0.2.0` 时，请从 `0.2.0` 标签复制适配器。
 
 ## 运行示例
 

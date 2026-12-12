@@ -104,7 +104,7 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
-> 以下五节用到当前分支的新 API，`guil-ui` 0.2.0 尚未提供。
+> 以下五节需要 `guil-ui` 0.3.0 及以上版本。
 
 ## 转发快捷键
 

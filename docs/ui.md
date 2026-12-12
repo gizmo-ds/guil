@@ -104,7 +104,7 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
-> The next five examples use APIs on this branch that `guil-ui` 0.2.0 does not include.
+> The next five examples require `guil-ui` 0.3.0 or later.
 
 ## Route keyboard shortcuts
 
