@@ -108,6 +108,7 @@ public final class TextField extends UiNode {
     }
 
     @Override boolean isFocusableNode() { return true; }
+    @Override boolean capturesTextInput() { return true; }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {

@@ -747,6 +747,7 @@ public class UiNode {
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return false; }
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) { return false; }
     boolean onKeyDown(UiKey key, int modifiers) { return false; }
+    boolean capturesTextInput() { return false; }
     boolean onCharTyped(int codePoint) { return false; }
 
     UiRect contentBounds() {

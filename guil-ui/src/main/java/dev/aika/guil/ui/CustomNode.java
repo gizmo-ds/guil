@@ -67,6 +67,7 @@ public final class CustomNode extends UiNode {
     @Override public CustomNode visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override boolean isFocusableNode() { return focusable; }
+    @Override boolean capturesTextInput() { return inputHandler != null && inputHandler.capturesTextInput(this); }
     @Override boolean isInteractiveHit() { return focusable || inputHandler != null; }
     @Override boolean isScrollable() { return inputHandler != null; }
     @Override void onAfterLayout() { if (onLayout != null) onLayout.accept(this); }

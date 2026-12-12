@@ -79,6 +79,64 @@ class RuntimeHostApiTest {
     }
 
     @Test
+    void textInputCaptureFollowsFocusedEditorsIndependentlyOfModalKeyboardCapture() {
+        TextField field = Ui.textField();
+        TextArea area = Ui.textArea();
+        UiNode root = Ui.column(field, area);
+        UiRuntime runtime = new UiRuntime(scope -> root, HOST, 300, 200);
+        try (runtime) {
+            assertFalse(runtime.capturesTextInput());
+            assertTrue(runtime.focus(field));
+            assertTrue(runtime.capturesTextInput());
+            assertFalse(runtime.capturesKeyboard());
+            try (UiOverlay modal = runtime.showModal(Ui.button("modal"), 20, 50)) {
+                assertTrue(runtime.focus(modal.root()));
+                assertTrue(runtime.capturesKeyboard());
+                assertFalse(runtime.capturesTextInput());
+            }
+            assertTrue(runtime.capturesTextInput());
+            field.disabled(true);
+            assertFalse(runtime.capturesTextInput());
+
+            assertTrue(runtime.focus(area));
+            assertTrue(runtime.capturesTextInput());
+            assertTrue(runtime.focus(null));
+            assertFalse(runtime.capturesTextInput());
+            assertTrue(runtime.focus(area));
+            root.remove(area);
+            assertFalse(runtime.capturesTextInput());
+            field.disabled(false);
+            assertTrue(runtime.focus(field));
+            assertTrue(runtime.capturesTextInput());
+        }
+        assertFalse(runtime.capturesTextInput());
+    }
+
+    @Test
+    void customTextInputCaptureRequiresExplicitOptInAndNeverDispatchesCharacters() {
+        boolean[] editing = {false};
+        class Handler implements CustomInputHandler {
+            @Override public boolean onCharTyped(UiNode node, int codePoint) {
+                return fail("capture queries must not dispatch characters");
+            }
+        }
+        CustomNode plain = Ui.custom().focusable(true).style(s -> s.size(100, 20)).onInput(new Handler());
+        CustomNode editor = Ui.custom().focusable(true).style(s -> s.size(100, 20)).onInput(new Handler() {
+            @Override public boolean capturesTextInput(UiNode node) {
+                return editing[0];
+            }
+        });
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(plain, editor), HOST, 300, 200)) {
+            assertTrue(runtime.focus(editor));
+            assertFalse(runtime.capturesTextInput());
+            editing[0] = true;
+            assertTrue(runtime.capturesTextInput());
+            assertTrue(runtime.focus(plain));
+            assertFalse(runtime.capturesTextInput());
+        }
+    }
+
+    @Test
     void translatedTooltipFlipsAtTheViewportEdgeAndCursorlessRenderRemovesIt() {
         long[] clock = {0};
         UiHost host = new UiHost() {

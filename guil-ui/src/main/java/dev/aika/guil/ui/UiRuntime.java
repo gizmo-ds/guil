@@ -293,6 +293,17 @@ public final class UiRuntime implements AutoCloseable {
         return !closed && topModal() != null;
     }
 
+    /**
+     * Reports whether the focused control requests text input, independently of {@link #capturesKeyboard()}.
+     * Hosts can suppress shortcuts while typing. This query does not dispatch or consume characters.
+     */
+    public boolean capturesTextInput() {
+        checkThread();
+        if (closed || focused == null) return false;
+        if (phase == PHASE_IDLE) ensureGeometryReady();
+        return focused != null && canFocus(focused) && focused.capturesTextInput();
+    }
+
     /** Invalidates all retained text measurements after a host font or scale change. */
     public void invalidateTextMetrics() {
         checkOverlayMutation();

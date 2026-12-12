@@ -15,6 +15,8 @@ Create the runtime on the UI thread. On that thread, call `runtime.resize(width,
 
 See [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java) for a complete Java2D implementation or follow the [Minecraft guide](minecraft.md).
 
+Before running a host shortcut for an unhandled key, check `runtime.capturesKeyboard() || runtime.capturesTextInput()`. The first query detects a modal layer. The second detects a focused `TextField`, `TextArea` or custom editor. For a focusable custom node, override `CustomInputHandler.capturesTextInput(UiNode)` to return `true` while editing. The default is `false`. Keep forwarding `charTyped` regardless of this setting.
+
 ## Apply a theme
 
 Start with `UiTheme.DEFAULT.toBuilder()` or copy the active theme to preserve the host's custom painters. This example gives buttons a different hover color throughout the UI.

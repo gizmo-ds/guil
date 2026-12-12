@@ -15,6 +15,8 @@
 
 完整的 Java2D 实现见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)。开发模组时可以直接阅读 [Minecraft 接入指南](minecraft.zh-CN.md)。
 
+当 GUIL 没有处理某个按键时，宿主可以用 `runtime.capturesKeyboard() || runtime.capturesTextInput()` 判断是否应拦截快捷键。前者检查模态层，后者检查焦点是否在 `TextField`、`TextArea` 或自定义编辑器上。对于可聚焦的自定义节点，覆写 `CustomInputHandler.capturesTextInput(UiNode)`，在编辑时返回 `true`。默认值为 `false`。无论查询结果如何，都应继续转发 `charTyped`。
+
 ## 应用主题
 
 从 `UiTheme.DEFAULT.toBuilder()` 创建主题，或复制当前主题来保留宿主自定义的绘制逻辑。下面的示例修改整个界面中按钮的悬停背景色。

@@ -129,6 +129,7 @@ public final class TextArea extends UiNode {
     @Override public TextArea visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override boolean isFocusableNode() { return true; }
+    @Override boolean capturesTextInput() { return true; }
 
     @Override boolean isScrollable() { return true; }
 

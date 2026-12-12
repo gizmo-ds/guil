@@ -14,6 +14,8 @@ public interface CustomInputHandler {
         return onKeyDown(node, key, KeyModifiers.has(modifiers, KeyModifiers.SHIFT));
     }
     default boolean onKeyDown(UiNode node, UiKey key, boolean shift) { return false; }
+    /** Whether the focused node is editing text. This does not affect delivery of {@link #onCharTyped(UiNode, int)}. */
+    default boolean capturesTextInput(UiNode node) { return false; }
     default boolean onCharTyped(UiNode node, int codePoint) {
         return Character.isBmpCodePoint(codePoint) && onCharTyped(node, (char) codePoint);
     }
