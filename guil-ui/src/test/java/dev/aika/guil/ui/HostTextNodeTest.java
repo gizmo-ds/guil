@@ -109,6 +109,69 @@ class HostTextNodeTest {
     }
 
     @Test
+    void singleLineIgnoresWidthAndChangesInvalidateMeasurements() {
+        HostTextNode node = Ui.hostText(new CountingText());
+        assertEquals(new Size(1, 8), measure(node, AvailableSpace.available(20)));
+        assertEquals(new Size(1, 8), measure(node, AvailableSpace.available(40)));
+        assertEquals(new Size(1, 8), measure(node, AvailableSpace.maxContent()));
+
+        node.wrap(true);
+        assertEquals(new Size(2, 8), measure(node, AvailableSpace.maxContent()));
+        node.scale(2);
+        assertEquals(new Size(6, 16), measure(node, AvailableSpace.maxContent()));
+        node.text(new CountingText());
+        assertEquals(new Size(2, 16), measure(node, AvailableSpace.maxContent()));
+    }
+
+    @Test
+    void wrappingRetainsUnboundedAndOnlyTheLatestFiniteMeasurement() {
+        HostTextNode node = Ui.hostText(new CountingText()).wrap(true);
+        AvailableSpace narrow = AvailableSpace.available(20);
+        AvailableSpace wide = AvailableSpace.available(40);
+        AvailableSpace unlimited = AvailableSpace.maxContent();
+        assertEquals(new Size(1, 8), measure(node, narrow));
+        assertEquals(new Size(2, 8), measure(node, unlimited));
+        assertEquals(new Size(1, 8), measure(node, narrow));
+        assertEquals(new Size(2, 8), measure(node, unlimited));
+        assertEquals(new Size(3, 8), measure(node, wide));
+        assertEquals(new Size(2, 8), measure(node, unlimited));
+        assertEquals(new Size(4, 8), measure(node, narrow));
+    }
+
+    @Test
+    void failedMeasurementCanBeRetriedWithoutEvictingPreviousWidth() {
+        CountingText text = new CountingText();
+        HostTextNode node = Ui.hostText(text).wrap(true);
+        AvailableSpace narrow = AvailableSpace.available(20);
+        AvailableSpace wide = AvailableSpace.available(40);
+        assertEquals(new Size(1, 8), measure(node, narrow));
+        text.failNext = true;
+        assertThrows(IllegalStateException.class, () -> measure(node, wide));
+        assertEquals(new Size(1, 8), measure(node, narrow));
+        assertEquals(new Size(2, 8), measure(node, wide));
+        assertEquals(new Size(2, 8), measure(node, wide));
+    }
+
+    private static Size measure(HostTextNode node, AvailableSpace width) {
+        return node.layout.measure().measure(new MeasureInput(OptionalDouble.empty(), OptionalDouble.empty(),
+            width, AvailableSpace.maxContent()));
+    }
+
+    private static final class CountingText implements HostText {
+        private int measurements;
+        private boolean failNext;
+
+        @Override public Size measure(float maxWidth, boolean wrap) {
+            if (failNext) {
+                failNext = false;
+                throw new IllegalStateException("Measurement failed");
+            }
+            return new Size(++measurements, 8);
+        }
+        @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) { }
+    }
+
+    @Test
     void remountInvalidatesHostMeasurement() {
         AtomicInteger measurements = new AtomicInteger();
         HostText content = new HostText() {

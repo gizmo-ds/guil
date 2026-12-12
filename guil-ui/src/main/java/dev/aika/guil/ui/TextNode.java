@@ -22,6 +22,7 @@ public final class TextNode extends UiNode {
     private int[][] preparedSpanWidths;
     private int[] preparedLineWidths;
     private Size preparedSize;
+    private Size unboundedSize;
     private float preparedLineHeight;
 
     TextNode(RichText richText, boolean wrap) {
@@ -133,6 +134,7 @@ public final class TextNode extends UiNode {
     @Override
     void onInvalidateTextMetrics() {
         preparedSize = null;
+        unboundedSize = null;
         layout.invalidateMeasure();
     }
 
@@ -143,45 +145,57 @@ public final class TextNode extends UiNode {
 
     private Size measureContent(MeasureInput input) {
         if (runtime == null) throw new IllegalStateException("Text node has not been mounted");
-        float maxWidth = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) : Float.NaN;
-        prepare(runtime.textMeasurer(), maxWidth / scale);
-        return TextScale.size(preparedSize, scale);
+        float width = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) / scale : Float.NaN;
+        // Intrinsic probes alternate with finite widths. Keep the wrapped lines ready for paint.
+        if (width == Float.POSITIVE_INFINITY) {
+            if (unboundedSize == null) unboundedSize = TextScale.size(prepare(width, false), scale);
+            return unboundedSize;
+        }
+        return TextScale.size(prepare(width, true), scale);
     }
 
-    private void prepare(TextMeasurer measurer, float maxWidth) {
-        if (preparedSize != null && Float.floatToIntBits(preparedMaxWidth) == Float.floatToIntBits(maxWidth)) return;
-        preparedMaxWidth = maxWidth;
+    private Size prepare(float maxWidth, boolean retainLines) {
+        if (preparedSize != null && Float.floatToIntBits(preparedMaxWidth) == Float.floatToIntBits(maxWidth)) {
+            return preparedSize;
+        }
+        TextMeasurer measurer = runtime.textMeasurer();
         List<TextSpan> spans = richText.spans();
         if (spans.isEmpty()) {
             Size s = validateSize(measurer.measure(""), "TextMeasurer");
+            if (!retainLines) return s;
+            preparedMaxWidth = maxWidth;
             preparedLines = List.of();
             preparedSpanWidths = new int[0][];
             preparedLineWidths = new int[0];
             preparedSize = s;
             preparedLineHeight = s.height();
-            return;
+            return s;
         }
         List<List<TextSpan>> wrapped = wrap ? wrapRichSpans(spans, maxWidth, measurer) : List.of(spans);
         int count = wrapped.size();
         boolean plainSingle = wrap && spans.size() == 1 && spans.get(0).isPlain();
         float lineH = wrap ? measurer.lineHeight() : 0f;
-        int[][] spanWidths = new int[count][];
-        int[] lineWidths = new int[count];
+        int[][] spanWidths = retainLines ? new int[count][] : null;
+        int[] lineWidths = retainLines ? new int[count] : null;
         float maxW = 0f, totalH = 0f;
         for (int li = 0; li < count; li++) {
             List<TextSpan> lineSpans = wrapped.get(li);
-            int[] widths = new int[lineSpans.size()];
+            int[] widths = retainLines ? new int[lineSpans.size()] : null;
             float lineWf = 0f, lineMeasuredH = 0f;
             int lineWi = 0;
             for (int i = 0; i < lineSpans.size(); i++) {
                 Size s = validateSize(measurer.measure(lineSpans.get(i)), "TextMeasurer");
                 lineWf += s.width();
                 lineMeasuredH = Math.max(lineMeasuredH, s.height());
-                widths[i] = Math.round(s.width());
-                lineWi += widths[i];
+                if (retainLines) {
+                    widths[i] = Math.round(s.width());
+                    lineWi += widths[i];
+                }
             }
-            spanWidths[li] = widths;
-            lineWidths[li] = lineWi;
+            if (retainLines) {
+                spanWidths[li] = widths;
+                lineWidths[li] = lineWi;
+            }
             maxW = Math.max(maxW, lineWf);
             if (!wrap) {
                 totalH = lineMeasuredH;
@@ -190,11 +204,15 @@ public final class TextNode extends UiNode {
                 totalH += plainSingle && lineMeasuredH > 0f ? lineMeasuredH : lineH;
             }
         }
+        Size size = new Size(maxW, totalH);
+        if (!retainLines) return size;
+        preparedMaxWidth = maxWidth;
         preparedLines = wrapped;
         preparedSpanWidths = spanWidths;
         preparedLineWidths = lineWidths;
-        preparedSize = new Size(maxW, totalH);
+        preparedSize = size;
         preparedLineHeight = lineH;
+        return size;
     }
 
     @Override
@@ -210,7 +228,7 @@ public final class TextNode extends UiNode {
         float available = contentWidth / s;
         int textWidth = s == 1.0f ? contentWidth : Math.round(available);
         float maxW = wrap ? (contentWidth > 0 ? available : Float.POSITIVE_INFINITY) : Float.NaN;
-        prepare(runtime.textMeasurer(), maxW);
+        prepare(maxW, true);
 
         int lineCount = preparedLines.size();
         int paintedLeft = lineCount == 0 ? 0 : Integer.MAX_VALUE;

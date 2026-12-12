@@ -14,6 +14,9 @@ public final class HostTextNode extends UiNode {
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
     private float scale = 1.0f;
+    private Size unboundedSize;
+    private Size wrappedSize;
+    private float wrappedWidth;
 
     HostTextNode(HostText text) {
         super(Node.leaf(), List.of(), false);
@@ -94,6 +97,8 @@ public final class HostTextNode extends UiNode {
 
     @Override
     void onInvalidateTextMetrics() {
+        unboundedSize = null;
+        wrappedSize = null;
         layout.invalidateMeasure();
     }
 
@@ -144,13 +149,24 @@ public final class HostTextNode extends UiNode {
     }
 
     private Size measureContent(MeasureInput input) {
-        float maxWidth = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) : Float.POSITIVE_INFINITY;
-        Size measured = validateSize(text.measure(maxWidth / scale, wrap), "HostText.measure");
-        return TextScale.size(measured, scale);
+        float width = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) / scale : Float.POSITIVE_INFINITY;
+        if (width == Float.POSITIVE_INFINITY) {
+            if (unboundedSize == null) unboundedSize = measureText(width);
+            return unboundedSize;
+        }
+        if (wrappedSize == null || Float.floatToIntBits(wrappedWidth) != Float.floatToIntBits(width)) {
+            wrappedSize = measureText(width);
+            wrappedWidth = width;
+        }
+        return wrappedSize;
+    }
+
+    private Size measureText(float width) {
+        return TextScale.size(validateSize(text.measure(width, wrap), "HostText.measure"), scale);
     }
 
     private void invalidateMeasure() {
-        layout.invalidateMeasure();
+        onInvalidateTextMetrics();
         markDirty();
     }
 }

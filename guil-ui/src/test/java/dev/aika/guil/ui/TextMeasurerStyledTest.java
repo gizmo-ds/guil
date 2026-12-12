@@ -1,18 +1,74 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextMeasurerStyledTest {
+    private static Size measure(TextNode node, AvailableSpace width) {
+        return node.layout.measure().measure(new MeasureInput(OptionalDouble.empty(), OptionalDouble.empty(),
+            width, AvailableSpace.maxContent()));
+    }
+
+    @Test
+    void intrinsicProbesPreserveWrappedLinesAndRefreshAfterInvalidation() {
+        RecordingHost host = new RecordingHost();
+        TextNode node = Ui.multilineText("abcd").style(s -> s.size(2, 16));
+        try (UiRuntime runtime = new UiRuntime(scope -> node, host, 20, 20)) {
+            runtime.invalidateTextMetrics();
+            assertEquals(new Size(2, 16), measure(node, AvailableSpace.available(2)));
+            assertEquals(new Size(4, 8), measure(node, AvailableSpace.maxContent()));
+            int calls = host.measurements.get();
+            assertEquals(new Size(2, 16), measure(node, AvailableSpace.available(2)));
+            assertEquals(new Size(4, 8), measure(node, AvailableSpace.minContent()));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of("ab", "cd"), canvas.texts);
+            assertEquals(calls, host.measurements.get());
+
+            runtime.invalidateTextMetrics();
+            measure(node, AvailableSpace.maxContent());
+            assertTrue(host.measurements.get() > calls);
+            node.richText(RichText.builder().append(TextSpan.of("abcd").withBold(true)).build());
+            assertEquals(new Size(8, 8), measure(node, AvailableSpace.maxContent()));
+            node.scale(2);
+            assertEquals(new Size(16, 16), measure(node, AvailableSpace.maxContent()));
+        }
+    }
+
+    @Test
+    void failedWrapDoesNotAssociateTheNewWidthWithOldLines() {
+        TextMeasurer measurer = new TextMeasurer() {
+            boolean fail = true;
+            @Override public Size measure(String text) { return new Size(text.length(), 8); }
+            @Override public List<String> wrapLines(String text, float width) {
+                if (width == 2 && fail) {
+                    fail = false;
+                    throw new IllegalStateException("wrap failed");
+                }
+                return TextMeasurer.super.wrapLines(text, width);
+            }
+        };
+        TextNode node = Ui.multilineText("abcd").style(s -> s.size(4, 16));
+        try (UiRuntime runtime = new UiRuntime(scope -> node, () -> measurer, 20, 20)) {
+            assertEquals(new Size(4, 8), measure(node, AvailableSpace.available(4)));
+            assertThrows(IllegalStateException.class, () -> measure(node, AvailableSpace.available(2)));
+            assertEquals(new Size(2, 16), measure(node, AvailableSpace.available(2)));
+        }
+    }
+
     @Test
     void styledMeasurementDefaultsToFunctionalPlainMeasurement() {
         TextMeasurer measurer = text -> new Size(text.codePointCount(0, text.length()), 9);
