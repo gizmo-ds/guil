@@ -12,10 +12,6 @@ final class WireCurve {
     private int length;
     private double left, top, right, bottom;
 
-    void draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color) {
-        draw(ctx, x0, y0, x1, y1, zoom, color, WireStyle.DEFAULT);
-    }
-
     void draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color, WireStyle style) {
         UiRect clip = ctx.visibleBounds();
         double width = Math.max(1, style.width() * zoom);

@@ -91,7 +91,7 @@ public final class NodeType {
         public Builder title(String title) { this.title = Objects.requireNonNull(title); return this; }
         public Builder color(int color) { this.color = color; return this; }
 
-        /** Paints a shared icon in a clipped 16 by 16 slot before the title. */
+        /** Paints a shared icon in a clipped slot before the title (16 by 16 by default). */
         public Builder icon(CustomPainter painter) {
             Objects.requireNonNull(painter);
             return icon((node, context) -> painter.paint(context));

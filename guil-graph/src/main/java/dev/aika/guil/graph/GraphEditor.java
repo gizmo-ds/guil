@@ -33,14 +33,15 @@ import java.util.function.Consumer;
 public final class GraphEditor {
     private final Graph graph;
     private final Options options;
-    private final CustomNode viewport = Ui.custom().style(s -> s.relative().fill().clip().backgroundColor(0xFF10151E));
+    private final GraphTheme theme;
+    private final CustomNode viewport = Ui.custom().style(s -> s.relative().fill().clip());
     private Context menuOwner;
     private Surface lastClick;
     private long clickTime;
     private double clickX, clickY;
     private final UiNode world = Ui.column().style(s -> s.absolute().inset(0)).transformOrigin(0, 0);
     private final Map<Long, Card> cards = new HashMap<>();
-    private final Map<Endpoint, CustomNode> sockets = new HashMap<>();
+    private final Map<Endpoint, Socket> sockets = new HashMap<>();
     private final Map<UiNode, Endpoint> targets = new HashMap<>();
     private final WireCurve curve = new WireCurve();
     private WireDrag preview;
@@ -50,6 +51,8 @@ public final class GraphEditor {
     private GraphEditor(Graph graph, Options options) {
         this.graph = graph;
         this.options = options;
+        theme = options.theme();
+        if (theme.canvas() == null) viewport.style(s -> s.backgroundColor(0xFF10151E));
     }
 
     /** Mounts a new independent view each time. Give the containing layout a definite size. */
@@ -57,14 +60,19 @@ public final class GraphEditor {
 
     public static Builder builder(Graph graph) { return new Builder(Objects.requireNonNull(graph)); }
 
-    private record Options(Consumer<Context> canvas, Consumer<Context> node, Consumer<Context> port, GraphInput input) { }
+    private record Options(Consumer<Context> canvas, Consumer<Context> node, Consumer<Context> port,
+                           GraphInput input, GraphTheme theme) { }
 
     public static final class Builder {
         private final Graph graph;
         private Consumer<Context> canvas, node, port;
         private GraphInput input;
+        private GraphTheme theme = GraphTheme.DEFAULT;
 
         private Builder(Graph graph) { this.graph = graph; }
+
+        /** Sets the appearance for this editor without changing the graph or its other views. */
+        public Builder theme(GraphTheme theme) { this.theme = Objects.requireNonNull(theme); return this; }
 
         /** Handles a secondary press on empty canvas. */
         public Builder onCanvasContextMenu(Consumer<Context> handler) { canvas = handler; return this; }
@@ -79,7 +87,7 @@ public final class GraphEditor {
         public Builder onInput(GraphInput handler) { input = handler; return this; }
 
         public Element build() {
-            Options options = new Options(canvas, node, port, input);
+            Options options = new Options(canvas, node, port, input, theme);
             return scope -> Ui.switchOn(scope.state(graph), g -> child -> new GraphEditor(g, options).mount(child))
                 .style(s -> s.fill().minSize(0, 0));
         }
@@ -157,8 +165,8 @@ public final class GraphEditor {
                 Card card = cards.remove(id);
                 if (lastClick != null && lastClick.card == card) lastClick = null;
                 if (menuOwner != null && menuOwner.node != null && menuOwner.node.id() == id) menuOwner.closeMenu();
-                for (Port port : card.initial.type().ports()) {
-                    targets.remove(sockets.remove(card.initial.port(port.id())));
+                for (Endpoint endpoint : card.ports.keySet()) {
+                    targets.remove(sockets.remove(endpoint).node);
                 }
                 world.remove(card.view.root);
             }
@@ -171,7 +179,7 @@ public final class GraphEditor {
                 card = new Card(node);
                 world.mount(card::mount);
                 for (var entry : card.ports.entrySet()) {
-                    targets.put(entry.getValue(), entry.getKey());
+                    targets.put(entry.getValue().node, entry.getKey());
                     sockets.put(entry.getKey(), entry.getValue());
                 }
                 cards.put(node.id(), card);
@@ -182,24 +190,32 @@ public final class GraphEditor {
             if (old != null && !old.values().equals(node.values())) card.sync.forEach(f -> f.accept(old, node));
         }
         if (before == null || !before.edges().equals(next.edges())) {
-            Set<Endpoint> wired = new HashSet<>();
-            for (Edge edge : next.edges()) wired.add(edge.input());
-            for (Endpoint p : sockets.keySet()) cards.get(p.node()).view.connected(p.port(), wired.contains(p));
+            for (Socket socket : sockets.values()) socket.connected = false;
+            for (Edge edge : next.edges()) {
+                Socket out = sockets.get(edge.output()), in = sockets.get(edge.input());
+                if (out != null) out.connected = true;
+                if (in != null) in.connected = true;
+            }
+            for (Socket socket : sockets.values()) {
+                if (socket.port.input()) socket.card.connected(socket.port.id(), socket.connected);
+            }
         }
     }
 
     private final class Card {
         final Node initial;
         final NodeCard view;
-        final Map<Endpoint, CustomNode> ports = new HashMap<>();
+        final Map<Endpoint, Socket> ports = new HashMap<>();
         final List<BiConsumer<Node, Node>> sync = new ArrayList<>();
 
         Card(Node node) {
             initial = node;
             var icon = node.type().icon();
-            view = new NodeCard(node.type(), icon == null ? null
-                : ctx -> icon.accept(snapshot.nodes().get(node.id()), ctx));
+            view = new NodeCard(node.type(), icon == null ? null : ctx -> icon.accept(current(), ctx),
+                theme, this::current);
         }
+
+        private Node current() { return snapshot.nodes().get(initial.id()); }
 
         void raise() {
             List<UiNode> order = new ArrayList<>(world.children());
@@ -221,13 +237,13 @@ public final class GraphEditor {
             for (Port port : initial.type().ports()) {
                 Endpoint endpoint = initial.port(port.id());
                 WireDrag wire = new WireDrag(this, endpoint, port.input());
-                CustomNode socket = Ui.custom(CustomPainter.clipped(ctx -> paintSocket(ctx, port)));
-                wire.attach(socket);
-                socket.onDrag(0, wire);
-                if (port.input()) socket.onRightClick(wire::disconnect);
+                Socket socket = new Socket(view, port);
+                wire.attach(socket.node);
+                socket.node.onDrag(0, wire);
+                if (port.input()) socket.node.onRightClick(wire::disconnect);
                 ports.put(endpoint, socket);
                 if (port.local() != null) locals.add(port.local());
-                view.addPort(port.id(), port.label(), port.input(), socket,
+                view.addPort(port.id(), port.label(), port.input(), socket.node,
                     port.local() == null ? null : editor(scope, port.local()));
             }
             for (Parameter<?> p : initial.type().parameters()) {
@@ -373,18 +389,33 @@ public final class GraphEditor {
         }
     }
 
-    private static void paintSocket(PaintContext ctx, Port port) {
-        if (port.type().painter() != null) {
-            port.type().painter().paint(ctx);
-            return;
+    /** Reuse the mounted port and its connection state during painting, including fan-out. */
+    private final class Socket {
+        final NodeCard card;
+        final Port port;
+        final CustomNode node = Ui.custom(CustomPainter.clipped(this::paint));
+        boolean connected;
+
+        Socket(NodeCard card, Port port) {
+            this.card = card;
+            this.port = port;
         }
-        UiRect r = ctx.bounds();
-        int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2;
-        if (ctx.hovered()) ctx.canvas().fillRect(x - 6, y - 6, x + 6, y + 6, 0xFFFFFFFF);
-        ctx.canvas().fillRect(x - 4, y - 4, x + 4, y + 4, port.type().color());
+
+        void paint(PaintContext ctx) {
+            if (port.type().painter() != null) {
+                port.type().painter().paint(ctx);
+            } else if (theme.port() != null) {
+                theme.port().paint(GraphPaintContext.from(ctx), port, connected);
+            } else {
+                UiRect r = ctx.bounds();
+                int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2;
+                if (ctx.hovered()) ctx.canvas().fillRect(x - 6, y - 6, x + 6, y + 6, 0xFFFFFFFF);
+                ctx.canvas().fillRect(x - 4, y - 4, x + 4, y + 4, port.type().color());
+            }
+        }
     }
 
-    private void paint(PaintContext ctx) {
+    private void paintGrid(PaintContext ctx) {
         UiRect r = ctx.bounds();
         double grid = 32 * zoom;
         for (double x = r.left() + panX % grid; x < r.right(); x += grid) {
@@ -395,30 +426,36 @@ public final class GraphEditor {
             int top = (int) Math.round(y);
             ctx.canvas().fillRect(r.left(), top, r.right(), top + 1, 0xFF263141);
         }
+    }
+
+    private void paint(PaintContext ctx) {
+        if (theme.canvas() == null) paintGrid(ctx);
+        else theme.canvas().paint(GraphPaintContext.from(ctx), new GraphTheme.Viewport(panX, panY, zoom));
         for (Edge edge : snapshot.edges()) {
-            Card source = cards.get(edge.output().node()), target = cards.get(edge.input().node());
+            Socket source = sockets.get(edge.output()), target = sockets.get(edge.input());
             if (source == null || target == null) continue; // A user-supplied editor failed to mount.
-            boolean fromTitle = source.view.titleOnly(), toTitle = target.view.titleOnly();
-            UiRect from = fromTitle ? source.view.root.bounds() : source.ports.get(edge.output()).bounds();
-            UiRect to = toTitle ? target.view.root.bounds() : target.ports.get(edge.input()).bounds();
+            boolean fromTitle = source.card.titleOnly(), toTitle = target.card.titleOnly();
+            UiRect from = fromTitle ? source.card.root.bounds() : source.node.bounds();
+            UiRect to = toTitle ? target.card.root.bounds() : target.node.bounds();
             wire(ctx, fromTitle ? from.right() : centerX(from), centerY(from),
-                toTitle ? to.left() : centerX(to), centerY(to), edge.output());
+                toTitle ? to.left() : centerX(to), centerY(to), source, theme.wire());
         }
         if (preview != null) {
-            UiRect socket = sockets.get(preview.port).bounds();
-            if (preview.incoming) wire(ctx, preview.x, preview.y, centerX(socket), centerY(socket), preview.port);
-            else wire(ctx, centerX(socket), centerY(socket), preview.x, preview.y, preview.port);
+            Socket source = sockets.get(preview.port);
+            UiRect r = source.node.bounds();
+            if (preview.incoming) wire(ctx, preview.x, preview.y, centerX(r), centerY(r), source, theme.previewWire());
+            else wire(ctx, centerX(r), centerY(r), preview.x, preview.y, source, theme.previewWire());
         }
     }
 
     private static double centerX(UiRect r) { return r.left() + r.width() / 2.0; }
     private static double centerY(UiRect r) { return r.top() + r.height() / 2.0; }
 
-    private void wire(PaintContext ctx, double x0, double y0, double x1, double y1, Endpoint color) {
+    private void wire(PaintContext ctx, double x0, double y0, double x1, double y1, Socket source, WireStyle style) {
         // Socket bounds and drag coordinates are untransformed, including the viewport offset.
         double offsetX = panX + (1 - zoom) * world.bounds().left();
         double offsetY = panY + (1 - zoom) * world.bounds().top();
         curve.draw(ctx, offsetX + zoom * x0, offsetY + zoom * y0,
-            offsetX + zoom * x1, offsetY + zoom * y1, zoom, snapshot.port(color).type().color());
+            offsetX + zoom * x1, offsetY + zoom * y1, zoom, source.port.type().color(), style);
     }
 }

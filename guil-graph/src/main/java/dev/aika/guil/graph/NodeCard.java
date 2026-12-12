@@ -14,52 +14,85 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /** Retained card surface. The graph owns positioning, header dragging and socket interaction. */
 final class NodeCard {
-    private static final int WIDTH = 212;
-    private static final int EDITOR_WIDTH = 120;
-    private static final int SOCKET_SIZE = 16;
     private static final int SURFACE = 0xFF202733;
     private static final int BORDER = 0xFF465365;
-    private static final int LABEL = 0xFFD7E1ED;
 
     final CustomNode root;
     final CustomNode header;
 
-    private final UiNode ports = Ui.column().style(s -> s.padding(5, 0).gap(4)).visible(false);
-    private final UiNode parameters = Ui.column().style(s -> s.padding(6, 8).gap(4)
-        .backgroundColor(0xFF1A212C).border(1, 0, 0, 0).borderColor(BORDER)).visible(false);
+    private final GraphTheme theme;
+    private final GraphMetrics metrics;
+    private final Supplier<Graph.Node> current;
+    private final UiNode ports;
+    private final UiNode parameters;
     private final Map<String, UiNode> editors = new HashMap<>();
     private final Set<String> connectedPorts = new HashSet<>();
     private final NodeType.CollapseMode collapseMode;
     private boolean collapsed;
 
-    NodeCard(NodeType type, CustomPainter icon) {
+    NodeCard(NodeType type, CustomPainter icon, GraphTheme theme, Supplier<Graph.Node> current) {
+        this.theme = theme;
+        this.metrics = theme.metrics();
+        this.current = current;
         collapseMode = type.collapseMode();
         int color = type.color();
-        root = Ui.custom().style(s -> s.absolute().width(WIDTH).direction(Direction.LTR)
-            .flexDirection(FlexDirection.COLUMN).backgroundColor(SURFACE).border(1).borderColor(BORDER).clip());
+        root = Ui.custom(painter(theme.node())).style(s -> {
+            s.absolute().width(metrics.nodeWidth()).direction(Direction.LTR)
+                .flexDirection(FlexDirection.COLUMN).border(metrics.borderWidth()).clip();
+            if (theme.node() == null) s.backgroundColor(SURFACE).borderColor(BORDER);
+        });
 
-        header = Ui.custom().style(s -> s.grow(1).minWidth(0).flexDirection(FlexDirection.ROW)
-            .alignItems(Align.CENTER).gap(4).border(0, 0, 0, 3).borderColor(color).padding(4, 7));
+        // Paint the whole row, but keep dragging and button activation on separate children.
+        var titleRow = Ui.custom(painter(theme.header())).style(s -> {
+            s.flexDirection(FlexDirection.ROW).alignItems(Align.STRETCH).minHeight(metrics.headerHeight());
+            if (theme.header() == null) s.backgroundColor(0x33000000 | (color & 0x00FFFFFF));
+        });
+        header = Ui.custom().style(s -> {
+            s.grow(1).minWidth(0).flexDirection(FlexDirection.ROW).alignItems(Align.CENTER)
+                .gap(metrics.iconGap()).border(0, 0, 0, metrics.accentWidth())
+                .padding(metrics.headerPaddingY(), metrics.headerPaddingX());
+            if (theme.header() == null) s.borderColor(color);
+        });
         if (icon != null) {
             header.add(Ui.custom(CustomPainter.clipped(icon))
-                .style(s -> s.size(16, 16).flexShrink(0)).inputEnabled(false));
+                .style(s -> s.size(metrics.iconSize(), metrics.iconSize()).flexShrink(0)).inputEnabled(false));
         }
-        header.add(Ui.multilineText(type.title()).style(s -> s.minWidth(0).textColor(0xFFF6F9FF).textShadow(false)));
-        var toggle = Ui.button(Ui.custom(CustomPainter.clipped(this::paintChevron)).style(s -> s.size(9, 9)))
-            .style(s -> s.width(24).flexShrink(0).padding(0).backgroundColor(0x16000000)
-                .hoverBackgroundColor(0x26FFFFFF).pressedBackgroundColor(0x40000000))
-            .onClick(this::toggle);
-        root.add(Ui.row(header, toggle).style(s -> s.minHeight(24)
-            .backgroundColor(0x33000000 | (color & 0x00FFFFFF))), ports, parameters);
+        header.add(Ui.multilineText(type.title()).style(s -> s.minWidth(0)
+            .textColor(theme.titleColor()).textShadow(theme.textShadow())));
+        var chevron = Ui.custom().style(s -> s.size(9, 9));
+        var toggle = Ui.button(chevron).style(s -> s.width(metrics.toggleWidth()).flexShrink(0).padding(0))
+            .painter(painter(theme.toggle())).onClick(this::toggle);
+        if (theme.toggle() == null) {
+            chevron.onPaint(CustomPainter.clipped(this::paintChevron));
+            toggle.style(s -> s.backgroundColor(0x16000000)
+                .hoverBackgroundColor(0x26FFFFFF).pressedBackgroundColor(0x40000000));
+        }
+        titleRow.add(header, toggle);
+
+        ports = Ui.column().style(s -> s.padding(metrics.portPaddingY(), 0).gap(metrics.rowGap())).visible(false);
+        parameters = Ui.custom(painter(theme.parameters())).style(s -> {
+            s.flexDirection(FlexDirection.COLUMN).alignItems(Align.STRETCH).gap(metrics.rowGap())
+                .padding(metrics.parameterPaddingY(), metrics.parameterPaddingX())
+                .border(metrics.borderWidth(), 0, 0, 0);
+            if (theme.parameters() == null) s.backgroundColor(0xFF1A212C).borderColor(BORDER);
+        }).visible(false);
+        root.add(titleRow, ports, parameters);
+    }
+
+    private CustomPainter painter(GraphTheme.NodePainter painter) {
+        return painter == null ? null : CustomPainter.clipped(ctx ->
+            painter.paint(GraphPaintContext.from(ctx), current.get(), collapsed));
     }
 
     void addPort(String id, String label, boolean input, CustomNode socket, UiNode editor) {
-        socket.style(s -> s.size(SOCKET_SIZE, SOCKET_SIZE).flexShrink(0));
-        UiNode row = Ui.row().style(s -> s.alignItems(Align.CENTER).gap(4)
-            .padding(0, input ? 8 : 2, 0, input ? 2 : 8));
+        socket.style(s -> s.size(metrics.socketSize(), metrics.socketSize()).flexShrink(0));
+        int inset = metrics.socketInset(), padding = metrics.portPaddingX();
+        UiNode row = Ui.row().style(s -> s.alignItems(Align.CENTER).gap(metrics.columnGap())
+            .padding(0, input ? padding : inset, 0, input ? inset : padding));
         UiNode caption = caption(label, input);
         if (input) row.add(socket, caption);
         if (editor != null) {
@@ -74,7 +107,7 @@ final class NodeCard {
 
     void addParameter(String label, UiNode editor) {
         parameters.add(Ui.row(caption(label, true), editorSlot(editor))
-            .style(s -> s.alignItems(Align.CENTER).gap(4)));
+            .style(s -> s.alignItems(Align.CENTER).gap(metrics.columnGap())));
         show(parameters, !collapsed);
     }
 
@@ -86,14 +119,14 @@ final class NodeCard {
         updateEditor(id, editor);
     }
 
-    private static UiNode editorSlot(UiNode editor) {
+    private UiNode editorSlot(UiNode editor) {
         // Keep the supplied editor's own visibility and input bindings independent of card state.
-        return Ui.column(editor).style(s -> s.width(EDITOR_WIDTH).flexShrink(0).clip());
+        return Ui.column(editor).style(s -> s.width(metrics.editorWidth()).flexShrink(0).clip());
     }
 
-    private static UiNode caption(String label, boolean left) {
+    private UiNode caption(String label, boolean left) {
         return Ui.multilineText(label).align(left ? TextHorizontalAlign.START : TextHorizontalAlign.END)
-            .style(s -> s.grow(1).minWidth(0).textColor(LABEL).textShadow(false));
+            .style(s -> s.grow(1).minWidth(0).textColor(theme.labelColor()).textShadow(theme.textShadow()));
     }
 
     boolean titleOnly() { return collapsed && collapseMode == NodeType.CollapseMode.TITLE_ONLY; }
@@ -103,7 +136,8 @@ final class NodeCard {
         if (collapseMode == NodeType.CollapseMode.TITLE_ONLY) {
             show(ports, !collapsed && !ports.children().isEmpty());
         } else {
-            ports.style(s -> s.padding(collapsed ? 2 : 5, 0).gap(collapsed ? 1 : 4));
+            ports.style(s -> s.padding(collapsed ? metrics.collapsedPortPaddingY() : metrics.portPaddingY(), 0)
+                .gap(collapsed ? metrics.collapsedRowGap() : metrics.rowGap()));
         }
         show(parameters, !collapsed && !parameters.children().isEmpty());
         editors.forEach(this::updateEditor);
@@ -126,7 +160,7 @@ final class NodeCard {
             int offset = 1 - Math.abs(i);
             int left = x + (collapsed ? offset : i);
             int top = y + (collapsed ? i : offset);
-            context.canvas().fillRect(left, top, left + 2, top + 2, 0xFFF6F9FF);
+            context.canvas().fillRect(left, top, left + 2, top + 2, theme.titleColor());
         }
     }
 }
