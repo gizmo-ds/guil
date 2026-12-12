@@ -1,6 +1,6 @@
 # Gizmo's UI Library
 
-English | [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Guides](#guides) · [Examples](#run-the-examples) · [Benchmarks](#compatibility-and-benchmarks)
+English | [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Guides](#guides) · [Examples](#run-the-examples) · [Benchmarks](#compatibility-and-benchmarks) · [Changelog](CHANGELOG.md)
 
 Zero-dependency UI and layout library for Java 17, built primarily for Minecraft mods.
 

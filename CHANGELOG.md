@@ -1,32 +1,40 @@
-# Changelog
+# Gizmo's UI Library · Changelog
 
-All notable changes to Gizmo's UI Library will be documented in this file.
+[Back to README](README.md) · English | [简体中文](CHANGELOG.zh-CN.md)
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to GUIL are documented here.
+The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-11
-
 ### Added
 
-- A standalone Java 17 layout engine for Flexbox, CSS Grid, and Block layout, with custom measurement, incremental relayout, and resolved Grid geometry.
-- A host-independent UI runtime with reactive state, CSS styling, theme overrides for subtrees, and controls including dropdowns, tabs, progress bars, and multiline text fields.
-- Tween, spring, and keyframe animations, plus animated modal entry and exit, anchored overlays, and delayed tooltips.
-- A Minecraft Fabric 1.20.1 adapter for standalone and inventory screens, with native text and button skins, slot alignment, and panel exclusion rectangles. The examples also include an EMI integration, a Java2D host, and a WebAssembly host.
+- `UiNode.mount(Element)` appends a subtree with its own scope and returns its root. A failed mount cleans up the new scope and removes the failed child.
+- Paint backends can wrap selected subtrees with `PaintCanvas.interceptsSubtree` and `PaintCanvas.paintSubtree` for effects such as offscreen rendering.
+- Theme painters can position artwork using `Slider.thumbBounds()` and `Checkbox.indicatorBounds()`.
+- `UiTheme.Builder.textFieldSurfacePainter` lets themes draw a text field’s background and border while keeping the built-in text, selection and caret.
+- `UiRuntime.capturesTextInput()` lets hosts suppress shortcuts while a text editor has focus. Custom editors can opt in through `CustomInputHandler.capturesTextInput`.
+- Illustrated [layout](docs/layout.md), [UI](docs/ui.md) and [Minecraft](docs/minecraft.md) guides with Java examples and in-game screenshots.
 
 ### Changed
 
-- Maven artifacts now use the `dev.aika.guil` group. Update dependencies to `dev.aika.guil:guil-layout:0.2.0` or `dev.aika.guil:guil-ui:0.2.0`.
-- Layout behavior is aligned with Taffy `6d53ad8f`, with 6,604 generated test cases covering Flexbox, Grid, Block, containment, text direction, and box sizing.
-- Nodes now default to `Position.STATIC`. Use relative positioning to apply insets or establish a containing block for absolute descendants. Fixed nodes are positioned relative to the viewport.
-- Use `UiScope.state(...)` in place of `useState(...)`. Derived values are read-only, and two-way bindings still require mutable `State`.
+- `HostTextNode` and `TextNode` reuse text measurements when layout alternates between unconstrained and fixed widths, reducing calls to the host font engine.
 
 ### Fixed
 
-- Corrected pixel rounding in nested layouts, intrinsic Grid sizing, and Flexbox measurement reuse during relayout.
-- Corrected UI clipping and pointer dispatch, including hit testing for out-of-flow nodes and input release when modals exit.
+- If a binding detaches a node during mounting, GUIL stops attaching bindings and children to that node.
+- Retrying a failed text wrap no longer reuses lines measured for a different width.
 
-[Unreleased]: https://github.com/gizmo-ds/guil/compare/0.2.0...main
+## [0.2.0] - 2026-12-11
+
+**`0.2.0` was the first public release of GUIL.** The earlier port of Taffy `0.12.2` used version `0.1.0` and was never released. We chose `0.2.0` to distinguish the new port of Taffy `0.16.1+` from the earlier one.
+
+### Added
+
+- `dev.aika.guil:guil-layout` provides Flexbox, CSS Grid and Block layout for Java 17, with custom content measurement and incremental layout.
+- `dev.aika.guil:guil-ui` provides reactive state, built-in controls, CSS styling, themes, overlays and animations.
+- Java2D, WebAssembly and Minecraft Fabric 1.20.1 examples show how to integrate GUIL. The Fabric example includes inventory slot binding and EMI panel exclusions.
+
+[Unreleased]: https://github.com/gizmo-ds/guil/compare/0.2.0...HEAD
 [0.2.0]: https://github.com/gizmo-ds/guil/tree/0.2.0
