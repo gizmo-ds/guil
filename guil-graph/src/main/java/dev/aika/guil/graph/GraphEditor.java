@@ -13,7 +13,9 @@ import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
 import dev.aika.guil.ui.Ui;
+import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiNode;
+import dev.aika.guil.ui.UiOverlay;
 import dev.aika.guil.ui.UiRect;
 import dev.aika.guil.ui.UiScope;
 
@@ -25,10 +27,17 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /** A clipped editor for hosts supporting transforms, pointer capture, wheel and keyboard input. */
 public final class GraphEditor {
     private final Graph graph;
+    private final Options options;
+    private final CustomNode viewport = Ui.custom().style(s -> s.relative().fill().clip().backgroundColor(0xFF10151E));
+    private Context menuOwner;
+    private Surface lastClick;
+    private long clickTime;
+    private double clickX, clickY;
     private final UiNode world = Ui.column().style(s -> s.absolute().inset(0)).transformOrigin(0, 0);
     private final Map<Long, Card> cards = new HashMap<>();
     private final Map<Endpoint, CustomNode> sockets = new HashMap<>();
@@ -38,30 +47,95 @@ public final class GraphEditor {
     private Snapshot snapshot;
     private double panX, panY, zoom = 1;
 
-    private GraphEditor(Graph graph) { this.graph = graph; }
+    private GraphEditor(Graph graph, Options options) {
+        this.graph = graph;
+        this.options = options;
+    }
 
     /** Mounts a new independent view each time. Give the containing layout a definite size. */
-    public static Element create(Graph graph) {
-        Objects.requireNonNull(graph);
-        // A child scope also disposes subscriptions when embedded in a longer-lived parent scope.
-        return scope -> Ui.switchOn(scope.state(graph), g -> child -> new GraphEditor(g).mount(child))
-            .style(s -> s.fill().minSize(0, 0));
+    public static Element create(Graph graph) { return builder(graph).build(); }
+
+    public static Builder builder(Graph graph) { return new Builder(Objects.requireNonNull(graph)); }
+
+    private record Options(Consumer<Context> canvas, Consumer<Context> node, Consumer<Context> port, GraphInput input) { }
+
+    public static final class Builder {
+        private final Graph graph;
+        private Consumer<Context> canvas, node, port;
+        private GraphInput input;
+
+        private Builder(Graph graph) { this.graph = graph; }
+
+        /** Handles a secondary press on empty canvas. */
+        public Builder onCanvasContextMenu(Consumer<Context> handler) { canvas = handler; return this; }
+
+        /** Handles a secondary press on the card body or header. */
+        public Builder onNodeContextMenu(Consumer<Context> handler) { node = handler; return this; }
+
+        /** Replaces right-click disconnection on inputs. */
+        public Builder onPortContextMenu(Consumer<Context> handler) { port = handler; return this; }
+
+        /** Enables custom input and keyboard focus on graph surfaces. */
+        public Builder onInput(GraphInput handler) { input = handler; return this; }
+
+        public Element build() {
+            Options options = new Options(canvas, node, port, input);
+            return scope -> Ui.switchOn(scope.state(graph), g -> child -> new GraphEditor(g, options).mount(child))
+                .style(s -> s.fill().minSize(0, 0));
+        }
+    }
+
+    public enum Part { CANVAS, NODE, HEADER, PORT }
+
+    /** Pointer position and target at dispatch time. Node and port are null where inapplicable. */
+    public final class Context {
+        private final Part part;
+        private final Node node;
+        private final Endpoint port;
+        private final double hostX, hostY, worldX, worldY;
+        private UiOverlay menu;
+
+        private Context(Surface surface, UiNode source, double x, double y) {
+            part = surface.part;
+            node = surface.card == null ? null : snapshot.nodes().get(surface.card.initial.id());
+            port = surface.port;
+            hostX = source.hostX(x);
+            hostY = source.hostY(y);
+            worldX = world.localX(hostX) - world.bounds().left();
+            worldY = world.localY(hostY) - world.bounds().top();
+        }
+
+        public Graph graph() { return graph; }
+        public Part part() { return part; }
+        public Node node() { return node; }
+        public Endpoint port() { return port; }
+        public double hostX() { return hostX; }
+        public double hostY() { return hostY; }
+        public double worldX() { return worldX; }
+        public double worldY() { return worldY; }
+
+        /** Moves this view in viewport units, independent of graph zoom. */
+        public void panBy(double dx, double dy) { transform(panX + dx, panY + dy, zoom); }
+
+        /** Mounts a modal Element at the pointer. Escape and a primary click outside dismiss it. */
+        public UiOverlay showMenu(Element content) {
+            if (menuOwner != null) menuOwner.closeMenu();
+            menu = viewport.showPopup(hostX, hostY, content);
+            menuOwner = this;
+            return menu.onClose(() -> {
+                menu = null;
+                menuOwner = null;
+            });
+        }
+
+        public void closeMenu() { if (menu != null) menu.close(); }
     }
 
     private UiNode mount(UiScope scope) {
-        CustomNode viewport = Ui.custom().style(s -> s.relative().fill().clip().backgroundColor(0xFF10151E));
         viewport.add(Ui.custom(CustomPainter.clipped(this::paint)).style(s -> s.absolute().inset(0)), world);
+        new Surface(Part.CANVAS, null, null).attach(viewport);
         viewport.onDrag(0, (x, y, dx, dy) -> transform(panX + dx, panY + dy, zoom));
-        viewport.onInput(new CustomInputHandler() {
-            @Override public boolean onMouseScroll(UiNode node, double x, double y, double dx, double dy) {
-                if (dy == 0) return false;
-                double next = Math.max(0.25, Math.min(3, zoom * Math.pow(1.2, dy)));
-                double factor = 1 - next / zoom;
-                transform(panX + (x - world.bounds().left() - panX) * factor,
-                    panY + (y - world.bounds().top() - panY) * factor, next);
-                return true;
-            }
-        });
+        scope.onDispose(() -> { if (menuOwner != null) menuOwner.closeMenu(); });
         // UiNode.mount needs a bound container, including for nodes present at first mount.
         world.bind(scope.state(graph), g -> update(g.snapshot()));
         scope.onDispose(graph.onChange(this::update));
@@ -69,10 +143,10 @@ public final class GraphEditor {
     }
 
     private void transform(double x, double y, double scale) {
+        world.visual(v -> v.translateX(x).translateY(y).scale(scale));
         panX = x;
         panY = y;
         zoom = scale;
-        world.visual(v -> v.translateX(x).translateY(y).scale(scale));
     }
 
     private void update(Snapshot next) {
@@ -81,6 +155,8 @@ public final class GraphEditor {
         for (Long id : List.copyOf(cards.keySet())) {
             if (!next.nodes().containsKey(id)) {
                 Card card = cards.remove(id);
+                if (lastClick != null && lastClick.card == card) lastClick = null;
+                if (menuOwner != null && menuOwner.node != null && menuOwner.node.id() == id) menuOwner.closeMenu();
                 for (Port port : card.initial.type().ports()) {
                     targets.remove(sockets.remove(card.initial.port(port.id())));
                 }
@@ -123,28 +199,28 @@ public final class GraphEditor {
             view = new NodeCard(node.type().title(), node.type().color());
         }
 
+        void raise() {
+            List<UiNode> order = new ArrayList<>(world.children());
+            if (order.get(order.size() - 1) != view.root) {
+                order.remove(view.root);
+                order.add(view.root);
+                world.setChildren(order);
+            }
+        }
+
         UiNode mount(UiScope scope) {
-            CustomInputHandler raise = new CustomInputHandler() {
-                @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
-                    if (button != 0 && button != 1) return false;
-                    List<UiNode> order = new ArrayList<>(world.children());
-                    if (order.get(order.size() - 1) != view.root) {
-                        order.remove(view.root);
-                        order.add(view.root);
-                        world.setChildren(order);
-                    }
-                    return true;
-                }
-            };
-            view.header.onInput(raise).onDrag(0, (x, y, dx, dy) -> {
+            new Surface(Part.NODE, this, null).attach(view.root);
+            new Surface(Part.HEADER, this, null).attach(view.header);
+            view.header.onDrag(0, (x, y, dx, dy) -> {
                 Node node = graph.node(initial.id());
                 graph.move(node.id(), node.x() + dx, node.y() + dy);
             });
             Set<Parameter<?>> locals = new HashSet<>();
             for (Port port : initial.type().ports()) {
                 Endpoint endpoint = initial.port(port.id());
-                WireDrag wire = new WireDrag(endpoint, port.input(), raise);
-                CustomNode socket = Ui.custom(CustomPainter.clipped(ctx -> paintSocket(ctx, port))).onInput(wire);
+                WireDrag wire = new WireDrag(this, endpoint, port.input());
+                CustomNode socket = Ui.custom(CustomPainter.clipped(ctx -> paintSocket(ctx, port)));
+                wire.attach(socket);
                 socket.onDrag(0, wire);
                 if (port.input()) socket.onRightClick(wire::disconnect);
                 ports.put(endpoint, socket);
@@ -169,26 +245,109 @@ public final class GraphEditor {
         }
     }
 
-    private final class WireDrag implements UiNode.DragHandler, CustomInputHandler {
-        final Endpoint source;
-        final boolean input;
-        final CustomInputHandler raise;
+    private class Surface implements CustomInputHandler {
+        final Part part;
+        final Card card;
+        final Endpoint port;
+        final GraphInput input = options.input;
+        boolean claimed;
+
+        Surface(Part part, Card card, Endpoint port) {
+            this.part = part;
+            this.card = card;
+            this.port = port;
+        }
+
+        void attach(CustomNode node) { node.focusable(input != null).onInput(this); }
+
+        @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
+            if ((part == Part.HEADER || part == Part.PORT) && (button == 0 || button == 1)) {
+                card.raise();
+            }
+            claimed = false;
+            Consumer<Context> menu = switch (part) {
+                case CANVAS -> options.canvas;
+                case NODE, HEADER -> options.node;
+                case PORT -> options.port;
+            };
+            if (input != null || (button == 1 && menu != null)) {
+                Context ctx = new Context(this, node, x, y);
+                boolean twice = button == 0 && lastClick == this && System.nanoTime() - clickTime <= 350_000_000L
+                    && Math.hypot(ctx.hostX - clickX, ctx.hostY - clickY) <= 4;
+                lastClick = null;
+                claimed = input != null && (input.onMouseDown(ctx, button) || (twice && input.onDoubleClick(ctx)));
+                if (!claimed && button == 1 && menu != null) {
+                    claimed = true;
+                    menu.accept(ctx);
+                }
+            }
+            // Block unhandled card presses from reaching the canvas. Let the host handle spare canvas buttons.
+            return claimed || part != Part.CANVAS || button == 0;
+        }
+
+        @Override public boolean onMouseDrag(UiNode node, double x, double y, int button, double dx, double dy) {
+            if (input != null) {
+                double scale = part == Part.CANVAS ? 1 : zoom;
+                if (input.onMouseDrag(new Context(this, node, x, y), button, dx * scale, dy * scale)) {
+                    claimed = true;
+                    if (preview == this) preview = null;
+                }
+            }
+            return claimed;
+        }
+
+        @Override public boolean onMouseUp(UiNode node, double x, double y, int button, boolean inside) {
+            if (input != null) {
+                Context ctx = new Context(this, node, x, y);
+                if (input.onMouseUp(ctx, button, inside)) claimed = true;
+                if (!claimed && inside && button == 0) {
+                    lastClick = this;
+                    clickTime = System.nanoTime();
+                    clickX = ctx.hostX;
+                    clickY = ctx.hostY;
+                }
+            }
+            return claimed;
+        }
+
+        @Override public boolean onMouseMove(UiNode node, double x, double y) {
+            return input != null && input.onMouseMove(new Context(this, node, x, y));
+        }
+
+        @Override public boolean onMouseScroll(UiNode node, double x, double y, double dx, double dy) {
+            if (input != null && input.onMouseScroll(new Context(this, node, x, y), dx, dy)) return true;
+            if (dy == 0) return false;
+            double next = Math.max(0.25, Math.min(3, zoom * Math.pow(1.2, dy)));
+            double factor = 1 - next / zoom;
+            double px = viewport.localX(node.hostX(x)) - world.bounds().left();
+            double py = viewport.localY(node.hostY(y)) - world.bounds().top();
+            transform(panX + (px - panX) * factor, panY + (py - panY) * factor, next);
+            return true;
+        }
+
+        @Override public boolean onKeyDown(UiNode node, UiKey key, int modifiers) {
+            UiRect r = node.bounds();
+            return input != null && input.onKeyDown(new Context(this, node, centerX(r), centerY(r)), key, modifiers);
+        }
+    }
+
+    private final class WireDrag extends Surface implements UiNode.DragHandler {
+        final boolean incoming;
         Edge original;
         double x, y;
 
-        WireDrag(Endpoint source, boolean input, CustomInputHandler raise) {
-            this.source = source;
-            this.input = input;
-            this.raise = raise;
+        WireDrag(Card card, Endpoint source, boolean incoming) {
+            super(Part.PORT, card, source);
+            this.incoming = incoming;
         }
 
         @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
             // Remember the exact edge at press time. Never replace a later edit from another view.
             original = null;
-            if (input) {
-                for (Edge edge : snapshot.edges()) if (edge.input().equals(source)) original = edge;
+            if (incoming) {
+                for (Edge edge : snapshot.edges()) if (edge.input().equals(port)) original = edge;
             }
-            return raise.onMouseDown(node, x, y, button);
+            return super.onMouseDown(node, x, y, button);
         }
 
         void disconnect() {
@@ -207,8 +366,8 @@ public final class GraphEditor {
         @Override public void end(double hostX, double hostY, UiNode target) {
             preview = null;
             Endpoint other = targets.get(target);
-            if (other == null) return;
-            graph.reconnect(original, input ? other : source, input ? source : other);
+            if (claimed || other == null) return;
+            graph.reconnect(original, incoming ? other : port, incoming ? port : other);
         }
     }
 
@@ -241,9 +400,9 @@ public final class GraphEditor {
             wire(ctx, centerX(from), centerY(from), centerX(to), centerY(to), edge.output());
         }
         if (preview != null) {
-            UiRect socket = sockets.get(preview.source).bounds();
-            if (preview.input) wire(ctx, preview.x, preview.y, centerX(socket), centerY(socket), preview.source);
-            else wire(ctx, centerX(socket), centerY(socket), preview.x, preview.y, preview.source);
+            UiRect socket = sockets.get(preview.port).bounds();
+            if (preview.incoming) wire(ctx, preview.x, preview.y, centerX(socket), centerY(socket), preview.port);
+            else wire(ctx, centerX(socket), centerY(socket), preview.x, preview.y, preview.port);
         }
     }
 

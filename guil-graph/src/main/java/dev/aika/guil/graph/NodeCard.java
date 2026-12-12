@@ -3,7 +3,6 @@ package dev.aika.guil.graph;
 import dev.aika.guil.Align;
 import dev.aika.guil.Direction;
 import dev.aika.guil.FlexDirection;
-import dev.aika.guil.ui.CustomInputHandler;
 import dev.aika.guil.ui.CustomNode;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.PaintContext;
@@ -37,12 +36,7 @@ final class NodeCard {
 
     NodeCard(String title, int color) {
         root = Ui.custom().style(s -> s.absolute().width(WIDTH).direction(Direction.LTR)
-            .flexDirection(FlexDirection.COLUMN).backgroundColor(SURFACE).border(1).borderColor(BORDER).clip())
-            .onInput(new CustomInputHandler() {
-                @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
-                    return true;
-                }
-            });
+            .flexDirection(FlexDirection.COLUMN).backgroundColor(SURFACE).border(1).borderColor(BORDER).clip());
 
         header = Ui.custom().style(s -> s.grow(1).minWidth(0).alignItems(Align.CENTER)
             .border(0, 0, 0, 3).borderColor(color).padding(4, 7));
