@@ -94,7 +94,14 @@ public final class UiRuntime implements AutoCloseable {
 
     RuntimeScope childScope() { return new RuntimeScope(scope); }
 
-    void unbind(UiNode node) { scope.batch(node::unbindTree); }
+    void unbind(UiNode node) {
+        scope.batch(() -> {
+            // Cancel while the subtree still has its state and before any unmount hooks run.
+            Throwable failure = capture != null && isSameOrDescendant(capture, node)
+                ? cleanup(null, this::clearCapture) : null;
+            rethrow(cleanup(failure, node::unbindTree));
+        });
+    }
 
     /** Opens a viewport-relative layer that intercepts pointer input over its bounds. */
     public UiOverlay showOverlay(UiNode content, int x, int y) { return addOverlay(content, x, y, false, true); }
@@ -145,8 +152,14 @@ public final class UiRuntime implements AutoCloseable {
             throw failure;
         }
         overlays.add(overlay);
-        if (modal) clearFocus();
         markLayoutDirty();
+        if (modal) {
+            try { clearFocus(); }
+            catch (RuntimeException | Error failure) {
+                cleanup(failure, () -> removeOverlay(overlay));
+                throw failure;
+            }
+        }
         return overlay;
     }
 
@@ -157,9 +170,9 @@ public final class UiRuntime implements AutoCloseable {
         overlay.closed = true;
         overlays.remove(overlay);
         overlay.themeOwner = null;
-        if (!overlay.exiting) releaseOverlayInput(overlay, restoreFocus);
         markBoundsDirty();
-        Throwable failure = cleanup(null, overlay.root::unbind);
+        Throwable failure = overlay.exiting ? null : cleanup(null, () -> releaseOverlayInput(overlay, restoreFocus));
+        failure = cleanup(failure, overlay.root::unbind);
         rethrow(cleanup(failure, overlay::notifyClosed));
     }
 
@@ -187,12 +200,12 @@ public final class UiRuntime implements AutoCloseable {
             }
         }
         if (focused != null && isSameOrDescendant(focused, overlay.root)) focused = null;
-        if (capture != null && isSameOrDescendant(capture, overlay.root)) clearCapture();
         if (!closed && restoreFocus && overlay.previousFocus != null && overlay.previousFocus.runtime == this
             && canFocus(overlay.previousFocus)) {
             focused = overlay.previousFocus;
         }
         invalidateHover();
+        if (capture != null && isSameOrDescendant(capture, overlay.root)) clearCapture();
     }
 
     public UiTheme theme() { checkThread(); return theme; }
@@ -451,9 +464,12 @@ public final class UiRuntime implements AutoCloseable {
                     && (node.onMouseDown(node.geometry.localX(x), node.geometry.localY(y), button)
                         || node.acceptsPointerButton(button))) {
                     if (node.runtime == this && node.isInputEnabledInTree() && inFocusScope(node)) {
+                        if (activeDrag != null) {
+                            clearCapture();
+                            if (closed || node.runtime != this || !isInteractiveValid(node) || !inFocusScope(node)) return true;
+                        }
                         capture = node;
                         captureButton = button;
-                        activeDrag = null;
                         if (canFocus(node)) focused = node;
                     }
                     return true;
@@ -479,9 +495,18 @@ public final class UiRuntime implements AutoCloseable {
             UiNode.DragHandler drag = activeDrag;
             boolean inside = drag == null && target.containsPointer(x, y);
             double localX = target.geometry.localX(x), localY = target.geometry.localY(y);
-            clearCapture();
-            boolean handled = target.onMouseUp(localX, localY, button, inside);
-            if (drag != null && isFinite(x, y)) drag.end(x, y);
+            boolean validDrop = drag != null && isFinite(x, y);
+            UiNode drop = validDrop ? hitDeepest(pointerRoot(x, y), x, y) : null;
+            resetCapture();
+            boolean handled;
+            try {
+                handled = target.onMouseUp(localX, localY, button, inside);
+            } catch (RuntimeException | Error failure) {
+                if (drag != null) cleanup(failure, drag::cancel);
+                throw failure;
+            }
+            if (validDrop) drag.end(x, y, drop);
+            else if (drag != null) drag.cancel();
             if (!handled && inside && target.runtime == this && target.isEnabled() && target.isInputEnabledInTree()) {
                 target.pointerClick(button);
             }
@@ -518,7 +543,11 @@ public final class UiRuntime implements AutoCloseable {
     /** Forwards pointer drag deltas to the currently captured node. */
     public boolean mouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         checkDispatch();
-        if (closed || !isFinite(x, y) || !isFinite(deltaX, deltaY)) return false;
+        if (closed) return false;
+        if (!isFinite(x, y) || !isFinite(deltaX, deltaY)) {
+            if (button == captureButton && activeDrag != null) clearCapture();
+            return false;
+        }
         if (button == 0 && dismissingWithPointer) return true;
         ensureGeometryReady();
         if (capture == null || button != captureButton) return pointerRoot(x, y) != root;
@@ -534,7 +563,11 @@ public final class UiRuntime implements AutoCloseable {
             UiNode.DragHandler handler = activeDrag != null ? activeDrag : target.dragHandler(button);
             if (handler != null) {
                 activeDrag = handler;
-                handler.drag(localX, localY, dx, dy);
+                try { handler.drag(localX, localY, dx, dy); }
+                catch (RuntimeException | Error failure) {
+                    cleanup(failure, this::clearCapture);
+                    throw failure;
+                }
                 return true;
             }
             return target.acceptsPointerButton(button) || blocked;
@@ -574,6 +607,10 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
         phase = PHASE_INPUT;
         try {
+            if (key == UiKey.ESCAPE && activeDrag != null && activeDrag.cancelOnEscape()) {
+                clearCapture();
+                return true;
+            }
             if (key == UiKey.TAB) return moveFocus((modifiers & KeyModifiers.SHIFT) != 0) || topModal() != null;
             boolean wasModal = topModal() != null;
             UiOverlay layerBefore = key == UiKey.ESCAPE ? topInteractiveLayer() : null;
@@ -620,14 +657,14 @@ public final class UiRuntime implements AutoCloseable {
         checkUserMutation();
         closed = true;
         focused = null;
-        clearCapture();
+        Throwable failure = cleanup(null, this::clearCapture);
         hovered = null;
         pointerHover = null;
         pointerHoverListener = null;
         tooltipAnchor = null;
         tooltipContent = null;
         hoverTooltip = null;
-        scope.batch(this::dispose);
+        rethrow(cleanup(failure, () -> scope.batch(this::dispose)));
     }
 
     private void dispose() {
@@ -683,7 +720,8 @@ public final class UiRuntime implements AutoCloseable {
     void nodeAvailabilityChanged(UiNode node) {
         invalidateHover();
         if (focused != null && isSameOrDescendant(focused, node) && !isFocusable(focused)) focused = null;
-        if (capture != null && isSameOrDescendant(capture, node) && !isInteractiveValid(capture)) clearCapture();
+        if (capture != null && isSameOrDescendant(capture, node)
+            && (!isInteractiveValid(capture) || (activeDrag != null && capture.dragHandler(captureButton) != activeDrag))) clearCapture();
         if (hovered != null && isSameOrDescendant(hovered, node) && !isInteractiveValid(hovered)) hovered = null;
     }
 
@@ -691,17 +729,23 @@ public final class UiRuntime implements AutoCloseable {
         visualNodes.remove(node);
         invalidateHover();
         if (focused == node) focused = null;
-        if (capture == node) clearCapture();
         if (hovered == node) hovered = null;
         if (pointerHover == node) {
             pointerHover = null;
             pointerHoverListener = null;
         }
+        if (capture == node) clearCapture();
     }
 
     void addVisualNode(UiNode node) { visualNodes.add(node); }
 
-    private void clearCapture() { capture = null; captureButton = -1; activeDrag = null; }
+    private void resetCapture() { capture = null; captureButton = -1; activeDrag = null; }
+
+    private void clearCapture() {
+        UiNode.DragHandler drag = activeDrag;
+        resetCapture();
+        if (drag != null) drag.cancel();
+    }
 
     private void checkDispatch() {
         checkThread();

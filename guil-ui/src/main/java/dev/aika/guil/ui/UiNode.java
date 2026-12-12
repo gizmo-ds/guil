@@ -222,6 +222,15 @@ public class UiNode {
 
         /** Receives the release position in host coordinates after a drag, including releases outside the node. */
         default void end(double mouseX, double mouseY) { }
+
+        /** The deepest hit in the receiving pointer layer, or null outside it. Coordinates are host-relative. */
+        default void end(double hostX, double hostY, UiNode target) { end(hostX, hostY); }
+
+        /** Called once when an active drag loses capture without a valid release. */
+        default void cancel() { }
+
+        /** Opt in to consuming Escape before focused controls and overlay dismissal. */
+        default boolean cancelOnEscape() { return false; }
     }
 
     /** Toggles visibility ({@link Display#NONE} when hidden) without overwriting configured {@link Display}. */
@@ -650,7 +659,7 @@ public class UiNode {
         if (visuals != null) visuals.reset();
         geometry = VisualGeometry.IDENTITY;
         localGeometry = VisualGeometry.IDENTITY;
-        runtime.nodeDetached(this);
+        failure = UiRuntime.cleanup(failure, () -> runtime.nodeDetached(this));
         runtime = null;
         unbinding = false;
         RuntimeScope scope = elementScope;
