@@ -32,6 +32,9 @@ public final class GraphEditor {
     private final UiNode world = Ui.column().style(s -> s.absolute().inset(0)).transformOrigin(0, 0);
     private final Map<Long, Card> cards = new HashMap<>();
     private final Map<Endpoint, CustomNode> sockets = new HashMap<>();
+    private final Map<UiNode, Endpoint> targets = new HashMap<>();
+    private final WireCurve curve = new WireCurve();
+    private WireDrag preview;
     private Snapshot snapshot;
     private double panX, panY, zoom = 1;
 
@@ -78,7 +81,9 @@ public final class GraphEditor {
         for (Long id : List.copyOf(cards.keySet())) {
             if (!next.nodes().containsKey(id)) {
                 Card card = cards.remove(id);
-                sockets.keySet().removeIf(p -> p.node() == id);
+                for (Port port : card.initial.type().ports()) {
+                    targets.remove(sockets.remove(card.initial.port(port.id())));
+                }
                 world.remove(card.view.root);
             }
         }
@@ -89,6 +94,10 @@ public final class GraphEditor {
             if (card == null) {
                 card = new Card(node);
                 world.mount(card::mount);
+                for (var entry : card.ports.entrySet()) {
+                    targets.put(entry.getValue(), entry.getKey());
+                    sockets.put(entry.getKey(), entry.getValue());
+                }
                 cards.put(node.id(), card);
             }
             if (old == null || old.x() != node.x() || old.y() != node.y()) {
@@ -106,6 +115,7 @@ public final class GraphEditor {
     private final class Card {
         final Node initial;
         final NodeCard view;
+        final Map<Endpoint, CustomNode> ports = new HashMap<>();
         final List<BiConsumer<Node, Node>> sync = new ArrayList<>();
 
         Card(Node node) {
@@ -133,8 +143,11 @@ public final class GraphEditor {
             Set<Parameter<?>> locals = new HashSet<>();
             for (Port port : initial.type().ports()) {
                 Endpoint endpoint = initial.port(port.id());
-                CustomNode socket = Ui.custom(CustomPainter.clipped(ctx -> paintSocket(ctx, port))).onInput(raise);
-                sockets.put(endpoint, socket);
+                WireDrag wire = new WireDrag(endpoint, port.input(), raise);
+                CustomNode socket = Ui.custom(CustomPainter.clipped(ctx -> paintSocket(ctx, port))).onInput(wire);
+                socket.onDrag(0, wire);
+                if (port.input()) socket.onRightClick(wire::disconnect);
+                ports.put(endpoint, socket);
                 if (port.local() != null) locals.add(port.local());
                 view.addPort(port.id(), port.label(), port.input(), socket,
                     port.local() == null ? null : editor(scope, port.local()));
@@ -147,11 +160,55 @@ public final class GraphEditor {
 
         private <T> UiNode editor(UiScope scope, Parameter<T> key) {
             State<T> value = scope.state(initial.value(key));
+            // Do not overwrite pending edits to other fields in the same UiRuntime.batch.
             sync.add((old, node) -> {
                 if (!Objects.equals(old.value(key), node.value(key))) value.set(node.value(key));
             });
             UiNode content = key.editor().apply(value).mount(scope);
             return Ui.column(content).bind(value, v -> graph.set(initial.id(), key, v));
+        }
+    }
+
+    private final class WireDrag implements UiNode.DragHandler, CustomInputHandler {
+        final Endpoint source;
+        final boolean input;
+        final CustomInputHandler raise;
+        Edge original;
+        double x, y;
+
+        WireDrag(Endpoint source, boolean input, CustomInputHandler raise) {
+            this.source = source;
+            this.input = input;
+            this.raise = raise;
+        }
+
+        @Override public boolean onMouseDown(UiNode node, double x, double y, int button) {
+            // Remember the exact edge at press time. Never replace a later edit from another view.
+            original = null;
+            if (input) {
+                for (Edge edge : snapshot.edges()) if (edge.input().equals(source)) original = edge;
+            }
+            return raise.onMouseDown(node, x, y, button);
+        }
+
+        void disconnect() {
+            if (original != null) graph.disconnect(original);
+        }
+
+        @Override public void drag(double x, double y, double dx, double dy) {
+            this.x = x;
+            this.y = y;
+            preview = this;
+        }
+
+        @Override public boolean cancelOnEscape() { return true; }
+        @Override public void cancel() { preview = null; }
+
+        @Override public void end(double hostX, double hostY, UiNode target) {
+            preview = null;
+            Endpoint other = targets.get(target);
+            if (other == null) return;
+            graph.reconnect(original, input ? other : source, input ? source : other);
         }
     }
 
@@ -177,5 +234,27 @@ public final class GraphEditor {
             int top = (int) Math.round(y);
             ctx.canvas().fillRect(r.left(), top, r.right(), top + 1, 0xFF263141);
         }
+        for (Edge edge : snapshot.edges()) {
+            CustomNode output = sockets.get(edge.output()), input = sockets.get(edge.input());
+            if (output == null || input == null) continue; // A user-supplied editor failed to mount.
+            UiRect from = output.bounds(), to = input.bounds();
+            wire(ctx, centerX(from), centerY(from), centerX(to), centerY(to), edge.output());
+        }
+        if (preview != null) {
+            UiRect socket = sockets.get(preview.source).bounds();
+            if (preview.input) wire(ctx, preview.x, preview.y, centerX(socket), centerY(socket), preview.source);
+            else wire(ctx, centerX(socket), centerY(socket), preview.x, preview.y, preview.source);
+        }
+    }
+
+    private static double centerX(UiRect r) { return r.left() + r.width() / 2.0; }
+    private static double centerY(UiRect r) { return r.top() + r.height() / 2.0; }
+
+    private void wire(PaintContext ctx, double x0, double y0, double x1, double y1, Endpoint color) {
+        // Socket bounds and drag coordinates are untransformed, including the viewport offset.
+        double offsetX = panX + (1 - zoom) * world.bounds().left();
+        double offsetY = panY + (1 - zoom) * world.bounds().top();
+        curve.draw(ctx, offsetX + zoom * x0, offsetY + zoom * y0,
+            offsetX + zoom * x1, offsetY + zoom * y1, zoom, snapshot.port(color).type().color());
     }
 }

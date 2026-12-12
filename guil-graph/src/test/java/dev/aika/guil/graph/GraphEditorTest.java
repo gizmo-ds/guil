@@ -7,6 +7,7 @@ import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.State;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
+import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiRect;
 import dev.aika.guil.ui.UiRuntime;
 import org.junit.jupiter.api.Test;
@@ -137,6 +138,87 @@ class GraphEditorTest {
     static int x(UiNode node) { return node.bounds().left() + 8; }
     static int y(UiNode node) { return node.bounds().top() + 8; }
 
+    static void start(UiRuntime ui, UiNode source) {
+        assertTrue(ui.mouseDown(x(source), y(source), 0));
+        assertTrue(ui.mouseDrag(x(source) + 30, y(source) + 10, 0, 30, 10));
+    }
+
+    @Test
+    void previewIsTemporaryAndOnlyValidReleaseReplacesOneEdge() {
+        long c = graph.add(type, 20, 180);
+        try (UiRuntime ui = open()) {
+            UiNode first = world(ui).children().get(0), second = world(ui).children().get(1);
+            UiNode output = socket(first, false), input = socket(second, true);
+            UiNode other = socket(world(ui).children().get(2), false);
+            click(ui, second.children().get(0).children().get(1));
+            start(ui, output);
+            assertSame(first, world(ui).children().get(2));
+            assertTrue(graph.snapshot().edges().isEmpty());
+            ui.render(canvas);
+            assertEquals(1, canvas.lines.size());
+            assertTrue(ui.mouseUp(x(input), y(input), 0));
+            var before = graph.snapshot();
+            assertEquals(1, before.edges().size());
+            var events = new ArrayList<Graph.Snapshot>();
+            graph.onChange(events::add);
+            start(ui, input);
+            ui.mouseUp(0, 0, 0);
+            start(ui, input);
+            ui.mouseUp(x(socket(first, true)), y(socket(first, true)), 0);
+            start(ui, input);
+            assertTrue(ui.keyDown(UiKey.ESCAPE, false));
+            ui.mouseUp(x(other), y(other), 0);
+            canvas.lines.clear();
+            ui.render(canvas);
+            assertEquals(1, canvas.lines.size());
+            assertEquals(before, graph.snapshot());
+            assertTrue(events.isEmpty());
+            start(ui, input);
+            ui.mouseUp(x(other), y(other), 0);
+            assertEquals(1, events.size());
+            assertEquals(c, events.get(0).edges().iterator().next().output().node());
+            ui.mouseDown(x(input), y(input), 1);
+            ui.mouseUp(x(input), y(input), 1);
+            assertTrue(graph.snapshot().edges().isEmpty());
+            start(ui, input);
+            graph.remove(b);
+            canvas.lines.clear();
+            ui.render(canvas);
+            assertTrue(canvas.lines.isEmpty());
+        }
+    }
+
+    @Test
+    void shiftedViewportPaintAndReleaseUseTheSameTransformAtMultipleScales() {
+        for (double scale : new double[]{0.5, 1, 1.75, 2}) {
+            graph.move(b, 290, 95);
+            try (UiRuntime ui = open()) {
+                UiNode output = socket(world(ui).children().get(0), false);
+                UiNode input = socket(world(ui).children().get(1), true);
+                ui.mouseDown(300, 250, 0);
+                ui.mouseDrag(310, 270, 0, 10, 20);
+                ui.mouseUp(310, 270, 0);
+                ui.mouseScroll(200, 150, 0, Math.log(scale) / Math.log(1.2));
+                ui.render(canvas);
+                double sx = 200 + (x(output) + 10 - 200) * scale, sy = 150 + (y(output) + 20 - 150) * scale;
+                double tx = 200 + (x(input) + 10 - 200) * scale, ty = 150 + (y(input) + 20 - 150) * scale;
+                assertSame(output, ui.hitTest(sx, sy));
+                assertTrue(ui.mouseDown(sx, sy, 0));
+                assertTrue(ui.mouseDrag(tx, ty, 0, tx - sx, ty - sy));
+                assertTrue(ui.mouseUp(tx, ty, 0));
+                assertEquals(1, graph.snapshot().edges().size());
+                canvas.lines.clear();
+                ui.render(canvas);
+                double[] points = canvas.lines.get(0);
+                assertEquals(sx, points[0], 1e-6);
+                assertEquals(sy, points[1], 1e-6);
+                assertEquals(tx, points[points.length - 2], 1e-6);
+                assertEquals(150 + (y(input) + 20 - 150) * scale, points[points.length - 1], 1e-6);
+                graph.disconnect(graph.snapshot().edges().iterator().next());
+            }
+        }
+    }
+
     @Test
     void panningBeyondWorldBoundsKeepsPortsAndNestedSlidersInteractive() {
         var amount = new Parameter<>("amount", 0.0, state -> scope -> {
@@ -167,6 +249,41 @@ class GraphEditorTest {
     }
 
     @Test
+    void offscreenSocketGeometryIsClippedWithoutLosingCrossingEdges() {
+        graph.move(a, 0, -100000);
+        graph.move(b, 300, 100000);
+        graph.connect(graph.node(a).port("out"), graph.node(b).port("in"));
+        try (UiRuntime ui = open()) {
+            assertTrue(socket(world(ui).children().get(0), false).visibleBounds().isEmpty());
+            assertEquals(1, canvas.lines.size());
+            double[] line = canvas.lines.get(0);
+            assertEquals(27, line[1]);
+            assertEquals(351, line[line.length - 1]);
+        }
+    }
+
+    @Test
+    void staleRewireAndAnOverlayCannotStealANewerConnection() {
+        long c = graph.add(type, 20, 180);
+        graph.connect(graph.node(a).port("out"), graph.node(b).port("in"));
+        try (UiRuntime ui = open()) {
+            UiNode input = socket(world(ui).children().get(1), true);
+            UiNode next = socket(world(ui).children().get(2), false);
+            start(ui, input);
+            var layer = ui.showOverlay(Ui.column().style(s -> s.size(16, 16)), x(next) - 37 - 8, y(next) - 29 - 8);
+            ui.mouseUp(x(next), y(next), 0);
+            Graph.Edge edge = graph.snapshot().edges().iterator().next();
+            assertEquals(a, edge.output().node());
+            layer.close();
+            start(ui, input);
+            graph.disconnect(edge);
+            ui.mouseUp(x(next), y(next), 0);
+            assertTrue(graph.snapshot().edges().isEmpty());
+            assertTrue(graph.connect(graph.node(c).port("out"), graph.node(b).port("in")));
+        }
+    }
+
+    @Test
     void batchPreservesBothLocalEditsAndFailedObserversDoNotBlockOtherViews() {
         Parameter<String> another = new Parameter<>("second", "", state -> scope -> {
             values.add(state);
@@ -188,6 +305,10 @@ class GraphEditorTest {
     }
 
     static class Canvas implements PaintCanvas {
+        final List<double[]> lines = new ArrayList<>();
+        @Override public void strokePolyline(double[] xy, int count, double width, int argb) {
+            lines.add(java.util.Arrays.copyOf(xy, 2 * count));
+        }
         @Override public boolean supportsTransforms() { return true; }
         @Override public void fillRect(int l, int t, int r, int b, int color) { }
         @Override public void drawText(String text, int x, int y, int color) { }
