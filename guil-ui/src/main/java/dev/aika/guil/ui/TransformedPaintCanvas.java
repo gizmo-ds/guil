@@ -19,6 +19,11 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
+    public void strokePolyline(double[] xy, int pointCount, double width, int argb) {
+        backend.strokePolyline(xy, pointCount, width, argb);
+    }
+
+    @Override
     public void drawText(String text, int x, int y, int argb) {
         backend.drawText(text, x, y, argb);
     }

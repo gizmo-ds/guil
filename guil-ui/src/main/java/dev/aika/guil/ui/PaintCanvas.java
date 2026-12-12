@@ -9,6 +9,16 @@ public interface PaintCanvas {
 
     void fillRect(int left, int top, int right, int bottom, int argb);
 
+    /**
+     * Strokes the first {@code pointCount} interleaved x/y pairs in local coordinates.
+     * Coordinates must be finite and width finite and positive. Fewer than two points draw nothing.
+     * The rectangle fallback rounds to logical pixels and uses a square brush at least one pixel wide.
+     * Hosts may override this for native strokes. The array is borrowed for this call only.
+     */
+    default void strokePolyline(double[] xy, int pointCount, double width, int argb) {
+        Polyline.stroke(this, xy, pointCount, width, argb);
+    }
+
     void drawText(String text, int x, int y, int argb);
 
     /** Draws text with an optional host-native shadow; legacy canvases retain their old behavior. */
