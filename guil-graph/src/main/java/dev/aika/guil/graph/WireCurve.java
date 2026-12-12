@@ -1,42 +1,111 @@
 package dev.aika.guil.graph;
 
+import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.UiRect;
 
-/** Samples a cubic with horizontal tangents in viewport space. */
+/** Reuses viewport-space route and clipped run buffers across wires. */
 final class WireCurve {
     private static final int STEPS = 32;
-    private final double[] points = new double[(STEPS + 1) * 2];
+    private final double[] route = new double[(STEPS + 1) * 2];
+    private final double[] run = new double[route.length];
+    private int length;
+    private double left, top, right, bottom;
 
     void draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color) {
-        UiRect clip = ctx.visibleBounds();
-        double extent = Math.max(32 * zoom, Math.abs(x1 - x0) * 0.5);
-        double width = Math.max(1, 2 * zoom);
-        if (Math.min(x0, x1) - extent > clip.right() + width || Math.max(x0, x1) + extent < clip.left() - width) return;
-        // Y is monotone. Trim the offscreen ends before the fallback rasterizer scans rows.
-        double top = clip.top() - width, bottom = clip.bottom() + width;
-        double lastX = x0, lastY = y0;
-        int count = 0;
-        for (int i = 1; i <= STEPS; i++) {
-            double t = (double) i / STEPS, u = 1 - t;
-            double blend = t * t * (3 - 2 * t);
-            double x = x0 + (x1 - x0) * blend + 3 * t * u * (u - t) * extent;
-            double y = y0 + (y1 - y0) * blend;
-            if (Math.max(lastY, y) >= top && Math.min(lastY, y) <= bottom) {
-                if (count == 0) count = append(lastX, lastY, x, y, top, bottom, count);
-                count = append(x, y, lastX, lastY, top, bottom, count);
-            }
-            lastX = x;
-            lastY = y;
-        }
-        if (count >= 4) ctx.canvas().strokePolyline(points, count / 2, width, color);
+        draw(ctx, x0, y0, x1, y1, zoom, color, WireStyle.DEFAULT);
     }
 
-    private int append(double x, double y, double otherX, double otherY, double top, double bottom, int index) {
-        double clipped = Math.max(top, Math.min(bottom, y));
-        if (clipped != y) x += (otherX - x) * (clipped - y) / (otherY - y);
-        points[index] = x;
-        points[index + 1] = clipped;
-        return index + 2;
+    void draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color, WireStyle style) {
+        UiRect clip = ctx.visibleBounds();
+        double width = Math.max(1, style.width() * zoom);
+        double outer = width + 2 * style.outlineWidth() * zoom;
+        if (clip.isEmpty() || !(outer <= Integer.MAX_VALUE)) return;
+        // Polyline rounds the center and reserves the brush footprint on both sides.
+        long size = Math.round(outer);
+        double min = Integer.MIN_VALUE + size / 2;
+        double max = Integer.MAX_VALUE - (size - size / 2);
+        left = Math.max(min, clip.left() - outer);
+        right = Math.min(max, clip.right() + outer);
+        top = Math.max(min, clip.top() - outer);
+        bottom = Math.min(max, clip.bottom() + outer);
+
+        length = 0;
+        point(x0, y0);
+        if (style.path() == WirePath.ORTHOGONAL) {
+            elbows(x0, y0, x1, y1, 16 * zoom);
+        } else {
+            double extent = Math.max(32 * zoom, Math.abs(x1 - x0) * 0.5);
+            if (Math.min(x0, x1) - extent > right || Math.max(x0, x1) + extent < left
+                    || Math.min(y0, y1) > bottom || Math.max(y0, y1) < top) return;
+            for (int i = 1; i < STEPS; i++) {
+                double t = (double) i / STEPS, u = 1 - t;
+                double blend = t * t * (3 - 2 * t);
+                point(x0 + (x1 - x0) * blend + 3 * t * u * (u - t) * extent, y0 + (y1 - y0) * blend);
+            }
+        }
+        point(x1, y1);
+        if (outer > width) stroke(ctx.canvas(), outer, style.outlineColor());
+        stroke(ctx.canvas(), width, style.color() == null ? color : style.color());
+    }
+
+    private void point(double x, double y) {
+        route[length++] = x;
+        route[length++] = y;
+    }
+
+    private void elbows(double x0, double y0, double x1, double y1, double gap) {
+        if (x1 > x0) {
+            double mid = (x0 + x1) * 0.5;
+            point(mid, y0);
+            point(mid, y1);
+        } else {
+            double mid = Math.abs(y1 - y0) >= 2 * gap ? (y0 + y1) * 0.5 : Math.min(y0, y1) - gap;
+            point(x0 + gap, y0);
+            point(x0 + gap, mid);
+            point(x1 - gap, mid);
+            point(x1 - gap, y1);
+        }
+    }
+
+    private void stroke(PaintCanvas canvas, double width, int color) {
+        int used = 0;
+        for (int i = 2; i < length; i += 2) {
+            double x = route[i - 2], y = route[i - 1], endX = route[i], endY = route[i + 1];
+            if (Math.min(x, endX) > right || Math.max(x, endX) < left) continue;
+            if (x < left || x > right) {
+                double edge = x < left ? left : right;
+                y += (endY - y) * ((edge - x) / (endX - x));
+                x = edge;
+            }
+            if (endX < left || endX > right) {
+                double edge = endX < left ? left : right;
+                endY = y + (endY - y) * ((edge - x) / (endX - x));
+                endX = edge;
+            }
+            if (Math.min(y, endY) > bottom || Math.max(y, endY) < top) continue;
+            if (y < top || y > bottom) {
+                double edge = y < top ? top : bottom;
+                x += (endX - x) * ((edge - y) / (endY - y));
+                y = edge;
+            }
+            if (endY < top || endY > bottom) {
+                double edge = endY < top ? top : bottom;
+                endX = x + (endX - x) * ((edge - y) / (endY - y));
+                endY = edge;
+            }
+            // A clipped exit ends this run even if the next segment re-enters the viewport.
+            if (used == 0) {
+                run[used++] = x;
+                run[used++] = y;
+            }
+            run[used++] = endX;
+            run[used++] = endY;
+            if (endX != route[i] || endY != route[i + 1]) {
+                canvas.strokePolyline(run, used / 2, width, color);
+                used = 0;
+            }
+        }
+        if (used > 0) canvas.strokePolyline(run, used / 2, width, color);
     }
 }
