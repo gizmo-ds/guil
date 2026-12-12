@@ -16,6 +16,7 @@ rootProject.name = "guil"
 include(
     ":guil-layout",
     ":guil-ui",
+    ":guil-graph",
     ":examples:java2d",
     ":examples:web",
     ":examples:minecraft-fabric",
