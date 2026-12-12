@@ -2,7 +2,11 @@
 
 [返回首页](../README.zh-CN.md) · [English](minecraft.md) | 简体中文
 
+[独立界面](#打开独立界面) · [物品](#绘制原版物品和提示) · [已有界面](#接入已有界面) · [槽位](#绑定物品栏槽位) · [EMI](#让配方查看器避让面板)
+
 [Fabric 示例](../examples/minecraft-fabric)面向 Minecraft Java 1.20.1，使用 Mojang 映射。[客户端适配器](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric)随示例提供。把适配器复制到模组中，再按[安装说明](../README.zh-CN.md#安装)添加 `guil-ui` 依赖。
+
+> 适配器版本要与库一致。使用 `guil-ui` 0.2.0 时，请从 `0.2.0` 标签复制适配器。当前分支用到了新版的 `UiRuntime.capturesTextInput()`。
 
 ## 运行示例
 
@@ -11,20 +15,163 @@
 - **Layout** 演示 Flexbox、Grid、尺寸、定位和溢出。
 - **UI** 演示状态、控件、容器、弹层和动画。打开 **Native Controls** 可以查看原版皮肤和物品提示。
 
+<details>
+<summary>查看游戏截图 · 网格布局、表单控件和原版控件</summary>
+
+**Layout → Grid**
+
+![网格示例中的固定列宽、比例分配、跨行跨列和单元格对齐](images/minecraft-grid.png)
+
+**UI → Controls**
+
+![滑块、数字框和进度条共用一个值，输入 GUIL 后问候语同步更新](images/minecraft-controls.png)
+
+**UI → Native Controls**
+
+![使用原版贴图的面板和按钮，以及指南针的物品提示](images/minecraft-native.png)
+
+</details>
+
 ## 选择界面适配器
 
-创建独立界面时，继承 [`MinecraftScreen`](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java)，在 `createContent(width, height)` 中返回 `Element`。界面首次初始化时挂载节点树，调整窗口大小时保留已有状态。
+### 打开独立界面
 
-如果已有界面类，可以在其中持有一个 [`MinecraftUi`](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftUi.java) 实例。每次初始化界面时调用 `init`，让适配器更新视口大小并刷新字体度量。每帧调用 `render`，输入事件先交给 GUIL，未消费的事件再交给原版。移除界面时调用 `close()`。
+继承 [MinecraftScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java)。每次挂载只调用一次 `createContent`，窗口缩放时保留节点树和状态。
+
+![SettingsScreen 示例中已勾选的 Music 复选框和 Done 按钮](images/minecraft-settings.png)
+
+```java
+import dev.aika.guil.minecraft.fabric.MinecraftScreen;
+import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.Ui;
+import net.minecraft.network.chat.Component;
+
+final class SettingsScreen extends MinecraftScreen {
+    SettingsScreen() {
+        super(Component.literal("Settings"));
+    }
+
+    @Override
+    protected Element createContent(int width, int height) {
+        return scope -> {
+            var music = scope.state(true);
+            return Ui.column(
+                Ui.checkbox("Music", music),
+                Ui.button("Done").onClick(this::onClose)
+            ).style(s -> s.fill().center().gap(8));
+        };
+    }
+}
+```
+
+在客户端事件中打开界面。勾选状态只保留到界面关闭。
+
+```java
+net.minecraft.client.Minecraft.getInstance().setScreen(new SettingsScreen());
+```
+
+### 绘制原版物品和提示
+
+替换上例的 `createContent` 方法体。导入[适配器](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric)里的 `MinecraftText`，以及 `net.minecraft.client.gui.GuiGraphics`、`net.minecraft.world.item.ItemStack` 和 `net.minecraft.world.item.Items`。
+
+![鼠标悬停在标题下方的指南针上时显示物品提示](images/minecraft-compass.png)
+
+```java
+return scope -> {
+    var compass = new ItemStack(Items.COMPASS);
+    var icon = Ui.custom(ctx -> {
+        var graphics = ctx.canvas().unwrap(GuiGraphics.class);
+        graphics.renderItem(compass, ctx.bounds().left(), ctx.bounds().top());
+    }).style(s -> s.size(16, 16))
+      .hostTooltip((canvas, x, y) ->
+          canvas.unwrap(GuiGraphics.class).renderTooltip(font, compass, x, y));
+    return Ui.column(Ui.hostText(new MinecraftText(font, title)), icon)
+        .style(s -> s.fill().center().gap(4));
+};
+```
+
+[原版控件示例](../examples/minecraft-fabric/src/main/java/dev/aika/guil/examples/fabric/NativeControlsDemoScreen.java)还展示了如何使用原版按钮贴图。
+
+### 接入已有界面
+
+在已有 `Screen` 中保存一个 [MinecraftUi](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftUi.java)。每次初始化都调用 `ui.init`，更新视口和字体度量。
+
+```java
+private MinecraftUi ui;
+
+@Override
+protected void init() {
+    super.init();
+    if (ui == null) ui = new MinecraftUi(minecraft, UiTheme.DEFAULT);
+    ui.init(() -> scope -> Ui.text("Hello"), width, height);
+}
+
+@Override
+public void render(GuiGraphics graphics, int x, int y, float delta) {
+    super.render(graphics, x, y, delta);
+    if (ui != null) ui.render(graphics, x, y);
+}
+
+@Override
+public boolean mouseClicked(double x, double y, int button) {
+    return (ui != null && ui.mouseClicked(x, y, button)) || super.mouseClicked(x, y, button);
+}
+
+@Override
+public void removed() {
+    if (ui != null) ui.close();
+    ui = null;
+    super.removed();
+}
+```
+
+按 [MinecraftScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java) 转发其余事件，包括鼠标释放、移动、拖动和滚动。键盘和字符事件分别调用 `ui.keyPressed(key, modifiers)` 和 `ui.charTyped(character)`。未处理的事件交给原版。
 
 ## 绑定物品栏槽位
 
-继承 [`MinecraftContainerScreen`](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftContainerScreen.java) 可保留原版物品栏绘制和操作。在 `createElement(width, height)` 中构建节点树，调用 `super.init()` 后，用 `bindSlot(slot, node)` 让槽位跟随主界面树中已挂载的节点。调用 `unbindSlot(slot)` 可恢复原始坐标。
+在 [MinecraftContainerScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftContainerScreen.java) 子类中，为第一个槽位预留 16 × 16 的节点。等 `super.init()` 挂载节点树后再绑定。示例假设菜单有索引为 0 的槽位。
+
+```java
+private UiNode anchor;
+private UiNode panel;
+
+@Override
+protected Element createElement(int width, int height) {
+    return scope -> {
+        anchor = Ui.column().style(s -> s.size(16, 16).flexShrink(0));
+        panel = Ui.column(anchor).style(s -> s.padding(8).backgroundColor(0xFF303840));
+        return Ui.column(panel).style(s -> s.fill().center());
+    };
+}
+
+@Override
+protected void init() {
+    super.init();
+    bindSlot(menu.getSlot(0), anchor);
+    registerPanel(panel);
+}
+```
+
+调用 `unbindSlot(menu.getSlot(0))` 恢复原位。直接移除锚点会把槽位移到屏幕外。
 
 适配器会写入 `Slot.x` 和 `Slot.y`。请合入示例中的 [Access Widener 条目](../examples/minecraft-fabric/src/main/resources/guil.accesswidener)，并在 [Loom](../examples/minecraft-fabric/build.gradle.kts) 和 [fabric.mod.json](../examples/minecraft-fabric/src/main/resources/fabric.mod.json) 中配置该文件。
 
 ## 让配方查看器避让面板
 
-在 `super.init()` 之后，用 `registerPanel(node)` 注册需要避让的面板。在配方查看器的回调中读取 `getExclusionRects()`，即可获得各面板当前可见区域的屏幕坐标。坐标转换见 [EMI、JEI 和 REI 接入片段](../examples/minecraft-fabric/README.md)。
+只有这一步需要 EMI。上例用 `registerPanel(panel)` 注册主界面树中的面板。在 [EMI 插件](../examples/minecraft-fabric/src/main/java/dev/aika/guil/examples/fabric/DemoEmiPlugin.java)中导入 `dev.emi.emi.api.widget.Bounds`，将 `EmiExclusionDemoScreen` 换成你的界面类。
 
-要试用 [EMI 示例](../examples/minecraft-fabric/src/main/java/dev/aika/guil/examples/fabric/EmiExclusionDemoScreen.java)，在生存世界打开物品栏。放下鼠标指针上拿着的物品，点击 **GUIL EMI Demo**，切换侧栏显示，观察物品列表如何避让。看不到切换按钮时，可加宽窗口或调低 GUI 缩放。只有示例依赖 EMI。
+```java
+registry.addExclusionArea(EmiExclusionDemoScreen.class, (screen, bounds) -> {
+    for (var r : screen.getExclusionRects()) {
+        bounds.accept(new Bounds(r.left(), r.top(), r.width(), r.height()));
+    }
+});
+```
+
+每次回调都重新读取 `getExclusionRects()`。返回的可见区域已使用屏幕坐标，无需再加 `leftPos` 或 `topPos`。另见 [JEI 和 REI 坐标转换](../examples/minecraft-fabric/README.md)。
+
+要测试 [EMI](../examples/minecraft-fabric/src/main/java/dev/aika/guil/examples/fabric/EmiExclusionDemoScreen.java)，在生存模式打开物品栏，放下手中拖动的物品，点击 **GUIL EMI Demo** 并切换侧栏。看不到按钮时，加宽窗口或调低 GUI 缩放。
+
+| 隐藏侧栏 | 显示侧栏 |
+| --- | --- |
+| ![EMI 物品列表填满物品栏右侧空间](images/minecraft-emi-closed.png) | ![EMI 物品列表绕开已注册的侧栏面板](images/minecraft-emi-opened.png) |
