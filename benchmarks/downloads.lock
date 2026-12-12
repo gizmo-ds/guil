@@ -1,0 +1,8 @@
+02cf480c6f4a6e1269ea6904f3808a7f0baeab9acd774d6460ea4de859464b02  taffy-java.tar.gz  https://codeload.github.com/vfyjxf/taffy-java/tar.gz/b594b52da83f60ca2b48db4d8b30e6889107c903
+4544f02ea4040e5988d8d59221fdb8ffcb12e801309ebfbaf88d53104a42a278  yoga.tar.gz  https://codeload.github.com/AppliedEnergistics/yoga/tar.gz/6e419a3e407469e02fadbda6eb1ccce88b626318
+dc0eaf2bbf0036a70b60798c785d6e03a9daf06b68b8edb0f1ba9eb3421baeb3  jmh-core-1.37.jar  https://repo.maven.apache.org/maven2/org/openjdk/jmh/jmh-core/1.37/jmh-core-1.37.jar
+6a5604b5b804e0daca1145df1077609321687734a8b49387e49f10557c186c77  jmh-generator-annprocess-1.37.jar  https://repo.maven.apache.org/maven2/org/openjdk/jmh/jmh-generator-annprocess/1.37/jmh-generator-annprocess-1.37.jar
+1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308  commons-math3-3.6.1.jar  https://repo.maven.apache.org/maven2/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar
+df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28  jopt-simple-5.0.4.jar  https://repo.maven.apache.org/maven2/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar
+b5543ee08d062d551cf0a5c9bc0fb70588b0382079029ba48941fa9c9be8a5d4  fastutil-8.5.12.jar  https://repo.maven.apache.org/maven2/it/unimi/dsi/fastutil/8.5.12/fastutil-8.5.12.jar
+ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054  annotations-26.1.0.jar  https://repo.maven.apache.org/maven2/org/jetbrains/annotations/26.1.0/annotations-26.1.0.jar

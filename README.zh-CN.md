@@ -85,18 +85,52 @@ runtime.render(canvas);
 
 `guil-layout` 通过了基于 Taffy 0.16.1+（`6d53ad8f`）生成的 **6,604** 个布局测试用例，覆盖 Flexbox、Grid、Block、containment、LTR/RTL 及两种盒模型。[测试清单](guil-layout/src/test/resources/dev/aika/guil/generated/manifest.json)记录了排除的 CSS `float` 和 `clear` 用例。
 
-以下是提交 `989e130` 的 [JMH 1.37](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java) 基准结果（AMD Ryzen 7 5700X，Linux x86-64，Temurin 17.0.21.1）。
+### Java 布局引擎耗时对比
+
+Grid 示例中，GUIL 的首次布局耗时比 taffy-java 少 **61.5%**，单叶重排少 **83.2%**。Flexbox 组中，GUIL 和 Yoga 的首次布局耗时接近，Yoga 的单叶重排快约 6 µs。
+
+[GUIL `c5d1a96`](https://github.com/gizmo-ds/guil/tree/c5d1a967d9325eca56354a878960adec0ef13c02/guil-layout) · [vfyjxf/taffy-java `b594b52`](https://github.com/vfyjxf/taffy-java/tree/b594b52da83f60ca2b48db4d8b30e6889107c903) · [AppliedEnergistics/yoga `6e419a3`](https://github.com/AppliedEnergistics/yoga/tree/6e419a3e407469e02fadbda6eb1ccce88b626318)
+
+| 布局 | 耗时（越低越好） | GUIL | taffy-java | Yoga |
+| --- | --- | ---: | ---: | ---: |
+| Grid | 首次布局 (µs/op) | 256.20 | 665.23 | — |
+| Grid | 单叶重排 (µs/op) | 82.14 | 488.96 | — |
+| Grid | 无变更调用 (ns/op) | 8.32 | 8,442.70 | — |
+| Grid | 建树 (µs/op) | 16.46 | 22.26 | — |
+| Flexbox | 首次布局 (µs/op) | 268.09 | 534.87 | 267.16 |
+| Flexbox | 单叶重排 (µs/op) | 36.22 | 92.66 | 30.50 |
+| Flexbox | 无变更调用 (ns/op) | 8.09 | 9,230.74 | 56.71 |
+| Flexbox | 建树 (µs/op) | 15.22 | 24.83 | 30.25 |
+
+两组都有 24 张卡片。Grid 组有 133 个节点（1280 × 720），Flexbox 组有 141 个节点（1280 × 960）。Yoga 不支持 Grid。每组核对了 129 次布局，各引擎的节点位置和尺寸在像素取整后完全一致。
+
+首次布局不含建树。单叶重排将一个标题的高度在 20 和 40 像素之间切换，标记失效后重新布局。无变更调用仍执行根节点布局接口，建树只创建节点、样式和回调。测试使用模拟的文字尺寸，不含渲染。
+
+[复现三库对比](benchmarks/README.zh-CN.md) · 在仓库根目录运行 `bash benchmarks/run.sh`。
+
+### GUIL 吞吐量与分配量
+
+[独立基准](guil-layout/src/jmh/java/dev/aika/guil/bench/GuilLayoutBenchmark.java)使用 Grid 组的示例树，以吞吐量模式运行。无变更时直接复用缓存的布局结果。
 
 | 场景 | 吞吐量（ops/s） | 分配量（B/op） |
 | --- | ---: | ---: |
-| 构建示例树 | 72,325 | 76,672 |
-| 新树首次布局 | 4,024 | 709,450 |
-| 无变更重新布局 | 130,120,099 | 32 |
-| 单叶节点失效后重新布局 | 12,570 | 161,552 |
+| 构建示例树 | 69,866 | 76,280 |
+| 新树首次布局 | 3,877 | 710,339 |
+| 无变更重新布局 | 122,696,231 | 32 |
+| 单叶节点失效后重新布局 | 12,043 | 161,857 |
 
 首次布局的分配量包含每次调用前构建示例树的开销。
 
-在仓库根目录运行 `./gradlew :guil-layout:jmh` 可测试当前检出的版本。默认输出为每次操作的平均耗时，表中记录的是吞吐量。
+在仓库根目录运行以下命令可测量 GUIL 的吞吐量。省略 `--args` 时，默认输出每次操作的平均耗时。
+
+```sh
+./gradlew :guil-layout:jmh --args='GuilLayoutBenchmark -bm thrpt -tu s -t 1 -f 2 -wi 5 -w 600ms -i 6 -r 500ms -jvmArgs "-Xms512m -Xmx512m" -prof gc'
+```
+
+### 测试环境
+
+- AMD Ryzen 7 5700X，Fedora Linux 45 x86-64，Temurin 17.0.21.1，G1 GC。
+- JMH 1.37，每项测试启动 2 个 JVM，每个 JVM 使用 1 个工作线程和 512 MiB 堆，预热 5 × 600 ms，测量 6 × 500 ms。两张表均取 12 次迭代的中位数。
 
 ## 许可证
 
