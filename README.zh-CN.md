@@ -67,6 +67,19 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
+### 动态挂载子树
+
+在已挂载的容器上调用 `mount`，可以追加一个拥有独立状态的元素。每次调用都会将元素的根节点直接添加为子节点，并返回该节点，方便后续移除。
+
+```java
+var parent = runtime.root();
+var secondCounter = parent.mount(counter);
+// 不再需要第二个计数器时
+parent.remove(secondCounter);
+```
+
+移除子树或关闭运行时会解除绑定、停止动画并执行该作用域的 `onDispose` 回调。如果构建或初始绑定抛出异常，GUIL 会移除本次挂载的子节点并释放其作用域。回调自行做出的其他修改会保留。
+
 ### 子树渲染
 
 要把面板绘制到离屏画布上，在 `PaintCanvas.interceptsSubtree(node)` 中选中面板，并覆写 `paintSubtree(node, paint)`。此时父节点的裁剪和变换已经生效。切换画布后，同步调用一次 `paint.run()`，让运行时应用面板自身的变换，绘制面板、子节点和前景，再在 `finally` 中恢复原画布。主界面和各弹层的根节点会跳过这两个钩子。宿主添加的绘制效果不影响布局和命中测试。

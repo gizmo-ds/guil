@@ -46,6 +46,7 @@ public class UiNode {
     UiTheme themeOverride;
     UiRuntime runtime;
     private RuntimeScope elementScope;
+    private boolean unbinding;
     boolean visible = true;
     boolean disabled;
     UiRect bounds = UiRect.EMPTY;
@@ -409,33 +410,59 @@ public class UiNode {
 
     // ---- Dynamic child mutation ----
 
+    /**
+     * Mounts {@code element} in a fresh scope and appends its root as a direct child.
+     * Detaching the subtree or closing the runtime disposes the scope. If construction
+     * or initial binding fails, the candidate is removed and its scope is disposed.
+     * Other changes made by user callbacks are retained.
+     *
+     * @return the node returned by {@link Element#mount(UiScope)}
+     * @throws IllegalStateException if this node is not a mounted container, mutation
+     *         is forbidden, or the subtree is detached during mounting
+     */
+    public UiNode mount(Element element) {
+        Objects.requireNonNull(element, "element must not be null");
+        UiRuntime owner = runtime;
+        if (owner == null || unbinding) throw new IllegalStateException("Parent must be mounted");
+        owner.checkOverlayMutation();
+        ensureAcceptsChildren();
+        UiNode child = mountChild(owner, element);
+        if (child == null) throw new IllegalStateException("Parent was detached during mount");
+        return child;
+    }
+
+    private UiNode mountChild(UiRuntime owner, Element element) {
+        RuntimeScope scope = owner.childScope();
+        UiNode child = null;
+        try {
+            child = scope.mount(element);
+            if (runtime != owner) {
+                scope.dispose();
+                return null;
+            }
+            child.elementScope = scope;
+            add(child);
+            if (child.elementScope != scope) throw new IllegalStateException("Child was detached during mount");
+            return child;
+        } catch (RuntimeException | Error failure) {
+            // A binding may have removed the child and mounted it again in a new scope.
+            if (child != null && (child.elementScope == scope || child.runtime == null)) {
+                UiNode candidate = child;
+                if (candidate.parent == this) UiRuntime.cleanup(failure, () -> remove(candidate));
+                if (candidate.elementScope == scope) candidate.elementScope = null;
+            }
+            UiRuntime.cleanup(failure, scope::dispose);
+            throw failure;
+        }
+    }
+
     void switchElement(Supplier<Element> select) {
         UiRuntime owner = runtime;
         owner.batch(() -> {
             Element element = select.get();
             if (runtime != owner) return;
             List<UiNode> previous = children();
-            if (element != null) {
-                RuntimeScope scope = owner.childScope();
-                UiNode next = null;
-                try {
-                    next = scope.mount(element);
-                    if (runtime != owner) {
-                        scope.dispose();
-                        return;
-                    }
-                    next.elementScope = scope;
-                    add(next);
-                } catch (RuntimeException | Error failure) {
-                    if (next != null) {
-                        UiNode candidate = next;
-                        if (candidate.parent == this) UiRuntime.cleanup(failure, () -> remove(candidate));
-                        candidate.elementScope = null;
-                    }
-                    UiRuntime.cleanup(failure, scope::dispose);
-                    throw failure;
-                }
-            }
+            if (element != null && mountChild(owner, element) == null) return;
             Throwable failure = null;
             for (UiNode child : previous) {
                 if (child.parent == this) failure = UiRuntime.cleanup(failure, () -> remove(child));
@@ -576,10 +603,12 @@ public class UiNode {
         if (visuals != null) owner.addVisualNode(this);
         onMount(owner);
         for (StateBinding<?> binding : List.copyOf(bindings)) {
+            if (runtime != owner) return;
             if (bindings.contains(binding)) binding.attach();
         }
         for (UiNode child : List.copyOf(children)) {
-            if (child.runtime == null) child.bind(owner);
+            if (runtime != owner) return;
+            if (child.parent == this && child.runtime == null) child.bind(owner);
         }
     }
 
@@ -591,6 +620,7 @@ public class UiNode {
 
     void unbindTree() {
         if (runtime == null) return;
+        unbinding = true;
         for (StateBinding<?> binding : bindings) binding.detach();
         Throwable failure = null;
         for (UiNode child : List.copyOf(children)) failure = UiRuntime.cleanup(failure, child::unbindTree);
@@ -600,6 +630,7 @@ public class UiNode {
         localGeometry = VisualGeometry.IDENTITY;
         runtime.nodeDetached(this);
         runtime = null;
+        unbinding = false;
         RuntimeScope scope = elementScope;
         elementScope = null;
         if (scope != null) failure = UiRuntime.cleanup(failure, scope::dispose);

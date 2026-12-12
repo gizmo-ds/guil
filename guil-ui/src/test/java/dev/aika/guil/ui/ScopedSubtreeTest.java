@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -176,5 +177,94 @@ class ScopedSubtreeTest {
             assertFalse(modal.get().isOpen());
             assertThrows(IllegalStateException.class, () -> modal.get().setOpen(true));
         }
+    }
+
+    @Test
+    void mountReturnsRealContentAndDisposesItsNestedScopeOnce() {
+        var disposed = new ArrayList<String>();
+        var received = new ArrayList<Integer>();
+        var animation = new AtomicReference<AnimatedDouble>();
+        var local = new AtomicReference<State<Integer>>();
+        var content = Ui.custom();
+        UiRuntime runtime = new UiRuntime(scope -> {
+            scope.onDispose(() -> disposed.add("root"));
+            return Ui.column();
+        }, HOST, 100, 100);
+        try {
+            UiNode outer = runtime.root().mount(page -> {
+                page.onDispose(() -> disposed.add("outer"));
+                local.set(page.state(10));
+                animation.set(page.animated(0, TWEEN));
+                animation.get().setTarget(5);
+                content.bind(local.get(), received::add);
+                return content;
+            });
+            assertSame(content, outer);
+            assertTrue(animation.get().isAnimating());
+            UiNode inner = outer.mount(page -> {
+                page.onDispose(() -> disposed.add("inner"));
+                return Ui.text("inner");
+            });
+            assertEquals(List.of(10), received);
+            runtime.root().remove(outer);
+            assertEquals(List.of("inner", "outer"), disposed);
+            assertFalse(animation.get().isAnimating());
+            local.get().set(11);
+            assertEquals(List.of(10), received);
+            assertEquals("inner", assertInstanceOf(TextNode.class, inner).text());
+            runtime.close();
+            assertEquals(List.of("inner", "outer", "root"), disposed);
+        } finally {
+            runtime.close();
+        }
+    }
+
+    @Test
+    void failedMountsLeaveNoResidueAndSuppressCleanupFailures() {
+        var mode = new AtomicReference<State<Integer>>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            mode.set(scope.state(0));
+            return Ui.column(Ui.text("sibling"));
+        }, HOST, 100, 100)) {
+            UiNode root = runtime.root();
+            UiNode sibling = root.children().get(0);
+            IllegalStateException factory = assertThrows(IllegalStateException.class, () -> root.mount(page -> {
+                page.onDispose(() -> { throw new IllegalStateException("cleanup-factory"); });
+                throw new IllegalStateException("factory");
+            }));
+            assertEquals("factory", factory.getMessage());
+            assertEquals("cleanup-factory", factory.getSuppressed()[0].getMessage());
+            assertEquals(List.of(sibling), root.children());
+
+            UiNode failed = Ui.custom().bind(mode.get(), value -> { throw new IllegalStateException("bind"); });
+            IllegalStateException binding = assertThrows(IllegalStateException.class, () -> root.mount(page -> {
+                page.onDispose(() -> { throw new IllegalStateException("cleanup-bind"); });
+                return failed;
+            }));
+            assertEquals("bind", binding.getMessage());
+            assertEquals("cleanup-bind", binding.getSuppressed()[0].getMessage());
+            assertEquals(List.of(sibling), root.children());
+            assertDoesNotThrow(() -> mode.get().set(1));
+
+            UiNode retried = root.mount(page -> Ui.text("retried"));
+            assertEquals(List.of(sibling, retried), root.children());
+            assertSame(root, retried.parent());
+        }
+    }
+
+    @Test
+    void mountRejectsUnavailableParentsBeforeCallingTheFactory() {
+        var calls = new AtomicInteger();
+        Element element = scope -> {
+            calls.incrementAndGet();
+            return Ui.text("page");
+        };
+        assertThrows(IllegalStateException.class, () -> Ui.column().mount(element));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(), HOST, 100, 100)) {
+            UiNode leaf = Ui.text("leaf");
+            runtime.root().add(leaf);
+            assertThrows(IllegalStateException.class, () -> leaf.mount(element));
+        }
+        assertEquals(0, calls.get());
     }
 }

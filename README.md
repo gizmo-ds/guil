@@ -67,6 +67,19 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
+### Mounting a subtree
+
+Call `mount` on a mounted container to append an element with its own state. Each call returns the element's root as a direct child, so you can remove it by identity.
+
+```java
+var parent = runtime.root();
+var secondCounter = parent.mount(counter);
+// Later, when the second counter is no longer needed
+parent.remove(secondCounter);
+```
+
+Detaching the subtree or closing the runtime releases its bindings and animations and runs its `onDispose` callbacks. If construction or initial binding throws, GUIL removes the failed child and disposes its scope. Other changes made by your callbacks remain in effect.
+
 ### Subtree rendering
 
 To draw a panel into an offscreen surface, select it in `PaintCanvas.interceptsSubtree(node)` and override `paintSubtree(node, paint)`. The parent clip and transform are already active. Call `paint.run()` once before returning to draw the panel with its local transform, children and foreground. Restore the previous surface in `finally`. The runtime skips these hooks for scene and overlay roots. Host effects leave layout and hit testing unchanged.

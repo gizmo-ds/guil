@@ -608,6 +608,68 @@ class UiRuntimeTest {
     }
 
     @Test
+    void detachingDuringInitialBindingStopsTheRestOfTheMount() {
+        var source = new AtomicReference<State<Integer>>();
+        try (var runtime = new UiRuntime(scope -> {
+            source.set(scope.state(0));
+            return Ui.column();
+        }, new RecordingHost(), 60, 20)) {
+            var parent = runtime.root();
+            var calls = new ArrayList<Integer>();
+            var child = Ui.column(Ui.text("nested").bind(source.get(), calls::add));
+            child.bind(source.get(), value -> parent.remove(child)).bind(source.get(), calls::add);
+
+            assertThrows(IllegalStateException.class, () -> parent.mount(scope -> child));
+            source.get().set(1);
+            assertTrue(calls.isEmpty());
+            assertTrue(parent.children().isEmpty());
+            assertNull(child.children().get(0).runtime);
+        }
+    }
+
+    @Test
+    void rollbackLeavesANewerMountOfTheSameNodeAlone() {
+        var source = new AtomicReference<State<Integer>>();
+        var disposed = new ArrayList<String>();
+        try (var runtime = new UiRuntime(scope -> {
+            source.set(scope.state(0));
+            return Ui.column();
+        }, new RecordingHost(), 60, 20)) {
+            var parent = runtime.root();
+            var child = Ui.column();
+            child.bind(source.get(), ignored -> {
+                if (!disposed.isEmpty()) return;
+                parent.remove(child);
+                parent.mount(scope -> {
+                    scope.onDispose(() -> disposed.add("new"));
+                    return child;
+                });
+            });
+            assertThrows(IllegalStateException.class, () -> parent.mount(scope -> {
+                scope.onDispose(() -> disposed.add("old"));
+                return child;
+            }));
+            assertEquals(List.of(child), parent.children());
+            assertEquals(List.of("old"), disposed);
+        }
+        assertEquals(List.of("old", "new"), disposed);
+    }
+
+    @Test
+    void cleanupCannotMountNewChildrenIntoADetachingParent() {
+        try (var runtime = new UiRuntime(scope -> Ui.column(), new RecordingHost(), 60, 20)) {
+            var parent = runtime.root().mount(scope -> Ui.column());
+            parent.mount(scope -> {
+                scope.onDispose(() -> assertThrows(IllegalStateException.class,
+                    () -> parent.mount(ignored -> Ui.text("late"))));
+                return Ui.text("first");
+            });
+            runtime.root().remove(parent);
+            assertEquals(1, parent.children().size());
+        }
+    }
+
+    @Test
     void detachesTheRootTreeOnCloseAndAfterPartialMountFailure() {
         UiNode root = Ui.column(Ui.text("mounted"));
         UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 60, 20);
