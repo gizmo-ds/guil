@@ -67,6 +67,10 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
+### Subtree rendering
+
+To draw a panel into an offscreen surface, select it in `PaintCanvas.interceptsSubtree(node)` and override `paintSubtree(node, paint)`. The parent clip and transform are already active. Call `paint.run()` once before returning to draw the panel with its local transform, children and foreground. Restore the previous surface in `finally`. The runtime skips these hooks for scene and overlay roots. Host effects leave layout and hit testing unchanged.
+
 ## Theming
 
 Build a theme with `UiTheme.DEFAULT.toBuilder()`, or call `toBuilder()` on an existing theme. Apply it to the whole runtime with `runtime.theme(theme)`, or to a subtree with `node.theme(theme)`. Pass `null` to `node.theme` to resume inheritance. Dropdown menus, GUIL hover tooltips, and anchored overlays inherit the theme of their source node.

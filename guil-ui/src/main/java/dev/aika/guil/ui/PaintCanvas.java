@@ -40,6 +40,21 @@ public interface PaintCanvas {
     default void popLayer() { }
 
     /**
+     * Selects children to wrap with {@link #paintSubtree}. The runtime asks before entering
+     * each child, even if its opacity will skip drawing. Scene and overlay roots are excluded.
+     */
+    default boolean interceptsSubtree(UiNode node) { return false; }
+
+    /**
+     * Wraps the selected node's own painting, descendants and foreground. The parent's clip
+     * and transform are active. The node's local transform is applied inside {@code paint}.
+     * Call {@code paint.run()} exactly once, synchronously, and restore any host state in
+     * a {@code finally} block. Descendants can trigger nested calls. Host effects here do
+     * not affect layout or hit testing.
+     */
+    default void paintSubtree(UiNode node, Runnable paint) { paint.run(); }
+
+    /**
      * Whether this backend supports translation, uniform scaling and cumulative opacity.
      * Visual effects are skipped on backends that return false. Layout-aware
      * text scaling requires this support because the glyphs must match the measured size.

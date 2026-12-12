@@ -820,16 +820,16 @@ public final class UiRuntime implements AutoCloseable {
         if (alpha == 0.0) return;
         double opacity = inheritedOpacity * alpha;
         UiTheme theme = node.themeOverride != null ? node.themeOverride : inheritedTheme;
-        Integer textColor = node.textColor(theme);
-        if (textColor == null) textColor = inheritedTextColor;
+        Integer localTextColor = node.textColor(theme);
+        Integer textColor = localTextColor != null ? localTextColor : inheritedTextColor;
         boolean enabled = node.isEnabled();
         boolean disabledInTree = disabledAncestor || !enabled;
         Integer disabledTextColor = enabled ? inheritedDisabledTextColor : node.style.disabledTextColor();
         int effectiveTextColor = disabledInTree
             ? (disabledTextColor != null ? disabledTextColor : theme.disabledTextColor())
             : (textColor != null ? textColor : theme.textColor());
-        Boolean shadow = node.style.textShadow();
-        if (shadow == null) shadow = inheritedTextShadow;
+        Boolean localShadow = node.style.textShadow();
+        Boolean shadow = localShadow != null ? localShadow : inheritedTextShadow;
         boolean textShadow = shadow == null ? theme.textShadow() : shadow;
 
         PaintContext context = new PaintContext(
@@ -854,8 +854,13 @@ public final class UiRuntime implements AutoCloseable {
                 if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
                 try {
                     for (UiNode child : orderedChildren(node)) {
-                        renderNode(child, canvas, childClip, theme, textColor, disabledTextColor, shadow, disabledInTree,
-                            opacity, frameTime, currentHover, mouseX, mouseY);
+                        if (canvas.interceptsSubtree(child)) {
+                            canvas.paintSubtree(child, () -> renderNode(child, canvas, childClip, theme, textColor,
+                                disabledTextColor, shadow, disabledInTree, opacity, frameTime, currentHover, mouseX, mouseY));
+                        } else {
+                            renderNode(child, canvas, childClip, theme, textColor, disabledTextColor, shadow, disabledInTree,
+                                opacity, frameTime, currentHover, mouseX, mouseY);
+                        }
                     }
                 } finally {
                     if (clipped) canvas.popClip();

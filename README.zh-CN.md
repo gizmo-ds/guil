@@ -67,6 +67,10 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
+### 子树渲染
+
+要把面板绘制到离屏画布上，在 `PaintCanvas.interceptsSubtree(node)` 中选中面板，并覆写 `paintSubtree(node, paint)`。此时父节点的裁剪和变换已经生效。切换画布后，同步调用一次 `paint.run()`，让运行时应用面板自身的变换，绘制面板、子节点和前景，再在 `finally` 中恢复原画布。主界面和各弹层的根节点会跳过这两个钩子。宿主添加的绘制效果不影响布局和命中测试。
+
 ## 主题
 
 用 `UiTheme.DEFAULT.toBuilder()` 或现有主题的 `toBuilder()` 创建主题。`runtime.theme(theme)` 作用于整个运行时，`node.theme(theme)` 只作用于该节点所在子树，给 `node.theme` 传 `null` 即恢复继承。下拉菜单、GUIL 悬停提示和锚定弹层会继承来源节点的主题。
