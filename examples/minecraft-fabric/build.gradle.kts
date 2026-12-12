@@ -12,6 +12,8 @@ repositories {
     }
 }
 
+sourceSets.main { java.srcDir("../graph/src/main/java") }
+
 dependencies {
     minecraft("com.mojang:minecraft:1.20.1")
     mappings(loom.officialMojangMappings())
@@ -24,6 +26,8 @@ dependencies {
     modLocalRuntime("net.fabricmc.fabric-api:fabric-api:0.92.13+1.20.1")
 
     implementation(project(":guil-ui"))
+    implementation(project(":guil-graph"))
+    include(project(":guil-graph"))
     include(project(":guil-ui"))
     include(project(":guil-layout"))
 

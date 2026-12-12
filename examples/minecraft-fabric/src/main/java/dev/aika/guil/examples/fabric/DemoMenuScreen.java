@@ -1,5 +1,6 @@
 package dev.aika.guil.examples.fabric;
 
+import dev.aika.guil.examples.GraphDemo;
 import dev.aika.guil.ui.Element;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -37,6 +38,7 @@ final class DemoMenuScreen extends Screen {
                 page("State", UiDemos::state),
                 page("Controls", UiDemos::controls),
                 page("Containers", UiDemos::containers),
+                page("Node Graph", GraphDemo::create),
                 new Entry("Overlays", OverlayDemoScreen::new),
                 new Entry("Animation", AnimationDemoScreen::new),
                 new Entry("Native Controls", NativeControlsDemoScreen::new))))));
