@@ -38,7 +38,7 @@ class ThemeLayoutTest {
     void editingSharedMetricsPreservesOtherValuesAndLeavesOriginalUntouched() {
         UiMetrics shared = UiMetrics.builder().scrollbarThickness(7).tabGap(3).tabPadding(1, 2)
             .tabIconSize(11).tabIconGap(5).tabArrowWidth(17).tabContentGap(8)
-            .dropdownArrowLayout(IndicatorLayout.END).dropdownArrowWidth(18)
+            .dropdownArrowLayout(IndicatorLayout.END).dropdownArrowWidth(18).dropdownMenuInset(2)
             .cycleIndicatorLayout(IndicatorLayout.END).cycleIndicatorWidth(21).build();
         UiTheme original = UiTheme.builder().metrics(shared).build();
         UiTheme edited = original.toBuilder().metrics(m -> m.tabGap(0)).metrics(m -> m.tabIconGap(1)).build();
@@ -47,6 +47,9 @@ class ThemeLayoutTest {
         assertEquals(shared, edited.metrics().toBuilder().tabGap(3).tabIconGap(5).build());
         assertEquals(3, original.metrics().tabGap());
         assertEquals(5, original.metrics().tabIconGap());
+        assertEquals(0, UiMetrics.DEFAULT.dropdownMenuInset());
+        assertEquals(2, edited.metrics().dropdownMenuInset());
+        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownMenuInset(-1).build());
         assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownArrowWidth(-2).build());
         assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().cycleIndicatorWidth(-2).build());
         assertThrows(NullPointerException.class, () -> shared.toBuilder().dropdownArrowLayout(null).build());

@@ -5,12 +5,12 @@ import java.util.Objects;
 /** Immutable theme settings for layout, clipping and hit testing. Dimensions are in logical pixels. */
 public record UiMetrics(
     int scrollbarThickness,
-    int dropdownArrowWidth, IndicatorLayout dropdownArrowLayout,
+    int dropdownArrowWidth, IndicatorLayout dropdownArrowLayout, int dropdownMenuInset,
     int cycleIndicatorWidth, IndicatorLayout cycleIndicatorLayout,
     int tabGap, int tabPaddingVertical, int tabPaddingHorizontal, int tabContentGap,
     int tabIconSize, int tabIconGap, int tabArrowWidth
 ) {
-    public static final UiMetrics DEFAULT = new UiMetrics(4, -1, IndicatorLayout.INLINE,
+    public static final UiMetrics DEFAULT = new UiMetrics(4, -1, IndicatorLayout.INLINE, 0,
         -1, IndicatorLayout.INLINE, 2, 6, 10, 6, 12, 4, 16);
 
     public UiMetrics {
@@ -18,6 +18,7 @@ public record UiMetrics(
         Objects.requireNonNull(cycleIndicatorLayout, "cycleIndicatorLayout");
         if (scrollbarThickness <= 0) throw new IllegalArgumentException("scrollbarThickness must be positive");
         if (dropdownArrowWidth < -1) throw new IllegalArgumentException("dropdownArrowWidth must be -1 or non-negative");
+        if (dropdownMenuInset < 0) throw new IllegalArgumentException("dropdownMenuInset must be non-negative");
         if (cycleIndicatorWidth < -1) throw new IllegalArgumentException("cycleIndicatorWidth must be -1 or non-negative");
         if (tabGap < 0) throw new IllegalArgumentException("tabGap must be non-negative");
         if (tabPaddingVertical < 0 || tabPaddingHorizontal < 0) throw new IllegalArgumentException("tabPadding must be non-negative");
@@ -32,7 +33,7 @@ public record UiMetrics(
 
     public static final class Builder {
         private int scrollbarThickness;
-        private int dropdownArrowWidth, cycleIndicatorWidth;
+        private int dropdownArrowWidth, dropdownMenuInset, cycleIndicatorWidth;
         private IndicatorLayout dropdownArrowLayout, cycleIndicatorLayout;
         private int tabGap, tabPaddingVertical, tabPaddingHorizontal, tabContentGap;
         private int tabIconSize, tabIconGap, tabArrowWidth;
@@ -41,6 +42,7 @@ public record UiMetrics(
             scrollbarThickness = metrics.scrollbarThickness;
             dropdownArrowWidth = metrics.dropdownArrowWidth;
             dropdownArrowLayout = metrics.dropdownArrowLayout;
+            dropdownMenuInset = metrics.dropdownMenuInset;
             cycleIndicatorWidth = metrics.cycleIndicatorWidth;
             cycleIndicatorLayout = metrics.cycleIndicatorLayout;
             tabGap = metrics.tabGap;
@@ -57,6 +59,8 @@ public record UiMetrics(
         /** Use -1 for natural width (default) or 0 to hide the slot. */
         public Builder dropdownArrowWidth(int pixels) { dropdownArrowWidth = pixels; return this; }
         public Builder dropdownArrowLayout(IndicatorLayout layout) { dropdownArrowLayout = layout; return this; }
+        /** Reserves a fixed frame around the scrolling menu contents on all sides (default 0). */
+        public Builder dropdownMenuInset(int pixels) { dropdownMenuInset = pixels; return this; }
         /** Use -1 for natural width (default) or 0 to hide the slot. */
         public Builder cycleIndicatorWidth(int pixels) { cycleIndicatorWidth = pixels; return this; }
         public Builder cycleIndicatorLayout(IndicatorLayout layout) { cycleIndicatorLayout = layout; return this; }
@@ -74,7 +78,7 @@ public record UiMetrics(
         public Builder tabArrowWidth(int pixels) { tabArrowWidth = pixels; return this; }
 
         public UiMetrics build() {
-            return new UiMetrics(scrollbarThickness, dropdownArrowWidth, dropdownArrowLayout,
+            return new UiMetrics(scrollbarThickness, dropdownArrowWidth, dropdownArrowLayout, dropdownMenuInset,
                 cycleIndicatorWidth, cycleIndicatorLayout, tabGap, tabPaddingVertical, tabPaddingHorizontal,
                 tabContentGap, tabIconSize, tabIconGap, tabArrowWidth);
         }

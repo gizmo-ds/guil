@@ -12,6 +12,52 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DropdownTest {
     @Test
+    void menuInsetReservesSpaceAndKeepsBorderClicksOutOfOptions() {
+        Dropdown<String> dropdown = Ui.dropdown("First", "Second").style(s -> s.width(40));
+        dropdown.theme(UiTheme.builder().metrics(m -> m.dropdownMenuInset(2)).build());
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(text.length() * 5, 10), 30, 40, 140, 100)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            UiRect box = menu.bounds();
+            assertEquals(58, box.width());
+            assertEquals(40, box.height());
+            assertEquals(new UiRect(box.left() + 2, box.top() + 2, box.right() - 2, box.top() + 20),
+                menu.children().get(0).bounds());
+            click(runtime, box.left() + 1, box.bottom() - 3);
+            assertTrue(dropdown.isOpen());
+            assertSame(menu, runtime.focused());
+            click(runtime, box.left() + 2, box.bottom() - 3);
+            assertEquals("Second", dropdown.selected());
+        }
+    }
+
+    @Test
+    void changingInsetInAConstrainedMenuKeepsTheLastKeyboardTargetVisible() {
+        Dropdown<Integer> dropdown = Ui.dropdown(IntStream.range(0, 20).boxed().toList(), Object::toString)
+            .style(s -> s.width(150));
+        try (UiRuntime runtime = new UiRuntime(scope -> dropdown, () -> text -> new Size(text.length() * 5, 10), 150, 85)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            runtime.layout();
+            UiNode menu = runtime.focused();
+            UiRect box = menu.bounds();
+            UiNode last = menu.children().get(19);
+            assertEquals(box.bottom(), last.visibleBounds().bottom());
+            runtime.theme(UiTheme.builder().metrics(m -> m.dropdownMenuInset(3)).build());
+            runtime.layout();
+            assertEquals(box, menu.bounds());
+            assertEquals(box.bottom() - 3, last.bounds().bottom());
+            assertEquals(last.bounds(), last.visibleBounds());
+            assertSame(menu, runtime.hitTest(box.left() + 4, box.top() + 1));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertEquals(19, dropdown.selected());
+        }
+    }
+
+    @Test
     void nativeOptionChangesResizeTheOpenMenuAndPreserveKeyboardSelection() {
         var size = new AtomicReference<>(new Size(100, 20));
         var state = new AtomicReference<State<TextContent>>();

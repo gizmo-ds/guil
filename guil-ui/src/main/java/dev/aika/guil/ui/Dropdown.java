@@ -162,18 +162,25 @@ public final class Dropdown<T> extends UiNode {
         if (menu.metricsDirty) menu.measureOptions();
         UiRect viewport = runtime.viewport();
         UiRect anchor = button.visibleBounds().intersect(viewport);
-        int width = Math.min(viewport.width(), Math.max(menu.preferredWidth, anchor.width()));
+        int maxInset = (Math.min(viewport.width(), viewport.height()) - 1) / 2;
+        int inset = Math.min(runtime.themeFor(button).metrics().dropdownMenuInset(), maxInset);
+        int frame = 2 * inset;
+        int width = Math.min(viewport.width(), Math.max(menu.preferredWidth + frame, anchor.width()));
         int above = anchor.top() - viewport.top();
         int below = viewport.bottom() - anchor.bottom();
-        int desired = menu.rowHeight * Math.min(8, options.size());
+        int desired = menu.rowHeight * Math.min(8, options.size()) + frame;
         boolean placeBelow = UiOverlay.placeBelow(anchor, desired, viewport);
-        int height = Math.min(desired, Math.max(placeBelow ? below : above, Math.min(viewport.height(), menu.rowHeight)));
+        int minimum = Math.min(viewport.height(), menu.rowHeight + frame);
+        int height = Math.min(desired, Math.max(placeBelow ? below : above, minimum));
         int x = UiOverlay.positionX(anchor, width, viewport);
         int y = UiOverlay.positionY(anchor, height, viewport, placeBelow);
-        if (width != menu.width || height != menu.height) {
+        if (width != menu.width || height != menu.height || inset != menu.inset) {
+            if (inset != menu.inset && menu.highlighted >= 0) menu.revealHighlight = true;
             menu.width = width;
             menu.height = height;
-            menu.style(s -> s.size(width, height));
+            menu.inset = inset;
+            // ScrollView keeps its border fixed while padding scrolls with the rows.
+            menu.style(s -> s.size(width, height).border(inset));
         }
         popup.moveTo(x, y);
     }
@@ -238,6 +245,7 @@ public final class Dropdown<T> extends UiNode {
         private int preferredWidth;
         private int width;
         private int height;
+        private int inset;
         private int highlighted = -1;
 
         Menu(Button[] items) {
@@ -276,6 +284,11 @@ public final class Dropdown<T> extends UiNode {
         }
 
         @Override boolean isFocusableNode() { return true; }
+
+        @Override boolean onMouseDown(double x, double y, int button) {
+            // Consume presses on the frame so the menu retains keyboard focus.
+            return super.onMouseDown(x, y, button) || button == 0;
+        }
 
         @Override void paintSelf(PaintContext context) {
             if (context.visibleBounds().isEmpty()) return;

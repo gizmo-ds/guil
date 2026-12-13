@@ -298,6 +298,29 @@ class ThemePaintersTest {
     }
 
     @Test
+    void scrollingOptionsAndScrollbarStayInsideTheMenuFrame() {
+        int color = 0xff123456;
+        List<UiRect> tracks = new ArrayList<>();
+        UiTheme theme = UiTheme.builder().metrics(m -> m.dropdownMenuInset(1))
+            .dropdownOptionPainter((ctx, index, selected, highlighted) -> ctx.canvas().fillRect(0, 0, 200, 200, color))
+            .scrollbarPainter((ctx, vertical, track, thumb) -> tracks.add(track)).build();
+        Dropdown<String> dropdown = Ui.dropdown("A", "B", "C", "D", "E", "F");
+        try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host(theme), 100, 80)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            ((ScrollView) runtime.focused()).scrollBy(0, 5);
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            UiRect box = runtime.focused().bounds();
+            UiRect inner = new UiRect(box.left() + 1, box.top() + 1, box.right() - 1, box.bottom() - 1);
+            var rows = canvas.fills.stream().filter(f -> f.argb() == color).map(Fill::rect).toList();
+            assertFalse(rows.isEmpty());
+            assertTrue(rows.stream().allMatch(inner::contains));
+            assertEquals(List.of(new UiRect(inner.right() - 4, inner.top(), inner.right(), inner.bottom())), tracks);
+        }
+    }
+
+    @Test
     void selectionChangesKeepExactlyOneSeparateIndicatorPerButton() {
         Dropdown<String> dropdown = Ui.dropdown("A", "B");
         CycleButton<String> cycle = Ui.cycleButton("A", "B");
