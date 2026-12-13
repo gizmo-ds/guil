@@ -11,15 +11,22 @@
 ### 新增
 
 - `Tabs` 支持标签图标、可配置间距和溢出滚动，自动显示选中标签。仅用户切换标签时触发 `Feedback.TAB_SELECT`。
-- [UI 主题](docs/ui.zh-CN.md#应用主题)可设置输入文字、光标和无效边框颜色、滚动条厚度及标签栏箭头。主题尺寸变化时自动重新布局。
-- [图编辑器](docs/graph.zh-CN.md#编辑器主题)支持为每个视图单独设置主题和连线样式。
+- [UI 主题](docs/ui.zh-CN.md#应用主题)可设置输入文字、光标、无效边框与下拉高亮项文字（`dropdownHighlightedTextColor`）颜色，以及滚动条厚度、下拉菜单内边距（`dropdownMenuInset`）、右对齐指示符（`IndicatorLayout.END`）和标签栏箭头。布局与命中尺寸统一收口到不可变的 `UiMetrics`（`UiTheme.Builder.metrics(...)`），尺寸变化时自动重新布局。
+- 按钮、复选框、折叠面板、标签页、下拉菜单和循环按钮支持 `TextContent`（`RichText` 或 `HostText`）及原地绑定标签与选项文本（`label`、`labelContent`、`Ui.dropdownContent`、`Ui.cycleButtonContent`）。`invalidateTextMetrics()` 会同步调整已打开下拉菜单的尺寸。
+- [图编辑器](docs/graph.zh-CN.md#编辑器主题)支持为每个视图单独设置 `GraphTheme`（统一采用 `*Painter` 绘制回调命名）和连线样式。
 - `cursorAt(x, y)` 提供悬停和拖动指针，`focusVisible()` 指示是否显示键盘焦点。无修饰键时可调用 `keyDown(key)`。
-- `isMounted(node)` 查询节点归属。`scrollIntoView(node)` 和 `focusAndReveal(node)` 支持嵌套滚动和变高行。
-- `ProgressBar.fillColor()` 可读取显式设置的填充色。
+- `isMounted(node)` 查询节点归属。`scrollIntoView(node)` 和 `focusAndReveal(node, showFocusIndicator)` 支持嵌套滚动、变高行和按需显示键盘焦点框。
+- `ProgressBar.fillColor()` 和 `UiStyle` 颜色读取方法可查询显式设置的颜色覆盖。
 
 ### 变更
 
-- `Dropdown` 和 `CycleButton` 的指示符与文字分开绘制，可独立定制。
+- `Dropdown` 和 `CycleButton` 的指示符与文字分开绘制，支持内联或右对齐放置。
+- `FluentNode` 的链式调用保留具体控件类型。
+- 切换主题时，若 `UiMetrics` 未变化（仅改颜色或绘制器），直接复用已有控件边界。
+
+### 修复
+
+- 替换 `Dropdown` 或 `CycleButton` 的点击监听时，保留内置的菜单展开和循环切换行为。
 
 ### 破坏性变更
 
@@ -27,7 +34,12 @@
 - 宿主实现 `PaintCanvas.drawText` 时需接收第五个参数 `shadow`，自定义 `drawSpan` 也需使用五参数签名。
 - `CustomInputHandler.onKeyDown` 改用 `KeyModifiers` 位掩码，`charTyped` 和 `onCharTyped` 改用 `int` 码点。
 - `CustomInputHandler.onMouseUp` 回调需接收 `inside`，`DragHandler.end` 需接收可为 `null` 的放置目标。
-- 按钮颜色和无效边框颜色改从 `UiTheme` 读取。`NumberField.invalidBorderColor` 改用 `Integer`。
+- 按钮颜色和无效边框颜色改从 `UiTheme` 读取。`UiStyle` 背景色读取方法更名为 `*BackgroundColor()`，`UiStyle.Builder` 颜色设置、`ProgressBar.fillColor` 和 `NumberField.invalidBorderColor` 改用可空 `Integer` 以支持单项清除。
+- 动画类型（`AnimatedDouble`、`Easing`、`Keyframes`、`Motion`、`Presence`、`Transition`、`UiState`、`Visual`）从 `dev.aika.guil.ui.animation` 移入 `dev.aika.guil.ui`；`Track`（`MotionTrack`）和 `VisualMotion` 不再公开。
+- 方法更名：`UiRuntime.setViewport` → `viewport`、`UiNode.setChildren` → `replaceChildren`、`CustomNode.onPaint` → `painter`、`AnimatedDouble.setTarget` → `animateTo`、`AnimatedOverlay.setOpen` → 可链式调用的 `open`。
+- `TextArea` 构造器不再公开，请改用 `Ui.textArea(...)`。
+- `Tabs.Tab.label()` 返回 `TextContent`，`Ui.button`、`Ui.checkbox` 和 `Ui.collapsible` 将原 `RichText` / `HostText` 重载统一为 `TextContent`。
+- `Dropdown.button()` 和 `CycleButton.button()` 改为返回 `IndicatorButton`（提供 `indicatorBounds()`）。
 
 ## [0.3.0] - 2026-12-13
 

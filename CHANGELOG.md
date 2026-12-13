@@ -11,15 +11,22 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 ### Added
 
 - `Tabs` supports icons, configurable spacing and overflow scrolling. The selected tab scrolls into view. Only user-initiated changes emit `Feedback.TAB_SELECT`.
-- [UI themes](docs/ui.md#apply-a-theme) can style editor text, carets, invalid borders, scrollbar thickness and tab arrows. Size changes trigger layout updates.
-- Each [graph editor](docs/graph.md#theme-an-editor) can have its own theme and wire styles.
+- [UI themes](docs/ui.md#apply-a-theme) can style editor text, carets, invalid borders, highlighted dropdown option text (`dropdownHighlightedTextColor`), scrollbar thickness, dropdown menu insets (`dropdownMenuInset`), end-aligned indicators (`IndicatorLayout.END`) and tab arrows. Layout and hit-testing dimensions live on immutable `UiMetrics` (`UiTheme.Builder.metrics(...)`), and metric changes trigger layout updates.
+- Buttons, checkboxes, collapsibles, tabs, dropdowns and cycle buttons accept `TextContent` (`RichText` or `HostText`) and support in-place label/option binding (`label`, `labelContent`, `Ui.dropdownContent`, `Ui.cycleButtonContent`). `invalidateTextMetrics()` resizes open dropdown menus.
+- Each [graph editor](docs/graph.md#theme-an-editor) can have its own `GraphTheme` (with `*Painter` callbacks) and wire styles.
 - `cursorAt(x, y)` reports hover and drag cursors. `focusVisible()` indicates when to show keyboard focus. `keyDown(key)` sends an unmodified key.
-- `isMounted(node)` checks node ownership. `scrollIntoView(node)` and `focusAndReveal(node)` support nested views and variable-height rows.
-- `ProgressBar.fillColor()` exposes the explicitly set fill color.
+- `isMounted(node)` checks node ownership. `scrollIntoView(node)` and `focusAndReveal(node, showFocusIndicator)` support nested views, variable-height rows and optional keyboard focus outlines.
+- `ProgressBar.fillColor()` and `UiStyle` color getters expose explicit color overrides.
 
 ### Changed
 
-- `Dropdown` and `CycleButton` draw customizable indicators separately from labels.
+- `Dropdown` and `CycleButton` draw customizable indicators separately from labels, with inline or end-aligned placement.
+- `FluentNode` methods preserve concrete control types when chaining.
+- Theme updates that change only colors or painters reuse existing control bounds when `UiMetrics` is unchanged.
+
+### Fixed
+
+- Replacing click listeners on `Dropdown` or `CycleButton` preserves their built-in menu and cycle actions.
 
 ### Breaking changes
 
@@ -27,7 +34,12 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - Hosts must implement five-argument `PaintCanvas.drawText` with `shadow`. Custom `drawSpan` overrides also need five arguments.
 - `CustomInputHandler.onKeyDown` takes a `KeyModifiers` bitmask. `charTyped` and `onCharTyped` take `int` code points.
 - `CustomInputHandler.onMouseUp` callbacks must accept `inside`. `DragHandler.end` must accept a drop target that may be `null`.
-- Read button and invalid border colors from `UiTheme`. `NumberField.invalidBorderColor` now takes `Integer`.
+- Read button and invalid border colors from `UiTheme`. `UiStyle` background getters are renamed to `*BackgroundColor()`, and `UiStyle.Builder` color setters, `ProgressBar.fillColor` and `NumberField.invalidBorderColor` accept nullable `Integer` to clear overrides.
+- Animation types (`AnimatedDouble`, `Easing`, `Keyframes`, `Motion`, `Presence`, `Transition`, `UiState`, `Visual`) moved from `dev.aika.guil.ui.animation` into `dev.aika.guil.ui`. `Track` (`MotionTrack`) and `VisualMotion` are no longer public.
+- Renamed `UiRuntime.setViewport` to `viewport`, `UiNode.setChildren` to `replaceChildren`, `CustomNode.onPaint` to `painter`, `AnimatedDouble.setTarget` to `animateTo`, and `AnimatedOverlay.setOpen` to chainable `open`.
+- Construct `TextArea` via `Ui.textArea(...)`; its constructor is no longer public.
+- `Tabs.Tab.label()` returns `TextContent`, and `Ui.button`, `Ui.checkbox` and `Ui.collapsible` unify `RichText` / `HostText` overloads on `TextContent`.
+- `Dropdown.button()` and `CycleButton.button()` return `IndicatorButton` (exposing `indicatorBounds()`).
 
 ## [0.3.0] - 2026-12-13
 
