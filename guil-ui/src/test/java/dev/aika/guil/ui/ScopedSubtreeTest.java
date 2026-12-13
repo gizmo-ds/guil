@@ -42,7 +42,7 @@ class ScopedSubtreeTest {
             } : null);
         }, HOST, 100, 100)) {
             var oldAnimation = animation.get();
-            oldAnimation.setTarget(5);
+            oldAnimation.animateTo(5);
             assertTrue(oldAnimation.isAnimating());
             assertTrue(runtime.focus(runtime.root().children().get(0)));
 
@@ -154,7 +154,7 @@ class ScopedSubtreeTest {
                 page.onDispose(() -> mode.get().set(2));
                 modal.set(page.animatedModal(() -> Ui.text("modal"), 0, 0, Presence.builder().build()));
                 AnimatedDouble valueInMotion = page.animated(0, TWEEN);
-                valueInMotion.setTarget(10);
+                valueInMotion.animateTo(10);
                 return Ui.text("page 0").bind(valueInMotion, progress -> {
                     if (progress >= 5) mode.get().set(1);
                 });
@@ -191,7 +191,7 @@ class ScopedSubtreeTest {
                 page.onDispose(() -> disposed.add("outer"));
                 local.set(page.state(10));
                 animation.set(page.animated(0, TWEEN));
-                animation.get().setTarget(5);
+                animation.get().animateTo(5);
                 content.bind(local.get(), received::add);
                 return content;
             });

@@ -242,7 +242,7 @@ Call `mount` on a mounted container outside measurement and painting. Detaching 
 
 Use `parent.replaceChildren(first, second)` to replace the child list. Children included again stay mounted.
 
-Call `scope.animated(initialValue, motion)` to create an `AnimatedDouble` tied to the subtree. Import `AnimatedDouble`, `Motion` and the other animation types from `dev.aika.guil.ui`.
+Call `scope.animated(initialValue, motion)` to create an `AnimatedDouble` tied to the subtree. Use `value.animateTo(target)` to start moving or `value.snapTo(target)` to jump immediately. Import animation types from `dev.aika.guil.ui`.
 
 ## Set the scale origin
 

@@ -286,7 +286,7 @@ final class RuntimeScope implements UiScope {
         }
 
         @Override
-        public void setTarget(double target) {
+        public void animateTo(double target) {
             checkMutation();
             track.retarget(target, motion, runtime.nanoTime());
             publish();

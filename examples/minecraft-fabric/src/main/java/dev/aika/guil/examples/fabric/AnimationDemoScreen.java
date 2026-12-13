@@ -142,7 +142,7 @@ final class AnimationDemoScreen extends DemoScreen {
     private static void changeHealth(State<Double> health, AnimatedDouble displayed, double delta) {
         double target = clampHp(health.get() + delta);
         health.set(target);
-        displayed.setTarget(target);
+        displayed.animateTo(target);
     }
 
     private int panelX() {

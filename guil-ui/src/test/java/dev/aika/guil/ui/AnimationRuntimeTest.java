@@ -28,7 +28,7 @@ class AnimationRuntimeTest {
             var rounded = scope.derived(value, v -> (int) Math.round(v));
             return Ui.custom(ctx -> drawn.add(value.get())).style(s -> s.size(20, 20)).bind(rounded, bound::add);
         }, host, 100, 100)) {
-            animated.get().setTarget(10);
+            animated.get().animateTo(10);
             host.millis(50);
             runtime.render(canvas);
             assertEquals(List.of(5.0), drawn);
@@ -51,9 +51,9 @@ class AnimationRuntimeTest {
         }, host, 100, 100)) {
             AnimatedDouble first = animations.get(0);
             AnimatedDouble second = animations.get(1);
-            first.setTarget(10);
+            first.animateTo(10);
             host.millis(50);
-            second.setTarget(20);
+            second.animateTo(20);
 
             host.millis(100);
             runtime.render(canvas);
@@ -204,7 +204,7 @@ class AnimationRuntimeTest {
             animatedParent.bindVisual(value, (v, b) -> b.opacity(v / 10.0));
             return Ui.column(animatedParent, sibling);
         }, host, 100, 100)) {
-            animated.get().setTarget(10);
+            animated.get().animateTo(10);
             host.millis(50);
             runtime.render(canvas);
 
@@ -259,7 +259,7 @@ class AnimationRuntimeTest {
 
             // Opacity alone is paint-only: at opacity 0 the still-enabled button
             // keeps its layout and remains hit-testable and clickable.
-            opacityRef.get().setTarget(0);
+            opacityRef.get().animateTo(0);
             host.millis(100);
             canvas.colors.clear();
             canvas.opacity.clear();
@@ -275,7 +275,7 @@ class AnimationRuntimeTest {
             assertTrue(runtime.mouseUp(10, 10, 0));
             assertEquals(1, clicks.get());
 
-            opacityRef.get().setTarget(1);
+            opacityRef.get().animateTo(1);
             host.millis(200);
             runtime.render(canvas);
 
@@ -290,7 +290,7 @@ class AnimationRuntimeTest {
             assertTrue(runtime.mouseDown(10, 10, 0));
             assertSame(target, runtime.focused());
             activeRef.get().set(false);
-            opacityRef.get().setTarget(0);
+            opacityRef.get().animateTo(0);
             host.millis(250);
             canvas.colors.clear();
             canvas.opacity.clear();

@@ -242,7 +242,7 @@ extra.add(remove);
 
 用 `parent.replaceChildren(first, second)` 替换子节点列表。新列表中保留的节点会保持挂载。
 
-调用 `scope.animated(initialValue, motion)` 创建随子树一起释放的 `AnimatedDouble`。请从 `dev.aika.guil.ui` 导入 `AnimatedDouble`、`Motion` 等动画类型。
+调用 `scope.animated(initialValue, motion)` 创建随子树一起释放的 `AnimatedDouble`。用 `value.animateTo(target)` 启动动画，或用 `value.snapTo(target)` 立即跳到目标值。动画类型都从 `dev.aika.guil.ui` 导入。
 
 ## 固定缩放原点
 
