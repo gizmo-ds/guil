@@ -691,10 +691,13 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    /** Handles Tab focus traversal and forwards semantic key events to the focused control. */
+    /** Dispatches a key without modifiers. */
+    public boolean keyDown(UiKey key) { return keyDown(key, 0); }
+
+    /** Dispatches a key when Shift is the only modifier tracked by the host. */
     public boolean keyDown(UiKey key, boolean shift) { return keyDown(key, shift ? KeyModifiers.SHIFT : 0); }
 
-    /** Dispatches a semantic key with a {@link KeyModifiers} bitmask. */
+    /** Handles Tab traversal and dispatches semantic keys with a {@link KeyModifiers} bitmask (0 for none). */
     public boolean keyDown(UiKey key, int modifiers) {
         checkDispatch();
         Objects.requireNonNull(key, "key must not be null");
@@ -729,9 +732,6 @@ public final class UiRuntime implements AutoCloseable {
             phase = PHASE_IDLE;
         }
     }
-
-    /** Forwards typed character input to the currently focused control. */
-    public boolean charTyped(char codePoint) { return charTyped((int) codePoint); }
 
     /** Forwards a Unicode code point to the focused control. */
     public boolean charTyped(int codePoint) {

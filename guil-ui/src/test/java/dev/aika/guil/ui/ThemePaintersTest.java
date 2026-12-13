@@ -247,8 +247,8 @@ class ThemePaintersTest {
             runtime.render(new RecordingCanvas(), 0, 0);
             assertEquals(List.of(dropdown.button()), buttons);
             assertTrue(runtime.focus(dropdown.button()));
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
-            assertTrue(runtime.keyDown(UiKey.DOWN, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertTrue(runtime.keyDown(UiKey.DOWN, 0));
 
             runtime.theme(theme.toBuilder()
                 .dropdownButtonPainter(context -> triggers.add(context.node()))
@@ -265,7 +265,7 @@ class ThemePaintersTest {
             assertTrue(buttons.isEmpty());
             assertEquals(List.of("First", " ▾", "First", "Second"), canvas.labels.stream().map(Label::text).toList());
 
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             assertEquals("Second", dropdown.selected());
             assertSame(dropdown.button(), runtime.focused());
         }
@@ -283,16 +283,16 @@ class ThemePaintersTest {
         }, host(UiTheme.DEFAULT), 140, 140)) {
             assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
             assertTrue(runtime.focus(dropdown.button()));
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
-            assertTrue(runtime.keyDown(UiKey.DOWN, false));
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertTrue(runtime.keyDown(UiKey.DOWN, 0));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             assertEquals(List.of("B", " ▾", "B", " ↻"), labels(runtime));
             UiRect b = cycle.button().bounds();
             assertTrue(runtime.mouseDown(b.left() + 1, b.top() + 1, 0));
             assertTrue(runtime.mouseUp(b.left() + 1, b.top() + 1, 0));
             assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
             assertTrue(runtime.focus(cycle.button()));
-            assertTrue(runtime.keyDown(UiKey.SPACE, false));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
             assertEquals(List.of("B", " ▾", "B", " ↻"), labels(runtime));
             selection.get().set(0);
             assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
@@ -374,7 +374,7 @@ class ThemePaintersTest {
         Dropdown<String> dropdown = Ui.dropdown("First", "Second");
         try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host(UiTheme.DEFAULT), 100, 80)) {
             assertTrue(runtime.focus(dropdown.button()));
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             int background = 0xFF112233;
             int foreground = 0xFF445566;
             runtime.theme(UiTheme.builder().controlFocusedBorder(background).controlBackground(foreground).build());

@@ -41,13 +41,13 @@ class FocusVisibleTest {
     void tabAndHandledArrowsShowFocusAndMousePressHidesIt() {
         Slider slider = Ui.slider(0, 10).value(5);
         try (UiRuntime runtime = new UiRuntime(scope -> slider, HOST, 100, 40)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.focusVisible());
             assertTrue(runtime.mouseDown(40, 5, 0));
             assertSame(slider, runtime.focused());
             assertFalse(runtime.focusVisible());
             runtime.mouseUp(40, 5, 0);
-            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             assertTrue(runtime.focusVisible());
             runtime.clearFocus();
             assertFalse(runtime.focusVisible());
@@ -63,7 +63,7 @@ class FocusVisibleTest {
                 Button dialog = Ui.button("dialog");
                 try (UiOverlay modal = runtime.showModal(dialog, 0, 0)) {
                     assertTrue(runtime.focus(dialog, !visible));
-                    assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+                    assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
                     assertEquals(!visible, runtime.focusVisible());
                 }
                 assertSame(base, runtime.focused());

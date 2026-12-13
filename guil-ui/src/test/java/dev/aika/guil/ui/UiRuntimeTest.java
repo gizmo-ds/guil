@@ -63,15 +63,15 @@ class UiRuntimeTest {
         Button base = Ui.button("base");
         Button dialog = Ui.button("dialog").style(style -> style.size(40, 20));
         try (UiRuntime runtime = new UiRuntime(scope -> base, new RecordingHost(), 100, 60)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertSame(base, runtime.focused());
             try (UiOverlay modal = runtime.showModal(dialog, 30, 30)) {
                 assertTrue(runtime.mouseDown(2, 2, 0));
                 assertTrue(runtime.mouseUp(2, 2, 0));
                 assertTrue(runtime.mouseScroll(2, 2, 0, 1));
-                assertTrue(runtime.keyDown(UiKey.TAB, false));
+                assertTrue(runtime.keyDown(UiKey.TAB, 0));
                 assertSame(dialog, runtime.focused());
-                assertTrue(runtime.keyDown(UiKey.TAB, true));
+                assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
                 assertSame(dialog, runtime.focused());
                 assertTrue(runtime.mouseDown(35, 35, 0));
                 assertTrue(runtime.mouseMove(2, 2));
@@ -187,14 +187,14 @@ class UiRuntimeTest {
     void escapeDismissesTopModalAndBackdropDismissalConsumesRelease() {
         Button base = Ui.button("base");
         try (UiRuntime runtime = new UiRuntime(scope -> base, new RecordingHost(), 100, 60)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             UiOverlay lower = runtime.showModal(Ui.button("lower"), 20, 20).dismissOnBackdropClick(true);
             UiOverlay upper = runtime.showModal(Ui.button("upper"), 10, 10).dismissOnEscape(false);
             assertTrue(runtime.capturesKeyboard());
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertFalse(upper.closed);
             upper.dismissOnEscape(true);
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(upper.closed);
             assertFalse(lower.closed);
             assertTrue(runtime.mouseDown(0, 0, 0));
@@ -216,7 +216,7 @@ class UiRuntimeTest {
             assertTrue(runtime.mouseDown(35, 35, 0));
             assertTrue(runtime.mouseUp(35, 35, 0));
             assertFalse(modal.isClosed());
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertNull(runtime.focused());
 
             assertTrue(runtime.mouseDown(5, 5, 0));
@@ -254,7 +254,7 @@ class UiRuntimeTest {
         Button button = Ui.button("focus").style(style -> style.size(60, 20).focusOutlineColor(0xff12abcd));
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(button).style(style -> style.size(30, 20).clip()),
             new RecordingHost(), 100, 40)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, -1, -1);
             for (int i = 0; i < canvas.fills.size(); i++) {
@@ -281,9 +281,15 @@ class UiRuntimeTest {
                 }
             });
         try (UiRuntime runtime = new UiRuntime(scope -> target, new RecordingHost(), 40, 20)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB));
             assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.CONTROL | KeyModifiers.SHIFT));
             assertEquals(KeyModifiers.CONTROL | KeyModifiers.SHIFT, modifiers.get());
+            assertTrue(runtime.keyDown(UiKey.A, false));
+            assertEquals(0, modifiers.get());
+            assertTrue(runtime.keyDown(UiKey.A, true));
+            assertEquals(KeyModifiers.SHIFT, modifiers.get());
+            assertTrue(runtime.keyDown(UiKey.A));
+            assertEquals(0, modifiers.get());
             assertTrue(runtime.charTyped(0x1f642));
             assertEquals(0x1f642, codePoint.get());
             assertFalse(runtime.charTyped(Character.MIN_HIGH_SURROGATE));
@@ -363,11 +369,11 @@ class UiRuntimeTest {
         assertTrue(runtime.mouseUp(2, 2, 0));
         assertEquals(1, firstClicks.get());
 
-        assertTrue(runtime.keyDown(UiKey.TAB, false));
-        assertTrue(runtime.keyDown(UiKey.ENTER, false));
+        assertTrue(runtime.keyDown(UiKey.TAB, 0));
+        assertTrue(runtime.keyDown(UiKey.ENTER, 0));
         assertEquals(1, secondClicks.get());
-        assertTrue(runtime.keyDown(UiKey.TAB, true));
-        assertTrue(runtime.keyDown(UiKey.SPACE, false));
+        assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+        assertTrue(runtime.keyDown(UiKey.SPACE, 0));
         assertEquals(2, firstClicks.get());
         assertEquals(0, canvas.clipDepth);
         runtime.close();
@@ -416,7 +422,7 @@ class UiRuntimeTest {
         clipped.render(clippedCanvas, 0, 0);
         assertFalse(clippedCanvas.fills.stream().anyMatch(rect -> rect.left >= 20));
         assertFalse(clipped.mouseDown(21, 2, 0));
-        assertFalse(clipped.keyDown(UiKey.TAB, false), "fully clipped controls are not focusable");
+        assertFalse(clipped.keyDown(UiKey.TAB, 0), "fully clipped controls are not focusable");
         clipped.close();
     }
 
@@ -508,7 +514,7 @@ class UiRuntimeTest {
 
         runtime.render(canvas, 100, 100);
         assertEquals(UiTheme.DEFAULT.buttonBackground(), canvas.fillColors.get(0));
-        assertTrue(runtime.keyDown(UiKey.TAB, false));
+        assertTrue(runtime.keyDown(UiKey.TAB, 0));
 
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
@@ -538,14 +544,14 @@ class UiRuntimeTest {
         UiRuntime runtime = new UiRuntime(scope -> Ui.column(hidden, visible), new RecordingHost(), 100, 40);
         RecordingCanvas canvas = new RecordingCanvas();
         runtime.render(canvas, 0, 0);
-        assertTrue(runtime.keyDown(UiKey.TAB, false));
-        assertTrue(runtime.keyDown(UiKey.ENTER, false));
+        assertTrue(runtime.keyDown(UiKey.TAB, 0));
+        assertTrue(runtime.keyDown(UiKey.ENTER, 0));
         assertEquals(1, clicks.get());
 
         visible.style(style -> style.layout(layout -> layout.display(Display.NONE)));
         runtime.render(canvas, 0, 0);
-        assertFalse(runtime.keyDown(UiKey.TAB, false));
-        assertFalse(runtime.keyDown(UiKey.ENTER, false), "a retained hidden focus is discarded after layout");
+        assertFalse(runtime.keyDown(UiKey.TAB, 0));
+        assertFalse(runtime.keyDown(UiKey.ENTER, 0), "a retained hidden focus is discarded after layout");
         runtime.close();
     }
 
@@ -556,12 +562,12 @@ class UiRuntimeTest {
             new RecordingHost(), 60, 24);
         RecordingCanvas canvas = new RecordingCanvas();
         runtime.render(canvas, 0, 0);
-        assertTrue(runtime.keyDown(UiKey.TAB, false));
+        assertTrue(runtime.keyDown(UiKey.TAB, 0));
 
         runtime.resize(0, 0);
         runtime.render(canvas, 0, 0);
-        assertFalse(runtime.keyDown(UiKey.ENTER, false));
-        assertFalse(runtime.keyDown(UiKey.TAB, false));
+        assertFalse(runtime.keyDown(UiKey.ENTER, 0));
+        assertFalse(runtime.keyDown(UiKey.TAB, 0));
         assertEquals(0, clicks.get());
         runtime.close();
     }
@@ -604,7 +610,7 @@ class UiRuntimeTest {
         runtime.close();
         assertEquals(1, cleanups.get());
         assertFalse(runtime.mouseDown(1, 1, 0));
-        assertFalse(runtime.keyDown(UiKey.ENTER, false));
+        assertFalse(runtime.keyDown(UiKey.ENTER, 0));
     }
 
     @Test
@@ -694,8 +700,8 @@ class UiRuntimeTest {
         RecordingCanvas canvas = new RecordingCanvas();
         runtime.render(canvas, 0, 0);
         assertFalse(runtime.mouseDown(1, 1, 0));
-        assertFalse(runtime.keyDown(UiKey.TAB, false));
-        assertFalse(runtime.keyDown(UiKey.ENTER, false));
+        assertFalse(runtime.keyDown(UiKey.TAB, 0));
+        assertFalse(runtime.keyDown(UiKey.ENTER, 0));
 
         assertThrows(IllegalStateException.class, () -> runtime.render(new RecordingCanvas() {
             @Override public void fillRect(int l, int t, int r, int b, int color) {
@@ -723,7 +729,7 @@ class UiRuntimeTest {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread otherThread = new Thread(() -> {
             try {
-                runtime.keyDown(UiKey.TAB, false);
+                runtime.keyDown(UiKey.TAB, 0);
             } catch (Throwable ex) {
                 failure.set(ex);
             }
@@ -754,7 +760,7 @@ class UiRuntimeTest {
         AtomicReference<UiRect> syncedWidgetBounds = new AtomicReference<>();
         AtomicInteger customPaints = new AtomicInteger();
         AtomicInteger customDrags = new AtomicInteger();
-        AtomicReference<Character> typedChar = new AtomicReference<>();
+        AtomicInteger typedCodePoint = new AtomicInteger();
 
         CustomNode widgetHost = Ui.custom(
                 input -> new Size(input.resolvedWidthOr(40), 22),
@@ -774,8 +780,8 @@ class UiRuntimeTest {
                     customDrags.incrementAndGet();
                     return true;
                 }
-                @Override public boolean onCharTyped(UiNode node, char codePoint) {
-                    typedChar.set(codePoint);
+                @Override public boolean onCharTyped(UiNode node, int codePoint) {
+                    typedCodePoint.set(codePoint);
                     return true;
                 }
             });
@@ -799,7 +805,7 @@ class UiRuntimeTest {
         assertEquals(1, customDrags.get());
         assertTrue(runtime.mouseUp(20, 15, 1));
         assertTrue(runtime.charTyped('z'));
-        assertEquals('z', typedChar.get());
+        assertEquals('z', typedCodePoint.get());
         runtime.close();
     }
 
@@ -992,7 +998,7 @@ class UiRuntimeTest {
         assertTrue(runtime.mouseDrag(slBounds.left() + 104, slBounds.top() + 5, 0, 50, 0));
         assertEquals(100.0, sliderState.get().get());
         assertTrue(runtime.mouseUp(slBounds.left() + 104, slBounds.top() + 5, 0));
-        assertTrue(runtime.keyDown(UiKey.LEFT, false));
+        assertTrue(runtime.keyDown(UiKey.LEFT, 0));
         assertEquals(90.0, sliderState.get().get());
 
         // TextField typing, backspace, cursor, submit
@@ -1003,9 +1009,9 @@ class UiRuntimeTest {
         assertTrue(runtime.charTyped('i'));
         assertTrue(runtime.charTyped('!'));
         assertEquals("Hi!", textState.get().get());
-        assertTrue(runtime.keyDown(UiKey.BACKSPACE, false));
+        assertTrue(runtime.keyDown(UiKey.BACKSPACE, 0));
         assertEquals("Hi", textState.get().get());
-        assertTrue(runtime.keyDown(UiKey.ENTER, false));
+        assertTrue(runtime.keyDown(UiKey.ENTER, 0));
         assertEquals("Hi", submitted.get());
 
         RecordingCanvas canvas = new RecordingCanvas();

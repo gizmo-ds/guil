@@ -82,13 +82,13 @@ class TabsTest {
             assertEquals(2, tabs.selectedIndex());
             assertSame(tabs, runtime.focused());
 
-            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             assertEquals(0, tabs.selectedIndex());
-            assertTrue(runtime.keyDown(UiKey.LEFT, false));
+            assertTrue(runtime.keyDown(UiKey.LEFT, 0));
             assertEquals(2, tabs.selectedIndex());
-            assertTrue(runtime.keyDown(UiKey.HOME, false));
+            assertTrue(runtime.keyDown(UiKey.HOME, 0));
             assertEquals(0, tabs.selectedIndex());
-            assertTrue(runtime.keyDown(UiKey.END, false));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
             assertEquals(2, tabs.selectedIndex());
         }
     }
@@ -131,10 +131,10 @@ class TabsTest {
 
             click(runtime, headers.get(2).visibleBounds());
             assertEquals(2, tabs.selectedIndex());
-            assertTrue(runtime.keyDown(UiKey.END, false));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
             runtime.layout();
             assertEquals(last.bounds(), last.visibleBounds());
-            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             runtime.layout();
             assertEquals(first.bounds(), first.visibleBounds());
             assertEquals(List.of(2, 3, 0), changes);
@@ -157,7 +157,7 @@ class TabsTest {
                 click(runtime, new UiRect(x - 2, 0, x + 2, 20));
                 runtime.layout();
                 assertTrue(active.visibleBounds().width() < active.bounds().width());
-                assertTrue(runtime.keyDown(index == 0 ? UiKey.HOME : UiKey.END, false));
+                assertTrue(runtime.keyDown(index == 0 ? UiKey.HOME : UiKey.END, 0));
                 runtime.layout();
                 assertEquals(active.bounds(), active.visibleBounds());
                 assertEquals(index, tabs.selectedIndex());
@@ -224,7 +224,7 @@ class TabsTest {
             assertEquals(0, tabs.selectedIndex());
             assertEquals(List.of(1), changes);
             assertEquals(List.of(UiHost.Feedback.TAB_SELECT), host.events);
-            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             assertEquals(1, tabs.selectedIndex());
             assertEquals(List.of(UiHost.Feedback.TAB_SELECT, UiHost.Feedback.TAB_SELECT), host.events);
         }
@@ -257,9 +257,9 @@ class TabsTest {
             runtime.hitTest(0, 0);
             assertTrue(box.bounds().isEmpty());
 
-            runtime.keyDown(UiKey.TAB, false);
+            runtime.keyDown(UiKey.TAB, 0);
             assertSame(tabs, runtime.focused());
-            runtime.keyDown(UiKey.TAB, false);
+            runtime.keyDown(UiKey.TAB, 0);
             assertSame(tabs, runtime.focused());
 
             tabs.selectedIndex(1);
@@ -298,7 +298,7 @@ class TabsTest {
             tabs.disabled(true);
             runtime.mouseDown(second.left() + 2, second.top() + 2, 0);
             runtime.mouseUp(second.left() + 2, second.top() + 2, 0);
-            runtime.keyDown(UiKey.RIGHT, false);
+            runtime.keyDown(UiKey.RIGHT, 0);
             assertEquals(0, tabs.selectedIndex());
             assertTrue(host.events.isEmpty());
             tabs.disabled(false);

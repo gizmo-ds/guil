@@ -204,7 +204,7 @@ class RuntimeHostApiTest {
             assertEquals(1, callbacks.get());
 
             observed(runtime.showModal(Ui.text("escape"), 5, 5), callbacks);
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertEquals(2, callbacks.get());
 
             observed(runtime.showModal(Ui.text("backdrop"), 5, 5).dismissOnBackdropClick(true), callbacks);

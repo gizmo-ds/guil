@@ -253,11 +253,8 @@ public class UiNode {
         /** Receives the pointer and deltas in the node's untransformed coordinate space. */
         void drag(double x, double y, double deltaX, double deltaY);
 
-        /** Receives the release position in host coordinates after a drag, including releases outside the node. */
-        default void end(double mouseX, double mouseY) { }
-
         /** The deepest hit in the receiving pointer layer, or null outside it. Coordinates are host-relative. */
-        default void end(double hostX, double hostY, UiNode target) { end(hostX, hostY); }
+        default void end(double hostX, double hostY, UiNode target) { }
 
         /** Called once when an active drag loses capture without a valid release. */
         default void cancel() { }

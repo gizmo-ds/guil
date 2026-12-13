@@ -42,7 +42,7 @@ class PointerCallbacksTest {
                     deltas.addAll(List.of(x, y, dx, dy));
                 }
 
-                @Override public void end(double x, double y) { end.addAll(List.of(x, y)); }
+                @Override public void end(double x, double y, UiNode target) { end.addAll(List.of(x, y)); }
             })
             .visual(visual -> visual.scale(2));
         try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 80, 50)) {

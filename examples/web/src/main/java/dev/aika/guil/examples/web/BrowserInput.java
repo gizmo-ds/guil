@@ -1,5 +1,6 @@
 package dev.aika.guil.examples.web;
 
+import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiRuntime;
 import org.teavm.jso.JSBody;
@@ -36,7 +37,7 @@ final class BrowserInput {
         });
         canvas.addEventListener("lostpointercapture", event -> runtime.get().mouseUp(Double.NaN, Double.NaN, 0));
         canvas.addEventListener("pointerleave", event -> clearPointer());
-        canvas.addEventListener("focus", event -> runtime.get().keyDown(UiKey.TAB, false));
+        canvas.addEventListener("focus", event -> runtime.get().keyDown(UiKey.TAB));
         canvas.addEventListener("blur", event -> runtime.get().clearFocus());
         canvas.addEventListener("keydown", (EventListener<KeyboardEvent>) event -> {
             UiKey key = switch (event.getKey()) {
@@ -44,7 +45,12 @@ final class BrowserInput {
                 case " " -> UiKey.SPACE;
                 default -> null;
             };
-            if (key != null && runtime.get().keyDown(key, false)) event.preventDefault();
+            if (key == null) return;
+            int modifiers = (event.isShiftKey() ? KeyModifiers.SHIFT : 0)
+                | (event.isCtrlKey() ? KeyModifiers.CONTROL : 0)
+                | (event.isAltKey() ? KeyModifiers.ALT : 0)
+                | (event.isMetaKey() ? KeyModifiers.META : 0);
+            if (runtime.get().keyDown(key, modifiers)) event.preventDefault();
         });
         Window.current().addEventListener("blur", event -> {
             runtime.get().mouseUp(Double.NaN, Double.NaN, 0);

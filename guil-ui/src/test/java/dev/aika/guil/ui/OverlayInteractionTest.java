@@ -159,16 +159,16 @@ class OverlayInteractionTest {
             UiOverlay higher = runtime.showOverlay(content(), 100, 100).dismissOnEscape(false);
             runtime.render(new Canvas());
 
-            assertFalse(runtime.keyDown(UiKey.ESCAPE, false));
+            assertFalse(runtime.keyDown(UiKey.ESCAPE, 0));
             assertFalse(lower.isClosed());
             assertFalse(higher.isClosed());
 
             higher.dismissOnEscape(true);
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(higher.isClosed());
             assertFalse(lower.isClosed());
 
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(lower.isClosed());
         }
     }
@@ -188,11 +188,11 @@ class OverlayInteractionTest {
             assertFalse(lower.isClosed());
             assertFalse(modal.isClosed());
 
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(modal.isClosed());
             assertFalse(lower.isClosed());
 
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(lower.isClosed());
         }
     }
@@ -219,11 +219,11 @@ class OverlayInteractionTest {
             assertSame(content, runtime.hitTest(11, 25));
             assertSame(root, runtime.hitTest(250, 150));
 
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(animated.isOpen());
 
             animated.dismissOnEscape(true);
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertFalse(animated.isOpen());
             runtime.render(new Canvas());
             assertSame(trigger, runtime.focused());
@@ -351,7 +351,7 @@ class OverlayInteractionTest {
         AtomicReference<UiOverlay> opened = new AtomicReference<>();
         AtomicReference<UiRuntime> runtimeRef = new AtomicReference<>();
         CustomNode keyTarget = Ui.custom().focusable(true).onInput(new CustomInputHandler() {
-            @Override public boolean onKeyDown(UiNode node, UiKey key, boolean shift) {
+            @Override public boolean onKeyDown(UiNode node, UiKey key, int modifiers) {
                 if (key == UiKey.ESCAPE) {
                     opened.set(runtimeRef.get().showOverlay(content(), 200, 150).dismissOnEscape(true));
                 }
@@ -364,7 +364,7 @@ class OverlayInteractionTest {
             runtime.render(new Canvas());
             assertTrue(runtime.focus(keyTarget));
 
-            assertFalse(runtime.keyDown(UiKey.ESCAPE, false));
+            assertFalse(runtime.keyDown(UiKey.ESCAPE, 0));
             assertNotNull(opened.get());
             assertFalse(opened.get().isClosed());
         }
@@ -383,7 +383,7 @@ class OverlayInteractionTest {
             modal.set(runtime.showModal(keyTarget, 10, 10));
             assertTrue(runtime.focus(keyTarget));
 
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertTrue(modal.get().isClosed());
         }
     }

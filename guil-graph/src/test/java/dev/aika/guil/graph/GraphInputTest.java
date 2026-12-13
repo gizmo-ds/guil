@@ -113,7 +113,7 @@ class GraphInputTest {
             UiNode card = world(ui).children().get(1), input = socket(card, true);
             ui.mouseDown(x(input) + 35, y(input), 1);
             assertEquals(Part.NODE, presses.get(0).part());
-            assertTrue(ui.keyDown(UiKey.ESCAPE, false));
+            assertTrue(ui.keyDown(UiKey.ESCAPE, 0));
             UiNode header = card.children().get(0).children().get(0);
             ui.mouseDown(x(header), y(header), 1);
             assertEquals(Part.HEADER, presses.get(1).part());

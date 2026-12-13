@@ -92,7 +92,7 @@ class GraphThemeTest {
             plain.render(canvas);
             assertEquals(3, canvas.lines.size());
             assertFalse(socket(world(plain).children().get(0), false).visibleBounds().isEmpty());
-            assertTrue(ui.keyDown(UiKey.SPACE, false));
+            assertTrue(ui.keyDown(UiKey.SPACE, 0));
             ui.render(canvas);
             assertTrue(areas.containsKey("parameters"));
         }
@@ -150,7 +150,7 @@ class GraphThemeTest {
             start(ui, input);
             ui.render(canvas);
             assertEquals(4, canvas.lines.size());
-            assertTrue(ui.keyDown(UiKey.ESCAPE, false));
+            assertTrue(ui.keyDown(UiKey.ESCAPE, 0));
             canvas.lines.clear();
             ui.render(canvas);
             assertEquals(2, canvas.lines.size());

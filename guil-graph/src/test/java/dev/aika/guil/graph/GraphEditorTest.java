@@ -251,7 +251,7 @@ class GraphEditorTest {
             start(ui, input);
             ui.mouseUp(x(socket(first, true)), y(socket(first, true)), 0);
             start(ui, input);
-            assertTrue(ui.keyDown(UiKey.ESCAPE, false));
+            assertTrue(ui.keyDown(UiKey.ESCAPE, 0));
             ui.mouseUp(x(other), y(other), 0);
             canvas.lines.clear();
             ui.render(canvas);

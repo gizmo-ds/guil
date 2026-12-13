@@ -23,7 +23,7 @@ class CycleButtonTest {
         }, () -> text -> new Size(text.length(), 10), 120, 45)) {
             assertEquals(20, cycle.selected());
             assertTrue(runtime.focus(cycle.button()));
-            assertTrue(runtime.keyDown(UiKey.SPACE, false));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
             assertEquals(2, selected.get().get());
 
             UiRect bounds = cycle.button().bounds();

@@ -46,7 +46,7 @@ class ControlFeedbackTest {
             assertTrue(runtime.mouseUp(bounds.left() + 1, bounds.top() + bounds.height() / 2.0, 0));
             assertEquals(List.of(0.0), commits, "pointer updates are committed once on release");
 
-            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             assertEquals(List.of(0.0, 1.0), commits, "keyboard changes commit immediately");
             assertEquals(UiHost.Feedback.SLIDER_STEP, feedback.get(2));
             assertEquals(3, feedback.size(), "feedback is only emitted for actual discrete slider adjustment");

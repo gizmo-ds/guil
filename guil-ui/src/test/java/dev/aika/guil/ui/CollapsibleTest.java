@@ -80,12 +80,12 @@ class CollapsibleTest {
             runtime.hitTest(0, 0);
             assertTrue(content.bounds().isEmpty());
 
-            runtime.keyDown(UiKey.TAB, false);
+            runtime.keyDown(UiKey.TAB, 0);
             assertSame(header, runtime.focused());
 
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             assertTrue(collapsible.expanded());
-            assertTrue(runtime.keyDown(UiKey.SPACE, false));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
             assertFalse(collapsible.expanded());
         }
     }
@@ -151,15 +151,15 @@ class CollapsibleTest {
             runtime.hitTest(0, 0);
             assertTrue(box.bounds().isEmpty());
 
-            runtime.keyDown(UiKey.TAB, false);
+            runtime.keyDown(UiKey.TAB, 0);
             assertSame(header, runtime.focused());
-            runtime.keyDown(UiKey.TAB, false);
+            runtime.keyDown(UiKey.TAB, 0);
             assertSame(header, runtime.focused());
 
             collapsible.expanded(true);
             runtime.hitTest(0, 0);
             assertTrue(box.checked());
-            runtime.keyDown(UiKey.TAB, false);
+            runtime.keyDown(UiKey.TAB, 0);
             assertSame(box, runtime.focused());
         }
     }

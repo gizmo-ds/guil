@@ -22,19 +22,19 @@ class DropdownTest {
             return dropdown.selectedIndex(selected.get());
         }, () -> text -> new Size(text.length() * 5, 10), 150, 85)) {
             assertTrue(runtime.focus(dropdown.button()));
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             assertTrue(dropdown.isOpen());
-            assertTrue(runtime.keyDown(UiKey.END, false));
-            assertTrue(runtime.keyDown(UiKey.UP, false));
-            assertTrue(runtime.keyDown(UiKey.SPACE, false));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            assertTrue(runtime.keyDown(UiKey.UP, 0));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
             assertEquals(18, selected.get().get());
             assertEquals(List.of(18), changes);
             assertFalse(dropdown.isOpen());
             assertSame(dropdown.button(), runtime.focused());
 
-            assertTrue(runtime.keyDown(UiKey.SPACE, false));
-            assertTrue(runtime.keyDown(UiKey.HOME, false));
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
+            assertTrue(runtime.keyDown(UiKey.HOME, 0));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertEquals(18, dropdown.selected());
             assertFalse(dropdown.isOpen());
             assertSame(dropdown.button(), runtime.focused());
@@ -78,7 +78,7 @@ class DropdownTest {
         UiNode body = Ui.column(Ui.spacer(), dropdown).style(s -> s.fill());
         try (UiRuntime runtime = new UiRuntime(scope -> body, () -> text -> new Size(text.length(), 10), 120, 80)) {
             assertTrue(runtime.focus(dropdown.button()));
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             runtime.resize(100, 120);
             runtime.hitTest(1, 1);
             UiRect trigger = dropdown.button().bounds();
@@ -86,7 +86,7 @@ class DropdownTest {
             click(runtime, trigger.left() + 1, trigger.top() - 2);
             assertEquals("Second", dropdown.selected());
 
-            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             body.visible(false);
             runtime.hitTest(1, 1);
             assertFalse(dropdown.isOpen());

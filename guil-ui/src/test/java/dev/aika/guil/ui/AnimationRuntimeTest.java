@@ -316,7 +316,7 @@ class AnimationRuntimeTest {
             assertFalse(runtime.mouseUp(10, 10, 0));
             assertEquals(1, clicks.get());
 
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertSame(sibling, runtime.focused(), "Tab skips the input-inactive subtree");
 
             // At the fade endpoint (TWEEN started at 200 ms, so 300 ms is
@@ -400,7 +400,7 @@ class AnimationRuntimeTest {
             assertTrue(runtime.mouseDown(45, 45, 0));
             assertSame(inner.get(), runtime.focused());
 
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertFalse(modal.isOpen());
             assertFalse(runtime.mouseUp(45, 45, 0));
             assertEquals(0, clicks.get());

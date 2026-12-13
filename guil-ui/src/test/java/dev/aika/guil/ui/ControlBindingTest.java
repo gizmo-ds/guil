@@ -79,7 +79,7 @@ class ControlBindingTest {
             first.get().set("stale");
             assertEquals("second", field.text(), "the previous state no longer controls the text field");
 
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.charTyped('!'));
             assertEquals("!second", second.get().get(), "user edits are routed to the replacement state");
         }

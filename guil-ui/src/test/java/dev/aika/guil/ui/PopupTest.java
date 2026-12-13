@@ -79,7 +79,7 @@ class PopupTest {
             assertEquals(1, disposed.get());
             assertSame(source, runtime.focused());
             source.showPopup(150, 100, content);
-            assertTrue(runtime.keyDown(UiKey.ESCAPE, false));
+            assertTrue(runtime.keyDown(UiKey.ESCAPE, 0));
             assertEquals(2, disposed.get());
             assertSame(source, runtime.focused());
             assertFalse(runtime.capturesKeyboard());

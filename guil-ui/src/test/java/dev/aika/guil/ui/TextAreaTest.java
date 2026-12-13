@@ -22,7 +22,7 @@ class TextAreaTest {
     void insertsHardLineBreaksAndPreservesUnicodeCodePoints() {
         TextArea area = new TextArea().style(s -> s.size(200, 80));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.charTyped('a'));
             assertTrue(runtime.charTyped('b'));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
@@ -49,7 +49,7 @@ class TextAreaTest {
     void enforcesCodePointLimitAcrossHardLineBreaks() {
         TextArea area = new TextArea().maxLength(3);
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.charTyped(0x1F600));
             assertTrue(runtime.charTyped('x'));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
@@ -72,7 +72,7 @@ class TextAreaTest {
     void verticalNavigationKeepsVisualColumnAndHomeEndStayOnCurrentLine() {
         TextArea area = new TextArea().text("abc\ndefg\nx").style(s -> s.size(200, 80));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, 0));
             assertEquals(3, area.cursor());
 
@@ -100,7 +100,7 @@ class TextAreaTest {
         AtomicReference<String> clipboard = new AtomicReference<>("");
         TextArea area = new TextArea().text("abc\ndef").style(s -> s.size(200, 80));
         try (UiRuntime runtime = new UiRuntime(scope -> area, clipboardHost(clipboard), 200, 80)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             assertEquals(1, area.cursor());
             assertTrue(runtime.keyDown(UiKey.DOWN, KeyModifiers.SHIFT));
@@ -144,7 +144,7 @@ class TextAreaTest {
         TextArea area = new TextArea().text("one\ntwo\nthree\nfour\nfive\nsix\nseven")
             .style(s -> s.size(120, 40));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 40)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             assertEquals(38, area.scrollY());
 
@@ -169,7 +169,7 @@ class TextAreaTest {
     void horizontalWheelScrollsButCaretMovementRestoresVisibility() {
         TextArea area = new TextArea().text("abcdefghijklmnopqrst").style(s -> s.size(120, 40));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 40)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             assertEquals(53, area.scrollX());
 
@@ -187,7 +187,7 @@ class TextAreaTest {
     void hugeWheelDeltasSaturateAtScrollBounds() {
         TextArea area = new TextArea().text("abcdefghijklmnopqrst").style(s -> s.size(120, 40));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 40)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             assertEquals(53, area.scrollX());
 
@@ -205,7 +205,7 @@ class TextAreaTest {
         TextArea area = new TextArea().text("line0\nline1\nline2\nline3\nline4\nline5")
             .style(s -> s.size(200, 30));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 30)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas);
@@ -218,7 +218,7 @@ class TextAreaTest {
         MutableWidthMeasurer measurer = new MutableWidthMeasurer();
         TextArea area = new TextArea().text("abcdefghijklmnopqrst").style(s -> s.size(120, 40));
         try (UiRuntime runtime = new UiRuntime(scope -> area, () -> measurer, 120, 40)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             assertEquals(53, area.scrollX());
 
@@ -246,7 +246,7 @@ class TextAreaTest {
             TextArea area = areaRef.get();
             assertEquals("one\ntwo", area.text());
 
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, 0));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             assertEquals("one\n\ntwo", area.text());
@@ -265,7 +265,7 @@ class TextAreaTest {
     void rendersEachHardLine() {
         TextArea area = new TextArea().text("one\ntwo").style(s -> s.size(200, 80));
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas);
             assertTrue(canvas.texts.contains("one"));

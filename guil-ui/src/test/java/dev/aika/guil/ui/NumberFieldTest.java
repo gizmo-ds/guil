@@ -55,7 +55,7 @@ class NumberFieldTest {
             assertTrue(field.valid());
             assertEquals(7.5, changes.get(changes.size() - 1));
 
-            runtime.keyDown(UiKey.ENTER, false);
+            runtime.keyDown(UiKey.ENTER, 0);
             assertEquals("7.5", field.text());
         }
     }
@@ -130,7 +130,7 @@ class NumberFieldTest {
             assertFalse(field.valid());
             assertEquals(1.0, field.value(), "the last in-range keystroke remains committed");
 
-            runtime.keyDown(UiKey.ENTER, false);
+            runtime.keyDown(UiKey.ENTER, 0);
             assertTrue(field.valid());
             assertEquals("1", field.text());
             assertEquals(1.0, field.value());
@@ -145,7 +145,7 @@ class NumberFieldTest {
             assertEquals(5.5, field.value());
             assertEquals("05.50", field.text());
 
-            runtime.keyDown(UiKey.ENTER, false);
+            runtime.keyDown(UiKey.ENTER, 0);
             assertTrue(field.valid());
             assertEquals("5.5", field.text());
             assertEquals(5.5, field.value());

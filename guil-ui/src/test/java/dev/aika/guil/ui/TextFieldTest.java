@@ -12,7 +12,7 @@ class TextFieldTest {
     void editsByUnicodeCodePointAndEnforcesCodePointLimit() {
         TextField field = Ui.textField().maxLength(2);
         try (UiRuntime runtime = new UiRuntime(scope -> field, () -> text -> new Size(text.length(), 10), 120, 30)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.charTyped(0x1F600));
             assertTrue(runtime.charTyped('x'));
             assertTrue(runtime.charTyped('y'));
@@ -31,7 +31,7 @@ class TextFieldTest {
     void cutAndPasteWorkWithTheRuntimeLocalClipboard() {
         TextField field = Ui.textField().text("hello");
         try (UiRuntime runtime = new UiRuntime(scope -> field, () -> text -> new Size(text.length(), 10), 120, 30)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, false));
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.CONTROL));
             assertTrue(runtime.keyDown(UiKey.X, KeyModifiers.CONTROL));
             assertEquals("", field.text());

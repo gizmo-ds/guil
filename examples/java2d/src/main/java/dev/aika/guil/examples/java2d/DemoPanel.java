@@ -4,6 +4,7 @@ import dev.aika.guil.Align;
 import dev.aika.guil.Size;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
@@ -117,7 +118,11 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                     default -> null;
                 };
                 if (key == null) return;
-                if (runtime.keyDown(key, event.isShiftDown())) {
+                int modifiers = (event.isShiftDown() ? KeyModifiers.SHIFT : 0)
+                    | (event.isControlDown() ? KeyModifiers.CONTROL : 0)
+                    | (event.isAltDown() ? KeyModifiers.ALT : 0)
+                    | (event.isMetaDown() ? KeyModifiers.META : 0);
+                if (runtime.keyDown(key, modifiers)) {
                     event.consume();
                     repaint();
                 }
