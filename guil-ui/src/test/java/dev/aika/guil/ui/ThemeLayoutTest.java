@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ThemeLayoutTest {
     private static UiTheme themeWithGap(int gap) {
-        return UiTheme.builder().tabGap(gap).build();
+        return UiTheme.builder().metrics(m -> m.tabGap(gap)).build();
     }
 
     private static UiRuntime mount(UiNode root, UiTheme theme) {
@@ -35,10 +35,27 @@ class ThemeLayoutTest {
     }
 
     @Test
+    void editingSharedMetricsPreservesOtherValuesAndLeavesOriginalUntouched() {
+        UiMetrics shared = UiMetrics.builder().scrollbarThickness(7).tabGap(3).tabPadding(1, 2)
+            .tabIconSize(11).tabIconGap(5).tabArrowWidth(17).tabContentGap(8)
+            .dropdownArrowWidth(18)
+            .cycleIndicatorWidth(21).build();
+        UiTheme original = UiTheme.builder().metrics(shared).build();
+        UiTheme edited = original.toBuilder().metrics(m -> m.tabGap(0)).metrics(m -> m.tabIconGap(1)).build();
+        assertEquals(0, edited.metrics().tabGap());
+        assertEquals(1, edited.metrics().tabIconGap());
+        assertEquals(shared, edited.metrics().toBuilder().tabGap(3).tabIconGap(5).build());
+        assertEquals(3, original.metrics().tabGap());
+        assertEquals(5, original.metrics().tabIconGap());
+        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownArrowWidth(-2).build());
+        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().cycleIndicatorWidth(-2).build());
+    }
+
+    @Test
     void tabGapDefaultsToTwoAndCopiesNonNegativeValues() {
-        assertEquals(2, UiTheme.builder().build().tabGap());
-        assertEquals(0, themeWithGap(0).tabGap());
-        assertEquals(9, themeWithGap(9).toBuilder().build().tabGap());
+        assertEquals(2, UiTheme.builder().build().metrics().tabGap());
+        assertEquals(0, themeWithGap(0).metrics().tabGap());
+        assertEquals(9, themeWithGap(9).toBuilder().build().metrics().tabGap());
         assertThrows(IllegalArgumentException.class, () -> themeWithGap(-1));
     }
 

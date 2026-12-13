@@ -67,14 +67,14 @@ public final class Tabs extends UiNode {
         private int contentLeft;
 
         HeaderRow(Node[] layouts, UiNode[] headers) {
-            super(Node.row(layouts).gap(UiTheme.DEFAULT.tabGap()).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
+            super(Node.row(layouts).gap(UiMetrics.DEFAULT.tabGap()).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
         }
 
         @Override
         void beforeChildBounds() {
             Layout row = layoutSnapshot();
             int overflow = Math.round(row.scrollWidth());
-            int inset = overflow > 0 ? Math.min(runtime.themeFor(parent).tabArrowWidth(), bounds.width() / 4) : 0;
+            int inset = overflow > 0 ? Math.min(runtime.themeFor(parent).metrics().tabArrowWidth(), bounds.width() / 4) : 0;
             int width = bounds.width() - 2 * inset;
             int limit = overflow + 2 * inset;
             contentLeft = Math.round(row.scrollableOverflow().left());
@@ -120,7 +120,7 @@ public final class Tabs extends UiNode {
     private final UiNode[] headers;
     private final UiNode[] bodies;
     private final UiNode contentArea;
-    private UiTheme layoutTheme;
+    private UiMetrics appliedMetrics;
     private int selection;
     private int pressedTarget = NONE;
     private State<Integer> boundState;
@@ -175,34 +175,34 @@ public final class Tabs extends UiNode {
 
     @Override void onMount(UiRuntime owner) { owner.trackThemeLayout(this); }
 
-    @Override void onUnmount() { layoutTheme = null; }
+    @Override void onUnmount() { appliedMetrics = null; }
 
-    @Override void applyThemeLayout(UiTheme theme) {
-        UiTheme prior = layoutTheme;
-        if (prior == theme) return;
-        if (prior == null || theme.tabGap() != prior.tabGap()) {
-            headerRow.applyStyle(headerRow.style.toBuilder().gap(theme.tabGap()).build());
+    @Override void applyMetrics(UiMetrics metrics) {
+        UiMetrics prior = appliedMetrics;
+        if (metrics.equals(prior)) return;
+        if (prior == null || metrics.tabGap() != prior.tabGap()) {
+            headerRow.applyStyle(headerRow.style.toBuilder().gap(metrics.tabGap()).build());
         }
-        if (prior == null || theme.tabContentGap() != prior.tabContentGap()) {
-            contentArea.applyStyle(contentArea.style.toBuilder().paddingTop(theme.tabContentGap()).build());
+        if (prior == null || metrics.tabContentGap() != prior.tabContentGap()) {
+            contentArea.applyStyle(contentArea.style.toBuilder().paddingTop(metrics.tabContentGap()).build());
         }
-        boolean padding = prior == null || theme.tabPaddingVertical() != prior.tabPaddingVertical()
-            || theme.tabPaddingHorizontal() != prior.tabPaddingHorizontal();
-        int size = theme.tabIconSize();
-        boolean icons = prior == null || size != prior.tabIconSize() || theme.tabIconGap() != prior.tabIconGap();
+        boolean padding = prior == null || metrics.tabPaddingVertical() != prior.tabPaddingVertical()
+            || metrics.tabPaddingHorizontal() != prior.tabPaddingHorizontal();
+        int size = metrics.tabIconSize();
+        boolean icons = prior == null || size != prior.tabIconSize() || metrics.tabIconGap() != prior.tabIconGap();
         for (int i = 0; i < headers.length; i++) {
             boolean hasIcon = tabs[i].iconPainter() != null;
             if (!padding && !(icons && hasIcon)) continue;
             UiNode header = headers[i];
-            UiStyle.Builder style = header.style.toBuilder().padding(theme.tabPaddingVertical(), theme.tabPaddingHorizontal());
+            UiStyle.Builder style = header.style.toBuilder().padding(metrics.tabPaddingVertical(), metrics.tabPaddingHorizontal());
             if (hasIcon) {
                 UiNode icon = header.children.get(0);
                 icon.applyStyle(icon.style.toBuilder().size(size, size).build());
-                style.gap(size == 0 ? 0 : theme.tabIconGap());
+                style.gap(size == 0 ? 0 : metrics.tabIconGap());
             }
             header.applyStyle(style.build());
         }
-        layoutTheme = theme;
+        appliedMetrics = metrics;
     }
 
     /** Currently selected tab index, starting at {@code 0}. */

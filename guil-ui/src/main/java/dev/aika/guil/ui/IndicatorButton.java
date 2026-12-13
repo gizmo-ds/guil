@@ -24,7 +24,7 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
         this.slot = slot;
     }
 
-    abstract int indicatorWidth(UiTheme theme);
+    abstract int indicatorWidth(UiMetrics metrics);
     abstract CustomPainter indicatorPainter(UiTheme theme);
 
     @Override void onMount(UiRuntime owner) {
@@ -34,8 +34,8 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
 
     @Override void onInvalidateTextMetrics() { glyphSize = null; }
 
-    @Override void applyThemeLayout(UiTheme theme) {
-        int width = indicatorWidth(theme);
+    @Override void applyMetrics(UiMetrics metrics) {
+        int width = indicatorWidth(metrics);
         if (glyphSize != null && width == appliedWidth) return;
         Size size = width == 0 ? Size.ZERO : validateSize(runtime.textMeasurer().measure(glyph), "TextMeasurer");
         slot.applyStyle(slot.style.toBuilder().display(width == 0 ? Display.NONE : Display.FLEX)

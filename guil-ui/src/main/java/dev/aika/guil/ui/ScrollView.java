@@ -370,7 +370,7 @@ public class ScrollView extends UiNode {
         int[] sb = new int[10];
         for (int pass = 0; pass < 2; pass++) {
             boolean vertical = pass == 0;
-            if (fillScrollbar(vertical, sb, theme.scrollbarThickness()) <= 0f) continue;
+            if (fillScrollbar(vertical, sb, theme.metrics().scrollbarThickness()) <= 0f) continue;
             if (painter == null) {
                 fillClipped(canvas, visible, sb[0], sb[1], sb[2], sb[3], theme.scrollbarTrack());
                 fillClipped(canvas, visible, sb[4], sb[5], sb[6], sb[7], theme.scrollbarThumb());
@@ -390,7 +390,7 @@ public class ScrollView extends UiNode {
 
     private int scrollbarThickness() {
         UiTheme theme = runtime != null ? runtime.themeFor(this) : UiTheme.DEFAULT;
-        return theme.scrollbarThickness();
+        return theme.metrics().scrollbarThickness();
     }
 
     private float fillScrollbar(boolean vertical, int[] out, int thickness) {

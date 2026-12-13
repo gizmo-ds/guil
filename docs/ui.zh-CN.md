@@ -154,18 +154,17 @@ var form = Ui.scroll(Ui.textField().placeholder("Email"),
 var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
-    .scrollbarThickness(8)
     .invalidBorderColor(0xFFFF7755)
-    .dropdownArrowWidth(16)
+    .metrics(m -> m.scrollbarThickness(8)
+        .dropdownArrowWidth(16)
+        .tabGap(4).tabPadding(5, 8).tabContentGap(8)
+        .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
     .dropdownArrowPainter(ctx -> {
         var b = ctx.bounds();
         int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
         ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
             3, 1, ctx.textColor());
     })
-    .tabGap(4).tabPadding(5, 8).tabContentGap(8)
-    .tabIconSize(14).tabIconGap(4)
-    .tabArrowWidth(22)
     .tabArrowPainter((ctx, left) -> {
         var b = ctx.bounds();
         int bg = ctx.pressed() ? 0xFF256997 : ctx.hovered() ? 0xFF345578 : 0xFF202830;
@@ -193,6 +192,8 @@ var theme = runtime.theme().toBuilder()
     }).build();
 runtime.theme(theme);
 ```
+
+`UiMetrics` 保存布局、裁剪和命中检测参数。`metrics(m -> ...)` 只修改指定的参数，也可以用 `metrics(existingMetrics)` 共享已有配置。
 
 - `textFieldSurfacePainter` 保留占位文字、正文、选区和光标。整框绘制优先，先看 `TextField.painter`，再看 `textFieldPainter`。多行框的 `textAreaPainter` 本身只绘制背景和边框。
 - 两个控件的矩形均未裁剪，与 `PaintContext.bounds()` 使用相同的变换前坐标。

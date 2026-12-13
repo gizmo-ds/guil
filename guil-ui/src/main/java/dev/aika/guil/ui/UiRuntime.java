@@ -885,7 +885,7 @@ public final class UiRuntime implements AutoCloseable {
                 int height = viewport.height();
                 // Resolve after binding and overlay placement changes, before measuring any tree.
                 if (dirty || themeDirty) {
-                    for (UiNode node : themedLayouts) node.applyThemeLayout(themeFor(node));
+                    for (UiNode node : themedLayouts) node.applyMetrics(themeFor(node).metrics());
                     themeDirty = false;
                 }
                 boolean relayout = dirty;

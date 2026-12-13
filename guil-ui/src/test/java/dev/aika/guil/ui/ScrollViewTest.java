@@ -69,7 +69,7 @@ class ScrollViewTest {
     void localThicknessControlsTrackClicksAndDragTravelOnBothAxes() {
         Button child = Ui.button("child").style(s -> s.size(200, 160));
         ScrollView view = Ui.scrollBoth(child).style(s -> s.size(100, 80));
-        view.theme(UiTheme.builder().scrollbarThickness(10).build());
+        view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(10)).build());
         try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, 0, 0);
@@ -92,7 +92,7 @@ class ScrollViewTest {
         ScrollView inner = Ui.scroll(Ui.button("child").style(s -> s.size(100, 320)))
             .style(s -> s.size(100, 160).flexShrink(0));
         ScrollView outer = Ui.scroll(inner).style(s -> s.size(100, 80));
-        outer.theme(UiTheme.builder().scrollbarThickness(10).build());
+        outer.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(10)).build());
         try (UiRuntime runtime = new UiRuntime(scope -> outer, () -> text -> new Size(8, 10), 100, 80)) {
             assertTrue(inner.interceptsPointer(90, 10), "inherits the parent theme");
             assertSame(outer, runtime.hitTest(90, 10));
@@ -109,7 +109,7 @@ class ScrollViewTest {
         ScrollView view = Ui.scrollHorizontal(Ui.text("wide").style(s -> s.size(80, 3).flexShrink(0)))
             .style(s -> s.size(8, 3));
         List<UiRect> bars = new ArrayList<>();
-        view.theme(UiTheme.builder().scrollbarThickness(Integer.MAX_VALUE)
+        view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(Integer.MAX_VALUE))
             .scrollbarPainter((context, vertical, track, thumb) -> {
                 bars.add(track);
                 bars.add(thumb);

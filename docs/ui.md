@@ -154,18 +154,17 @@ Copy the current theme to preserve other host painters. This paints a field back
 var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
-    .scrollbarThickness(8)
     .invalidBorderColor(0xFFFF7755)
-    .dropdownArrowWidth(16)
+    .metrics(m -> m.scrollbarThickness(8)
+        .dropdownArrowWidth(16)
+        .tabGap(4).tabPadding(5, 8).tabContentGap(8)
+        .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
     .dropdownArrowPainter(ctx -> {
         var b = ctx.bounds();
         int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
         ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
             3, 1, ctx.textColor());
     })
-    .tabGap(4).tabPadding(5, 8).tabContentGap(8)
-    .tabIconSize(14).tabIconGap(4)
-    .tabArrowWidth(22)
     .tabArrowPainter((ctx, left) -> {
         var b = ctx.bounds();
         int bg = ctx.pressed() ? 0xFF256997 : ctx.hovered() ? 0xFF345578 : 0xFF202830;
@@ -193,6 +192,8 @@ var theme = runtime.theme().toBuilder()
     }).build();
 runtime.theme(theme);
 ```
+
+`UiMetrics` holds layout, clipping and hit-testing settings. Use `metrics(m -> ...)` to edit individual settings or `metrics(existingMetrics)` to share them between themes.
 
 - `textFieldSurfacePainter` keeps the placeholder, text, selection and caret. Full painters take priority, first `TextField.painter`, then `textFieldPainter`. `textAreaPainter` already paints only the surface.
 - Both control rectangles are unclipped and share the untransformed coordinates of `PaintContext.bounds()`.

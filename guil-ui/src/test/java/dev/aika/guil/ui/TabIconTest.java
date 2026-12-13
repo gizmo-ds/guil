@@ -30,8 +30,8 @@ class TabIconTest {
             assertEquals(56, canvas.labelX);
             assertEquals(30, page.bounds().top());
 
-            tabs.theme(UiTheme.builder().tabPadding(3, 5).tabGap(7).tabContentGap(9)
-                .tabIconSize(16).tabIconGap(2).build().toBuilder().build());
+            tabs.theme(UiTheme.builder().metrics(m -> m.tabPadding(3, 5).tabGap(7).tabContentGap(9)
+                .tabIconSize(16).tabIconGap(2)).build().toBuilder().build());
             icons.clear();
             runtime.render(canvas);
             assertEquals(18, headers.get(0).bounds().width());

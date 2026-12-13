@@ -110,11 +110,11 @@ class ThemePaintersTest {
 
     @Test
     void scrollbarThicknessTracksThemeChangesUnderAStationaryPointer() {
-        assertEquals(4, UiTheme.DEFAULT.scrollbarThickness());
-        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().scrollbarThickness(0));
-        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().scrollbarThickness(-1));
-        UiTheme thick = UiTheme.builder().scrollbarThickness(12).build().toBuilder().build();
-        assertEquals(12, thick.scrollbarThickness());
+        assertEquals(4, UiTheme.DEFAULT.metrics().scrollbarThickness());
+        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().metrics(m -> m.scrollbarThickness(0)));
+        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().metrics(m -> m.scrollbarThickness(-1)));
+        UiTheme thick = UiTheme.builder().metrics(m -> m.scrollbarThickness(12)).build().toBuilder().build();
+        assertEquals(12, thick.metrics().scrollbarThickness());
         List<Boolean> hover = new ArrayList<>();
         UiNode child = Ui.button("child").style(s -> s.size(200, 60).flexShrink(0)).onHover(hover::add);
         ScrollView view = Ui.scrollHorizontal(child).style(s -> s.size(100, 60));
@@ -331,15 +331,15 @@ class ThemePaintersTest {
 
     @Test
     void localIndicatorWidthsAndPaintersFollowButtonStateAndClipOverdraw() {
-        assertEquals(-1, UiTheme.DEFAULT.dropdownArrowWidth());
-        assertEquals(-1, UiTheme.DEFAULT.cycleIndicatorWidth());
+        assertEquals(-1, UiTheme.DEFAULT.metrics().dropdownArrowWidth());
+        assertEquals(-1, UiTheme.DEFAULT.metrics().cycleIndicatorWidth());
         List<PaintContext> parts = new ArrayList<>();
         int color = 0xFF123456;
         CustomPainter painter = ctx -> {
             parts.add(ctx);
             ctx.canvas().fillRect(-100, -100, 300, 300, color);
         };
-        UiTheme local = UiTheme.builder().dropdownArrowWidth(13).cycleIndicatorWidth(9)
+        UiTheme local = UiTheme.builder().metrics(m -> m.dropdownArrowWidth(13).cycleIndicatorWidth(9))
             .dropdownArrowPainter(painter).cycleIndicatorPainter(painter).build().toBuilder().build();
         Dropdown<String> dropdown = Ui.dropdown("A", "B");
         CycleButton<String> cycle = Ui.cycleButton("C", "D").disabled(true);
@@ -361,7 +361,7 @@ class ThemePaintersTest {
             assertEquals(parts.stream().map(PaintContext::bounds).toList(),
                 canvas.fills.stream().filter(f -> f.argb() == color).map(Fill::rect).toList());
             parts.clear();
-            group.theme(local.toBuilder().dropdownArrowWidth(0).cycleIndicatorWidth(0).build());
+            group.theme(local.toBuilder().metrics(m -> m.dropdownArrowWidth(0).cycleIndicatorWidth(0)).build());
             assertEquals(List.of("A", "C"), labels(runtime));
             assertTrue(parts.isEmpty());
             group.theme(null);
@@ -440,13 +440,13 @@ class ThemePaintersTest {
     void tabArrowPainterReceivesClippedButtonsAndInteractionStateOnlyOnOverflow() {
         List<PaintContext> arrows = new ArrayList<>();
         int color = 0xFF123456;
-        UiTheme theme = UiTheme.builder().tabArrowWidth(40).tabArrowPainter((ctx, left) -> {
+        UiTheme theme = UiTheme.builder().metrics(m -> m.tabArrowWidth(40)).tabArrowPainter((ctx, left) -> {
             assertEquals(left, ctx.bounds().left() == 0);
             arrows.add(ctx);
             ctx.canvas().fillRect(-100, -100, 200, 200, color);
         }).build();
-        assertEquals(16, UiTheme.DEFAULT.tabArrowWidth());
-        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().tabArrowWidth(0).build());
+        assertEquals(16, UiTheme.DEFAULT.metrics().tabArrowWidth());
+        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().metrics(m -> m.tabArrowWidth(0)).build());
         assertNull(theme.toBuilder().tabArrowPainter(null).build().tabArrowPainter());
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
             new Tabs.Tab("Three", Ui.text("C")));
@@ -483,7 +483,7 @@ class ThemePaintersTest {
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
             new Tabs.Tab("Three", Ui.text("C")));
         UiNode root = Ui.column(tabs).style(s -> s.fillWidth());
-        UiTheme narrow = UiTheme.builder().tabArrowWidth(6).build();
+        UiTheme narrow = UiTheme.builder().metrics(m -> m.tabArrowWidth(6)).build();
         try (UiRuntime runtime = new UiRuntime(scope -> root, host(narrow), 76, 80)) {
             runtime.render(new RecordingCanvas());
             runtime.theme(UiTheme.DEFAULT);
