@@ -165,6 +165,7 @@ public final class GraphEditor {
             if (!next.nodes().containsKey(id)) {
                 Card card = cards.remove(id);
                 if (lastClick != null && lastClick.card == card) lastClick = null;
+                if (preview != null && preview.card == card) preview = null;
                 if (menuOwner != null && menuOwner.node != null && menuOwner.node.id() == id) menuOwner.closeMenu();
                 for (Endpoint endpoint : card.ports.keySet()) {
                     targets.remove(sockets.remove(endpoint).node);
@@ -403,6 +404,15 @@ public final class GraphEditor {
             this.port = port;
         }
 
+        double anchorX() {
+            if (card.titleOnly()) return port.input() ? card.root.bounds().left() : card.root.bounds().right();
+            return centerX(node.bounds());
+        }
+
+        double anchorY() {
+            return centerY(card.titleOnly() ? card.root.bounds() : node.bounds());
+        }
+
         void paint(PaintContext ctx) {
             if (port.type().painter() != null) {
                 port.type().painter().paint(ctx);
@@ -436,17 +446,14 @@ public final class GraphEditor {
         for (Edge edge : snapshot.edges()) {
             Socket source = sockets.get(edge.output()), target = sockets.get(edge.input());
             if (source == null || target == null) continue; // A user-supplied editor failed to mount.
-            boolean fromTitle = source.card.titleOnly(), toTitle = target.card.titleOnly();
-            UiRect from = fromTitle ? source.card.root.bounds() : source.node.bounds();
-            UiRect to = toTitle ? target.card.root.bounds() : target.node.bounds();
-            wire(ctx, fromTitle ? from.right() : centerX(from), centerY(from),
-                toTitle ? to.left() : centerX(to), centerY(to), source, theme.wire());
+            wire(ctx, source.anchorX(), source.anchorY(), target.anchorX(), target.anchorY(), source, theme.wire());
         }
         if (preview != null) {
             Socket source = sockets.get(preview.port);
-            UiRect r = source.node.bounds();
-            if (preview.incoming) wire(ctx, preview.x, preview.y, centerX(r), centerY(r), source, theme.previewWire());
-            else wire(ctx, centerX(r), centerY(r), preview.x, preview.y, source, theme.previewWire());
+            if (source != null) {
+                if (preview.incoming) wire(ctx, preview.x, preview.y, source.anchorX(), source.anchorY(), source, theme.previewWire());
+                else wire(ctx, source.anchorX(), source.anchorY(), preview.x, preview.y, source, theme.previewWire());
+            }
         }
     }
 

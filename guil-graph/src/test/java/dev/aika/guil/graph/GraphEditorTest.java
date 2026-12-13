@@ -389,6 +389,18 @@ class GraphEditorTest {
         }
     }
 
+    @Test
+    void removingDraggedNodeClearsPreviewWithoutThrowing() {
+        try (UiRuntime ui = open()) {
+            UiNode output = socket(world(ui).children().get(0), false);
+            start(ui, output);
+            graph.remove(a);
+            canvas.lines.clear();
+            ui.render(canvas);
+            assertTrue(canvas.lines.isEmpty());
+        }
+    }
+
     static class Canvas implements PaintCanvas {
         final List<double[]> lines = new ArrayList<>();
         @Override public void strokePolyline(double[] xy, int count, double width, int argb) {
