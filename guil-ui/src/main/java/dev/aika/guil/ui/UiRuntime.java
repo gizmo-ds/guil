@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 public final class UiRuntime implements AutoCloseable {
     private static final int TOOLTIP_CURSOR_OFFSET_Y = 12;
     private static final int PHASE_IDLE = 0, PHASE_MEASURE = 1, PHASE_UPDATE = 2, PHASE_PAINT = 3, PHASE_INPUT = 4;
+    private static final int PHASE_GEOMETRY_UPDATE = 5;
 
     private final Thread ownerThread = Thread.currentThread();
     private final UiHost host;
@@ -267,6 +268,12 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     public UiNode root() { checkThread(); return root; }
+    /** Whether this runtime owns the node, including hidden nodes and mounted overlay content. */
+    public boolean isMounted(UiNode node) {
+        checkThread();
+        return !closed && node != null && node.runtime == this;
+    }
+
     public UiNode focused() { checkThread(); return focused; }
 
     /** Focuses a visible, enabled control in the active focus scope. Null only clears keyboard focus. */
@@ -284,6 +291,42 @@ public final class UiRuntime implements AutoCloseable {
         focused = node;
         showFocus = focusVisible;
         return true;
+    }
+
+    /**
+     * Scrolls enclosing views from the inside out, then requests programmatic focus.
+     * Hidden pages, unmounted nodes and controls outside the current focus scope are not revealed.
+     */
+    public boolean focusAndReveal(UiNode node) {
+        return reveal(node, null) && focus(node);
+    }
+
+    // A null boundary means a focus request through all ancestors, including the outermost view.
+    boolean reveal(UiNode node, ScrollView boundary) {
+        checkUserMutation();
+        // Virtual row builders run before the current geometry pass has committed its window.
+        if (phase == PHASE_GEOMETRY_UPDATE || !isMounted(node)) return false;
+        ensureGeometryReady();
+        if (!isMounted(node) || node.bounds.isEmpty()) return false;
+        if (boundary == null) {
+            if (!node.isFocusableNode() || !node.isEnabled() || !node.isInputEnabledInTree() || !inFocusScope(node)) {
+                return false;
+            }
+        } else if (node == boundary || !isSameOrDescendant(node, boundary)) {
+            return false;
+        }
+        for (UiNode current = node; current != null; current = current.parent) {
+            if (!current.isEffectivelyVisible()) return false;
+        }
+        for (UiNode parent = node.parent; parent != null; parent = parent.parent) {
+            if (!(parent instanceof ScrollView view)) continue;
+            if (!view.revealChild(node, boundary)) return false;
+            ensureGeometryReady();
+            // Geometry callbacks may recycle a virtual row or close an anchored layer.
+            if (node.runtime != this || !isSameOrDescendant(node, view)) return false;
+            if (view == boundary) return view.containsVisiblePart(node);
+        }
+        return boundary == null && !node.visibleBounds().isEmpty();
     }
 
     public UiRect viewport() { checkThread(); return viewport; }
@@ -880,7 +923,7 @@ public final class UiRuntime implements AutoCloseable {
                 }
                 dirty = false;
                 boundsDirty = false;
-                phase = PHASE_UPDATE;
+                phase = PHASE_GEOMETRY_UPDATE;
                 for (int i = 0; i < geometryUpdates.size(); i++) geometryUpdates.get(i).onGeometryReady();
                 geometryUpdates.clear();
                 if (staleAnchors != null) {

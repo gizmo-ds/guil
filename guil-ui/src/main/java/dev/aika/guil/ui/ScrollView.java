@@ -108,6 +108,60 @@ public class ScrollView extends UiNode {
         return scrollTo(scrollX + dx, scrollY + dy);
     }
 
+    /**
+     * Reveals a mounted descendant in this view, scrolling any nested views first, without requesting focus.
+     * Returns true if at least part of the descendant is visible within this view, including when no scroll
+     * was needed. A target larger than the viewport aligns to its leading edge where possible.
+     */
+    public boolean scrollIntoView(UiNode descendant) {
+        return runtime != null && runtime.reveal(descendant, this);
+    }
+
+    // Apply only clips below this view. An outer view may still hide the entire subtree.
+    private UiRect childBounds(UiNode descendant) {
+        UiRect rect = descendant.bounds;
+        for (UiNode node = descendant; node != this; node = node.parent) {
+            rect = node.localGeometry.screenRect(rect);
+            if (node.parent != this) rect = node.parent.clipChildrenTo(rect);
+        }
+        return rect;
+    }
+
+    boolean containsVisiblePart(UiNode descendant) {
+        return !clipChildrenTo(childBounds(descendant)).isEmpty();
+    }
+
+    // Follow fixed clips down from the requested boundary. Each outer scroller can expose
+    // its whole scroll range, even when the inner view is currently entirely off screen.
+    private static UiRect reachableClip(UiNode node, ScrollView boundary) {
+        if (node == boundary) return node.bounds;
+        UiNode parent = node.parent;
+        if (parent == null) return node.localGeometry.localClip(node.runtime.viewport());
+        UiRect clip = parent.clipChildrenTo(reachableClip(parent, boundary));
+        if (clip.isEmpty()) return UiRect.EMPTY;
+        if (parent instanceof ScrollView outer) {
+            clip = clip.translate(-Math.round(outer.scrollX), -Math.round(outer.scrollY));
+            clip = new UiRect(clip.left(), clip.top(), clip.right() + Math.round(outer.maxScrollX()),
+                clip.bottom() + Math.round(outer.maxScrollY()));
+        }
+        return node.localGeometry.localClip(clip);
+    }
+
+    boolean revealChild(UiNode descendant, ScrollView boundary) {
+        UiRect target = childBounds(descendant);
+        UiRect window = clipChildrenTo(reachableClip(this, boundary));
+        if (target.isEmpty() || window.isEmpty()) return false;
+        int dx = revealDelta(target.left(), target.right(), window.left(), window.right());
+        int dy = revealDelta(target.top(), target.bottom(), window.top(), window.bottom());
+        scrollBy(dx, dy);
+        return true;
+    }
+
+    private static int revealDelta(int start, int end, int low, int high) {
+        if (start < low || end - start > high - low) return start - low;
+        return Math.max(0, end - high);
+    }
+
     @Override
     public ScrollView style(Consumer<UiStyle.Builder> editor) {
         super.style(editor);

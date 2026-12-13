@@ -218,9 +218,7 @@ public final class Dropdown<T> extends UiNode {
 
         void highlight(int index) {
             highlighted = index;
-            float top = (float) index * rowHeight;
-            if (top < scrollY()) scrollTo(0, top);
-            else if (top + rowHeight > scrollY() + height) scrollTo(0, top + rowHeight - height);
+            scrollIntoView(children.get(index));
         }
 
         @Override

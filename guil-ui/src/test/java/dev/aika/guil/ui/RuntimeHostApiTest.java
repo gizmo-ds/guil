@@ -14,6 +14,37 @@ class RuntimeHostApiTest {
     private static final UiHost HOST = () -> text -> new Size(text.length() * 6, 8);
 
     @Test
+    void mountedTracksRuntimeOwnershipRegardlessOfVisibilityOrInputEligibility() {
+        Button disabled = Ui.button("disabled").disabled(true);
+        UiNode hidden = Ui.text("hidden");
+        hidden.visible(false);
+        UiNode root = Ui.column(disabled, hidden);
+        UiRuntime runtime = new UiRuntime(scope -> root, HOST, 300, 200);
+        try (runtime; UiRuntime other = new UiRuntime(scope -> Ui.text("other"), HOST, 300, 200)) {
+            assertFalse(runtime.isMounted(null));
+            assertFalse(other.isMounted(root));
+            assertTrue(runtime.isMounted(disabled));
+            assertTrue(runtime.isMounted(hidden));
+
+            UiNode tip = Ui.text("tip");
+            assertFalse(runtime.isMounted(tip));
+            try (UiOverlay tooltip = runtime.showTooltip(tip, 10, 10)) {
+                assertTrue(runtime.isMounted(tip));
+            }
+            assertFalse(runtime.isMounted(tip));
+            Button action = Ui.button("action");
+            try (UiOverlay modal = runtime.showModal(Ui.column(action), 20, 20)) {
+                assertTrue(runtime.isMounted(root));
+                assertTrue(runtime.isMounted(modal.root()));
+                assertTrue(runtime.isMounted(action));
+            }
+            assertFalse(runtime.isMounted(action));
+        }
+        assertFalse(runtime.isMounted(root));
+        assertFalse(runtime.isMounted(hidden));
+    }
+
+    @Test
     void viewportTranslationMovesDrawingAndInputWithoutRelayout() {
         AtomicInteger measurements = new AtomicInteger();
         AtomicInteger clicks = new AtomicInteger();
