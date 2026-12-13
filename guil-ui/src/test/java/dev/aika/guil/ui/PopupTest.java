@@ -44,7 +44,7 @@ class PopupTest {
             UiOverlay popup = root.showPopup(399, 249, MENU);
             runtime.layout();
             assertEquals(new UiRect(360, 230, 400, 250), popup.root().bounds());
-            runtime.setViewport(100, 50, 200, 100);
+            runtime.viewport(100, 50, 200, 100);
             runtime.layout();
             assertEquals(new UiRect(260, 130, 300, 150), popup.root().bounds());
             popup.close();

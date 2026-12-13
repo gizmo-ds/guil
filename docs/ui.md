@@ -51,7 +51,7 @@ Implement the five-argument `drawText` once. Call `canvas.drawText("OK", x, y, c
 
 This console host skips fills and clipping. For a window, implement [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) with a clip stack. Use the same font and scale for [UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) measurements and drawing. See [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java) for Java2D.
 
-Keep one `UiRuntime` on the UI thread. Call `runtime.resize(width, height)` on resize, `runtime.render(canvas, mouseX, mouseY)` each frame and `runtime.close()` on removal. Use the same logical coordinates for input and drawing.
+Keep one `UiRuntime` on the UI thread. Call `runtime.resize(width, height)` on resize or `runtime.viewport(x, y, width, height)` to move the origin as well. Call `runtime.render(canvas, mouseX, mouseY)` each frame and `runtime.close()` on removal. Use the same logical coordinates for input and drawing.
 
 ## Share styled labels
 

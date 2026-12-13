@@ -80,7 +80,7 @@ class OverlayInteractionTest {
             runtime.render(new Canvas());
             assertEquals(new UiRect(150, 110, 190, 130), overlay.root().visibleBounds());
 
-            runtime.setViewport(20, 30, 300, 200);
+            runtime.viewport(20, 30, 300, 200);
             runtime.render(new Canvas());
             assertEquals(new UiRect(70, 90, 110, 110), overlay.root().visibleBounds());
         }

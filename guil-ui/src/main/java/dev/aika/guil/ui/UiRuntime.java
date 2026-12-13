@@ -345,11 +345,11 @@ public final class UiRuntime implements AutoCloseable {
 
     /** Updates the viewport constraint and cancels pointer capture against stale bounds. */
     public void resize(int width, int height) {
-        setViewport(viewport.left(), viewport.top(), width, height);
+        viewport(viewport.left(), viewport.top(), width, height);
     }
 
     /** Moves or resizes the viewport. Only a size change invalidates layout and cancels pointer capture. */
-    public void setViewport(int x, int y, int width, int height) {
+    public void viewport(int x, int y, int width, int height) {
         checkOverlayMutation();
         UiRect next = viewportRect(x, y, width, height);
         if (viewport.equals(next)) return;

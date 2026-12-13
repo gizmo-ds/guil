@@ -51,7 +51,7 @@ public class Settings implements PaintCanvas {
 
 控制台示例省略了填色和裁剪。窗口应用需要在 [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) 中维护裁剪栈。[UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) 测量文本时使用与绘制相同的字体和缩放比例。Java2D 实现见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)。
 
-在 UI 线程复用同一个 `UiRuntime`。窗口变化时调用 `runtime.resize(width, height)`，每帧调用 `runtime.render(canvas, mouseX, mouseY)`，界面移除时调用 `runtime.close()`。输入和绘制使用同一套逻辑坐标。
+在 UI 线程复用同一个 `UiRuntime`。窗口大小变化时调用 `runtime.resize(width, height)`，需要同时移动原点时用 `runtime.viewport(x, y, width, height)`。每帧调用 `runtime.render(canvas, mouseX, mouseY)`，界面移除时调用 `runtime.close()`。输入和绘制使用同一套逻辑坐标。
 
 ## 复用带样式的标签
 

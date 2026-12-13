@@ -61,7 +61,7 @@ class RuntimeHostApiTest {
             int before = measurements.get();
             assertTrue(runtime.mouseDown(12, 22, 0));
 
-            runtime.setViewport(100, 50, 300, 200);
+            runtime.viewport(100, 50, 300, 200);
             runtime.render(canvas);
             assertEquals(new UiRect(100, 50, 400, 250), runtime.viewport());
             assertEquals(new UiRect(100, 70, 120, 80), painted.get());
