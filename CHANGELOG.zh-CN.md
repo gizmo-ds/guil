@@ -8,6 +8,8 @@
 
 ## [未发布]
 
+## [0.4.0] - 2026-12-14
+
 ### 新增
 
 - `Tabs` 支持标签图标、可配置间距和溢出滚动，自动显示选中标签。仅用户切换标签时触发 `Feedback.TAB_SELECT`。
@@ -71,6 +73,7 @@
 - `guil-ui` 提供响应式状态、内置控件、CSS 样式、主题、弹层和动画。
 - Java2D、WebAssembly 和 Minecraft Fabric 1.20.1 示例，涵盖物品栏槽位绑定和 EMI 面板避让。
 
-[未发布]: https://github.com/gizmo-ds/guil/compare/0.3.0...HEAD
+[未发布]: https://github.com/gizmo-ds/guil/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/gizmo-ds/guil/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/gizmo-ds/guil/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/gizmo-ds/guil/tree/0.2.0
