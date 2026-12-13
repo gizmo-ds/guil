@@ -35,7 +35,8 @@ public final class Dropdown<T> extends UiNode {
         if (options.isEmpty()) throw new IllegalArgumentException("Dropdown requires at least one option");
         this.options = options;
         this.labels = options.stream().map(label).map(Objects::requireNonNull).toList();
-        this.button = button.onClick(this::open);
+        this.button = button;
+        button.internalAction(this::openMenu);
         selectedIndex(0);
     }
 
@@ -102,7 +103,7 @@ public final class Dropdown<T> extends UiNode {
         else positionMenu();
     }
 
-    private void open() {
+    private void openMenu() {
         if (isOpen() || runtime == null || disabled() || button.visibleBounds().isEmpty()) return;
         TextMeasurer measurer = runtime.textMeasurer();
         int rowHeight = 8 + (int) Math.ceil(measurer.lineHeight());

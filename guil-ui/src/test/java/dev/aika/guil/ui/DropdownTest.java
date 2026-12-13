@@ -46,6 +46,8 @@ class DropdownTest {
         Dropdown<String> dropdown = Ui.dropdown("First", "Second");
         List<String> changes = new ArrayList<>();
         dropdown.onChange(changes::add);
+        List<Boolean> clicks = new ArrayList<>();
+        dropdown.button().onClick(() -> clicks.add(dropdown.isOpen()));
         Button behind = Ui.button("Behind").onClick(() -> changes.add("behind"));
         UiNode body = Ui.column(behind, Ui.spacer(), dropdown).style(s -> s.fill());
         try (UiRuntime runtime = new UiRuntime(scope -> body,
@@ -53,6 +55,7 @@ class DropdownTest {
             UiRect trigger = dropdown.button().bounds();
             click(runtime, trigger.left() + 1, trigger.top() + 1);
             assertTrue(dropdown.isOpen());
+            assertEquals(List.of(true), clicks);
             click(runtime, trigger.left() + 1, trigger.top() - 3);
             assertEquals("Second", dropdown.selected());
             assertEquals(List.of("Second"), changes);

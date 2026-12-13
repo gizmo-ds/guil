@@ -25,7 +25,8 @@ public final class CycleButton<T> extends UiNode {
         if (options.isEmpty()) throw new IllegalArgumentException("CycleButton requires at least one option");
         this.options = options;
         this.labels = options.stream().map(label).map(Objects::requireNonNull).toList();
-        this.button = button.onClick(this::advance);
+        this.button = button;
+        button.internalAction(this::advance);
         selectedIndex(0);
     }
 

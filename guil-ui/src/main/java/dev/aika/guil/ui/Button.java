@@ -12,6 +12,7 @@ import java.util.function.Function;
 /** A focusable, primary-pointer and keyboard-activatable button control. */
 public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Option {
     private UiNode labelNode;
+    private Runnable internalAction;
     private Runnable onClick;
     private CustomPainter painter;
     private boolean focusable = true;
@@ -41,6 +42,16 @@ public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Opti
         this.labelNode = labelNode;
     }
 
+    /** Installs the composite control's behavior before the replaceable click listener. */
+    void internalAction(Runnable action) {
+        checkMutation();
+        internalAction = Objects.requireNonNull(action, "action must not be null");
+    }
+
+    /**
+     * Replaces the click listener. On a {@link Dropdown} or {@link CycleButton} trigger,
+     * the listener runs after the menu opens or the selection advances.
+     */
     @Override
     public Button onClick(Runnable action) {
         Objects.requireNonNull(action, "action must not be null");
@@ -112,6 +123,7 @@ public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Opti
 
     private void activate() {
         if (runtime != null) runtime.feedback(UiHost.Feedback.BUTTON_CLICK, this);
+        if (internalAction != null) internalAction.run();
         if (onClick != null) onClick.run();
     }
 

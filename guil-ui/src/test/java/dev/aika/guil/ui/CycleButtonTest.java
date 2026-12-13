@@ -11,6 +11,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CycleButtonTest {
     @Test
+    void replacingClickListenerPreservesCycleAction() {
+        CycleButton<String> cycle = Ui.cycleButton("First", "Second");
+        UiNode trigger = cycle.button();
+        List<String> clicks = new ArrayList<>();
+        trigger.onClick(() -> fail("replaced listener")).onClick(() -> clicks.add(cycle.selected()));
+        assertTrue(trigger.onKeyDown(UiKey.ENTER, 0));
+        assertEquals(List.of("Second"), clicks);
+    }
+
+    @Test
     void keyboardAndPointerCycleAndWrapThroughBoundOptions() {
         AtomicReference<State<Integer>> selected = new AtomicReference<>();
         List<Integer> changes = new ArrayList<>();
