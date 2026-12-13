@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A focusable, primary-pointer and keyboard-activatable button control. */
-public sealed class Button extends UiNode permits Dropdown.Trigger, Dropdown.Option {
+public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Option {
     private UiNode labelNode;
     private Runnable onClick;
     private CustomPainter painter;
@@ -36,7 +36,7 @@ public sealed class Button extends UiNode permits Dropdown.Trigger, Dropdown.Opt
         this(new Node[]{labelNode.layout}, List.of(labelNode), labelNode, acceptsChildren);
     }
 
-    private Button(Node[] layoutChildren, List<UiNode> content, UiNode labelNode, boolean acceptsChildren) {
+    Button(Node[] layoutChildren, List<UiNode> content, UiNode labelNode, boolean acceptsChildren) {
         super(Node.row(layoutChildren).center().padding(4, 8), content, acceptsChildren);
         this.labelNode = labelNode;
     }

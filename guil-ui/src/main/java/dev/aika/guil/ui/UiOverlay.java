@@ -98,7 +98,7 @@ public final class UiOverlay implements AutoCloseable {
         runtime.validateAnchor(anchor, root);
         runtime.validateAnchorLayerOrder(this, anchor);
         this.anchor = anchor;
-        runtime.markBoundsDirty();
+        runtime.themeChanged();
         return this;
     }
 
@@ -111,7 +111,8 @@ public final class UiOverlay implements AutoCloseable {
         if (!anchored && this.x == x && this.y == y) return;
         this.x = x;
         this.y = y;
-        runtime.markBoundsDirty();
+        if (anchored) runtime.themeChanged();
+        else runtime.markBoundsDirty();
     }
 
     static boolean placeBelow(UiRect anchor, int contentHeight, UiRect viewport) {

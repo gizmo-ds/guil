@@ -17,11 +17,11 @@ public final class CycleButton<T> extends UiNode {
     private Consumer<T> onChange;
 
     CycleButton(List<T> options, Function<? super T, String> label) {
-        this(List.copyOf(options), label, Ui.button(""));
+        this(List.copyOf(options), label, new Trigger());
     }
 
     private CycleButton(List<T> options, Function<? super T, String> label, Button button) {
-        super(Node.column(button.layout), List.of(button), false);
+        super(Node.column(button.layout).minWidth(0), List.of(button), false);
         if (options.isEmpty()) throw new IllegalArgumentException("CycleButton requires at least one option");
         this.options = options;
         this.labels = options.stream().map(label).map(Objects::requireNonNull).toList();
@@ -38,7 +38,7 @@ public final class CycleButton<T> extends UiNode {
     /** Selects an option without firing the user change callback. */
     public CycleButton<T> selectedIndex(int index) {
         checkMutation();
-        button.label(labels.get(index) + " ↻");
+        button.label(labels.get(index));
         selectedIndex = index;
         return this;
     }
@@ -73,5 +73,12 @@ public final class CycleButton<T> extends UiNode {
         selectedIndex(next);
         if (boundState != null) boundState.set(next);
         if (onChange != null) onChange.accept(options.get(next));
+    }
+
+    static final class Trigger extends IndicatorButton {
+        Trigger() { super(" ↻"); }
+
+        @Override int indicatorWidth(UiTheme theme) { return theme.cycleIndicatorWidth(); }
+        @Override CustomPainter indicatorPainter(UiTheme theme) { return theme.cycleIndicatorPainter(); }
     }
 }

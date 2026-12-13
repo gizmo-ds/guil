@@ -22,6 +22,8 @@ public final class UiRuntime implements AutoCloseable {
     private final RuntimeScope scope;
     private final UiNode root;
     private final List<UiOverlay> overlays = new ArrayList<>();
+    private final Set<UiNode> themedLayouts = new LinkedHashSet<>();
+    private boolean themeDirty;
     private final Set<UiNode> visualNodes = new LinkedHashSet<>();
     private final List<UiNode> geometryUpdates = new ArrayList<>();
     private UiTheme theme;
@@ -180,7 +182,7 @@ public final class UiRuntime implements AutoCloseable {
         overlay.closed = true;
         overlays.remove(overlay);
         overlay.themeOwner = null;
-        markBoundsDirty();
+        themeChanged();
         Throwable failure = overlay.exiting ? null : cleanup(null, () -> releaseOverlayInput(overlay, restoreFocus));
         failure = cleanup(failure, overlay.root::unbind);
         rethrow(cleanup(failure, overlay::notifyClosed));
@@ -228,7 +230,10 @@ public final class UiRuntime implements AutoCloseable {
         themeChanged();
     }
 
+    void trackThemeLayout(UiNode node) { themedLayouts.add(node); }
+
     void themeChanged() {
+        themeDirty = true;
         // Theme metrics such as the tab arrow width affect child clipping and hit testing.
         markBoundsDirty();
         invalidateHover();
@@ -783,6 +788,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     void nodeDetached(UiNode node) {
+        themedLayouts.remove(node);
         visualNodes.remove(node);
         invalidateHover();
         if (focused == node) focused = null;
@@ -822,6 +828,11 @@ public final class UiRuntime implements AutoCloseable {
                 phase = PHASE_MEASURE;
                 int width = viewport.width();
                 int height = viewport.height();
+                // Resolve after binding and overlay placement changes, before measuring any tree.
+                if (dirty || themeDirty) {
+                    for (UiNode node : themedLayouts) node.applyThemeLayout(themeFor(node));
+                    themeDirty = false;
+                }
                 boolean relayout = dirty;
                 if (relayout) {
                     root.layout.computeLayout(width, height);

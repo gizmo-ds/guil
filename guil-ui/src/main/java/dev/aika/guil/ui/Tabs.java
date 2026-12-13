@@ -41,8 +41,10 @@ public final class Tabs extends UiNode {
         void paint(PaintContext context, boolean left);
     }
 
-    /** A tab label and its retained content node. */
-    public record Tab(String label, UiNode content) {
+    /** A retained page with an optional leading icon, painted in a clipped slot with the tab's state. */
+    public record Tab(String label, UiNode content, CustomPainter iconPainter) {
+        public Tab(String label, UiNode content) { this(label, content, null); }
+
         public Tab {
             Objects.requireNonNull(label, "label must not be null");
             Objects.requireNonNull(content, "content must not be null");
@@ -65,7 +67,7 @@ public final class Tabs extends UiNode {
         private int contentLeft;
 
         HeaderRow(Node[] layouts, UiNode[] headers) {
-            super(Node.row(layouts).gap(2).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
+            super(Node.row(layouts).gap(UiTheme.DEFAULT.tabGap()).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
         }
 
         @Override
@@ -117,6 +119,8 @@ public final class Tabs extends UiNode {
     private final HeaderRow headerRow;
     private final UiNode[] headers;
     private final UiNode[] bodies;
+    private final UiNode contentArea;
+    private UiTheme layoutTheme;
     private int selection;
     private int pressedTarget = NONE;
     private State<Integer> boundState;
@@ -132,6 +136,7 @@ public final class Tabs extends UiNode {
         this.tabs = parts.tabs;
         this.headerRow = parts.headerRow;
         this.headers = parts.headers;
+        this.contentArea = parts.contentArea;
         this.bodies = parts.bodies;
         this.selection = -1;
         select(0, false);
@@ -147,8 +152,10 @@ public final class Tabs extends UiNode {
         for (int i = 0; i < copy.length; i++) {
             Tab tab = Objects.requireNonNull(copy[i], "tab must not be null");
             TextNode label = TextNode.plain(tab.label(), false);
-            headers[i] = new UiNode(Node.row(label.layout).padding(6, 10).alignItems(Align.CENTER).flexShrink(0),
-                List.of(label), false);
+            UiNode icon = tab.iconPainter() == null ? null : new UiNode(Node.leaf().flexShrink(0), List.of(), false);
+            Node row = icon == null ? Node.row(label.layout) : Node.row(icon.layout, label.layout);
+            headers[i] = new UiNode(row.alignItems(Align.CENTER).flexShrink(0),
+                icon == null ? List.of(label) : List.of(icon, label), false);
             contents[i] = tab.content();
         }
         UiNode.validateDetachedChildren(contents);
@@ -162,8 +169,40 @@ public final class Tabs extends UiNode {
             bodyLayouts[i] = bodies[i].layout;
         }
         HeaderRow headerRow = new HeaderRow(headerLayouts, headers);
-        UiNode contentArea = new UiNode(Node.column(bodyLayouts).paddingTop(6), Arrays.asList(bodies), false);
+        UiNode contentArea = new UiNode(Node.column(bodyLayouts), Arrays.asList(bodies), false);
         return new Parts(copy, headerRow, contentArea, headers, bodies);
+    }
+
+    @Override void onMount(UiRuntime owner) { owner.trackThemeLayout(this); }
+
+    @Override void onUnmount() { layoutTheme = null; }
+
+    @Override void applyThemeLayout(UiTheme theme) {
+        UiTheme prior = layoutTheme;
+        if (prior == theme) return;
+        if (prior == null || theme.tabGap() != prior.tabGap()) {
+            headerRow.applyStyle(headerRow.style.toBuilder().gap(theme.tabGap()).build());
+        }
+        if (prior == null || theme.tabContentGap() != prior.tabContentGap()) {
+            contentArea.applyStyle(contentArea.style.toBuilder().paddingTop(theme.tabContentGap()).build());
+        }
+        boolean padding = prior == null || theme.tabPaddingVertical() != prior.tabPaddingVertical()
+            || theme.tabPaddingHorizontal() != prior.tabPaddingHorizontal();
+        int size = theme.tabIconSize();
+        boolean icons = prior == null || size != prior.tabIconSize() || theme.tabIconGap() != prior.tabIconGap();
+        for (int i = 0; i < headers.length; i++) {
+            boolean hasIcon = tabs[i].iconPainter() != null;
+            if (!padding && !(icons && hasIcon)) continue;
+            UiNode header = headers[i];
+            UiStyle.Builder style = header.style.toBuilder().padding(theme.tabPaddingVertical(), theme.tabPaddingHorizontal());
+            if (hasIcon) {
+                UiNode icon = header.children.get(0);
+                icon.applyStyle(icon.style.toBuilder().size(size, size).build());
+                style.gap(size == 0 ? 0 : theme.tabIconGap());
+            }
+            header.applyStyle(style.build());
+        }
+        layoutTheme = theme;
     }
 
     /** Currently selected tab index, starting at {@code 0}. */
@@ -295,12 +334,7 @@ public final class Tabs extends UiNode {
             if (painter != null) {
                 canvas.pushClip(clipped.left(), clipped.top(), clipped.right(), clipped.bottom());
                 try {
-                    PaintContext tab = new PaintContext(canvas, this, bounds, clipped,
-                        hovered, selected && context.focused(), i == pressedTarget && hovered && context.pressed(),
-                        context.disabled(), context.mouseX(), context.mouseY(), context.textColor(),
-                        context.textShadow(), context.nanoTime(), theme, context.opacity(),
-                        selected && context.focusVisible());
-                    painter.paint(tab, i, selected);
+                    painter.paint(tabContext(context, i, hovered, bounds, clipped), i, selected);
                 } finally {
                     canvas.popClip();
                 }
@@ -314,12 +348,32 @@ public final class Tabs extends UiNode {
                 fillClipped(canvas, visible, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(),
                     theme.buttonHoverBackground());
             }
+            CustomPainter icon = tabs[i].iconPainter();
+            if (icon != null) {
+                UiRect slot = headers[i].children.get(0).bounds();
+                UiRect clip = slot.intersect(clipped);
+                if (clip.isEmpty()) continue;
+                canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+                try {
+                    icon.paint(tabContext(context, i, hovered, slot, clip));
+                } finally {
+                    canvas.popClip();
+                }
+            }
         }
         if (painter == null && context.focused() && !disabled) {
             UiRect active = headers[selection].bounds();
             int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
             drawOutline(canvas, active, active.intersect(visible), color);
         }
+    }
+
+    private PaintContext tabContext(PaintContext context, int index, boolean hovered, UiRect bounds, UiRect clip) {
+        boolean selected = index == selection;
+        return new PaintContext(context.canvas(), this, bounds, clip, hovered, selected && context.focused(),
+            index == pressedTarget && hovered && context.pressed(), context.disabled(), context.mouseX(), context.mouseY(),
+            context.textColor(), context.textShadow(), context.nanoTime(), context.theme(), context.opacity(),
+            selected && context.focusVisible());
     }
 
     private void paintArrow(PaintContext context, int arrow, UiRect button) {

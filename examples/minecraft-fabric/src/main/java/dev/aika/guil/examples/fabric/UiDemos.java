@@ -11,6 +11,7 @@ import static dev.aika.guil.examples.fabric.DemoPage.tile;
 import dev.aika.guil.Align;
 import dev.aika.guil.FlexWrap;
 import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.Tabs;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
@@ -107,13 +108,24 @@ final class UiDemos {
                     new Tabs.Tab("Input", Ui.column(Ui.textField().placeholder("Kept while hidden")
                         .style(style -> style.width(140))).style(style -> style.padding(6))),
                     new Tabs.Tab("Grid", Ui.grid(tile("A", TILE), tile("B", ACCENT), tile("C", TILE))
-                        .style(style -> style.columns(3).gap(4).padding(6)))
+                        .style(style -> style.columns(3).gap(4).padding(6)), UiDemos::gridIcon)
                 ).style(style -> style.fillWidth())),
             section("Collapsible",
                 Ui.collapsible("Rules", pane("Collapsed content leaves the layout but keeps its state.")).expanded(true)
                     .style(style -> style.fillWidth()),
                 Ui.collapsible("Advanced", pane("Click the header, or focus it and press Enter."))
                     .style(style -> style.fillWidth())));
+    }
+
+    private static void gridIcon(PaintContext context) {
+        var box = context.bounds();
+        int cell = (box.width() - 2) / 2;
+        if (cell <= 0) return;
+        for (int i = 0; i < 4; i++) {
+            int x = box.left() + (i % 2) * (cell + 2);
+            int y = box.top() + (i / 2) * (cell + 2);
+            context.canvas().fillRect(x, y, x + cell, y + cell, context.textColor());
+        }
     }
 
     private static UiNode pane(String text) {

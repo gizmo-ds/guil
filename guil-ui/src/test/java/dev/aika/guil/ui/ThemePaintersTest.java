@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -262,11 +263,109 @@ class ThemePaintersTest {
             assertEquals(List.of(runtime.focused()), menus);
             assertEquals(List.of(new OptionState(0, true, false), new OptionState(1, false, true)), options);
             assertTrue(buttons.isEmpty());
-            assertEquals(List.of("First ▾", "First", "Second"), canvas.labels.stream().map(Label::text).toList());
+            assertEquals(List.of("First", " ▾", "First", "Second"), canvas.labels.stream().map(Label::text).toList());
 
             assertTrue(runtime.keyDown(UiKey.ENTER, false));
             assertEquals("Second", dropdown.selected());
             assertSame(dropdown.button(), runtime.focused());
+        }
+    }
+
+    @Test
+    void selectionChangesKeepExactlyOneSeparateIndicatorPerButton() {
+        Dropdown<String> dropdown = Ui.dropdown("A", "B");
+        CycleButton<String> cycle = Ui.cycleButton("A", "B");
+        var selection = new AtomicReference<State<Integer>>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<Integer> index = scope.state(0);
+            selection.set(index);
+            return Ui.column(dropdown.selectedIndex(index), cycle.selectedIndex(index));
+        }, host(UiTheme.DEFAULT), 140, 140)) {
+            assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertTrue(runtime.keyDown(UiKey.DOWN, false));
+            assertTrue(runtime.keyDown(UiKey.ENTER, false));
+            assertEquals(List.of("B", " ▾", "B", " ↻"), labels(runtime));
+            UiRect b = cycle.button().bounds();
+            assertTrue(runtime.mouseDown(b.left() + 1, b.top() + 1, 0));
+            assertTrue(runtime.mouseUp(b.left() + 1, b.top() + 1, 0));
+            assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
+            assertTrue(runtime.focus(cycle.button()));
+            assertTrue(runtime.keyDown(UiKey.SPACE, false));
+            assertEquals(List.of("B", " ▾", "B", " ↻"), labels(runtime));
+            selection.get().set(0);
+            assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
+            dropdown.selectedIndex(1);
+            cycle.selectedIndex(1);
+            assertEquals(List.of("B", " ▾", "B", " ↻"), labels(runtime));
+        }
+    }
+
+    private static List<String> labels(UiRuntime runtime) {
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas);
+        return canvas.labels.stream().map(Label::text).toList();
+    }
+
+    @Test
+    void narrowDropdownKeepsTheIndicatorClickableAndRemeasuresAfterFontChanges() {
+        int[] advance = {6};
+        UiHost host = () -> text -> new Size(text.length() * advance[0], 10);
+        Dropdown<String> dropdown = Ui.dropdown("Long label", "B").style(s -> s.width(48));
+        List<UiRect> slots = new ArrayList<>();
+        dropdown.theme(UiTheme.builder().dropdownArrowPainter(ctx -> slots.add(ctx.bounds())).build());
+        try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host, 100, 100)) {
+            runtime.render(new RecordingCanvas());
+            assertEquals(new UiRect(28, 4, 40, 14), slots.get(0));
+            advance[0] = 8;
+            runtime.invalidateTextMetrics();
+            runtime.render(new RecordingCanvas());
+            assertEquals(new UiRect(24, 4, 40, 14), slots.get(1));
+            assertEquals(24, dropdown.button().children().get(0).bounds().right());
+            assertTrue(runtime.mouseDown(32, 8, 0));
+            assertTrue(runtime.mouseUp(32, 8, 0));
+            assertTrue(dropdown.isOpen());
+        }
+    }
+
+    @Test
+    void localIndicatorWidthsAndPaintersFollowButtonStateAndClipOverdraw() {
+        assertEquals(-1, UiTheme.DEFAULT.dropdownArrowWidth());
+        assertEquals(-1, UiTheme.DEFAULT.cycleIndicatorWidth());
+        List<PaintContext> parts = new ArrayList<>();
+        int color = 0xFF123456;
+        CustomPainter painter = ctx -> {
+            parts.add(ctx);
+            ctx.canvas().fillRect(-100, -100, 300, 300, color);
+        };
+        UiTheme local = UiTheme.builder().dropdownArrowWidth(13).cycleIndicatorWidth(9)
+            .dropdownArrowPainter(painter).cycleIndicatorPainter(painter).build().toBuilder().build();
+        Dropdown<String> dropdown = Ui.dropdown("A", "B");
+        CycleButton<String> cycle = Ui.cycleButton("C", "D").disabled(true);
+        UiNode group = Ui.column(dropdown, cycle).theme(local);
+        try (UiRuntime runtime = new UiRuntime(scope -> group, host(UiTheme.DEFAULT), 140, 100)) {
+            runtime.layout();
+            UiRect b = dropdown.button().bounds();
+            assertTrue(runtime.mouseDown(b.left() + 1, b.top() + 1, 0));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, b.left() + 1, b.top() + 1);
+            assertEquals(List.of("A", "C"), canvas.labels.stream().map(Label::text).toList());
+            assertEquals(List.of(dropdown.button(), cycle.button()), parts.stream().map(PaintContext::node).toList());
+            assertTrue(parts.get(0).hovered());
+            assertTrue(parts.get(0).pressed());
+            assertTrue(parts.get(0).focused());
+            assertTrue(parts.get(1).disabled());
+            assertEquals(13, parts.get(0).bounds().width());
+            assertEquals(9, parts.get(1).bounds().width());
+            assertEquals(parts.stream().map(PaintContext::bounds).toList(),
+                canvas.fills.stream().filter(f -> f.argb() == color).map(Fill::rect).toList());
+            parts.clear();
+            group.theme(local.toBuilder().dropdownArrowWidth(0).cycleIndicatorWidth(0).build());
+            assertEquals(List.of("A", "C"), labels(runtime));
+            assertTrue(parts.isEmpty());
+            group.theme(null);
+            assertEquals(List.of("A", " ▾", "C", " ↻"), labels(runtime));
         }
     }
 

@@ -728,6 +728,8 @@ public class UiNode {
     }
 
     void onMount(UiRuntime owner) { }
+    /** Registered controls update internal layout styles only when effective metrics change. */
+    void applyThemeLayout(UiTheme theme) { }
     void onUnmount() { }
     void onInvalidateTextMetrics() { }
     void onGeometryReady() { }

@@ -34,6 +34,16 @@ public final class UiTheme {
     private final Dropdown.OptionPainter dropdownOptionPainter;
     private final Tabs.TabPainter tabPainter;
     private final Tabs.ArrowPainter tabArrowPainter;
+    private final int tabGap;
+    private final int dropdownArrowWidth;
+    private final CustomPainter dropdownArrowPainter;
+    private final int cycleIndicatorWidth;
+    private final CustomPainter cycleIndicatorPainter;
+    private final int tabPaddingVertical;
+    private final int tabPaddingHorizontal;
+    private final int tabContentGap;
+    private final int tabIconSize;
+    private final int tabIconGap;
     private final int tabArrowWidth;
     private final CustomPainter panelPainter;
     private final ScrollbarPainter scrollbarPainter;
@@ -69,6 +79,16 @@ public final class UiTheme {
         this.dropdownOptionPainter = b.dropdownOptionPainter;
         this.tabPainter = b.tabPainter;
         this.tabArrowPainter = b.tabArrowPainter;
+        this.tabGap = b.tabGap;
+        this.dropdownArrowWidth = b.dropdownArrowWidth;
+        this.dropdownArrowPainter = b.dropdownArrowPainter;
+        this.cycleIndicatorWidth = b.cycleIndicatorWidth;
+        this.cycleIndicatorPainter = b.cycleIndicatorPainter;
+        this.tabPaddingVertical = b.tabPaddingVertical;
+        this.tabPaddingHorizontal = b.tabPaddingHorizontal;
+        this.tabContentGap = b.tabContentGap;
+        this.tabIconSize = b.tabIconSize;
+        this.tabIconGap = b.tabIconGap;
         this.tabArrowWidth = b.tabArrowWidth;
         this.panelPainter = b.panelPainter;
         this.scrollbarPainter = b.scrollbarPainter;
@@ -118,6 +138,16 @@ public final class UiTheme {
     public Tabs.TabPainter tabPainter() { return tabPainter; }
     /** Optional full painter for each overflow arrow button in {@link Tabs}. */
     public Tabs.ArrowPainter tabArrowPainter() { return tabArrowPainter; }
+    public int tabGap() { return tabGap; }
+    public int dropdownArrowWidth() { return dropdownArrowWidth; }
+    public CustomPainter dropdownArrowPainter() { return dropdownArrowPainter; }
+    public int cycleIndicatorWidth() { return cycleIndicatorWidth; }
+    public CustomPainter cycleIndicatorPainter() { return cycleIndicatorPainter; }
+    public int tabPaddingVertical() { return tabPaddingVertical; }
+    public int tabPaddingHorizontal() { return tabPaddingHorizontal; }
+    public int tabContentGap() { return tabContentGap; }
+    public int tabIconSize() { return tabIconSize; }
+    public int tabIconGap() { return tabIconGap; }
     /** Preferred width of each overflow arrow button in logical pixels. */
     public int tabArrowWidth() { return tabArrowWidth; }
     /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
@@ -156,6 +186,16 @@ public final class UiTheme {
         private Dropdown.OptionPainter dropdownOptionPainter;
         private Tabs.TabPainter tabPainter;
         private Tabs.ArrowPainter tabArrowPainter;
+        private int tabGap = 2;
+        private int dropdownArrowWidth = -1;
+        private CustomPainter dropdownArrowPainter;
+        private int cycleIndicatorWidth = -1;
+        private CustomPainter cycleIndicatorPainter;
+        private int tabPaddingVertical = 6;
+        private int tabPaddingHorizontal = 10;
+        private int tabContentGap = 6;
+        private int tabIconSize = 12;
+        private int tabIconGap = 4;
         private int tabArrowWidth = 16;
         private CustomPainter panelPainter;
         private ScrollbarPainter scrollbarPainter;
@@ -193,6 +233,16 @@ public final class UiTheme {
             this.dropdownOptionPainter = t.dropdownOptionPainter;
             this.tabPainter = t.tabPainter;
             this.tabArrowPainter = t.tabArrowPainter;
+            this.tabGap = t.tabGap;
+            this.dropdownArrowWidth = t.dropdownArrowWidth;
+            this.dropdownArrowPainter = t.dropdownArrowPainter;
+            this.cycleIndicatorWidth = t.cycleIndicatorWidth;
+            this.cycleIndicatorPainter = t.cycleIndicatorPainter;
+            this.tabPaddingVertical = t.tabPaddingVertical;
+            this.tabPaddingHorizontal = t.tabPaddingHorizontal;
+            this.tabContentGap = t.tabContentGap;
+            this.tabIconSize = t.tabIconSize;
+            this.tabIconGap = t.tabIconGap;
             this.tabArrowWidth = t.tabArrowWidth;
             this.panelPainter = t.panelPainter;
             this.scrollbarPainter = t.scrollbarPainter;
@@ -236,6 +286,55 @@ public final class UiTheme {
         public Builder tabPainter(Tabs.TabPainter painter) { this.tabPainter = painter; return this; }
         /** Pass {@code null} to restore the built-in chevrons and button backgrounds. */
         public Builder tabArrowPainter(Tabs.ArrowPainter painter) { this.tabArrowPainter = painter; return this; }
+        public Builder tabGap(int pixels) {
+            if (pixels < 0) throw new IllegalArgumentException("tabGap must be non-negative");
+            this.tabGap = pixels;
+            return this;
+        }
+        /** The slot width in logical pixels. Use -1 for natural width (default) or 0 to hide. */
+        public Builder dropdownArrowWidth(int pixels) {
+            if (pixels < -1) throw new IllegalArgumentException("dropdownArrowWidth must be -1 or non-negative");
+            this.dropdownArrowWidth = pixels;
+            return this;
+        }
+        /** Replaces the default glyph. The clipped context describes the slot and its owning button. */
+        public Builder dropdownArrowPainter(CustomPainter painter) {
+            this.dropdownArrowPainter = painter;
+            return this;
+        }
+        /** The slot width in logical pixels. Use -1 for natural width (default) or 0 to hide. */
+        public Builder cycleIndicatorWidth(int pixels) {
+            if (pixels < -1) throw new IllegalArgumentException("cycleIndicatorWidth must be -1 or non-negative");
+            this.cycleIndicatorWidth = pixels;
+            return this;
+        }
+        /** Replaces the default glyph. The clipped context describes the slot and its owning button. */
+        public Builder cycleIndicatorPainter(CustomPainter painter) {
+            this.cycleIndicatorPainter = painter;
+            return this;
+        }
+        /** Padding around each label and its optional icon, in logical pixels. */
+        public Builder tabPadding(int vertical, int horizontal) {
+            if (vertical < 0 || horizontal < 0) throw new IllegalArgumentException("tabPadding must be non-negative");
+            tabPaddingVertical = vertical;
+            tabPaddingHorizontal = horizontal;
+            return this;
+        }
+        public Builder tabContentGap(int pixels) {
+            if (pixels < 0) throw new IllegalArgumentException("tabContentGap must be non-negative");
+            this.tabContentGap = pixels;
+            return this;
+        }
+        public Builder tabIconSize(int pixels) {
+            if (pixels < 0) throw new IllegalArgumentException("tabIconSize must be non-negative");
+            this.tabIconSize = pixels;
+            return this;
+        }
+        public Builder tabIconGap(int pixels) {
+            if (pixels < 0) throw new IllegalArgumentException("tabIconGap must be non-negative");
+            this.tabIconGap = pixels;
+            return this;
+        }
         /** Defaults to 16 logical pixels. Each button occupies at most a quarter of the strip. */
         public Builder tabArrowWidth(int pixels) {
             if (pixels <= 0) throw new IllegalArgumentException("tabArrowWidth must be positive");

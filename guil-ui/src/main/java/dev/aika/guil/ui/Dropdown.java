@@ -31,7 +31,7 @@ public final class Dropdown<T> extends UiNode {
     }
 
     private Dropdown(List<T> options, Function<? super T, String> label, Button button) {
-        super(Node.column(button.layout), List.of(button), false);
+        super(Node.column(button.layout).minWidth(0), List.of(button), false);
         if (options.isEmpty()) throw new IllegalArgumentException("Dropdown requires at least one option");
         this.options = options;
         this.labels = options.stream().map(label).map(Objects::requireNonNull).toList();
@@ -49,7 +49,7 @@ public final class Dropdown<T> extends UiNode {
     /** Selects an option without firing the user change callback. */
     public Dropdown<T> selectedIndex(int index) {
         checkMutation();
-        button.label(labels.get(index) + " ▾");
+        button.label(labels.get(index));
         selectedIndex = index;
         return this;
     }
@@ -153,8 +153,11 @@ public final class Dropdown<T> extends UiNode {
 
     private void close() { if (popup != null) popup.close(); }
 
-    static final class Trigger extends Button {
-        Trigger() { super(""); }
+    static final class Trigger extends IndicatorButton {
+        Trigger() { super(" ▾"); }
+
+        @Override int indicatorWidth(UiTheme theme) { return theme.dropdownArrowWidth(); }
+        @Override CustomPainter indicatorPainter(UiTheme theme) { return theme.dropdownArrowPainter(); }
 
         @Override CustomPainter themePainter(UiTheme theme) {
             CustomPainter painter = theme.dropdownButtonPainter();
