@@ -40,22 +40,22 @@ final class NodeCard {
         this.current = current;
         collapseMode = type.collapseMode();
         int color = type.color();
-        root = Ui.custom(painter(theme.node())).style(s -> {
+        root = Ui.custom(painter(theme.nodePainter())).style(s -> {
             s.absolute().width(metrics.nodeWidth()).direction(Direction.LTR)
                 .flexDirection(FlexDirection.COLUMN).border(metrics.borderWidth()).clip();
-            if (theme.node() == null) s.backgroundColor(SURFACE).borderColor(BORDER);
+            if (theme.nodePainter() == null) s.backgroundColor(SURFACE).borderColor(BORDER);
         });
 
         // Paint the whole row, but keep dragging and button activation on separate children.
-        var titleRow = Ui.custom(painter(theme.header())).style(s -> {
+        var titleRow = Ui.custom(painter(theme.headerPainter())).style(s -> {
             s.flexDirection(FlexDirection.ROW).alignItems(Align.STRETCH).minHeight(metrics.headerHeight());
-            if (theme.header() == null) s.backgroundColor(0x33000000 | (color & 0x00FFFFFF));
+            if (theme.headerPainter() == null) s.backgroundColor(0x33000000 | (color & 0x00FFFFFF));
         });
         header = Ui.custom().style(s -> {
             s.grow(1).minWidth(0).flexDirection(FlexDirection.ROW).alignItems(Align.CENTER)
                 .gap(metrics.iconGap()).border(0, 0, 0, metrics.accentWidth())
                 .padding(metrics.headerPaddingY(), metrics.headerPaddingX());
-            if (theme.header() == null) s.borderColor(color);
+            if (theme.headerPainter() == null) s.borderColor(color);
         });
         if (icon != null) {
             header.add(Ui.custom(CustomPainter.clipped(icon))
@@ -65,8 +65,8 @@ final class NodeCard {
             .textColor(theme.titleColor()).textShadow(theme.textShadow())));
         var chevron = Ui.custom().style(s -> s.size(9, 9));
         var toggle = Ui.button(chevron).style(s -> s.width(metrics.toggleWidth()).flexShrink(0).padding(0))
-            .painter(painter(theme.toggle())).onClick(this::toggle);
-        if (theme.toggle() == null) {
+            .painter(painter(theme.togglePainter())).onClick(this::toggle);
+        if (theme.togglePainter() == null) {
             chevron.onPaint(CustomPainter.clipped(this::paintChevron));
             toggle.style(s -> s.backgroundColor(0x16000000)
                 .hoverBackgroundColor(0x26FFFFFF).pressedBackgroundColor(0x40000000));
@@ -74,11 +74,11 @@ final class NodeCard {
         titleRow.add(header, toggle);
 
         ports = Ui.column().style(s -> s.padding(metrics.portPaddingY(), 0).gap(metrics.rowGap())).visible(false);
-        parameters = Ui.custom(painter(theme.parameters())).style(s -> {
+        parameters = Ui.custom(painter(theme.parametersPainter())).style(s -> {
             s.flexDirection(FlexDirection.COLUMN).alignItems(Align.STRETCH).gap(metrics.rowGap())
                 .padding(metrics.parameterPaddingY(), metrics.parameterPaddingX())
                 .border(metrics.borderWidth(), 0, 0, 0);
-            if (theme.parameters() == null) s.backgroundColor(0xFF1A212C).borderColor(BORDER);
+            if (theme.parametersPainter() == null) s.backgroundColor(0xFF1A212C).borderColor(BORDER);
         }).visible(false);
         root.add(titleRow, ports, parameters);
     }

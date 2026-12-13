@@ -53,7 +53,7 @@ public final class GraphEditor {
         this.graph = graph;
         this.options = options;
         theme = options.theme();
-        if (theme.canvas() == null) viewport.style(s -> s.backgroundColor(0xFF10151E));
+        if (theme.canvasPainter() == null) viewport.style(s -> s.backgroundColor(0xFF10151E));
     }
 
     /** Mounts a new independent view each time. Give the containing layout a definite size. */
@@ -406,8 +406,8 @@ public final class GraphEditor {
         void paint(PaintContext ctx) {
             if (port.type().painter() != null) {
                 port.type().painter().paint(ctx);
-            } else if (theme.port() != null) {
-                theme.port().paint(GraphPaintContext.from(ctx), port, connected);
+            } else if (theme.portPainter() != null) {
+                theme.portPainter().paint(GraphPaintContext.from(ctx), port, connected);
             } else {
                 UiRect r = ctx.bounds();
                 int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2;
@@ -431,8 +431,8 @@ public final class GraphEditor {
     }
 
     private void paint(PaintContext ctx) {
-        if (theme.canvas() == null) paintGrid(ctx);
-        else theme.canvas().paint(GraphPaintContext.from(ctx), new GraphTheme.Viewport(panX, panY, zoom));
+        if (theme.canvasPainter() == null) paintGrid(ctx);
+        else theme.canvasPainter().paint(GraphPaintContext.from(ctx), new GraphTheme.Viewport(panX, panY, zoom));
         for (Edge edge : snapshot.edges()) {
             Socket source = sockets.get(edge.output()), target = sockets.get(edge.input());
             if (source == null || target == null) continue; // A user-supplied editor failed to mount.

@@ -22,9 +22,9 @@ public final class BeveledGraphTheme {
         return GraphTheme.builder()
             .metrics(GraphMetrics.builder().borderWidth(3).accentWidth(0).headerHeight(26).build())
             .titleColor(INK).labelColor(0xFF373B42)
-            .canvas(BeveledGraphTheme::grid)
-            .node((ctx, node, folded) -> bevel(ctx.canvas(), ctx.bounds(), PAPER, false))
-            .header((ctx, node, folded) -> {
+            .canvasPainter(BeveledGraphTheme::grid)
+            .nodePainter((ctx, node, folded) -> bevel(ctx.canvas(), ctx.bounds(), PAPER, false))
+            .headerPainter((ctx, node, folded) -> {
                 var r = ctx.bounds();
                 ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom() - 2, 0xFFE1E5E8);
                 divider(ctx.canvas(), r, r.bottom() - 2);
@@ -32,8 +32,8 @@ public final class BeveledGraphTheme {
                     ctx.canvas().fillRect(r.left() + 5, r.top() + 2, r.left() + 25, r.top() + 22, INK);
                 }
             })
-            .parameters((ctx, node, folded) -> divider(ctx.canvas(), ctx.bounds(), ctx.bounds().top()))
-            .toggle((ctx, node, folded) -> {
+            .parametersPainter((ctx, node, folded) -> divider(ctx.canvas(), ctx.bounds(), ctx.bounds().top()))
+            .togglePainter((ctx, node, folded) -> {
                 var r = ctx.bounds();
                 int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2 - 1;
                 bevel(ctx.canvas(), new UiRect(x - 8, y - 8, x + 8, y + 8),
@@ -41,7 +41,7 @@ public final class BeveledGraphTheme {
                 ctx.canvas().fillRect(x - 4, y - 1, x + 4, y + 1, INK);
                 if (folded) ctx.canvas().fillRect(x - 1, y - 4, x + 1, y + 4, INK);
             })
-            .port((ctx, port, connected) -> bevel(ctx.canvas(), ctx.bounds(),
+            .portPainter((ctx, port, connected) -> bevel(ctx.canvas(), ctx.bounds(),
                 ctx.hovered() ? LIGHT : connected ? port.type().color() : SHADE, true))
             .wire(wire).previewWire(wire.toBuilder().color(0xFFFFDD85).build()).build();
     }

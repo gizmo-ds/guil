@@ -54,12 +54,12 @@ public final class GraphTheme {
     public static Builder builder() { return new Builder(); }
     public Builder toBuilder() { return new Builder(this); }
 
-    public CanvasPainter canvas() { return canvas; }
-    public NodePainter node() { return node; }
-    public NodePainter header() { return header; }
-    public NodePainter parameters() { return parameters; }
-    public NodePainter toggle() { return toggle; }
-    public PortPainter port() { return port; }
+    public CanvasPainter canvasPainter() { return canvas; }
+    public NodePainter nodePainter() { return node; }
+    public NodePainter headerPainter() { return header; }
+    public NodePainter parametersPainter() { return parameters; }
+    public NodePainter togglePainter() { return toggle; }
+    public PortPainter portPainter() { return port; }
     public int titleColor() { return titleColor; }
     public int labelColor() { return labelColor; }
     public boolean textShadow() { return textShadow; }
@@ -94,17 +94,17 @@ public final class GraphTheme {
         }
 
         /** Replaces both the background and grid, underneath all wires. */
-        public Builder canvas(CanvasPainter painter) { canvas = painter; return this; }
+        public Builder canvasPainter(CanvasPainter painter) { canvas = painter; return this; }
         /** Replaces the card background and border. */
-        public Builder node(NodePainter painter) { node = painter; return this; }
+        public Builder nodePainter(NodePainter painter) { node = painter; return this; }
         /** Paints the full title row including the area beneath the toggle. */
-        public Builder header(NodePainter painter) { header = painter; return this; }
+        public Builder headerPainter(NodePainter painter) { header = painter; return this; }
         /** Replaces the independent parameter section's fill and separator. */
-        public Builder parameters(NodePainter painter) { parameters = painter; return this; }
+        public Builder parametersPainter(NodePainter painter) { parameters = painter; return this; }
         /** Replaces the entire disclosure button, including its arrow and focus indication. */
-        public Builder toggle(NodePainter painter) { toggle = painter; return this; }
+        public Builder togglePainter(NodePainter painter) { toggle = painter; return this; }
         /** Used for sockets without an explicit {@link NodeType.PortType#painter()}. */
-        public Builder port(PortPainter painter) { port = painter; return this; }
+        public Builder portPainter(PortPainter painter) { port = painter; return this; }
         public Builder titleColor(int argb) { titleColor = argb; return this; }
         public Builder labelColor(int argb) { labelColor = argb; return this; }
         public Builder textShadow(boolean shadow) { textShadow = shadow; return this; }

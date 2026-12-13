@@ -39,7 +39,7 @@ class GraphThemeTest {
     @Test
     void togglePainterDistinguishesPointerFocusFromVisibleFocus() {
         var visibility = new ArrayList<Boolean>();
-        var theme = GraphTheme.builder().toggle((ctx, node, folded) -> {
+        var theme = GraphTheme.builder().togglePainter((ctx, node, folded) -> {
             if (ctx.focused()) visibility.add(ctx.focusVisible());
         }).build();
         try (var ui = open(GraphEditor.builder(graph).theme(theme).build())) {
@@ -57,10 +57,10 @@ class GraphThemeTest {
     void independentViewsPaintTheLatestSnapshotAndKeepFoldedAnchors() {
         Map<String, UiRect> areas = new HashMap<>();
         var theme = GraphTheme.builder().metrics(METRICS).wire(ELBOW)
-            .node((ctx, n, folded) -> { if (n.id() == id) areas.put(n.value(value), ctx.bounds()); })
-            .header((ctx, n, folded) -> { if (n.id() == id) areas.put("header", ctx.bounds()); })
-            .toggle((ctx, n, folded) -> { if (n.id() == id) areas.put("toggle" + folded, ctx.bounds()); })
-            .parameters((ctx, n, folded) -> areas.put("parameters", ctx.bounds())).build();
+            .nodePainter((ctx, n, folded) -> { if (n.id() == id) areas.put(n.value(value), ctx.bounds()); })
+            .headerPainter((ctx, n, folded) -> { if (n.id() == id) areas.put("header", ctx.bounds()); })
+            .togglePainter((ctx, n, folded) -> { if (n.id() == id) areas.put("toggle" + folded, ctx.bounds()); })
+            .parametersPainter((ctx, n, folded) -> areas.put("parameters", ctx.bounds())).build();
         var builder = GraphEditor.builder(graph).theme(theme);
         var custom = builder.build();
         try (var ui = open(custom); var plain = open(builder.theme(GraphTheme.DEFAULT).build())) {
@@ -101,7 +101,7 @@ class GraphThemeTest {
     @Test
     void portPainterTracksFanOutAndDefersToExplicitPainters() {
         List<String> events = new ArrayList<>();
-        var theme = GraphTheme.builder().port((ctx, port, connected) -> events.add(port.id() + connected)).build();
+        var theme = GraphTheme.builder().portPainter((ctx, port, connected) -> events.add(port.id() + connected)).build();
         var special = new PortType("number", 0, ctx -> events.add("explicit"));
         var a = graph.node(graph.add(target, 270, 20)).port("in");
         var b = graph.node(graph.add(NodeType.builder("Special").input("other", special).build(), 500, 40)).port("other");
@@ -130,9 +130,9 @@ class GraphThemeTest {
             @Override public void drawText(String text, int x, int y, int color, boolean shadow) { textColors.put(text, color); }
         };
         var theme = GraphTheme.builder().wire(ELBOW).titleColor(88).labelColor(89)
-            .canvas((ctx, view) -> { }).node((ctx, n, folded) -> { })
-            .header((ctx, n, folded) -> { }).parameters((ctx, n, folded) -> { })
-            .toggle((ctx, n, folded) -> { }).build();
+            .canvasPainter((ctx, view) -> { }).nodePainter((ctx, n, folded) -> { })
+            .headerPainter((ctx, n, folded) -> { }).parametersPainter((ctx, n, folded) -> { })
+            .togglePainter((ctx, n, folded) -> { }).build();
         var in = graph.node(graph.add(target, 330, 40)).port("in");
         graph.connect(out, in);
         var original = graph.snapshot();
@@ -170,7 +170,7 @@ class GraphThemeTest {
                 super.strokePolyline(xy, count, width, color);
             }
         };
-        var theme = GraphTheme.builder().metrics(METRICS).canvas((ctx, view) -> {
+        var theme = GraphTheme.builder().metrics(METRICS).canvasPainter((ctx, view) -> {
             assertEquals(new UiRect(37, 29, 837, 449), ctx.bounds());
             views.add(view);
         }).wire(ELBOW).previewWire(WireStyle.builder().color(99).build()).build();
