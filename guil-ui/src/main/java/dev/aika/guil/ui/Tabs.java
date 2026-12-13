@@ -1,7 +1,10 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Align;
+import dev.aika.guil.Layout;
+import dev.aika.guil.Length;
 import dev.aika.guil.Node;
+import dev.aika.guil.Overflow;
 
 import java.util.Arrays;
 import java.util.List;
@@ -17,9 +20,11 @@ import java.util.function.Consumer;
  * {@link UiNode#visible(boolean)} or bound visibility on the tab content is preserved.</p>
  *
  * <p>Pointer clicks on a tab label select it only when the pointer is released over the same
- * label it pressed. When the strip has focus, {@link UiKey#LEFT} and {@link UiKey#RIGHT} move the
- * selection with wraparound, while {@link UiKey#HOME} and {@link UiKey#END} jump to the first and
- * last tab. The default selection is the first tab.</p>
+ * label it pressed. When the labels overflow, the arrows scroll without changing the selection.
+ * Selecting a different tab brings its label into view. When the strip has focus,
+ * {@link UiKey#LEFT} and {@link UiKey#RIGHT} move the selection with wraparound, while
+ * {@link UiKey#HOME} and {@link UiKey#END} jump to the first and last tab. The default selection
+ * is the first tab.</p>
  */
 public final class Tabs extends UiNode {
     /** Paints one tab's surface beneath its label. Draw within the context's visible bounds. */
@@ -37,13 +42,77 @@ public final class Tabs extends UiNode {
         }
     }
 
-    private record Parts(Tab[] tabs, UiNode headerRow, UiNode contentArea, UiNode[] headers, UiNode[] bodies) { }
+    private record Parts(Tab[] tabs, HeaderRow headerRow, UiNode contentArea, UiNode[] headers, UiNode[] bodies) { }
+
+    private static final int NONE = -1;
+    private static final int SCROLL_LEFT = -2;
+    private static final int SCROLL_RIGHT = -3;
+
+    /** Keep the labels in their original row so both text and hit testing use the same viewport. */
+    private static final class HeaderRow extends UiNode {
+        private static final int ARROW_WIDTH = 16;
+        private UiRect viewport = UiRect.EMPTY;
+        private UiNode active;
+        private Layout lastActiveLayout;
+        private int scroll;
+        private int maxScroll;
+        private int contentLeft;
+
+        HeaderRow(Node[] layouts, UiNode[] headers) {
+            super(Node.row(layouts).gap(2).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
+        }
+
+        @Override
+        void beforeChildBounds() {
+            Layout row = layoutSnapshot();
+            int overflow = Math.round(row.scrollWidth());
+            int inset = overflow > 0 ? Math.min(ARROW_WIDTH, bounds.width() / 4) : 0;
+            int width = bounds.width() - 2 * inset;
+            int limit = overflow + 2 * inset;
+            contentLeft = Math.round(row.scrollableOverflow().left());
+            Layout selected = active.layoutSnapshot();
+            // Re-evaluate on resize, but don't undo a manual scroll on the next bounds pass.
+            if (width != viewport.width() || limit != maxScroll || !selected.equals(lastActiveLayout)) {
+                int left = Math.round(selected.x()) - contentLeft;
+                int right = left + Math.round(selected.width());
+                scroll = Math.min(left, Math.max(scroll, right - width));
+                scroll = Math.max(0, Math.min(limit, scroll));
+                lastActiveLayout = selected;
+            }
+            maxScroll = limit;
+            viewport = new UiRect(bounds.left() + inset, bounds.top(), bounds.right() - inset, bounds.bottom());
+        }
+
+        @Override
+        int childOriginOffsetX() { return viewport.left() - bounds.left() - contentLeft - scroll; }
+
+        @Override
+        UiRect clipChildrenTo(UiRect inheritedClip) {
+            return maxScroll == 0 ? inheritedClip : inheritedClip.intersect(viewport);
+        }
+
+        boolean canScroll(int arrow) { return arrow == SCROLL_LEFT ? scroll > 0 : scroll < maxScroll; }
+
+        void scroll(int arrow) {
+            if (!canScroll(arrow)) return;
+            // Reveal the next clipped tab, moving at most one page for an oversized label.
+            boolean left = arrow == SCROLL_LEFT;
+            int step = viewport.width();
+            for (UiNode header : children) {
+                int distance = left ? viewport.left() - header.bounds.left() : header.bounds.right() - viewport.right();
+                if (distance > 0) step = Math.min(step, distance);
+            }
+            scroll = left ? Math.max(0, scroll - step) : Math.min(maxScroll, scroll + step);
+            runtime.markBoundsDirty();
+        }
+    }
 
     private final Tab[] tabs;
+    private final HeaderRow headerRow;
     private final UiNode[] headers;
     private final UiNode[] bodies;
     private int selection;
-    private int pressedTab = -1;
+    private int pressedTarget = NONE;
     private State<Integer> boundState;
     private Consumer<Integer> onChange;
 
@@ -52,9 +121,10 @@ public final class Tabs extends UiNode {
     }
 
     private Tabs(Parts parts) {
-        super(Node.column(parts.headerRow.layout, parts.contentArea.layout),
+        super(Node.column(parts.headerRow.layout, parts.contentArea.layout).minWidth(0).maxWidth(Length.percent(100)),
             List.of(parts.headerRow, parts.contentArea), false);
         this.tabs = parts.tabs;
+        this.headerRow = parts.headerRow;
         this.headers = parts.headers;
         this.bodies = parts.bodies;
         this.selection = -1;
@@ -71,7 +141,7 @@ public final class Tabs extends UiNode {
         for (int i = 0; i < copy.length; i++) {
             Tab tab = Objects.requireNonNull(copy[i], "tab must not be null");
             TextNode label = TextNode.plain(tab.label(), false);
-            headers[i] = new UiNode(Node.row(label.layout).padding(6, 10).alignItems(Align.CENTER),
+            headers[i] = new UiNode(Node.row(label.layout).padding(6, 10).alignItems(Align.CENTER).flexShrink(0),
                 List.of(label), false);
             contents[i] = tab.content();
         }
@@ -85,7 +155,7 @@ public final class Tabs extends UiNode {
             headerLayouts[i] = headers[i].layout;
             bodyLayouts[i] = bodies[i].layout;
         }
-        UiNode headerRow = new UiNode(Node.row(headerLayouts).gap(2), Arrays.asList(headers), false);
+        HeaderRow headerRow = new HeaderRow(headerLayouts, headers);
         UiNode contentArea = new UiNode(Node.column(bodyLayouts).paddingTop(6), Arrays.asList(bodies), false);
         return new Parts(copy, headerRow, contentArea, headers, bodies);
     }
@@ -131,17 +201,21 @@ public final class Tabs extends UiNode {
         Objects.checkIndex(index, tabs.length);
         if (selection == index) return;
         selection = index;
+        headerRow.active = headers[index];
         for (int i = 0; i < bodies.length; i++) bodies[i].visible(i == index);
         if (!notify) return;
         if (boundState != null) boundState.set(index);
         if (onChange != null) onChange.accept(index);
     }
 
-    private int headerAt(double x, double y) {
+    private int targetAt(double x, double y) {
+        if (!headerRow.bounds.contains(x, y)) return NONE;
+        if (x < headerRow.viewport.left()) return SCROLL_LEFT;
+        if (x >= headerRow.viewport.right()) return SCROLL_RIGHT;
         for (int i = 0; i < headers.length; i++) {
             if (headers[i].bounds().contains(x, y)) return i;
         }
-        return -1;
+        return NONE;
     }
 
     @Override
@@ -149,72 +223,71 @@ public final class Tabs extends UiNode {
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
-        if (button != 0 || disabled) {
-            pressedTab = -1;
-            return false;
-        }
-        int index = headerAt(x, y);
-        pressedTab = index;
-        return index >= 0;
+        pressedTarget = button == 0 && !disabled ? targetAt(x, y) : NONE;
+        return pressedTarget != NONE;
     }
 
     @Override
     boolean onMouseUp(double x, double y, int button, boolean inside) {
-        int pressed = pressedTab;
-        pressedTab = -1;
-        if (!inside || button != 0 || disabled || pressed < 0) return false;
-        if (headerAt(x, y) != pressed) return false;
-        select(pressed, true);
+        int pressed = pressedTarget;
+        pressedTarget = NONE;
+        if (!inside || button != 0 || disabled || pressed == NONE) return false;
+        if (targetAt(x, y) != pressed) return false;
+        if (pressed >= 0) select(pressed, true);
+        else headerRow.scroll(pressed);
         return true;
     }
 
     @Override
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
-        switch (key) {
-            case LEFT -> {
-                select((selection - 1 + tabs.length) % tabs.length, true);
-                return true;
-            }
-            case RIGHT -> {
-                select((selection + 1) % tabs.length, true);
-                return true;
-            }
-            case HOME -> {
-                select(0, true);
-                return true;
-            }
-            case END -> {
-                select(tabs.length - 1, true);
-                return true;
-            }
-            default -> {
-                return false;
-            }
+        int target = switch (key) {
+            case LEFT -> (selection - 1 + tabs.length) % tabs.length;
+            case RIGHT -> (selection + 1) % tabs.length;
+            case HOME -> 0;
+            case END -> tabs.length - 1;
+            default -> NONE;
+        };
+        if (target == NONE) return false;
+        if (target == selection && headerRow.maxScroll > 0) {
+            // Manual scrolling can hide the current selection without changing its layout.
+            headerRow.lastActiveLayout = null;
+            runtime.markBoundsDirty();
         }
+        select(target, true);
+        return true;
     }
 
     @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
-        UiRect visible = context.visibleBounds();
+        UiRect row = headerRow.bounds;
+        UiRect viewport = headerRow.viewport;
+        if (viewport.left() > row.left()) {
+            paintArrow(context, SCROLL_LEFT, new UiRect(row.left(), row.top(), viewport.left(), row.bottom()));
+            paintArrow(context, SCROLL_RIGHT, new UiRect(viewport.right(), row.top(), row.right(), row.bottom()));
+        }
+        UiRect visible = context.visibleBounds().intersect(viewport);
         if (visible.isEmpty()) return;
         UiTheme theme = context.theme();
         PaintCanvas canvas = context.canvas();
         TabPainter painter = theme.tabPainter();
         for (int i = 0; i < headers.length; i++) {
             UiRect bounds = headers[i].bounds();
-            if (bounds.isEmpty()) continue;
+            UiRect clipped = bounds.intersect(visible);
+            if (clipped.isEmpty()) continue;
             boolean selected = i == selection;
-            boolean hovered = context.hovered() && bounds.contains(context.mouseX(), context.mouseY());
+            boolean hovered = context.hovered() && clipped.contains(context.mouseX(), context.mouseY());
             if (painter != null) {
-                UiRect clipped = bounds.intersect(visible);
-                if (!clipped.isEmpty()) {
+                canvas.pushClip(clipped.left(), clipped.top(), clipped.right(), clipped.bottom());
+                try {
                     PaintContext tab = new PaintContext(canvas, this, bounds, clipped,
-                        hovered, selected && context.focused(), i == pressedTab && hovered && context.pressed(),
+                        hovered, selected && context.focused(), i == pressedTarget && hovered && context.pressed(),
                         context.disabled(), context.mouseX(), context.mouseY(), context.textColor(),
                         context.textShadow(), context.nanoTime(), theme, context.opacity());
                     painter.paint(tab, i, selected);
+                } finally {
+                    canvas.popClip();
                 }
             } else if (selected) {
                 int background = disabled ? theme.buttonDisabledBackground() : theme.controlBackground();
@@ -231,6 +304,32 @@ public final class Tabs extends UiNode {
             UiRect active = headers[selection].bounds();
             int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
             drawOutline(canvas, active, active.intersect(visible), color);
+        }
+    }
+
+    private void paintArrow(PaintContext context, int arrow, UiRect button) {
+        UiRect clip = context.visibleBounds().intersect(button);
+        if (clip.isEmpty()) return;
+        UiTheme theme = context.theme();
+        PaintCanvas canvas = context.canvas();
+        boolean enabled = !disabled && headerRow.canScroll(arrow);
+        boolean hovered = enabled && context.hovered() && clip.contains(context.mouseX(), context.mouseY());
+        boolean pressed = hovered && context.pressed() && pressedTarget == arrow;
+        int background = pressed ? theme.buttonPressedBackground()
+            : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
+        canvas.fillRect(clip.left(), clip.top(), clip.right(), clip.bottom(), background);
+
+        int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
+        if (radius < 1) return;
+        int x = button.left() + button.width() / 2;
+        int y = button.top() + button.height() / 2;
+        double dx = (arrow == SCROLL_LEFT ? -0.5 : 0.5) * radius;
+        canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+        try {
+            canvas.strokePolyline(new double[]{x - dx, y - radius, x + dx, y, x - dx, y + radius},
+                3, 1, enabled ? context.textColor() : theme.disabledTextColor());
+        } finally {
+            canvas.popClip();
         }
     }
 

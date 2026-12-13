@@ -267,7 +267,7 @@ class ThemePaintersTest {
             if (active) selected.add(index);
         }).build().toBuilder().build();
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("Page one")), new Tabs.Tab("Two", Ui.text("Page two")));
-        UiNode root = Ui.column(tabs).style(style -> style.size(42, 80)).clip();
+        UiNode root = Ui.column(tabs.style(s -> s.minWidth(100))).style(style -> style.size(42, 80)).clip();
         try (UiRuntime runtime = new UiRuntime(scope -> root, host(theme), 100, 80)) {
             assertTrue(runtime.mouseDown(32, 5, 0));
             RecordingCanvas canvas = new RecordingCanvas();
@@ -284,6 +284,26 @@ class ThemePaintersTest {
             assertEquals(List.of("One", "Two", "Page one"), canvas.labels.stream().map(Label::text).toList());
             assertTrue(runtime.mouseUp(32, 5, 0));
             assertEquals(1, tabs.selectedIndex());
+        }
+    }
+
+    @Test
+    void overflowingTabPainterCannotDrawOverScrollArrows() {
+        int surface = 0xFF123456;
+        UiTheme theme = UiTheme.builder().tabPainter((context, index, active) ->
+            context.canvas().fillRect(-100, -100, 200, 200, surface)).build();
+        Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
+            new Tabs.Tab("Three", Ui.text("C")));
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(theme), 76, 80)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            int inset = tabs.children().get(0).children().get(0).bounds().left();
+            List<UiRect> surfaces = canvas.fills.stream().filter(f -> f.argb == surface).map(Fill::rect).toList();
+            assertEquals(2, surfaces.size());
+            assertEquals(inset, surfaces.get(0).left());
+            assertEquals(76 - inset, surfaces.get(1).right());
+            assertTrue(canvas.fills.stream().anyMatch(f -> f.rect.right() <= inset && f.argb == theme.disabledTextColor()));
+            assertTrue(canvas.fills.stream().anyMatch(f -> f.rect.left() >= 76 - inset && f.argb == theme.textColor()));
         }
     }
 

@@ -87,6 +87,97 @@ class TabsTest {
     }
 
     @Test
+    void overflowArrowsScrollWithoutSelectingOrCoveringLabels() {
+        List<Integer> changes = new ArrayList<>();
+        Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
+            new Tabs.Tab("Role", fixed(10, 10)), new Tabs.Tab("Status", fixed(10, 10)))
+            .style(s -> s.widthPercent(100)).onChange(changes::add);
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 130, 100)) {
+            List<UiNode> headers = tabs.children().get(0).children();
+            UiNode first = headers.get(0);
+            UiNode last = headers.get(3);
+            int inset = first.bounds().left();
+            assertTrue(inset > 0);
+            assertTrue(last.visibleBounds().isEmpty());
+            UiRect left = new UiRect(0, 0, inset, first.bounds().bottom());
+            UiRect right = left.translate(130 - inset, 0);
+            for (int i = 0; i < headers.size() && !last.bounds().equals(last.visibleBounds()); i++) {
+                int before = last.bounds().right();
+                click(runtime, right);
+                runtime.layout();
+                assertTrue(last.bounds().right() < before);
+            }
+            assertEquals(right.left(), last.bounds().right());
+            assertEquals(last.bounds(), last.visibleBounds());
+            assertTrue(first.visibleBounds().isEmpty());
+            runtime.mouseDown(right.left() + 2, 5, 0);
+            runtime.mouseUp(right.left() + 2, 5, 0);
+            runtime.layout();
+            assertEquals(right.left(), last.bounds().right());
+            click(runtime, left);
+            runtime.layout();
+            assertTrue(last.bounds().right() > right.left());
+            assertEquals(0, tabs.selectedIndex());
+            assertTrue(changes.isEmpty());
+
+            click(runtime, headers.get(2).visibleBounds());
+            assertEquals(2, tabs.selectedIndex());
+            assertTrue(runtime.keyDown(UiKey.END, false));
+            runtime.layout();
+            assertEquals(last.bounds(), last.visibleBounds());
+            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            runtime.layout();
+            assertEquals(first.bounds(), first.visibleBounds());
+            assertEquals(List.of(2, 3, 0), changes);
+        }
+    }
+
+    @Test
+    void homeAndEndRevealAnAlreadySelectedTabAfterManualScrolling() {
+        List<Integer> changes = new ArrayList<>();
+        Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
+            new Tabs.Tab("Role", fixed(10, 10))).onChange(changes::add);
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 110, 100)) {
+            List<UiNode> headers = tabs.children().get(0).children();
+            for (int index : List.of(0, 2)) {
+                tabs.selectedIndex(index);
+                runtime.layout();
+                UiNode active = headers.get(index);
+                int x = index == 0 ? 105 : 5;
+                click(runtime, new UiRect(x - 2, 0, x + 2, 20));
+                runtime.layout();
+                assertTrue(active.visibleBounds().width() < active.bounds().width());
+                assertTrue(runtime.keyDown(index == 0 ? UiKey.HOME : UiKey.END, false));
+                runtime.layout();
+                assertEquals(active.bounds(), active.visibleBounds());
+                assertEquals(index, tabs.selectedIndex());
+            }
+            assertTrue(changes.isEmpty());
+        }
+    }
+
+    @Test
+    void resizingAcrossExactFitRevealsSelectedTabAndRestoresFullWidth() {
+        Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
+            new Tabs.Tab("Role", fixed(10, 10))).selectedIndex(2);
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 300, 100)) {
+            List<UiNode> headers = tabs.children().get(0).children();
+            UiNode last = headers.get(2);
+            int fit = last.bounds().right();
+            runtime.resize(fit - 1, 100);
+            runtime.layout();
+            assertTrue(last.bounds().right() < fit - 1);
+            assertEquals(last.bounds(), last.visibleBounds());
+            runtime.resize(fit, 100);
+            runtime.layout();
+            assertEquals(0, headers.get(0).bounds().left());
+            assertEquals(fit, last.bounds().right());
+            click(runtime, headers.get(0).bounds());
+            assertEquals(0, tabs.selectedIndex());
+        }
+    }
+
+    @Test
     void bindingAndOnChangeReportOnlyUserChanges() {
         List<Integer> changes = new ArrayList<>();
         AtomicReference<Tabs> ref = new AtomicReference<>();
@@ -241,6 +332,7 @@ class TabsTest {
                 new Tabs.Tab("Two", fixed(10, 10)),
                 new Tabs.Tab("Three", fixed(10, 10)));
             ref.set(tabs);
+            tabs.style(s -> s.minWidth(150));
             UiNode clipped = new UiNode(Node.column(tabs.layout).size(60, 100), List.of(tabs), true);
             clipped.style(style -> style.clip(true));
             return clipped;
