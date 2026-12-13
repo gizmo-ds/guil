@@ -5,6 +5,7 @@ import dev.aika.guil.Node;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * A retained header button with a collapsible content area.
@@ -46,10 +47,29 @@ public final class Collapsible extends UiNode {
     private static Parts createParts(TextContent label, UiNode content) {
         Objects.requireNonNull(content, "content must not be null");
         TextNode indicator = TextNode.plain("▸", false);
-        Button header = new Button(indicator, Labels.create(label));
+        UiNode title = Labels.create(label);
+        Button header = new Button(new Node[]{indicator.layout, title.layout}, List.of(indicator, title), title, false);
         UiNode contentArea = new UiNode(Node.column(content.layout).padding(4, 6, 6, 6),
             List.of(content), false);
         return new Parts(header, contentArea, indicator);
+    }
+
+    public Collapsible label(String label) { return label(RichText.plain(label)); }
+
+    public Collapsible label(TextContent label) {
+        header.label(label);
+        return this;
+    }
+
+    public <T> Collapsible label(ReadOnlyState<T> state, Function<? super T, String> formatter) {
+        return labelContent(state, Labels.plain(formatter));
+    }
+
+    /** Binds a rich or native label, replacing the previous binding for this label. */
+    public <T> Collapsible labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        bindReplacing("label", state, value -> label(formatter.apply(value)));
+        return this;
     }
 
     /** Whether the content area is currently shown. Defaults to {@code false}. */

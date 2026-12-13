@@ -63,6 +63,8 @@ var panel = Ui.collapsible(title, Ui.checkbox("Mute"));
 var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 ```
 
+Use `label(state, formatter)` for strings or `labelContent(state, formatter)` for rich or host text. Rebinding updates just that label. Tabs take the page index first, as in `tabs.label(0, "Sound")`.
+
 ## Filter a list as you type
 
 Use `search` in place of `settings` in the example above. `scope.derived` recomputes the results whenever the query changes.

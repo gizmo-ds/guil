@@ -1,6 +1,8 @@
 package dev.aika.guil.ui;
 
+import java.util.ArrayList;
 import java.util.Objects;
+import java.util.function.Function;
 
 /** Single-line label nodes owned by composite controls. */
 final class Labels {
@@ -9,5 +11,33 @@ final class Labels {
     static UiNode create(TextContent label) {
         Objects.requireNonNull(label, "label must not be null");
         return label instanceof HostText nativeText ? Ui.hostText(nativeText) : Ui.richText((RichText) label);
+    }
+
+    static <T> Function<T, RichText> plain(Function<? super T, String> formatter) {
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        return value -> RichText.plain(formatter.apply(value));
+    }
+
+    static UiNode update(UiNode parent, UiNode current, TextContent label) {
+        if (current == null || current.parent != parent) {
+            UiNode next = create(label);
+            parent.add(next);
+            return next;
+        }
+        Objects.requireNonNull(label, "label must not be null");
+        UiNode next;
+        if (current instanceof TextNode text) {
+            if (label instanceof RichText rich) return text.richText(rich);
+            next = Ui.hostText((HostText) label).align(text.align()).wrap(text.wrap()).scale(text.scale());
+        } else {
+            HostTextNode text = (HostTextNode) current;
+            if (label instanceof HostText host) return text.text(host);
+            next = Ui.richText((RichText) label).align(text.align()).wrap(text.wrap()).scale(text.scale());
+        }
+        next.style(current.style());
+        var children = new ArrayList<>(parent.children);
+        children.set(children.indexOf(current), next);
+        parent.setChildrenInternal(children);
+        return next;
     }
 }

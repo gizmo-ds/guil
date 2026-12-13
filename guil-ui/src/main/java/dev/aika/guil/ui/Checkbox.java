@@ -6,6 +6,7 @@ import dev.aika.guil.Node;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /** A focusable boolean toggle control with a checkbox indicator and label. */
 public final class Checkbox extends UiNode {
@@ -52,15 +53,21 @@ public final class Checkbox extends UiNode {
         return this;
     }
 
-    public Checkbox label(String label) {
-        Objects.requireNonNull(label, "label must not be null");
-        if (labelNode instanceof TextNode textNode) {
-            textNode.text(label);
-        } else {
-            UiNode next = TextNode.plain(label, false);
-            setChildrenInternal(List.of(boxNode, next));
-            labelNode = next;
-        }
+    public Checkbox label(String label) { return label(RichText.plain(label)); }
+
+    public Checkbox label(TextContent label) {
+        labelNode = Labels.update(this, labelNode, label);
+        return this;
+    }
+
+    public <T> Checkbox label(ReadOnlyState<T> state, Function<? super T, String> formatter) {
+        return labelContent(state, Labels.plain(formatter));
+    }
+
+    /** Binds a rich or native label, replacing the previous binding for this label. */
+    public <T> Checkbox labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        bindReplacing("label", state, value -> label(formatter.apply(value)));
         return this;
     }
 

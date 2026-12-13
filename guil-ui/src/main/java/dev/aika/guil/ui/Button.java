@@ -56,23 +56,21 @@ public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Opti
         return this;
     }
 
-    public Button label(String label) {
-        Objects.requireNonNull(label, "label must not be null");
-        if (labelNode instanceof TextNode textNode) {
-            textNode.text(label);
-        } else {
-            UiNode next = TextNode.plain(label, false);
-            if (labelNode == null) add(next);
-            else setChildrenInternal(List.of(next));
-            labelNode = next;
-        }
+    public Button label(String label) { return label(RichText.plain(label)); }
+
+    public Button label(TextContent label) {
+        labelNode = Labels.update(this, labelNode, label);
         return this;
     }
 
-    public <T> Button label(ReadOnlyState<T> state, Function<T, String> formatter) {
+    public <T> Button label(ReadOnlyState<T> state, Function<? super T, String> formatter) {
+        return labelContent(state, Labels.plain(formatter));
+    }
+
+    /** Binds a rich or native label, replacing the previous binding for this label. */
+    public <T> Button labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
         Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label", state,
-            value -> label(Objects.requireNonNull(formatter.apply(value), "formatted label must not be null")));
+        bindReplacing("label", state, value -> label(formatter.apply(value)));
         return this;
     }
 

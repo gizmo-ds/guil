@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * A retained tab strip with one content area per tab.
@@ -207,6 +208,29 @@ public final class Tabs extends UiNode {
             header.applyStyle(style.build());
         }
         appliedMetrics = metrics;
+    }
+
+    public Tabs label(int index, String label) { return label(index, RichText.plain(label)); }
+
+    public Tabs label(int index, TextContent label) {
+        Objects.checkIndex(index, tabs.length);
+        UiNode header = headers[index];
+        Labels.update(header, header.children.get(header.children.size() - 1), label);
+        Tab tab = tabs[index];
+        tabs[index] = new Tab(label, tab.content(), tab.iconPainter());
+        return this;
+    }
+
+    public <T> Tabs label(int index, ReadOnlyState<T> state, Function<? super T, String> formatter) {
+        return labelContent(index, state, Labels.plain(formatter));
+    }
+
+    /** Binds a rich or native label, replacing the previous binding for this label. */
+    public <T> Tabs labelContent(int index, ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
+        Objects.checkIndex(index, tabs.length);
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
+        return this;
     }
 
     /** Currently selected tab index, starting at {@code 0}. */

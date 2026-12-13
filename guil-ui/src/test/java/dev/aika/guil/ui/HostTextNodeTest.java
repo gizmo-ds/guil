@@ -18,6 +18,51 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HostTextNodeTest {
     @Test
+    void reactiveLabelsKeepFocusSiblingNodesAndPageState() {
+        var state = new AtomicReference<State<TextContent>>();
+        var host = new CountingText();
+        var rich = RichText.of(TextSpan.colored("On", 0xff00ff00));
+        Button button = Ui.button("Button");
+        Checkbox box = Ui.checkbox("Check").checked(true);
+        Collapsible section = Ui.collapsible("Title", Ui.column(button, box)).expanded(true);
+        Tabs tabs = Ui.tabs(new Tabs.Tab("Tab", section, ctx -> { }), new Tabs.Tab("Other", Ui.spacer()));
+        UiNode header = tabs.children().get(0).children().get(0);
+        UiNode icon = header.children().get(0);
+        UiNode arrow = section.children().get(0).children().get(0);
+        UiNode indicator = box.children().get(0);
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<TextContent> title = scope.state(host);
+            state.set(title);
+            button.labelContent(title, t -> t);
+            box.labelContent(title, t -> t);
+            section.labelContent(title, t -> t);
+            return tabs.labelContent(0, title, t -> t).label(1, title, t -> "Other");
+        }, () -> text -> new Size(text.length() * 5, 10), 240, 200)) {
+            assertTrue(runtime.focus(button, true));
+            UiNode oldLabel = button.children().get(0);
+            assertSame(host, ((HostTextNode) oldLabel).text());
+            state.get().set(new CountingText());
+            assertSame(oldLabel, button.children().get(0));
+            state.get().set(rich);
+            runtime.layout();
+            assertNull(oldLabel.parent());
+            assertSame(rich, ((TextNode) header.children().get(1)).richText());
+            assertSame(rich, ((TextNode) section.children().get(0).children().get(1)).richText());
+            assertSame(rich, ((TextNode) box.children().get(1)).richText());
+            assertSame(icon, header.children().get(0));
+            assertSame(arrow, section.children().get(0).children().get(0));
+            assertSame(indicator, box.children().get(0));
+            assertTrue(box.checked() && section.expanded() && runtime.focusVisible());
+            assertSame(button, runtime.focused());
+            TextNode text = (TextNode) button.children().get(0);
+            button.label(state.get(), t -> "Bound");
+            state.get().set(host);
+            assertSame(text, button.children().get(0));
+            assertEquals("Bound", text.text());
+        }
+    }
+
+    @Test
     void sharedLabelsUseIndependentNodesAndRefreshNativeMetrics() {
         AtomicInteger width = new AtomicInteger(32);
         AtomicInteger paints = new AtomicInteger();
