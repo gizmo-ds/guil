@@ -41,7 +41,9 @@ public final class CustomNode extends FluentNode<CustomNode> {
         return this;
     }
 
-    public CustomNode onPaint(CustomPainter painter) { checkMutation(); this.painter = painter; return this; }
+    /** Sets or clears the painter for this node. */
+    public CustomNode painter(CustomPainter painter) { checkMutation(); this.painter = painter; return this; }
+
     /** Invoked after layout updates this node's bounds. */
     public CustomNode onLayout(Consumer<CustomNode> callback) { checkMutation(); this.onLayout = callback; return this; }
 

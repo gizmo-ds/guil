@@ -67,7 +67,7 @@ final class NodeCard {
         var toggle = Ui.button(chevron).style(s -> s.width(metrics.toggleWidth()).flexShrink(0).padding(0))
             .painter(painter(theme.togglePainter())).onClick(this::toggle);
         if (theme.togglePainter() == null) {
-            chevron.onPaint(CustomPainter.clipped(this::paintChevron));
+            chevron.painter(CustomPainter.clipped(this::paintChevron));
             toggle.style(s -> s.backgroundColor(0x16000000)
                 .hoverBackgroundColor(0x26FFFFFF).pressedBackgroundColor(0x40000000));
         }

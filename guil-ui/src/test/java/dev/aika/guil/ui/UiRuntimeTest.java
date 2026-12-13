@@ -171,11 +171,11 @@ class UiRuntimeTest {
             runtime.render(canvas, -1, -1);
             assertTrue(canvas.clips.isEmpty());
 
-            widget.onPaint(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233));
+            widget.painter(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233));
             runtime.render(canvas, -1, -1);
             assertTrue(canvas.clips.isEmpty());
 
-            widget.onPaint(CustomPainter.clipped(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233)));
+            widget.painter(CustomPainter.clipped(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233)));
             runtime.render(canvas, -1, -1);
             UiRect bounds = widget.visibleBounds();
             assertEquals(List.of(new Clip(bounds.left(), bounds.top(), bounds.right(), bounds.bottom())), canvas.clips);
