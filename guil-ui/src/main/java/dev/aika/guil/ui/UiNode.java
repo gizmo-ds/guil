@@ -771,6 +771,8 @@ public class UiNode {
 
     Integer textColor(UiTheme theme) { return style.textColor(); }
 
+    int defaultTextColor(UiTheme theme) { return theme.textColor(); }
+
     Integer paintedBackground(PaintContext context) {
         return visuals == null ? backgroundColor(context.theme(), null) : visuals.displayed.backgroundColor();
     }

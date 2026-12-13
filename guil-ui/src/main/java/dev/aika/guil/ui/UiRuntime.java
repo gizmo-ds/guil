@@ -886,7 +886,7 @@ public final class UiRuntime implements AutoCloseable {
         Integer disabledTextColor = enabled ? inheritedDisabledTextColor : node.style.disabledTextColor();
         int effectiveTextColor = disabledInTree
             ? (disabledTextColor != null ? disabledTextColor : theme.disabledTextColor())
-            : (textColor != null ? textColor : theme.textColor());
+            : (textColor != null ? textColor : node.defaultTextColor(theme));
         Boolean localShadow = node.style.textShadow();
         Boolean shadow = localShadow != null ? localShadow : inheritedTextShadow;
         boolean textShadow = shadow == null ? theme.textShadow() : shadow;

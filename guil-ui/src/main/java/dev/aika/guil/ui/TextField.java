@@ -262,6 +262,8 @@ public final class TextField extends UiNode {
 
     private void resetBlink() { lastEditNanos = runtime == null ? System.nanoTime() : runtime.nanoTime(); }
 
+    @Override int defaultTextColor(UiTheme theme) { return theme.inputTextColor(); }
+
     @Override
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();

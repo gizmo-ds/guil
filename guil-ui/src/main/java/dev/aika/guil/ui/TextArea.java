@@ -463,6 +463,8 @@ public final class TextArea extends UiNode {
         scrollY = clamp(scrollY, 0, maxScrollY());
     }
 
+    @Override int defaultTextColor(UiTheme theme) { return theme.inputTextColor(); }
+
     @Override
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();

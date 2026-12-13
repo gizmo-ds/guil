@@ -325,10 +325,47 @@ class ThemePaintersTest {
     }
 
     @Test
+    void inputColorFollowsTextUntilOverriddenAndRespectsLocalAndInheritedStyles() {
+        int body = 0xFF222222, input = 0xFFEEEEEE, explicit = 0xFF998877;
+        UiTheme base = UiTheme.DEFAULT.toBuilder().textColor(body).build();
+        assertEquals(body, base.inputTextColor());
+        UiTheme local = base.toBuilder().inputTextColor(input).build().toBuilder().build();
+        assertEquals(input, local.inputTextColor());
+        assertEquals(body, local.toBuilder().inputTextColor(null).build().inputTextColor());
+        NumberField number = Ui.numberField(0, 100).value(42);
+        UiNode group = Ui.column(Ui.text("Title"), number,
+            Ui.textField().text("styled").style(s -> s.textColor(explicit)),
+            Ui.column(Ui.textArea().text("inherited")).style(s -> s.textColor(explicit))).theme(local);
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(group, Ui.textField().text("outside")),
+                host(base), 220, 240)) {
+            assertTrue(runtime.focus(number.children().get(0)));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("Title", body), new Label("42", input), new Label("−", body),
+                new Label("+", body), new Label("styled", explicit), new Label("inherited", explicit),
+                new Label("outside", body)), canvas.labels);
+            assertTrue(canvas.fills.stream().anyMatch(f -> f.argb() == input && f.rect().width() == 1));
+        }
+    }
+
+    @Test
+    void inputColorLeavesDisabledTextAndPlaceholdersAlone() {
+        UiTheme theme = UiTheme.builder().inputTextColor(0xFFCCDDEE).build();
+        UiNode root = Ui.column(Ui.textField().text("single").disabled(true),
+            Ui.textArea().text("multi").disabled(true), Ui.textArea().placeholder("empty"));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(theme), 200, 220)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("single", theme.disabledTextColor()),
+                new Label("multi", theme.disabledTextColor()), new Label("empty", theme.placeholderColor())), canvas.labels);
+        }
+    }
+
+    @Test
     void textFieldSurfaceKeepsPlaceholderTextSelectionAndCaret() {
         TextField field = Ui.textField().placeholder("Hint");
         int background = 0xFF123456;
-        UiTheme theme = UiTheme.builder().textFieldSurfacePainter(ctx -> {
+        UiTheme theme = UiTheme.builder().inputTextColor(0xFFEEDDCC).textFieldSurfacePainter(ctx -> {
             UiRect b = ctx.bounds();
             ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), background);
         }).build().toBuilder().build();
@@ -345,8 +382,8 @@ class ThemePaintersTest {
             assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.CONTROL));
             RecordingCanvas selected = new RecordingCanvas();
             runtime.render(selected);
-            assertEquals(List.of(new Label("abc", theme.textColor())), selected.labels);
-            assertEquals(List.of(background, theme.accentColor(), theme.textColor()),
+            assertEquals(List.of(new Label("abc", theme.inputTextColor())), selected.labels);
+            assertEquals(List.of(background, theme.accentColor(), theme.inputTextColor()),
                 selected.fills.stream().map(Fill::argb).toList());
             assertEquals(24, selected.fills.get(1).rect().width());
             assertEquals(1, selected.fills.get(2).rect().width());
@@ -375,20 +412,25 @@ class ThemePaintersTest {
     void textAreaThemePainterReplacesOnlyTheSurface() {
         TextArea editor = Ui.textArea().text("First\nSecond");
         List<UiNode> surfaces = new ArrayList<>();
-        UiTheme theme = UiTheme.builder().textAreaPainter(context -> surfaces.add(context.node()))
+        UiTheme theme = UiTheme.builder().inputTextColor(0xFFCCEEFF).textAreaPainter(context -> surfaces.add(context.node()))
             .build().toBuilder().build();
 
         try (UiRuntime runtime = new UiRuntime(scope -> editor, host(theme), 150, 100)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas);
             assertEquals(List.of(editor), surfaces);
-            assertEquals(List.of("First", "Second"), canvas.labels.stream().map(Label::text).toList());
+            assertEquals(List.of(new Label("First", theme.inputTextColor()), new Label("Second", theme.inputTextColor())), canvas.labels);
             assertTrue(canvas.fills.isEmpty());
 
+            assertTrue(runtime.focus(editor));
+            runtime.render(canvas);
+            assertEquals(List.of(theme.inputTextColor()), canvas.fills.stream().map(Fill::argb).toList());
+
             editor.painter(context -> { });
+            surfaces.clear();
             canvas.labels.clear();
             runtime.render(canvas);
-            assertEquals(List.of(editor), surfaces);
+            assertTrue(surfaces.isEmpty());
             assertTrue(canvas.labels.isEmpty());
         }
     }

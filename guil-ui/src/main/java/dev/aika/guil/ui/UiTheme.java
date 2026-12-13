@@ -5,6 +5,7 @@ public final class UiTheme {
     public static final UiTheme DEFAULT = builder().build();
 
     private final int textColor;
+    private final Integer inputTextColor;
     private final boolean textShadow;
     private final int disabledTextColor;
     private final int focusOutlineColor;
@@ -35,6 +36,7 @@ public final class UiTheme {
 
     private UiTheme(Builder b) {
         this.textColor = b.textColor;
+        this.inputTextColor = b.inputTextColor;
         this.textShadow = b.textShadow;
         this.disabledTextColor = b.disabledTextColor;
         this.focusOutlineColor = b.focusOutlineColor;
@@ -68,6 +70,8 @@ public final class UiTheme {
     public Builder toBuilder() { return new Builder(this); }
 
     public int textColor() { return textColor; }
+    /** Default text and caret color for text and number editors. Falls back to {@link #textColor()}. */
+    public int inputTextColor() { return inputTextColor != null ? inputTextColor : textColor; }
     public boolean textShadow() { return textShadow; }
     public int disabledTextColor() { return disabledTextColor; }
     public int focusOutlineColor() { return focusOutlineColor; }
@@ -108,6 +112,7 @@ public final class UiTheme {
 
     public static final class Builder {
         private int textColor = 0xFFFFFFFF;
+        private Integer inputTextColor;
         private boolean textShadow;
         private int disabledTextColor = 0xFFB7C0CA;
         private int focusOutlineColor = 0xFFFFD166;
@@ -140,6 +145,7 @@ public final class UiTheme {
 
         private Builder(UiTheme t) {
             this.textColor = t.textColor;
+            this.inputTextColor = t.inputTextColor;
             this.textShadow = t.textShadow;
             this.disabledTextColor = t.disabledTextColor;
             this.focusOutlineColor = t.focusOutlineColor;
@@ -170,6 +176,8 @@ public final class UiTheme {
         }
 
         public Builder textColor(int argb) { this.textColor = argb; return this; }
+        /** Sets the editor default below explicit text styles. Pass null to follow the theme text color. */
+        public Builder inputTextColor(Integer argb) { this.inputTextColor = argb; return this; }
         public Builder textShadow(boolean shadow) { this.textShadow = shadow; return this; }
         public Builder disabledTextColor(int argb) { this.disabledTextColor = argb; return this; }
         public Builder focusOutlineColor(int argb) { this.focusOutlineColor = argb; return this; }
