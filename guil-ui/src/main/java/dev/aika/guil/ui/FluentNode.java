@@ -191,14 +191,14 @@ abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     }
 
     @Override
-    public S setChildren(UiNode... nodes) {
-        super.setChildren(nodes);
+    public S replaceChildren(UiNode... nodes) {
+        super.replaceChildren(nodes);
         return self();
     }
 
     @Override
-    public S setChildren(List<? extends UiNode> nodes) {
-        super.setChildren(nodes);
+    public S replaceChildren(List<? extends UiNode> nodes) {
+        super.replaceChildren(nodes);
         return self();
     }
 

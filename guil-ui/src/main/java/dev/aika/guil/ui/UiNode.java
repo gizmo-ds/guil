@@ -400,7 +400,7 @@ public class UiNode {
     public <T> UiNode bindChildren(ReadOnlyState<T> state, Function<T, List<? extends UiNode>> builder) {
         Objects.requireNonNull(builder, "builder must not be null");
         ensureAcceptsChildren();
-        return bind(state, value -> setChildren(Objects.requireNonNull(builder.apply(value), "children builder returned null")));
+        return bind(state, value -> replaceChildren(Objects.requireNonNull(builder.apply(value), "children builder returned null")));
     }
 
     /** Observes {@code state} while mounted; unsubscribes automatically on detach or runtime close. */
@@ -588,17 +588,17 @@ public class UiNode {
         return this;
     }
 
-    public UiNode setChildren(UiNode... nodes) {
-        return setChildren(Arrays.asList(Objects.requireNonNull(nodes, "nodes must not be null")));
+    public UiNode replaceChildren(UiNode... nodes) {
+        return replaceChildren(Arrays.asList(Objects.requireNonNull(nodes, "nodes must not be null")));
     }
 
-    public UiNode setChildren(List<? extends UiNode> nodes) {
+    public UiNode replaceChildren(List<? extends UiNode> nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         ensureAcceptsChildren();
-        return setChildrenInternal(nodes);
+        return replaceChildrenInternal(nodes);
     }
 
-    UiNode setChildrenInternal(List<? extends UiNode> nodes) {
+    UiNode replaceChildrenInternal(List<? extends UiNode> nodes) {
         Objects.requireNonNull(nodes, "nodes must not be null");
         checkMutation();
 
@@ -629,7 +629,7 @@ public class UiNode {
         for (int i = 0; i < nodes.size(); i++) {
             UiNode child = Objects.requireNonNull(nodes.get(i), "child must not be null");
             if (!seen.add(child)) {
-                throw new IllegalArgumentException(allowOwn ? "Duplicate child node in setChildren()" : "Duplicate child node in add()");
+                throw new IllegalArgumentException(allowOwn ? "Duplicate child node in replaceChildren()" : "Duplicate child node in add()");
             }
             if (child == this) throw new IllegalArgumentException("A UiNode cannot be its own child");
             if (child.runtime != null && (child.runtime != runtime || child.parent != this)) {
@@ -651,7 +651,7 @@ public class UiNode {
         return layoutNodes;
     }
 
-    public UiNode clearChildren() { return setChildren(List.of()); }
+    public UiNode clearChildren() { return replaceChildren(List.of()); }
 
     // ---- Internal lifecycle & hooks ----
 

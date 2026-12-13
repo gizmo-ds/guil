@@ -91,7 +91,7 @@ class UiRuntimeTest {
             assertThrows(IllegalArgumentException.class, () -> Ui.column(main));
             assertThrows(IllegalArgumentException.class, () -> Ui.scroll(main));
             assertThrows(IllegalArgumentException.class, () -> detached.add(main));
-            assertThrows(IllegalArgumentException.class, () -> detached.setChildren(main));
+            assertThrows(IllegalArgumentException.class, () -> detached.replaceChildren(main));
             assertThrows(IllegalArgumentException.class, () -> runtime.showOverlay(main, 0, 0));
             assertNull(main.parent());
             assertNull(main.layout.parent());

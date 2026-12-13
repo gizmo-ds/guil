@@ -252,7 +252,7 @@ class HostTextNodeTest {
             runtime.render(new EmptyCanvas(), -1, -1);
             int beforeRemount = measurements.get();
             root.clearChildren();
-            root.setChildren(node);
+            root.replaceChildren(node);
             runtime.render(new EmptyCanvas(), -1, -1);
             assertTrue(measurements.get() > beforeRemount);
         }

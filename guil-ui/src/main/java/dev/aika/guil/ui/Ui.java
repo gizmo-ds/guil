@@ -267,7 +267,7 @@ public final class Ui {
                 else itemUpdater.accept(entry.getValue(), node);
                 next.put(entry.getKey(), node);
             }
-            container.setChildren(List.copyOf(next.values()));
+            container.replaceChildren(List.copyOf(next.values()));
             retained.clear();
             retained.putAll(next);
         });

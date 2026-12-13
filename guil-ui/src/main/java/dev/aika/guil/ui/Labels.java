@@ -37,7 +37,7 @@ final class Labels {
         next.style(current.style());
         var children = new ArrayList<>(parent.children);
         children.set(children.indexOf(current), next);
-        parent.setChildrenInternal(children);
+        parent.replaceChildrenInternal(children);
         return next;
     }
 }

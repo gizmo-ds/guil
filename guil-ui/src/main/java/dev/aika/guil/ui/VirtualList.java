@@ -42,7 +42,7 @@ final class VirtualList<T, K> extends ScrollView {
         this.key = Objects.requireNonNull(key, "key must not be null");
         this.builder = Objects.requireNonNull(builder, "builder must not be null");
         this.updater = Objects.requireNonNull(updater, "updater must not be null");
-        setChildren(topSpacer, bottomSpacer);
+        replaceChildren(topSpacer, bottomSpacer);
         bind(Objects.requireNonNull(items, "items must not be null"), this::itemsChanged);
     }
 
@@ -168,7 +168,7 @@ final class VirtualList<T, K> extends ScrollView {
         float bottomHeight = itemExtent(hasVisibleArea ? total - nextEnd : total, pitch);
         bottomSpacer.style(spacerStyle(bottomHeight));
         mounted.add(bottomSpacer);
-        setChildren(mounted);
+        replaceChildren(mounted);
         retained = nextRetained;
         first = nextFirst;
         end = nextEnd;

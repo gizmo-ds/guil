@@ -103,7 +103,7 @@ class DragLifecycleTest {
             start(runtime);
             assertThrows(IllegalStateException.class, () -> parent.remove(node));
             assertNull(node.runtime);
-            parent.setChildren(node);
+            parent.replaceChildren(node);
             start(runtime);
             assertThrows(IllegalStateException.class, runtime::close);
             assertNull(node.runtime);

@@ -240,6 +240,8 @@ extra.add(remove);
 
 在测量和绘制之外，对已挂载的容器调用 `mount`。移除子树或关闭运行时会释放绑定、停止动画并执行 `scope.onDispose` 回调。创建或首次绑定失败时，GUIL 会清理本次挂载的节点和作用域，保留回调中的其他修改。
 
+用 `parent.replaceChildren(first, second)` 替换子节点列表。新列表中保留的节点会保持挂载。
+
 调用 `scope.animated(initialValue, motion)` 创建随子树一起释放的 `AnimatedDouble`。请从 `dev.aika.guil.ui` 导入 `AnimatedDouble`、`Motion` 等动画类型。
 
 ## 固定缩放原点

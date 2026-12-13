@@ -223,7 +223,7 @@ public final class GraphEditor {
             if (order.get(order.size() - 1) != view.root) {
                 order.remove(view.root);
                 order.add(view.root);
-                world.setChildren(order);
+                world.replaceChildren(order);
             }
         }
 
