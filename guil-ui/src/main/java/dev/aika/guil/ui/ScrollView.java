@@ -13,7 +13,6 @@ import java.util.function.Consumer;
 /** Clipped scrollable viewport supporting vertical and/or horizontal scrolling without relayout on scroll. */
 public class ScrollView extends UiNode {
     private static final float DEFAULT_SCROLL_STEP = 20.0f;
-    private static final int SCROLLBAR_THICKNESS = 4;
 
     private final Node contentLayout;
     private final boolean scrollHorizontal;
@@ -253,23 +252,23 @@ public class ScrollView extends UiNode {
     boolean interceptsPointer(double x, double y) {
         if (!showScrollbar) return false;
         int[] sb = new int[10];
-        return (fillScrollbar(true, sb) > 0f && rectContains(sb, 0, x, y))
-            || (fillScrollbar(false, sb) > 0f && rectContains(sb, 0, x, y));
+        int thickness = scrollbarThickness();
+        return (fillScrollbar(true, sb, thickness) > 0f && rectContains(sb, 0, x, y))
+            || (fillScrollbar(false, sb, thickness) > 0f && rectContains(sb, 0, x, y));
     }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || !showScrollbar) return false;
-        int[] v = new int[10], h = new int[10];
-        float vMax = fillScrollbar(true, v);
-        float hMax = fillScrollbar(false, h);
-        boolean onV = vMax > 0f && rectContains(v, 0, x, y);
-        boolean onH = hMax > 0f && rectContains(h, 0, x, y);
-        if (!onV && !onH) return false;
-
-        boolean pickV = onV && (!onH || !rectContains(h, 4, x, y) || rectContains(v, 4, x, y));
-        int[] sel = pickV ? v : h;
-        float maxScroll = pickV ? vMax : hMax;
+        int[] sel = new int[10];
+        int thickness = scrollbarThickness();
+        // The horizontal track is painted last, so it owns the overlapping corner.
+        float maxScroll = fillScrollbar(false, sel, thickness);
+        boolean pickV = maxScroll <= 0f || !rectContains(sel, 0, x, y);
+        if (pickV) {
+            maxScroll = fillScrollbar(true, sel, thickness);
+            if (maxScroll <= 0f || !rectContains(sel, 0, x, y)) return false;
+        }
         draggingScrollbar = pickV ? 1 : 2;
         if (rectContains(sel, 4, x, y)) {
             scrollbarDragOffset = (float) (pickV ? y - sel[5] : x - sel[4]);
@@ -292,7 +291,7 @@ public class ScrollView extends UiNode {
         if (button != 0 || draggingScrollbar == 0 || !showScrollbar) return false;
         boolean vert = draggingScrollbar == 1;
         int[] sb = new int[10];
-        float maxScroll = fillScrollbar(vert, sb);
+        float maxScroll = fillScrollbar(vert, sb, scrollbarThickness());
         if (maxScroll > 0f) scrollFromPointer(vert, sb, maxScroll, x, y);
         return true;
     }
@@ -317,7 +316,7 @@ public class ScrollView extends UiNode {
         int[] sb = new int[10];
         for (int pass = 0; pass < 2; pass++) {
             boolean vertical = pass == 0;
-            if (fillScrollbar(vertical, sb) <= 0f) continue;
+            if (fillScrollbar(vertical, sb, theme.scrollbarThickness()) <= 0f) continue;
             if (painter == null) {
                 fillClipped(canvas, visible, sb[0], sb[1], sb[2], sb[3], theme.scrollbarTrack());
                 fillClipped(canvas, visible, sb[4], sb[5], sb[6], sb[7], theme.scrollbarThumb());
@@ -335,7 +334,12 @@ public class ScrollView extends UiNode {
         }
     }
 
-    private float fillScrollbar(boolean vertical, int[] out) {
+    private int scrollbarThickness() {
+        UiTheme theme = runtime != null ? runtime.themeFor(this) : UiTheme.DEFAULT;
+        return theme.scrollbarThickness();
+    }
+
+    private float fillScrollbar(boolean vertical, int[] out, int thickness) {
         float maxScroll = vertical ? maxScrollY() : maxScrollX();
         if (!showScrollbar || !(vertical ? scrollVertical : scrollHorizontal) || maxScroll <= 0f) return 0f;
         int il = bounds.left(), it = bounds.top(), ir = bounds.right(), ib = bounds.bottom();
@@ -347,13 +351,13 @@ public class ScrollView extends UiNode {
             ib = Math.max(it, ib - Math.round(box.border().bottom()));
         }
         int iw = Math.max(0, ir - il), ih = Math.max(0, ib - it);
+        if (iw == 0 || ih == 0) return 0f;
         int length = vertical ? ih : iw;
-        if (length <= 0) return 0f;
         int content = vertical ? contentHeight : contentWidth;
         int thumb = Math.min(length, Math.max(Math.min(12, length), Math.round(length * (float) length / Math.max(1, content))));
+        thickness = Math.min(thickness, vertical ? iw : ih);
         int trackStart = vertical ? it : il;
         int start = trackStart + Math.round((vertical ? scrollY : scrollX) / maxScroll * (length - thumb));
-        int thickness = Math.min(SCROLLBAR_THICKNESS, vertical ? iw : ih);
         if (vertical) {
             out[0] = ir - thickness; out[1] = it; out[2] = ir; out[3] = ib;
             out[4] = out[0]; out[5] = start; out[6] = ir; out[7] = start + thumb;

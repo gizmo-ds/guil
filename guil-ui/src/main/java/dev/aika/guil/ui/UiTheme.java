@@ -20,6 +20,7 @@ public final class UiTheme {
     private final int placeholderColor;
     private final int scrollbarTrack;
     private final int scrollbarThumb;
+    private final int scrollbarThickness;
     private final CustomPainter buttonPainter;
     private final CustomPainter checkboxPainter;
     private final CustomPainter sliderPainter;
@@ -51,6 +52,7 @@ public final class UiTheme {
         this.placeholderColor = b.placeholderColor;
         this.scrollbarTrack = b.scrollbarTrack;
         this.scrollbarThumb = b.scrollbarThumb;
+        this.scrollbarThickness = b.scrollbarThickness;
         this.buttonPainter = b.buttonPainter;
         this.checkboxPainter = b.checkboxPainter;
         this.sliderPainter = b.sliderPainter;
@@ -86,6 +88,8 @@ public final class UiTheme {
     public int placeholderColor() { return placeholderColor; }
     public int scrollbarTrack() { return scrollbarTrack; }
     public int scrollbarThumb() { return scrollbarThumb; }
+    /** Width of vertical tracks and height of horizontal tracks in logical pixels. */
+    public int scrollbarThickness() { return scrollbarThickness; }
     public CustomPainter buttonPainter() { return buttonPainter; }
     public CustomPainter checkboxPainter() { return checkboxPainter; }
     public CustomPainter sliderPainter() { return sliderPainter; }
@@ -127,6 +131,7 @@ public final class UiTheme {
         private int placeholderColor = 0xFF8C97A6;
         private int scrollbarTrack = 0x441A2029;
         private int scrollbarThumb = 0xAA6A7A8E;
+        private int scrollbarThickness = 4;
         private CustomPainter buttonPainter;
         private CustomPainter checkboxPainter;
         private CustomPainter sliderPainter;
@@ -160,6 +165,7 @@ public final class UiTheme {
             this.placeholderColor = t.placeholderColor;
             this.scrollbarTrack = t.scrollbarTrack;
             this.scrollbarThumb = t.scrollbarThumb;
+            this.scrollbarThickness = t.scrollbarThickness;
             this.buttonPainter = t.buttonPainter;
             this.checkboxPainter = t.checkboxPainter;
             this.sliderPainter = t.sliderPainter;
@@ -192,6 +198,12 @@ public final class UiTheme {
         public Builder placeholderColor(int argb) { this.placeholderColor = argb; return this; }
         public Builder scrollbarTrack(int argb) { this.scrollbarTrack = argb; return this; }
         public Builder scrollbarThumb(int argb) { this.scrollbarThumb = argb; return this; }
+        /** Sets a positive thickness (default 4). Use {@link ScrollView#showScrollbar} to hide tracks. */
+        public Builder scrollbarThickness(int pixels) {
+            if (pixels <= 0) throw new IllegalArgumentException("scrollbarThickness must be positive");
+            this.scrollbarThickness = pixels;
+            return this;
+        }
         public Builder buttonPainter(CustomPainter painter) { this.buttonPainter = painter; return this; }
         public Builder checkboxPainter(CustomPainter painter) { this.checkboxPainter = painter; return this; }
         public Builder sliderPainter(CustomPainter painter) { this.sliderPainter = painter; return this; }

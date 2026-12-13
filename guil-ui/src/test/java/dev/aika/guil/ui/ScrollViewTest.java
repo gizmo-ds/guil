@@ -65,6 +65,69 @@ class ScrollViewTest {
         }
     }
 
+    @Test
+    void localThicknessControlsTrackClicksAndDragTravelOnBothAxes() {
+        Button child = Ui.button("child").style(s -> s.size(200, 160));
+        ScrollView view = Ui.scrollBoth(child).style(s -> s.size(100, 80));
+        view.theme(UiTheme.builder().scrollbarThickness(10).build());
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 0, 0);
+            assertTrue(canvas.fills.contains(new Rect(90, 0, 100, 80)));
+            assertTrue(canvas.fills.contains(new Rect(0, 70, 100, 80)));
+            assertSame(child, runtime.hitTest(89, 69));
+            assertTrue(runtime.mouseDown(90, 0, 0));
+            assertTrue(runtime.mouseDrag(90, 40, 0, 0, 40));
+            assertEquals(view.maxScrollY(), view.scrollY());
+            assertTrue(runtime.mouseUp(90, 40, 0));
+            // The vertical thumb is under the horizontal track at this point.
+            assertTrue(runtime.mouseDown(90, 70, 0));
+            assertEquals(view.maxScrollX(), view.scrollX());
+            assertTrue(runtime.mouseUp(90, 70, 0));
+        }
+    }
+
+    @Test
+    void outerTrackOwnsWheelInputAboveNestedScrollView() {
+        ScrollView inner = Ui.scroll(Ui.button("child").style(s -> s.size(100, 320)))
+            .style(s -> s.size(100, 160).flexShrink(0));
+        ScrollView outer = Ui.scroll(inner).style(s -> s.size(100, 80));
+        outer.theme(UiTheme.builder().scrollbarThickness(10).build());
+        try (UiRuntime runtime = new UiRuntime(scope -> outer, () -> text -> new Size(8, 10), 100, 80)) {
+            assertTrue(inner.interceptsPointer(90, 10), "inherits the parent theme");
+            assertSame(outer, runtime.hitTest(90, 10));
+            assertTrue(runtime.mouseScroll(90, 10, 0, -1));
+            assertEquals(20f, outer.scrollY());
+            assertEquals(0f, inner.scrollY());
+            assertTrue(runtime.mouseScroll(89, 10, 0, -1));
+            assertEquals(20f, inner.scrollY());
+        }
+    }
+
+    @Test
+    void oversizedThicknessFitsTinyHorizontalTrackAndFullThumb() {
+        ScrollView view = Ui.scrollHorizontal(Ui.text("wide").style(s -> s.size(80, 3).flexShrink(0)))
+            .style(s -> s.size(8, 3));
+        List<UiRect> bars = new ArrayList<>();
+        view.theme(UiTheme.builder().scrollbarThickness(Integer.MAX_VALUE)
+            .scrollbarPainter((context, vertical, track, thumb) -> {
+                bars.add(track);
+                bars.add(thumb);
+            }).build());
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 3), 8, 3)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 0, 0);
+            UiRect viewport = new UiRect(0, 0, 8, 3);
+            assertEquals(List.of(viewport, viewport), bars);
+            assertTrue(canvas.clips.contains(viewport));
+            assertFalse(view.interceptsPointer(8, 0));
+            assertTrue(runtime.mouseDown(0, 0, 0));
+            assertTrue(runtime.mouseDrag(1, 0, 0, 1, 0));
+            assertEquals(0f, view.scrollX(), "full thumb has no travel");
+            assertTrue(runtime.mouseUp(1, 0, 0));
+        }
+    }
+
     private static final class RecordingCanvas implements PaintCanvas {
         private final List<Rect> fills = new ArrayList<>();
 
@@ -72,7 +135,10 @@ class ScrollViewTest {
             fills.add(new Rect(left, top, right, bottom));
         }
         @Override public void drawText(String text, int x, int y, int argb) { }
-        @Override public void pushClip(int left, int top, int right, int bottom) { }
+        private final List<UiRect> clips = new ArrayList<>();
+        @Override public void pushClip(int left, int top, int right, int bottom) {
+            clips.add(new UiRect(left, top, right, bottom));
+        }
         @Override public void popClip() { }
     }
 

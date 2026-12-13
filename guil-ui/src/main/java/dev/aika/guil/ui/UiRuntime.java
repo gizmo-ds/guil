@@ -213,6 +213,7 @@ public final class UiRuntime implements AutoCloseable {
     public void theme(UiTheme theme) {
         checkOverlayMutation();
         this.theme = Objects.requireNonNull(theme, "theme must not be null");
+        invalidateHover();
     }
 
     private UiNode themeOwner(UiOverlay overlay) {
@@ -220,7 +221,7 @@ public final class UiRuntime implements AutoCloseable {
         return owner != null && owner.runtime == this ? owner : null;
     }
 
-    private UiTheme themeFor(UiNode node) {
+    UiTheme themeFor(UiNode node) {
         // Reparenting an anchor can create a cycle between overlay trees.
         int remainingLayers = overlays.size();
         while (node != null) {
@@ -931,10 +932,14 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
+    private static boolean interceptsHit(UiNode node, double x, double y) {
+        return node.isEnabled() && node.containsPointer(x, y)
+            && node.interceptsPointer(node.geometry.localX(x), node.geometry.localY(y));
+    }
+
     private UiNode hitInteractive(UiNode node, double x, double y) {
         if (!node.isEffectivelyVisible() || !node.inputEnabled()) return null;
-        if (node.isEnabled() && node.containsPointer(x, y)
-            && node.interceptsPointer(node.geometry.localX(x), node.geometry.localY(y))) return node;
+        if (interceptsHit(node, x, y)) return node;
         if (node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
@@ -952,6 +957,7 @@ public final class UiRuntime implements AutoCloseable {
 
     private UiNode findDeepest(UiNode node, double x, double y, boolean forInput) {
         if (!node.isEffectivelyVisible() || (forInput && !node.inputEnabled())) return null;
+        if (forInput && interceptsHit(node, x, y)) return node;
         if (node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
@@ -1034,7 +1040,7 @@ public final class UiRuntime implements AutoCloseable {
         return hovered;
     }
 
-    private void invalidateHover() {
+    void invalidateHover() {
         hovered = null;
         hoverDeepest = null;
         hoverX = Double.NaN;

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Covers theme painter dispatch and fallback drawing. */
@@ -103,6 +104,35 @@ class ThemePaintersTest {
         try (UiRuntime runtime = new UiRuntime(scope -> button, host(theme), 40, 20)) {
             runtime.render(new RecordingCanvas(), 0, 0);
             assertTrue(painted.isEmpty(), "controls overriding paintSelf keep their own painting");
+        }
+    }
+
+    @Test
+    void scrollbarThicknessTracksThemeChangesUnderAStationaryPointer() {
+        assertEquals(4, UiTheme.DEFAULT.scrollbarThickness());
+        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().scrollbarThickness(0));
+        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().scrollbarThickness(-1));
+        UiTheme thick = UiTheme.builder().scrollbarThickness(12).build().toBuilder().build();
+        assertEquals(12, thick.scrollbarThickness());
+        List<Boolean> hover = new ArrayList<>();
+        UiNode child = Ui.button("child").style(s -> s.size(200, 60).flexShrink(0)).onHover(hover::add);
+        ScrollView view = Ui.scrollHorizontal(child).style(s -> s.size(100, 60));
+        view.visual(v -> v.scale(0.5));
+        RecordingCanvas canvas = new RecordingCanvas(true);
+        try (UiRuntime runtime = new UiRuntime(scope -> view, host(UiTheme.DEFAULT), 100, 60)) {
+            // At half scale, y=40 is ten logical pixels above the bottom edge.
+            runtime.render(canvas, 30, 40);
+            runtime.theme(thick);
+            runtime.render(canvas, 30, 40);
+            assertSame(view, runtime.hitTest(30, 40));
+            assertTrue(runtime.mouseDown(30, 40, 0));
+            assertTrue(runtime.mouseDrag(55, 40, 0, 25, 0));
+            assertTrue(runtime.mouseUp(55, 40, 0));
+            assertEquals(view.maxScrollX(), view.scrollX());
+            runtime.render(canvas, 30, 40);
+            view.theme(UiTheme.DEFAULT);
+            runtime.render(canvas, 30, 40);
+            assertEquals(List.of(true, false, true), hover);
         }
     }
 
