@@ -13,7 +13,7 @@ class CycleButtonTest {
     @Test
     void replacingClickListenerPreservesCycleAction() {
         CycleButton<String> cycle = Ui.cycleButton("First", "Second");
-        UiNode trigger = cycle.button();
+        Button trigger = cycle.button();
         List<String> clicks = new ArrayList<>();
         trigger.onClick(() -> fail("replaced listener")).onClick(() -> clicks.add(cycle.selected()));
         assertTrue(trigger.onKeyDown(UiKey.ENTER, 0));

@@ -9,7 +9,7 @@ import dev.aika.guil.Size;
 import java.util.List;
 
 /** A shrinkable label followed by a fixed slot painted in the button's interaction state. */
-abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, CycleButton.Trigger {
+public abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, CycleButton.Trigger {
     private final String glyph;
     private final UiNode slot;
     private Size glyphSize;
@@ -25,6 +25,14 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
         super(new Node[]{label.layout, slot.layout}, List.of(label, slot), label, false);
         this.glyph = glyph;
         this.slot = slot;
+    }
+
+    /**
+     * Unclipped indicator slot in the same untransformed space as {@link #bounds()}.
+     * Returns {@link UiRect#EMPTY} before layout or when the theme hides the slot.
+     */
+    public final UiRect indicatorBounds() {
+        return appliedWidth == 0 ? UiRect.EMPTY : slot.bounds();
     }
 
     abstract int indicatorWidth(UiMetrics metrics);
@@ -57,7 +65,7 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
     }
 
     @Override void paintOverlay(PaintContext context) {
-        UiRect bounds = slot.bounds();
+        UiRect bounds = indicatorBounds();
         // PaintContext and the retained clip are both in local layout coordinates.
         UiRect clip = context.visibleBounds().intersect(slot.visibleBounds);
         if (clip.isEmpty()) return;

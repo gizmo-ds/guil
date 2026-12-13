@@ -354,7 +354,7 @@ class ThemePaintersTest {
         try (UiRuntime runtime = new UiRuntime(scope -> root, host, 120, 60)) {
             runtime.theme(inline);
             runtime.layout();
-            UiRect original = dropdown.button().children().get(1).bounds();
+            UiRect original = dropdown.button().indicatorBounds();
             assertEquals(9, original.height());
             assertTrue(original.right() < 120);
 
@@ -367,18 +367,18 @@ class ThemePaintersTest {
             cycle.selectedIndex(1);
             canvas = new RecordingCanvas();
             runtime.render(canvas);
-            for (UiNode button : List.of(dropdown.button(), cycle.button())) {
+            for (IndicatorButton button : List.of(dropdown.button(), cycle.button())) {
                 UiRect label = button.children().get(0).bounds();
                 assertEquals(101, label.right());
                 assertTrue(canvas.clips.contains(label));
-                assertEquals(101, button.children().get(1).bounds().left());
+                assertEquals(101, button.indicatorBounds().left());
             }
 
             dropdown.selectedIndex(0);
             dropdown.theme(inline);
             runtime.layout();
-            assertEquals(original, dropdown.button().children().get(1).bounds());
-            assertEquals(14, cycle.button().children().get(1).bounds().height());
+            assertEquals(original, dropdown.button().indicatorBounds());
+            assertEquals(14, cycle.button().indicatorBounds().height());
         }
     }
 
@@ -453,12 +453,16 @@ class ThemePaintersTest {
             assertTrue(parts.get(1).disabled());
             assertEquals(13, parts.get(0).bounds().width());
             assertEquals(9, parts.get(1).bounds().width());
+            assertEquals(parts.get(0).bounds(), dropdown.button().indicatorBounds());
+            assertEquals(parts.get(1).bounds(), cycle.button().indicatorBounds());
             assertEquals(parts.stream().map(PaintContext::bounds).toList(),
                 canvas.fills.stream().filter(f -> f.argb() == color).map(Fill::rect).toList());
             parts.clear();
             group.theme(local.toBuilder().metrics(m -> m.dropdownArrowWidth(0).cycleIndicatorWidth(0)).build());
             assertEquals(List.of("A", "C"), labels(runtime));
             assertTrue(parts.isEmpty());
+            assertEquals(UiRect.EMPTY, dropdown.button().indicatorBounds());
+            assertEquals(UiRect.EMPTY, cycle.button().indicatorBounds());
             group.theme(null);
             assertEquals(List.of("A", " ▾", "C", " ↻"), labels(runtime));
         }

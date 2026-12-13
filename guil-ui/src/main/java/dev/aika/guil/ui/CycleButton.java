@@ -11,7 +11,7 @@ import java.util.function.Function;
 public final class CycleButton<T> extends UiNode {
     private final List<T> options;
     private final List<String> labels;
-    private final Button button;
+    private final IndicatorButton button;
     private int selectedIndex;
     private State<Integer> boundState;
     private Consumer<T> onChange;
@@ -20,7 +20,7 @@ public final class CycleButton<T> extends UiNode {
         this(List.copyOf(options), label, new Trigger());
     }
 
-    private CycleButton(List<T> options, Function<? super T, String> label, Button button) {
+    private CycleButton(List<T> options, Function<? super T, String> label, IndicatorButton button) {
         super(Node.column(button.layout).minWidth(0), List.of(button), false);
         if (options.isEmpty()) throw new IllegalArgumentException("CycleButton requires at least one option");
         this.options = options;
@@ -31,7 +31,7 @@ public final class CycleButton<T> extends UiNode {
     }
 
     /** Returns the button that receives keyboard focus and paints the current label. */
-    public UiNode button() { return button; }
+    public IndicatorButton button() { return button; }
 
     public int selectedIndex() { return selectedIndex; }
     public T selected() { return options.get(selectedIndex); }

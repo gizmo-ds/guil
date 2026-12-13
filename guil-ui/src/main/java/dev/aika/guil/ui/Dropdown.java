@@ -19,7 +19,7 @@ public final class Dropdown<T> extends UiNode {
 
     private final List<T> options;
     private final List<String> labels;
-    private final Button button;
+    private final IndicatorButton button;
     private int selectedIndex;
     private State<Integer> boundState;
     private Consumer<T> onChange;
@@ -30,7 +30,7 @@ public final class Dropdown<T> extends UiNode {
         this(List.copyOf(options), label, new Trigger());
     }
 
-    private Dropdown(List<T> options, Function<? super T, String> label, Button button) {
+    private Dropdown(List<T> options, Function<? super T, String> label, IndicatorButton button) {
         super(Node.column(button.layout).minWidth(0), List.of(button), false);
         if (options.isEmpty()) throw new IllegalArgumentException("Dropdown requires at least one option");
         this.options = options;
@@ -41,7 +41,7 @@ public final class Dropdown<T> extends UiNode {
     }
 
     /** Returns the button that opens the menu and receives focus when it closes. */
-    public Button button() { return button; }
+    public IndicatorButton button() { return button; }
 
     public int selectedIndex() { return selectedIndex; }
     public T selected() { return options.get(selectedIndex); }
