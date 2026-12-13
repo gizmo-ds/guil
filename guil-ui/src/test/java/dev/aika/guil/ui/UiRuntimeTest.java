@@ -1045,7 +1045,7 @@ class UiRuntimeTest {
             fills.add(new Clip(left, top, right, bottom));
             fillColors.add(argb);
         }
-        @Override public void drawText(String text, int x, int y, int argb) {
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
             texts.add(text);
             textColors.add(argb);
         }

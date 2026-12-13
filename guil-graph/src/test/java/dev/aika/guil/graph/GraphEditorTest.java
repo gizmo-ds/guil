@@ -396,7 +396,7 @@ class GraphEditorTest {
         }
         @Override public boolean supportsTransforms() { return true; }
         @Override public void fillRect(int l, int t, int r, int b, int color) { }
-        @Override public void drawText(String text, int x, int y, int color) { }
+        @Override public void drawText(String text, int x, int y, int color, boolean shadow) { }
         @Override public void pushClip(int l, int t, int r, int b) { }
         @Override public void popClip() { }
     }

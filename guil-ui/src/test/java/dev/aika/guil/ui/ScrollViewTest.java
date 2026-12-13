@@ -134,7 +134,7 @@ class ScrollViewTest {
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
             fills.add(new Rect(left, top, right, bottom));
         }
-        @Override public void drawText(String text, int x, int y, int argb) { }
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }
         private final List<UiRect> clips = new ArrayList<>();
         @Override public void pushClip(int left, int top, int right, int bottom) {
             clips.add(new UiRect(left, top, right, bottom));

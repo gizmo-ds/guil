@@ -19,24 +19,26 @@ public interface PaintCanvas {
         Polyline.stroke(this, xy, pointCount, width, argb);
     }
 
-    void drawText(String text, int x, int y, int argb);
+    /** Draws text without a shadow. */
+    default void drawText(String text, int x, int y, int argb) {
+        drawText(text, x, y, argb, false);
+    }
 
-    /** Draws text with an optional host-native shadow; legacy canvases retain their old behavior. */
-    default void drawText(String text, int x, int y, int argb, boolean shadow) {
-        drawText(text, x, y, argb);
+    /** Draws text with an optional host-native shadow. */
+    void drawText(String text, int x, int y, int argb, boolean shadow);
+
+    /** Draws a styled span without a shadow. */
+    default void drawSpan(TextSpan span, int x, int y, int fallbackArgb) {
+        drawSpan(span, x, y, fallbackArgb, false);
     }
 
     /**
      * Draws a single styled {@link TextSpan}. Hosts supporting bold/italic/underline/strikethrough
-     * can override this method; the default implementation delegates to {@link #drawText}.
+     * can override this method. The default implementation passes the resolved color and shadow
+     * to {@link #drawText(String, int, int, int, boolean)}.
      */
-    default void drawSpan(TextSpan span, int x, int y, int fallbackArgb) {
-        drawText(span.text(), x, y, span.color() != null ? span.color() : fallbackArgb);
-    }
-
-    /** Draws a styled span with an optional host-native shadow. */
     default void drawSpan(TextSpan span, int x, int y, int fallbackArgb, boolean shadow) {
-        drawSpan(span, x, y, fallbackArgb);
+        drawText(span.text(), x, y, span.color() != null ? span.color() : fallbackArgb, shadow);
     }
 
     void pushClip(int left, int top, int right, int bottom);

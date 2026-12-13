@@ -127,7 +127,7 @@ class GraphThemeTest {
         var textColors = new HashMap<String, Integer>();
         var recorder = new Canvas() {
             @Override public void fillRect(int l, int t, int r, int b, int color) { fills.add(color); }
-            @Override public void drawText(String text, int x, int y, int color) { textColors.put(text, color); }
+            @Override public void drawText(String text, int x, int y, int color, boolean shadow) { textColors.put(text, color); }
         };
         var theme = GraphTheme.builder().wire(ELBOW).titleColor(88).labelColor(89)
             .canvas((ctx, view) -> { }).node((ctx, n, folded) -> { })

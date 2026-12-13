@@ -787,10 +787,8 @@ class ThemePaintersTest {
             if (!rect.isEmpty()) fills.add(new Fill(rect, argb));
         }
 
-        @Override public void drawText(String text, int x, int y, int argb) { labels.add(new Label(text, argb)); }
-
         @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
-            drawText(text, x, y, argb);
+            labels.add(new Label(text, argb));
             shadows.add(shadow);
         }
 

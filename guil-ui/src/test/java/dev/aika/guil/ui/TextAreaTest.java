@@ -311,7 +311,7 @@ class TextAreaTest {
         private final List<String> texts = new ArrayList<>();
 
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
-        @Override public void drawText(String text, int x, int y, int argb) { texts.add(text); }
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { texts.add(text); }
         @Override public void pushClip(int left, int top, int right, int bottom) { }
         @Override public void popClip() { }
     }

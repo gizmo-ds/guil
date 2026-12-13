@@ -83,7 +83,7 @@ class GraphConsumerTest implements PaintCanvas {
         wires.add(java.util.Arrays.copyOf(xy, count * 2));
         PaintCanvas.super.strokePolyline(xy, count, width, color);
     }
-    @Override public void drawText(String text, int x, int y, int color) { labels.add(text); }
+    @Override public void drawText(String text, int x, int y, int color, boolean shadow) { labels.add(text); }
     @Override public void fillRect(int x, int y, int right, int bottom, int color) { }
     @Override public void pushClip(int x, int y, int right, int bottom) { }
     @Override public void popClip() { }

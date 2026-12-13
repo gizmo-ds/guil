@@ -92,7 +92,7 @@ class TabIconTest {
         final List<UiRect> clips = new ArrayList<>();
         int labelX;
 
-        @Override public void drawText(String text, int x, int y, int argb) {
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
             if (text.equals("B")) labelX = x;
         }
 

@@ -24,18 +24,8 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
-    public void drawText(String text, int x, int y, int argb) {
-        backend.drawText(text, x, y, argb);
-    }
-
-    @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
         backend.drawText(text, x, y, argb, shadow);
-    }
-
-    @Override
-    public void drawSpan(TextSpan span, int x, int y, int argb) {
-        backend.drawSpan(span, x, y, argb);
     }
 
     @Override

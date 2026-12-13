@@ -467,7 +467,7 @@ class AnimationRuntimeTest {
 
         @Override public boolean supportsTransforms() { return transformsSupported; }
         @Override public void fillRect(int l, int t, int r, int b, int argb) { colors.add(argb); }
-        @Override public void drawText(String text, int x, int y, int argb) { }
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }
         @Override public void pushClip(int l, int t, int r, int b) { clips.add(new UiRect(l, t, r, b)); }
         @Override public void popClip() { }
         @Override public void pushTransform(double x, double y, double scale, double alpha) {

@@ -49,11 +49,6 @@ public final class MinecraftCanvas implements PaintCanvas {
     }
 
     @Override
-    public void drawText(String text, int x, int y, int argb) {
-        drawText(text, x, y, argb, false);
-    }
-
-    @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
         int color = textColor(argb);
         if ((color >>> 24) >= 4) graphics.drawString(font, text, x, y, color, shadow);

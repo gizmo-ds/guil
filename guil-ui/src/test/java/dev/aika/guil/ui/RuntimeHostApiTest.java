@@ -267,6 +267,43 @@ class RuntimeHostApiTest {
         }
     }
 
+    @Test
+    void drawingShortcutsCallTheHostPaintersWithoutShadow() {
+        TextSpan bold = TextSpan.of("bold").withBold(true);
+        List<String> drawn = new ArrayList<>();
+        PaintCanvas canvas = new Canvas() {
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
+                assertFalse(shadow);
+                drawn.add(text);
+            }
+
+            @Override public void drawSpan(TextSpan span, int x, int y, int fallbackArgb, boolean shadow) {
+                assertFalse(shadow);
+                assertSame(bold, span);
+                drawn.add(span.text());
+            }
+        };
+        canvas.drawText("plain", 1, 2, 0xFFFFFFFF);
+        canvas.drawSpan(bold, 3, 4, 0xFFFFFFFF);
+        assertEquals(List.of("plain", "bold"), drawn);
+    }
+
+    @Test
+    void defaultSpanPainterForwardsShadowAndResolvesColors() {
+        List<Integer> colors = new ArrayList<>();
+        List<Boolean> shadows = new ArrayList<>();
+        Canvas canvas = new Canvas() {
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
+                colors.add(argb);
+                shadows.add(shadow);
+            }
+        };
+        canvas.drawSpan(TextSpan.colored("colored", 0xFF123456), 0, 0, 0xFFABCDEF, true);
+        canvas.drawSpan(TextSpan.of("inherited"), 0, 0, 0xFFABCDEF);
+        assertEquals(List.of(0xFF123456, 0xFFABCDEF), colors);
+        assertEquals(List.of(true, false), shadows);
+    }
+
     private static UiOverlay observed(UiOverlay overlay, AtomicInteger callbacks) {
         assertFalse(overlay.isClosed());
         return overlay.onClose(() -> {
@@ -279,7 +316,7 @@ class RuntimeHostApiTest {
     private static class Canvas implements PaintCanvas {
         int clips;
         public void fillRect(int left, int top, int right, int bottom, int argb) { }
-        public void drawText(String text, int x, int y, int argb) { }
+        public void drawText(String text, int x, int y, int argb, boolean shadow) { }
         public void pushClip(int left, int top, int right, int bottom) { clips++; }
         public void popClip() { }
     }

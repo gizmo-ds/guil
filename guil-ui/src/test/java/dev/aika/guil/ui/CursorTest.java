@@ -32,7 +32,7 @@ class CursorTest {
                 @Override public boolean supportsTransforms() { return true; }
                 @Override public void pushTransform(double x, double y, double scale, double alpha) {}
                 @Override public void fillRect(int l, int t, int r, int b, int argb) {}
-                @Override public void drawText(String text, int x, int y, int argb) {}
+                @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}
                 @Override public void pushClip(int l, int t, int r, int b) {}
                 @Override public void popClip() {}
             });

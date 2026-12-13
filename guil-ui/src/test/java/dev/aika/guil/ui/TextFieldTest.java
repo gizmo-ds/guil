@@ -86,7 +86,7 @@ class TextFieldTest {
         }, host, 120, 40);
         PaintCanvas canvas = new PaintCanvas() {
             @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
-            @Override public void drawText(String text, int x, int y, int argb) { }
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }
             @Override public void pushClip(int left, int top, int right, int bottom) { }
             @Override public void popClip() { }
         };

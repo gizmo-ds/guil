@@ -227,7 +227,7 @@ class TextMeasurerStyledTest {
         List<Integer> xPositions = new ArrayList<>();
         PaintCanvas canvas = new PaintCanvas() {
             @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
-            @Override public void drawText(String text, int x, int y, int argb) { xPositions.add(x); }
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { xPositions.add(x); }
             @Override public void pushClip(int left, int top, int right, int bottom) { }
             @Override public void popClip() { }
         };
@@ -325,8 +325,8 @@ class TextMeasurerStyledTest {
         final List<UiRect> clips = new ArrayList<>();
         int clipDepth;
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
-        @Override public void drawText(String text, int x, int y, int argb) { texts.add(text); }
-        @Override public void drawSpan(TextSpan span, int x, int y, int fallbackArgb) { texts.add(span.text()); }
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { texts.add(text); }
+        @Override public void drawSpan(TextSpan span, int x, int y, int fallbackArgb, boolean shadow) { texts.add(span.text()); }
         @Override public void pushClip(int left, int top, int right, int bottom) {
             clips.add(new UiRect(left, top, right, bottom)); clipDepth++;
         }

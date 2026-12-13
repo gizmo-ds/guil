@@ -49,7 +49,11 @@ final class CanvasSurface implements PaintCanvas, TextMeasurer {
     }
 
     @Override
-    public void drawText(String text, int x, int y, int argb) {
+    public void drawText(String text, int x, int y, int argb, boolean shadow) {
+        if (shadow) {
+            context.setFillStyle(cssColor(argb & 0xFF000000));
+            context.fillText(text, x + 1, y + ascent + 1);
+        }
         context.setFillStyle(cssColor(argb));
         context.fillText(text, x, y + ascent);
     }

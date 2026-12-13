@@ -224,10 +224,15 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     }
 
     @Override
-    public void drawText(String text, int x, int y, int argb) {
+    public void drawText(String text, int x, int y, int argb, boolean shadow) {
         graphics.setFont(baseFont);
+        int baseline = y + graphics.getFontMetrics().getAscent();
+        if (shadow) {
+            graphics.setColor(new Color(argb & 0xFF000000, true));
+            graphics.drawString(text, x + 1, baseline + 1);
+        }
         graphics.setColor(new Color(argb, true));
-        graphics.drawString(text, x, y + graphics.getFontMetrics().getAscent());
+        graphics.drawString(text, x, baseline);
     }
 
     @Override
