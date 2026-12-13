@@ -46,7 +46,7 @@ final class AnimationDemoScreen extends DemoScreen {
             State<Double> health = scope.state(100.0);
             AnimatedDouble hp = scope.animated(100.0, Motion.spring(Duration.ofMillis(650), 0.75));
 
-            // Lazy handle: only move/setOpen from later input callbacks, never during mount.
+            // Lazy handle: only move/open from later input callbacks, never during mount.
             overlay = scope.animatedModal(
                 () -> panelContent(insideCount),
                 panelX(),
@@ -93,7 +93,7 @@ final class AnimationDemoScreen extends DemoScreen {
                             AnimatedOverlay current = overlay;
                             if (current != null) {
                                 current.moveTo(panelX(), panelY());
-                                current.setOpen(true);
+                                current.open(true);
                             }
                         })
                         .style(style -> style.backgroundColor(BUTTON_BG).textColor(TEXT))
@@ -119,7 +119,7 @@ final class AnimationDemoScreen extends DemoScreen {
             Ui.button("Close")
                 .onClick(() -> {
                     AnimatedOverlay current = overlay;
-                    if (current != null) current.setOpen(false);
+                    if (current != null) current.open(false);
                 })
                 .style(style -> style.backgroundColor(BUTTON_BG).textColor(TEXT).fillWidth())
         ).style(style -> style.width(PANEL_WIDTH).padding(10).gap(8).backgroundColor(PANEL_BG));

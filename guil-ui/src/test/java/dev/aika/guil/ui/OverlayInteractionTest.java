@@ -209,7 +209,7 @@ class OverlayInteractionTest {
                 .dismissOnEscape(false)
                 .dismissOnBackdropClick(true);
 
-            animated.setOpen(true);
+            assertSame(animated, animated.open(true));
             runtime.render(new Canvas());
             assertTrue(animated.isOpen());
             assertNull(runtime.focused());
@@ -225,7 +225,7 @@ class OverlayInteractionTest {
             runtime.render(new Canvas());
             assertSame(trigger, runtime.focused());
 
-            animated.setOpen(true);
+            animated.open(true);
             runtime.render(new Canvas());
             assertTrue(animated.isOpen());
             assertTrue(runtime.mouseDown(250, 150, 0));
@@ -233,7 +233,7 @@ class OverlayInteractionTest {
             assertFalse(animated.isOpen());
             runtime.render(new Canvas());
 
-            animated.setOpen(true);
+            animated.open(true);
             runtime.render(new Canvas());
             assertTrue(animated.isOpen());
             anchor.visible(false);
@@ -273,11 +273,11 @@ class OverlayInteractionTest {
             runtime.render(new Canvas());
             root.remove(anchor);
 
-            assertThrows(IllegalArgumentException.class, () -> animated.setOpen(true));
+            assertThrows(IllegalArgumentException.class, () -> animated.open(true));
             assertFalse(animated.isOpen());
 
             animated.moveTo(10, 10);
-            animated.setOpen(true);
+            animated.open(true);
             runtime.render(new Canvas());
             assertTrue(animated.isOpen());
         }
@@ -296,7 +296,7 @@ class OverlayInteractionTest {
             visual -> visual.opacity(0)).build();
         try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 80)) {
             AnimatedOverlay modal = runtime.animatedModal(() -> content, 0, 0, presence).anchorTo(anchor);
-            modal.setOpen(true);
+            modal.open(true);
             runtime.render(new Canvas(true));
             UiRect originalBounds = new UiRect(40, 30, 60, 50);
             assertEquals(originalBounds, content.bounds());

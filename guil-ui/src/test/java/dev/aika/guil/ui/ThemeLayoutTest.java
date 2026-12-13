@@ -121,7 +121,7 @@ class ThemeLayoutTest {
         try (UiRuntime runtime = mount(Ui.column(), themeWithGap(4))) {
             UiOverlay owner = runtime.showOverlay(anchor, 0, 0);
             AnimatedOverlay modal = runtime.animatedModal(() -> tabs, 0, 0, presence).anchorTo(anchor);
-            modal.setOpen(true);
+            modal.open(true);
             runtime.layout();
             assertEquals(9, gap(tabs));
             owner.close();

@@ -158,7 +158,7 @@ class AnimationRuntimeTest {
                 Presence.builder()
                     .enter(TWEEN, v -> v.translateX(20).translateY(10).scale(2).opacity(0))
                     .build());
-            modal.setOpen(true);
+            modal.open(true);
             host.millis(50);
             canvas.clips.clear();
             runtime.render(canvas);
@@ -388,7 +388,7 @@ class AnimationRuntimeTest {
                 inner.set(child);
                 return child;
             }, 40, 40, Presence.builder().enter(TWEEN, v -> v.opacity(0)).exit(TWEEN, v -> v.opacity(0)).build());
-            modal.setOpen(true);
+            modal.open(true);
             host.millis(100);
             runtime.render(canvas);
             assertTrue(runtime.mouseDown(45, 45, 0));
@@ -406,14 +406,14 @@ class AnimationRuntimeTest {
             assertEquals(List.of(0.5), canvas.opacity);
             assertSame(runtime, inner.get().runtime);
 
-            modal.setOpen(true);
+            modal.open(true);
             canvas.opacity.clear();
             runtime.render(canvas);
             assertEquals(List.of(0.5), canvas.opacity);
             assertEquals(1, mounts.get());
             assertSame(inner.get(), runtime.hitTest(45, 45));
 
-            modal.setOpen(false);
+            modal.open(false);
             host.millis(250);
             runtime.render(canvas);
             assertNull(inner.get().runtime);
@@ -428,7 +428,7 @@ class AnimationRuntimeTest {
             runtime.showModal(Ui.column().style(s -> s.size(20, 20).backgroundColor(0xFF000002)), 10, 10).backdrop(0x80000000);
             var modal = runtime.animatedModal(() -> Ui.column().style(s -> s.size(20, 20).backgroundColor(0xFF000003)), 40, 40,
                 Presence.builder().enter(TWEEN, v -> v.opacity(0)).build()).backdrop(0x80102030);
-            modal.setOpen(true);
+            modal.open(true);
             host.millis(50);
             runtime.render(canvas);
             assertEquals(List.of(0xFF000001, 0x80000000, 0xFF000002, 0x40102030, 0xFF000003), canvas.colors);

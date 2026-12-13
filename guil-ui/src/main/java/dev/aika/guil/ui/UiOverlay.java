@@ -135,6 +135,6 @@ public final class UiOverlay implements AutoCloseable {
     @Override
     public void close() {
         if (animation == null) runtime.removeOverlay(this);
-        else animation.setOpen(false);
+        else animation.open(false);
     }
 }

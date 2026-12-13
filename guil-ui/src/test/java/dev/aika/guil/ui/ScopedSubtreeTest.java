@@ -160,7 +160,7 @@ class ScopedSubtreeTest {
                 });
             });
         }, host, 100, 100)) {
-            modal.get().setOpen(true);
+            modal.get().open(true);
             assertTrue(modal.get().isOpen());
             clock.set(Duration.ofMillis(500).toNanos());
             runtime.render(new PaintCanvas() {
@@ -171,7 +171,7 @@ class ScopedSubtreeTest {
             });
             assertEquals("page 2", assertInstanceOf(TextNode.class, runtime.root().children().get(0)).text());
             assertFalse(modal.get().isOpen());
-            assertThrows(IllegalStateException.class, () -> modal.get().setOpen(true));
+            assertThrows(IllegalStateException.class, () -> modal.get().open(true));
         }
     }
 

@@ -122,6 +122,8 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
+对于可复用的 `AnimatedOverlay`，调用 `overlay.open(true)` 显示，调用 `overlay.open(false)` 关闭。退场动画一开始，`overlay.isOpen()` 就会返回 `false`。
+
 ## 转发快捷键
 
 在宿主的按键回调中，若 GUIL 已处理按键、存在模态层或焦点在文本编辑器上，返回 `true` 拦截宿主快捷键。

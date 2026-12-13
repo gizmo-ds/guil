@@ -70,10 +70,10 @@ public final class AnimatedOverlay {
     }
 
     /** Opens or closes this modal. Reopening during exit resumes from its current visual. */
-    public void setOpen(boolean open) {
+    public AnimatedOverlay open(boolean open) {
         runtime.checkOverlayMutation();
         if (disposed) throw new IllegalStateException("The modal's UiScope is disposed");
-        if (open == isOpen()) return;
+        if (open == isOpen()) return this;
         long now = runtime.nanoTime();
         if (open) {
             Presence.Step enter = presence.enter();
@@ -102,6 +102,7 @@ public final class AnimatedOverlay {
             track.retarget(exit == null ? Visual.EMPTY : exit.visual(), transition(exit), now);
         }
         advance(now);
+        return this;
     }
 
     /** Moves this modal in viewport-relative logical coordinates and clears any anchor. */

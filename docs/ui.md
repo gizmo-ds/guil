@@ -122,6 +122,8 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
+For a reusable `AnimatedOverlay`, call `overlay.open(true)` to show it and `overlay.open(false)` to dismiss it. `overlay.isOpen()` becomes false as soon as the exit animation starts.
+
 ## Route keyboard shortcuts
 
 In the host’s key handler, return `true` to block the host shortcut if GUIL consumed the key, a modal is open or a text editor has focus.
