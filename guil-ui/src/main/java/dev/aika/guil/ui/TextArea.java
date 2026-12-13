@@ -36,7 +36,7 @@ public final class TextArea extends UiNode {
     private long lastEditNanos;
     private boolean wasFocused;
 
-    public TextArea() {
+    TextArea() {
         super(Node.leaf().minWidth(160).height(60).padding(4, 6), List.of(), false);
     }
 
