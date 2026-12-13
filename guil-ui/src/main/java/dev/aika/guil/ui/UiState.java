@@ -1,4 +1,4 @@
-package dev.aika.guil.ui.animation;
+package dev.aika.guil.ui;
 
 /**
  * Interactive states a component can be in.

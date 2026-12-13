@@ -1,4 +1,4 @@
-package dev.aika.guil.ui.animation;
+package dev.aika.guil.ui;
 
 import java.util.Objects;
 

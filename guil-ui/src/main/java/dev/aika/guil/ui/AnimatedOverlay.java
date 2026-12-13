@@ -1,10 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.ui.animation.Presence;
-import dev.aika.guil.ui.animation.Transition;
-import dev.aika.guil.ui.animation.Visual;
-import dev.aika.guil.ui.animation.VisualMotion;
-
 import java.util.Objects;
 import java.util.function.Supplier;
 

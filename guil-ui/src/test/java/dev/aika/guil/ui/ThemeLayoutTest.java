@@ -1,9 +1,6 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Size;
-import dev.aika.guil.ui.animation.Easing;
-import dev.aika.guil.ui.animation.Motion;
-import dev.aika.guil.ui.animation.Presence;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

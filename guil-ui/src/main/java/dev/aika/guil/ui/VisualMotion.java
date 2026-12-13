@@ -1,35 +1,35 @@
-package dev.aika.guil.ui.animation;
+package dev.aika.guil.ui;
 
 import java.util.Objects;
 
 /**
  * Runtime-internal animated {@link Visual} driven by an explicit nanosecond clock.
  */
-public final class VisualMotion {
+final class VisualMotion {
     private static final double MIN_SCALE = 0.001;
     private static final double MAX_SCALE = 1024.0;
 
     // 0=tx, 1=ty, 2=scale, 3=opacity, 4=alpha, 5=red, 6=green, 7=blue
-    private final Track[] tracks = new Track[8];
+    private final MotionTrack[] tracks = new MotionTrack[8];
     private Integer colorTarget;
 
-    public VisualMotion(Visual initial) {
+    VisualMotion(Visual initial) {
         Objects.requireNonNull(initial, "initial");
-        tracks[0] = new Track(initial.x());
-        tracks[1] = new Track(initial.y());
-        tracks[2] = new Track(initial.zoom());
-        tracks[3] = new Track(initial.alpha());
+        tracks[0] = new MotionTrack(initial.x());
+        tracks[1] = new MotionTrack(initial.y());
+        tracks[2] = new MotionTrack(initial.zoom());
+        tracks[3] = new MotionTrack(initial.alpha());
         Integer color = initial.backgroundColor();
         double a = color == null ? 0.0 : (color >>> 24);
-        tracks[4] = new Track(a);
-        tracks[5] = new Track(premul(color, 16, a));
-        tracks[6] = new Track(premul(color, 8, a));
-        tracks[7] = new Track(premul(color, 0, a));
+        tracks[4] = new MotionTrack(a);
+        tracks[5] = new MotionTrack(premul(color, 16, a));
+        tracks[6] = new MotionTrack(premul(color, 8, a));
+        tracks[7] = new MotionTrack(premul(color, 0, a));
         this.colorTarget = color;
     }
 
     /** The current display visual, sampled as of the last advance/retarget call. */
-    public Visual value() {
+    Visual value() {
         return new Visual(
             finiteOr(tracks[0].value()),
             finiteOr(tracks[1].value()),
@@ -40,18 +40,18 @@ public final class VisualMotion {
     }
 
     /** Whether any property is still animating. */
-    public boolean active() {
-        for (Track t : tracks) if (t.active()) return true;
+    boolean active() {
+        for (MotionTrack t : tracks) if (t.active()) return true;
         return false;
     }
 
     /** Advances every property to {@code now} (nanoseconds, monotonic clock). */
-    public void advance(long now) {
-        for (Track t : tracks) t.advance(now);
+    void advance(long now) {
+        for (MotionTrack t : tracks) t.advance(now);
     }
 
     /** Animates toward {@code target} under {@code transition} starting at {@code now}. */
-    public void retarget(Visual target, Transition transition, long now) {
+    void retarget(Visual target, Transition transition, long now) {
         Objects.requireNonNull(target, "target");
         Transition eff = transition == null ? Transition.NONE : transition;
         advance(now);
@@ -71,7 +71,7 @@ public final class VisualMotion {
         retargetOne(tracks[7], premul(col, 0, a), cm, now);
     }
 
-    private static void retargetOne(Track track, double target, Motion motion, long now) {
+    private static void retargetOne(MotionTrack track, double target, Motion motion, long now) {
         if (motion == null) track.snapTo(target);
         else track.retarget(target, motion, now);
     }

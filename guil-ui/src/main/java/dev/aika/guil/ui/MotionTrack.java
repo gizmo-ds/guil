@@ -1,11 +1,11 @@
-package dev.aika.guil.ui.animation;
+package dev.aika.guil.ui;
 
 import java.util.Objects;
 
 /**
  * Runtime-internal animated value driven by an explicit nanosecond clock.
  */
-public final class Track {
+final class MotionTrack {
     private static final double SETTLE_FRACTION = 1e-5;
     private static final double CRITICAL_BAND = 1e-4;
 
@@ -22,20 +22,20 @@ public final class Track {
     private double settleEpsilonNormalized;
     private Keyframes keyframes;
 
-    public Track(double initialValue) {
+    MotionTrack(double initialValue) {
         requireFinite(initialValue, "initial value");
         this.value = initialValue;
         this.target = initialValue;
     }
 
     /** The value as of the last advance/retarget/play call. */
-    public double value() { return value; }
+    double value() { return value; }
 
     /** Whether an animation is in progress. */
-    public boolean active() { return active; }
+    boolean active() { return active; }
 
     /** Advances the animation to {@code now} (nanoseconds, monotonic clock). */
-    public void advance(long now) {
+    void advance(long now) {
         if (!active) return;
         long elapsed = Math.max(0L, now - startNanos);
         if (motion != null) {
@@ -49,7 +49,7 @@ public final class Track {
     }
 
     /** Animates toward {@code newTarget} under {@code newMotion}, starting from the old trajectory sampled at {@code now}. */
-    public void retarget(double newTarget, Motion newMotion, long now) {
+    void retarget(double newTarget, Motion newMotion, long now) {
         requireFinite(newTarget, "target");
         Objects.requireNonNull(newMotion, "motion");
 
@@ -86,13 +86,13 @@ public final class Track {
     }
 
     /** Jumps immediately to {@code newValue}, cancelling any animation. */
-    public void snapTo(double newValue) {
+    void snapTo(double newValue) {
         requireFinite(newValue, "value");
         finishAt(newValue);
     }
 
     /** Plays {@code newKeyframes} from the value sampled at {@code now}. */
-    public void play(Keyframes newKeyframes, long now) {
+    void play(Keyframes newKeyframes, long now) {
         Objects.requireNonNull(newKeyframes, "keyframes");
         if (active) advance(now);
         keyframes = newKeyframes;

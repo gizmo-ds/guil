@@ -240,6 +240,8 @@ extra.add(remove);
 
 Call `mount` on a mounted container outside measurement and painting. Detaching the subtree or closing the runtime releases bindings, stops animations and runs `scope.onDispose` callbacks. If creation or initial binding fails, GUIL discards the candidate and its scope. Other callback changes remain.
 
+Call `scope.animated(initialValue, motion)` to create an `AnimatedDouble` tied to the subtree. Import `AnimatedDouble`, `Motion` and the other animation types from `dev.aika.guil.ui`.
+
 ## Set the scale origin
 
 Keep the bottom center of a marker fixed while scaling it.

@@ -1,4 +1,4 @@
-package dev.aika.guil.ui.animation;
+package dev.aika.guil.ui;
 
 /**
  * A fixed easing curve over a normalized interval {@code [0, 1]}.

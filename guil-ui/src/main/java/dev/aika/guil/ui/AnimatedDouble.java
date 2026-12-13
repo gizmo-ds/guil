@@ -1,15 +1,12 @@
-package dev.aika.guil.ui.animation;
-
-import dev.aika.guil.ui.ReadOnlyState;
+package dev.aika.guil.ui;
 
 /**
  * A readable animated {@code double} value.
  *
- * <p>Implementations are expected to be backed by a {@link Track} driven by
- * the runtime clock: {@link #setTarget(double)} retargets the track to the
- * current time, {@link #snapTo(double)} jumps without animation, and
+ * <p>The runtime clock drives the animation. {@link #setTarget(double)}
+ * changes the target at the current time, {@link #snapTo(double)} jumps without animation, and
  * {@link #play(Keyframes)} plays the given keyframes from the current
- * value. {@link #isAnimating()} reports whether the underlying track is
+ * value. {@link #isAnimating()} reports whether the animation is
  * still active. Repeatedly calling {@code setTarget} with the same target
  * is idempotent and does not restart the animation.</p>
  */

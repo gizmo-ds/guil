@@ -4,7 +4,6 @@ import dev.aika.guil.AvailableSpace;
 import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Node;
 import dev.aika.guil.Size;
-import dev.aika.guil.ui.animation.UiState;
 
 import java.util.ArrayList;
 import java.util.List;

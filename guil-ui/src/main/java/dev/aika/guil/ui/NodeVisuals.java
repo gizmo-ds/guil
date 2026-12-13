@@ -1,10 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.ui.animation.Transition;
-import dev.aika.guil.ui.animation.UiState;
-import dev.aika.guil.ui.animation.Visual;
-import dev.aika.guil.ui.animation.VisualMotion;
-
 final class NodeVisuals {
     double originX = 0.5;
     double originY = 0.5;

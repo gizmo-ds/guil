@@ -1,7 +1,6 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Node;
-import dev.aika.guil.ui.animation.UiState;
 
 import java.util.List;
 

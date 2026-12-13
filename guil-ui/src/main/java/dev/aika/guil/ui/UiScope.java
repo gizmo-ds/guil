@@ -1,9 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.ui.animation.AnimatedDouble;
-import dev.aika.guil.ui.animation.Motion;
-import dev.aika.guil.ui.animation.Presence;
-
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;

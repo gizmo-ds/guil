@@ -1,11 +1,11 @@
-package dev.aika.guil.ui.animation;
+package dev.aika.guil.ui;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * An immutable keyframe description played by {@link Track#play}.
+ * An immutable keyframe description played by {@link AnimatedDouble#play(Keyframes)}.
  *
  * <p>Usage:</p>
  * <pre>{@code

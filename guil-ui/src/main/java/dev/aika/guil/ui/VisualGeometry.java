@@ -1,7 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.ui.animation.Visual;
-
 final class VisualGeometry {
     static final VisualGeometry IDENTITY = new VisualGeometry(0, 0, 1);
 

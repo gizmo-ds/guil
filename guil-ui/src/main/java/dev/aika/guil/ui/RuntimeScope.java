@@ -1,11 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.ui.animation.AnimatedDouble;
-import dev.aika.guil.ui.animation.Keyframes;
-import dev.aika.guil.ui.animation.Motion;
-import dev.aika.guil.ui.animation.Presence;
-import dev.aika.guil.ui.animation.Track;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -282,13 +276,13 @@ final class RuntimeScope implements UiScope {
     }
 
     private final class AnimatedState extends StateImpl<Double> implements AnimatedDouble {
-        private final Track track;
+        private final MotionTrack track;
         private final Motion motion;
 
         AnimatedState(double initialValue, Motion motion) {
             super(RuntimeScope.this, initialValue);
             this.motion = Objects.requireNonNull(motion, "motion must not be null");
-            track = new Track(initialValue);
+            track = new MotionTrack(initialValue);
         }
 
         @Override
