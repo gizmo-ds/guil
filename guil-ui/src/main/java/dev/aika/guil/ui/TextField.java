@@ -107,6 +107,10 @@ public final class TextField extends UiNode {
         if (onChange != null) onChange.accept(next);
     }
 
+    @Override CursorShape defaultCursor(double x, double y) {
+        return CursorShape.TEXT;
+    }
+
     @Override boolean isFocusableNode() { return true; }
     @Override boolean capturesTextInput() { return true; }
 

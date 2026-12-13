@@ -97,6 +97,10 @@ public final class Checkbox extends UiNode {
         if (onChange != null) onChange.accept(next);
     }
 
+    @Override CursorShape defaultCursor(double x, double y) {
+        return CursorShape.POINTER;
+    }
+
     @Override boolean isFocusableNode() { return true; }
 
     @Override

@@ -226,6 +226,13 @@ public final class Tabs extends UiNode {
     }
 
     @Override
+    CursorShape defaultCursor(double x, double y) {
+        int target = targetAt(x, y);
+        return target >= 0 || (target != NONE && headerRow.canScroll(target))
+            ? CursorShape.POINTER : CursorShape.DEFAULT;
+    }
+
+    @Override
     boolean isFocusableNode() { return true; }
 
     @Override
@@ -291,7 +298,8 @@ public final class Tabs extends UiNode {
                     PaintContext tab = new PaintContext(canvas, this, bounds, clipped,
                         hovered, selected && context.focused(), i == pressedTarget && hovered && context.pressed(),
                         context.disabled(), context.mouseX(), context.mouseY(), context.textColor(),
-                        context.textShadow(), context.nanoTime(), theme, context.opacity());
+                        context.textShadow(), context.nanoTime(), theme, context.opacity(),
+                        selected && context.focusVisible());
                     painter.paint(tab, i, selected);
                 } finally {
                     canvas.popClip();
@@ -329,7 +337,7 @@ public final class Tabs extends UiNode {
             if (theme.tabArrowPainter() != null) {
                 PaintContext part = new PaintContext(canvas, this, button, clip, hovered, false, pressed,
                     !enabled, context.mouseX(), context.mouseY(), color, context.textShadow(),
-                    context.nanoTime(), theme, context.opacity());
+                    context.nanoTime(), theme, context.opacity(), false);
                 theme.tabArrowPainter().paint(part, left);
                 return;
             }

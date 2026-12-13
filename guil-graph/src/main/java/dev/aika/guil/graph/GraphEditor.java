@@ -6,6 +6,7 @@ import dev.aika.guil.graph.Graph.Node;
 import dev.aika.guil.graph.Graph.Snapshot;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.Port;
+import dev.aika.guil.ui.CursorShape;
 import dev.aika.guil.ui.CustomInputHandler;
 import dev.aika.guil.ui.CustomNode;
 import dev.aika.guil.ui.CustomPainter;
@@ -229,6 +230,7 @@ public final class GraphEditor {
         UiNode mount(UiScope scope) {
             new Surface(Part.NODE, this, null).attach(view.root);
             new Surface(Part.HEADER, this, null).attach(view.header);
+            view.header.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING);
             view.header.onDrag(0, (x, y, dx, dy) -> {
                 Node node = graph.node(initial.id());
                 graph.move(node.id(), node.x() + dx, node.y() + dy);

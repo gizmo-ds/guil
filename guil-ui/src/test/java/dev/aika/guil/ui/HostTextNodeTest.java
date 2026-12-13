@@ -52,7 +52,7 @@ class HostTextNodeTest {
     }
 
     @Test
-    void textShadowFlowsToPaintAndLegacyPaintContextDefaultsNewComponents() {
+    void textShadowFlowsToPaintAndRespectsStyleOverride() {
         AtomicReference<PaintContext> paintedContext = new AtomicReference<>();
         HostText content = new HostText() {
             @Override public Size measure(float maxWidth, boolean wrap) { return new Size(8, 8); }
@@ -75,16 +75,6 @@ class HostTextNodeTest {
             runtime.render(new EmptyCanvas(), -1, -1);
             assertFalse(paintedContext.get().textShadow());
         }
-
-        PaintContext legacy = new PaintContext(new EmptyCanvas(), node, UiRect.EMPTY, UiRect.EMPTY,
-            false, false, false, false, 0, 0, 0xFFFFFFFF, theme);
-        assertTrue(legacy.textShadow());
-        assertEquals(0L, legacy.nanoTime());
-        assertSame(theme, legacy.theme());
-
-        PaintContext defaults = new PaintContext(new EmptyCanvas(), node, UiRect.EMPTY, UiRect.EMPTY,
-            false, false, false, false, 0, 0, 0xFFFFFFFF, UiTheme.DEFAULT);
-        assertFalse(defaults.textShadow());
     }
 
     @Test

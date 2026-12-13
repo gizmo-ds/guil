@@ -26,7 +26,7 @@ class WireCurveTest {
     };
     private final UiRect bounds = new UiRect(0, 0, 100, 100);
     private final PaintContext ctx = new PaintContext(canvas, null, bounds, bounds, false, false, false, false,
-            0, 0, 0, false, 0, null);
+            0, 0, 0, false, 0, null, 1.0, false);
     private final WireCurve curve = new WireCurve();
     private final WireStyle orthogonal = WireStyle.builder().path(WirePath.ORTHOGONAL).build();
 

@@ -11,6 +11,7 @@ public final class UiOverlay implements AutoCloseable {
     final boolean modal;
     final boolean interactive;
     UiNode previousFocus;
+    boolean previousFocusVisible;
     UiNode anchor;
     UiNode themeOwner;
     int x;
@@ -24,14 +25,13 @@ public final class UiOverlay implements AutoCloseable {
     int backdrop;
     private List<Runnable> closeListeners;
 
-    UiOverlay(UiRuntime runtime, UiNode root, int x, int y, boolean modal, boolean interactive, UiNode previousFocus) {
+    UiOverlay(UiRuntime runtime, UiNode root, int x, int y, boolean modal, boolean interactive) {
         this.runtime = runtime;
         this.root = root;
         this.x = x;
         this.y = y;
         this.modal = modal;
         this.interactive = interactive;
-        this.previousFocus = previousFocus;
         this.dismissOnEscape = modal;
     }
 

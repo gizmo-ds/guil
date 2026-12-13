@@ -37,6 +37,23 @@ class GraphThemeTest {
     }
 
     @Test
+    void togglePainterDistinguishesPointerFocusFromVisibleFocus() {
+        var visibility = new ArrayList<Boolean>();
+        var theme = GraphTheme.builder().toggle((ctx, node, folded) -> {
+            if (ctx.focused()) visibility.add(ctx.focusVisible());
+        }).build();
+        try (var ui = open(GraphEditor.builder(graph).theme(theme).build())) {
+            ui.render(canvas);
+            var toggle = world(ui).children().get(0).children().get(0).children().get(1);
+            click(ui, toggle);
+            ui.render(canvas);
+            ui.focus(toggle, true);
+            ui.render(canvas);
+            assertEquals(List.of(false, true), visibility);
+        }
+    }
+
+    @Test
     void independentViewsPaintTheLatestSnapshotAndKeepFoldedAnchors() {
         Map<String, UiRect> areas = new HashMap<>();
         var theme = GraphTheme.builder().metrics(METRICS).wire(ELBOW)

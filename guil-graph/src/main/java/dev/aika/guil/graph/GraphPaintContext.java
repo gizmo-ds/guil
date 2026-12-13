@@ -14,11 +14,11 @@ import dev.aika.guil.ui.UiTheme;
 public record GraphPaintContext(
     PaintCanvas canvas, UiRect bounds, UiRect visibleBounds,
     boolean hovered, boolean focused, boolean pressed, boolean disabled,
-    double mouseX, double mouseY, long nanoTime, UiTheme theme, double opacity
+    double mouseX, double mouseY, long nanoTime, UiTheme theme, double opacity, boolean focusVisible
 ) {
     static GraphPaintContext from(PaintContext ctx) {
         return new GraphPaintContext(ctx.canvas(), ctx.bounds(), ctx.visibleBounds(),
             ctx.hovered(), ctx.focused(), ctx.pressed(), ctx.disabled(),
-            ctx.mouseX(), ctx.mouseY(), ctx.nanoTime(), ctx.theme(), ctx.opacity());
+            ctx.mouseX(), ctx.mouseY(), ctx.nanoTime(), ctx.theme(), ctx.opacity(), ctx.focusVisible());
     }
 }

@@ -130,6 +130,10 @@ public final class Slider extends UiNode {
         updateFromUser(min + t * (max - min));
     }
 
+    @Override CursorShape defaultCursor(double x, double y) {
+        return thumbBounds().contains(x, y) ? CursorShape.RESIZE_EW : CursorShape.DEFAULT;
+    }
+
     @Override boolean isFocusableNode() { return true; }
 
     @Override

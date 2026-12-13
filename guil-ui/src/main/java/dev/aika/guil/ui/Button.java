@@ -88,6 +88,10 @@ public sealed class Button extends UiNode permits Dropdown.Trigger, Dropdown.Opt
     /** Lets a composite control manage keyboard focus for its own pointer targets. */
     Button managedFocus() { focusable = false; return this; }
 
+    @Override CursorShape defaultCursor(double x, double y) {
+        return CursorShape.POINTER;
+    }
+
     @Override boolean isFocusableNode() { return focusable; }
     @Override boolean isInteractiveHit() { return true; }
 

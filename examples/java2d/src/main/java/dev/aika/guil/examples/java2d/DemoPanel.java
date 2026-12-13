@@ -16,6 +16,7 @@ import dev.aika.guil.ui.UiRuntime;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -191,6 +192,15 @@ final class DemoPanel extends JPanel implements PaintCanvas {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             runtime.render(this, mouseX, mouseY);
+            int cursor = switch (runtime.cursorAt(mouseX, mouseY)) {
+                case POINTER, GRAB -> Cursor.HAND_CURSOR;
+                case GRABBING -> Cursor.MOVE_CURSOR;
+                case TEXT -> Cursor.TEXT_CURSOR;
+                case RESIZE_EW -> Cursor.E_RESIZE_CURSOR;
+                case RESIZE_NS -> Cursor.N_RESIZE_CURSOR;
+                default -> Cursor.DEFAULT_CURSOR;
+            };
+            if (getCursor().getType() != cursor) setCursor(Cursor.getPredefinedCursor(cursor));
         } finally {
             graphics = null;
             g.dispose();

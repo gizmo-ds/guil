@@ -134,7 +134,8 @@ public final class HostTextNode extends UiNode {
                     local.localClip(context.bounds()), local.localClip(context.visibleBounds()),
                     context.hovered(), context.focused(), context.pressed(), context.disabled(),
                     local.localX(context.mouseX()), local.localY(context.mouseY()),
-                    context.textColor(), context.textShadow(), context.nanoTime(), context.theme(), context.opacity());
+                    context.textColor(), context.textShadow(), context.nanoTime(), context.theme(), context.opacity(),
+                    context.focusVisible());
                 double width = content.width() / (double) s;
                 UiRect area = new UiRect(content.left(), content.top(),
                     (int) (content.left() + Math.max(1, wrap ? Math.floor(width) : Math.ceil(width))),

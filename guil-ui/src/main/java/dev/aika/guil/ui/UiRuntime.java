@@ -31,9 +31,11 @@ public final class UiRuntime implements AutoCloseable {
     private boolean closed;
     private int phase = PHASE_IDLE;
     private UiNode focused;
+    private boolean showFocus;
     private UiNode capture;
     private int captureButton = -1;
     private UiNode.DragHandler activeDrag;
+    private boolean dragging;
     private boolean dismissingWithPointer;
     private UiNode hovered;
     private UiNode hoverDeepest;
@@ -129,7 +131,7 @@ public final class UiRuntime implements AutoCloseable {
             overlay.exiting = true;
             releaseOverlayInput(overlay, restoreFocus);
         } else {
-            overlay.previousFocus = focused;
+            rememberFocus(overlay);
             overlay.exiting = false;
             overlays.remove(overlay);
             overlays.add(overlay);
@@ -144,7 +146,8 @@ public final class UiRuntime implements AutoCloseable {
         if (content.parent != null || content.runtime != null) {
             throw new IllegalArgumentException("Overlay content must be a detached UI tree");
         }
-        UiOverlay overlay = new UiOverlay(this, content, x, y, modal, interactive, focused);
+        UiOverlay overlay = new UiOverlay(this, content, x, y, modal, interactive);
+        rememberFocus(overlay);
         try {
             content.bind(this);
         } catch (RuntimeException | Error failure) {
@@ -161,6 +164,13 @@ public final class UiRuntime implements AutoCloseable {
             }
         }
         return overlay;
+    }
+
+    private void rememberFocus(UiOverlay overlay) {
+        // An unfocused modal can close before its successor. Preserve its fallback across the gap.
+        UiOverlay prior = overlay.modal && focused == null ? topModal() : null;
+        overlay.previousFocus = prior == null ? focused : prior.previousFocus;
+        overlay.previousFocusVisible = prior == null ? focusVisible() : prior.previousFocusVisible;
     }
 
     void removeOverlay(UiOverlay overlay) {
@@ -197,12 +207,14 @@ public final class UiRuntime implements AutoCloseable {
         for (UiOverlay other : overlays) {
             if (other.previousFocus != null && isSameOrDescendant(other.previousFocus, overlay.root)) {
                 other.previousFocus = overlay.previousFocus;
+                other.previousFocusVisible = overlay.previousFocusVisible;
             }
         }
         if (focused != null && isSameOrDescendant(focused, overlay.root)) focused = null;
         if (!closed && restoreFocus && overlay.previousFocus != null && overlay.previousFocus.runtime == this
             && canFocus(overlay.previousFocus)) {
             focused = overlay.previousFocus;
+            showFocus = overlay.previousFocusVisible;
         }
         invalidateHover();
         if (capture != null && isSameOrDescendant(capture, overlay.root)) clearCapture();
@@ -253,12 +265,19 @@ public final class UiRuntime implements AutoCloseable {
     public UiNode focused() { checkThread(); return focused; }
 
     /** Focuses a visible, enabled control in the active focus scope. Null only clears keyboard focus. */
-    public boolean focus(UiNode node) {
+    public boolean focus(UiNode node) { return focus(node, false); }
+
+    /** Whether the focused control should show a keyboard navigation indicator. */
+    public boolean focusVisible() { checkThread(); return focused != null && showFocus; }
+
+    /** Focuses a control with an explicit navigation indicator preference. */
+    public boolean focus(UiNode node, boolean focusVisible) {
         checkOverlayMutation();
         if (node == null) { focused = null; return true; }
         ensureGeometryReady();
         if (node.runtime != this || !canFocus(node)) return false;
         focused = node;
+        showFocus = focusVisible;
         return true;
     }
 
@@ -297,6 +316,19 @@ public final class UiRuntime implements AutoCloseable {
             if (hit != null) return hit;
         }
         return hitDeepest(root, x, y);
+    }
+
+    /** Resolves a host pointer hint with the input layer, clips and transforms used for dispatch. */
+    public CursorShape cursorAt(double x, double y) {
+        checkThread();
+        if (closed || !isFinite(x, y)) return CursorShape.DEFAULT;
+        if (phase == PHASE_IDLE) ensureGeometryReady();
+        if (dragging && capture != null && capture.dragCursor != null) return capture.dragCursor;
+        UiNode target = hitInteractive(pointerRoot(x, y), x, y, true);
+        if (target == null) return CursorShape.DEFAULT;
+        if (!target.isEnabled()) return CursorShape.DISABLED;
+        if (target.cursor != null) return target.cursor;
+        return target.defaultCursor(target.localX(x), target.localY(y));
     }
 
     /** Reports whether an interactive control or layer blocks pointer input at this position. */
@@ -476,8 +508,12 @@ public final class UiRuntime implements AutoCloseable {
                             if (closed || node.runtime != this || !isInteractiveValid(node) || !inFocusScope(node)) return true;
                         }
                         capture = node;
+                        dragging = false;
                         captureButton = button;
-                        if (canFocus(node)) focused = node;
+                        if (canFocus(node)) {
+                            focused = node;
+                            showFocus = false;
+                        }
                     }
                     return true;
                 }
@@ -552,7 +588,7 @@ public final class UiRuntime implements AutoCloseable {
         checkDispatch();
         if (closed) return false;
         if (!isFinite(x, y) || !isFinite(deltaX, deltaY)) {
-            if (button == captureButton && activeDrag != null) clearCapture();
+            if (button == captureButton && dragging) clearCapture();
             return false;
         }
         if (button == 0 && dismissingWithPointer) return true;
@@ -565,11 +601,15 @@ public final class UiRuntime implements AutoCloseable {
             if (!target.isEnabled()) return blocked;
             VisualGeometry g = target.geometry;
             double localX = g.localX(x), localY = g.localY(y), dx = deltaX / g.scale, dy = deltaY / g.scale;
-            if (target.onMouseDrag(localX, localY, button, dx, dy)) return true;
+            if (target.onMouseDrag(localX, localY, button, dx, dy)) {
+                if (capture == target) dragging = true;
+                return true;
+            }
             if (target != capture) return blocked;
             UiNode.DragHandler handler = activeDrag != null ? activeDrag : target.dragHandler(button);
             if (handler != null) {
                 activeDrag = handler;
+                dragging = true;
                 try { handler.drag(localX, localY, dx, dy); }
                 catch (RuntimeException | Error failure) {
                     cleanup(failure, this::clearCapture);
@@ -621,7 +661,17 @@ public final class UiRuntime implements AutoCloseable {
             if (key == UiKey.TAB) return moveFocus((modifiers & KeyModifiers.SHIFT) != 0) || topModal() != null;
             boolean wasModal = topModal() != null;
             UiOverlay layerBefore = key == UiKey.ESCAPE ? topInteractiveLayer() : null;
-            if (focused != null && canFocus(focused) && focused.onKeyDown(key, modifiers)) return true;
+            UiNode target = focused;
+            if (target != null && canFocus(target) && target.onKeyDown(key, modifiers)) {
+                // A modal may swallow unhandled keys or restore another control during dispatch.
+                if (focused == target) {
+                    switch (key) {
+                        case LEFT, RIGHT, UP, DOWN, HOME, END, PAGE_UP, PAGE_DOWN -> showFocus = true;
+                        default -> { }
+                    }
+                }
+                return true;
+            }
             if (layerBefore != null && layerBefore.dismissOnEscape && layerBefore == topInteractiveLayer()) {
                 layerBefore.close();
                 return true;
@@ -746,7 +796,7 @@ public final class UiRuntime implements AutoCloseable {
 
     void addVisualNode(UiNode node) { visualNodes.add(node); }
 
-    private void resetCapture() { capture = null; captureButton = -1; activeDrag = null; }
+    private void resetCapture() { capture = null; captureButton = -1; activeDrag = null; dragging = false; }
 
     private void clearCapture() {
         UiNode.DragHandler drag = activeDrag;
@@ -906,7 +956,8 @@ public final class UiRuntime implements AutoCloseable {
             isPressed(node, mouseX, mouseY),
             !enabled,
             node.geometry.localX(mouseX), node.geometry.localY(mouseY),
-            effectiveTextColor, textShadow, frameTime, theme, opacity
+            effectiveTextColor, textShadow, frameTime, theme, opacity,
+            focused == node && enabled && showFocus
         );
 
         VisualGeometry g = node.localGeometry;
@@ -944,17 +995,21 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private UiNode hitInteractive(UiNode node, double x, double y) {
+        return hitInteractive(node, x, y, false);
+    }
+
+    private UiNode hitInteractive(UiNode node, double x, double y, boolean forCursor) {
         if (!node.isEffectivelyVisible() || !node.inputEnabled()) return null;
         if (interceptsHit(node, x, y)) return node;
         if (node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
-                UiNode childHit = hitInteractive(children.get(i), x, y);
+                UiNode childHit = hitInteractive(children.get(i), x, y, forCursor);
                 if (childHit != null) return childHit;
             }
         }
-        return (node.isInteractiveHit() || node.hasPointerAction()) && node.isEnabled() && node.containsPointer(x, y)
-            ? node : null;
+        boolean candidate = node.isInteractiveHit() || node.hasPointerAction() || (forCursor && node.cursor != null);
+        return candidate && (forCursor || node.isEnabled()) && node.containsPointer(x, y) ? node : null;
     }
 
     private UiNode hitDeepest(UiNode node, double x, double y) {
@@ -984,6 +1039,7 @@ public final class UiRuntime implements AutoCloseable {
             if (inFocusScope && overlay.interactive && !overlay.exiting) collectFocusables(overlay.root, focusables);
         }
         if (focusables.isEmpty()) { focused = null; return false; }
+        showFocus = true;
         int index = focusables.indexOf(focused);
         focused = focusables.get(index < 0 ? (backwards ? focusables.size() - 1 : 0) : Math.floorMod(index + (backwards ? -1 : 1), focusables.size()));
         return true;

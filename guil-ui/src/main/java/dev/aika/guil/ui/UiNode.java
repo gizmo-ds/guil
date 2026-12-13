@@ -36,6 +36,8 @@ public class UiNode {
     private Map<Integer, Runnable> pointerClicks;
     private DragHandler dragHandler;
     private int dragButton;
+    CursorShape cursor;
+    CursorShape dragCursor;
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
     private boolean inputEnabled = true;
@@ -190,6 +192,24 @@ public class UiNode {
         if (milliseconds < 0) throw new IllegalArgumentException("Tooltip delay must be non-negative");
         tooltipDelayNanos = TimeUnit.MILLISECONDS.toNanos(milliseconds);
         return this;
+    }
+
+    /** Overrides the hover cursor without adding a pointer action. Null restores the control default. */
+    public UiNode cursor(CursorShape shape) {
+        checkMutation();
+        cursor = shape;
+        return this;
+    }
+
+    /** Overrides the cursor during a captured drag, including outside this node. Null clears it. */
+    public UiNode dragCursor(CursorShape shape) {
+        checkMutation();
+        dragCursor = shape;
+        return this;
+    }
+
+    CursorShape defaultCursor(double x, double y) {
+        return pointerClicks != null && pointerClicks.containsKey(0) ? CursorShape.POINTER : CursorShape.DEFAULT;
     }
 
     /** Handles a primary-button press and release inside this node. */

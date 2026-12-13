@@ -128,6 +128,10 @@ public final class TextArea extends UiNode {
     @Override public TextArea visible(boolean visible) { super.visible(visible); return this; }
     @Override public TextArea visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
+    @Override CursorShape defaultCursor(double x, double y) {
+        return CursorShape.TEXT;
+    }
+
     @Override boolean isFocusableNode() { return true; }
     @Override boolean capturesTextInput() { return true; }
 

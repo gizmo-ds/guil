@@ -3,6 +3,7 @@ package dev.aika.guil.graph;
 import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
+import dev.aika.guil.ui.CursorShape;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.State;
 import dev.aika.guil.ui.Ui;
@@ -179,6 +180,23 @@ class GraphEditorTest {
             assertSame(input, ui.hitTest(x(input), y(input)));
             assertEquals("preserved", values.get(2).get());
             assertEquals(before, graph.snapshot());
+        }
+    }
+
+    @Test
+    void headerDragCursorLeavesTheToggleIndependent() {
+        try (var ui = open()) {
+            var row = world(ui).children().get(0).children().get(0).children();
+            var title = row.get(0).children().get(0);
+            var toggle = row.get(1);
+            assertEquals(CursorShape.GRAB, ui.cursorAt(x(title), y(title)));
+            assertEquals(CursorShape.POINTER, ui.cursorAt(x(toggle), y(toggle)));
+
+            start(ui, title);
+            ui.layout();
+            assertEquals(CursorShape.GRABBING, ui.cursorAt(x(title), y(title)));
+            ui.mouseUp(x(title), y(title), 0);
+            assertEquals(CursorShape.GRAB, ui.cursorAt(x(title), y(title)));
         }
     }
 
