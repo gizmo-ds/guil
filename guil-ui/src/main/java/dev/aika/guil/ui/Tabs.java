@@ -210,6 +210,7 @@ public final class Tabs extends UiNode {
         headerRow.active = headers[index];
         for (int i = 0; i < bodies.length; i++) bodies[i].visible(i == index);
         if (!notify) return;
+        if (runtime != null) runtime.feedback(UiHost.Feedback.TAB_SELECT, this);
         if (boundState != null) boundState.set(index);
         if (onChange != null) onChange.accept(index);
     }

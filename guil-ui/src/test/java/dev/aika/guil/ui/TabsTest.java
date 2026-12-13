@@ -19,6 +19,13 @@ class TabsTest {
         return () -> text -> new Size(text.length() * 6f, 10f);
     }
 
+    private static final class FeedbackHost implements UiHost {
+        final List<Feedback> events = new ArrayList<>();
+
+        @Override public TextMeasurer textMeasurer() { return host().textMeasurer(); }
+        @Override public void onFeedback(Feedback event, UiNode node) { events.add(event); }
+    }
+
     private static UiNode fixed(float width, float height) {
         return new UiNode(Node.leaf().size(width, height), List.of(), false);
     }
@@ -88,11 +95,12 @@ class TabsTest {
 
     @Test
     void overflowArrowsScrollWithoutSelectingOrCoveringLabels() {
+        FeedbackHost host = new FeedbackHost();
         List<Integer> changes = new ArrayList<>();
         Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
             new Tabs.Tab("Role", fixed(10, 10)), new Tabs.Tab("Status", fixed(10, 10)))
             .style(s -> s.widthPercent(100)).onChange(changes::add);
-        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 130, 100)) {
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host, 130, 100)) {
             List<UiNode> headers = tabs.children().get(0).children();
             UiNode first = headers.get(0);
             UiNode last = headers.get(3);
@@ -119,6 +127,7 @@ class TabsTest {
             assertTrue(last.bounds().right() > right.left());
             assertEquals(0, tabs.selectedIndex());
             assertTrue(changes.isEmpty());
+            assertTrue(host.events.isEmpty());
 
             click(runtime, headers.get(2).visibleBounds());
             assertEquals(2, tabs.selectedIndex());
@@ -134,10 +143,11 @@ class TabsTest {
 
     @Test
     void homeAndEndRevealAnAlreadySelectedTabAfterManualScrolling() {
+        FeedbackHost host = new FeedbackHost();
         List<Integer> changes = new ArrayList<>();
         Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
             new Tabs.Tab("Role", fixed(10, 10))).onChange(changes::add);
-        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 110, 100)) {
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host, 110, 100)) {
             List<UiNode> headers = tabs.children().get(0).children();
             for (int index : List.of(0, 2)) {
                 tabs.selectedIndex(index);
@@ -153,6 +163,7 @@ class TabsTest {
                 assertEquals(index, tabs.selectedIndex());
             }
             assertTrue(changes.isEmpty());
+            assertTrue(host.events.isEmpty());
         }
     }
 
@@ -179,6 +190,7 @@ class TabsTest {
 
     @Test
     void bindingAndOnChangeReportOnlyUserChanges() {
+        FeedbackHost host = new FeedbackHost();
         List<Integer> changes = new ArrayList<>();
         AtomicReference<Tabs> ref = new AtomicReference<>();
         AtomicReference<State<Integer>> stateRef = new AtomicReference<>();
@@ -190,14 +202,17 @@ class TabsTest {
                 .onChange(changes::add);
             ref.set(tabs);
             return tabs;
-        }, host(), 300, 200)) {
+        }, host, 300, 200)) {
             Tabs tabs = ref.get();
             List<UiNode> headers = tabs.children().get(0).children();
 
+            click(runtime, headers.get(0).bounds());
+            assertTrue(host.events.isEmpty());
             click(runtime, headers.get(1).bounds());
             assertEquals(1, tabs.selectedIndex());
             assertEquals(1, stateRef.get().get().intValue());
             assertEquals(List.of(1), changes);
+            assertEquals(List.of(UiHost.Feedback.TAB_SELECT), host.events);
 
             stateRef.get().set(0);
             runtime.hitTest(0, 0);
@@ -208,6 +223,10 @@ class TabsTest {
             runtime.hitTest(0, 0);
             assertEquals(0, tabs.selectedIndex());
             assertEquals(List.of(1), changes);
+            assertEquals(List.of(UiHost.Feedback.TAB_SELECT), host.events);
+            assertTrue(runtime.keyDown(UiKey.RIGHT, false));
+            assertEquals(1, tabs.selectedIndex());
+            assertEquals(List.of(UiHost.Feedback.TAB_SELECT, UiHost.Feedback.TAB_SELECT), host.events);
         }
     }
 
@@ -252,6 +271,7 @@ class TabsTest {
 
     @Test
     void pointerSelectsOnlyWhenReleasedOnThePressedTab() {
+        FeedbackHost host = new FeedbackHost();
         AtomicReference<Tabs> ref = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
             Tabs tabs = new Tabs(
@@ -260,7 +280,7 @@ class TabsTest {
                 new Tabs.Tab("Three", fixed(10, 10)));
             ref.set(tabs);
             return tabs;
-        }, host(), 300, 200)) {
+        }, host, 300, 200)) {
             Tabs tabs = ref.get();
             List<UiNode> headers = tabs.children().get(0).children();
             UiRect first = headers.get(0).bounds();
@@ -273,6 +293,15 @@ class TabsTest {
             assertTrue(runtime.mouseDown(second.left() + 2, second.top() + 2, 0));
             assertTrue(runtime.mouseUp(280, 180, 0));
             assertEquals(0, tabs.selectedIndex(), "release outside must not select");
+            assertTrue(host.events.isEmpty());
+
+            tabs.disabled(true);
+            runtime.mouseDown(second.left() + 2, second.top() + 2, 0);
+            runtime.mouseUp(second.left() + 2, second.top() + 2, 0);
+            runtime.keyDown(UiKey.RIGHT, false);
+            assertEquals(0, tabs.selectedIndex());
+            assertTrue(host.events.isEmpty());
+            tabs.disabled(false);
 
             assertTrue(runtime.mouseDown(second.left() + 2, second.top() + 2, 0));
             assertTrue(runtime.mouseUp(second.left() + 2, second.top() + 2, 0));

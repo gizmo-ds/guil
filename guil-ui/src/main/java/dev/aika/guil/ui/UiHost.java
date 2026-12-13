@@ -6,7 +6,8 @@ public interface UiHost {
     enum Feedback {
         BUTTON_CLICK,
         CHECKBOX_TOGGLE,
-        SLIDER_STEP
+        SLIDER_STEP,
+        TAB_SELECT
     }
 
     TextMeasurer textMeasurer();
