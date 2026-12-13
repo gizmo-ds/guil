@@ -156,11 +156,12 @@ var theme = runtime.theme().toBuilder()
     .inputTextColor(0xFFF0F4F8)
     .invalidBorderColor(0xFFFF7755)
     .metrics(m -> m.scrollbarThickness(8)
-        .dropdownArrowWidth(16)
+        .dropdownArrowWidth(19).dropdownArrowLayout(IndicatorLayout.END)
         .tabGap(4).tabPadding(5, 8).tabContentGap(8)
         .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
     .dropdownArrowPainter(ctx -> {
         var b = ctx.bounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.left() + 1, b.bottom(), ctx.textColor());
         int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
         ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
             3, 1, ctx.textColor());
@@ -200,6 +201,7 @@ runtime.theme(theme);
 - `inputTextColor` 设置 `TextField`、`TextArea` 和 `NumberField` 内嵌编辑器的文字与光标颜色。控件或祖先显式设置的文字颜色优先。传 `null` 恢复跟随主题正文色。禁用文字和占位符仍使用各自的颜色。
 - `NumberField.invalidBorderColor` 优先于主题。传 `null` 恢复继承，传 `0` 使用透明色。
 - `dropdownArrowPainter` 和 `cycleIndicatorPainter` 分别替换默认的 `▾` 和 `↻`。`ctx.node()` 是触发按钮，绘制范围限制在装饰区域。`dropdownArrowWidth` 和 `cycleIndicatorWidth` 默认 `-1`，按原符号及前导空格测量。`0` 隐藏装饰，正数指定宽度。自绘箭头时，移除原按钮背景绘制器里重复的箭头。
+- `dropdownArrowLayout` 和 `cycleIndicatorLayout` 默认使用 `IndicatorLayout.INLINE`，标签和装饰一起居中。选择 `END` 后，装饰槽贴靠内容区右侧并占满内容区高度，标签在剩余空间居中，过长时在装饰槽前裁剪。配合上面的主题，`dropdown.button().style(s -> s.size(120, 20).padding(3, 0))` 会得到 19 × 14 的装饰槽，起点相对按钮左上角为 (101, 3)。
 - 用 `new Tabs.Tab("Grid", page, iconPainter)` 添加 `CustomPainter` 图标。默认图标大小为 12，图文间距为 4。省略图标或将大小设为 0 时不占位。`tabGap` 默认 2，`tabPadding(垂直, 水平)` 默认 `(6, 10)`，`tabContentGap` 默认 6。更改全局或子树的主题尺寸会重新布局，保留选中项和页面状态。
 - `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。
 - `scrollbarThickness` 接受正整数，默认 4 个逻辑像素。两轴重叠处由后绘制的横向滚动条接收点击。隐藏滚动条用 `view.showScrollbar(false)`。

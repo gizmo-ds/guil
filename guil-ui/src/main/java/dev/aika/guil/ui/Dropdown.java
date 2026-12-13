@@ -157,6 +157,7 @@ public final class Dropdown<T> extends UiNode {
         Trigger() { super(" ▾"); }
 
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.dropdownArrowWidth(); }
+        @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.dropdownArrowLayout(); }
         @Override CustomPainter indicatorPainter(UiTheme theme) { return theme.dropdownArrowPainter(); }
 
         @Override CustomPainter themePainter(UiTheme theme) {

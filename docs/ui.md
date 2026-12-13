@@ -156,11 +156,12 @@ var theme = runtime.theme().toBuilder()
     .inputTextColor(0xFFF0F4F8)
     .invalidBorderColor(0xFFFF7755)
     .metrics(m -> m.scrollbarThickness(8)
-        .dropdownArrowWidth(16)
+        .dropdownArrowWidth(19).dropdownArrowLayout(IndicatorLayout.END)
         .tabGap(4).tabPadding(5, 8).tabContentGap(8)
         .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
     .dropdownArrowPainter(ctx -> {
         var b = ctx.bounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.left() + 1, b.bottom(), ctx.textColor());
         int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
         ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
             3, 1, ctx.textColor());
@@ -200,6 +201,7 @@ runtime.theme(theme);
 - `inputTextColor` sets the text and caret color in `TextField`, `TextArea` and the editor inside `NumberField`. Explicit text styles on the control or its ancestors take priority. Pass `null` to follow the theme text color again. Disabled text and placeholders keep their own colors.
 - `NumberField.invalidBorderColor` overrides the theme. Pass `null` to inherit again or `0` for transparent.
 - `dropdownArrowPainter` and `cycleIndicatorPainter` replace the default `▾` and `↻`. Each receives the trigger button as `ctx.node()` and a clipped slot. `dropdownArrowWidth` and `cycleIndicatorWidth` default to `-1` for the measured glyph and leading space. Use `0` to hide the slot or a positive width to reserve space. Remove any duplicate arrow from your button surface painter.
+- `dropdownArrowLayout` and `cycleIndicatorLayout` default to `IndicatorLayout.INLINE`, which centers the label and indicator together. `END` pins the slot to the right edge of the content area and uses its full height. The label is centered in the remaining space and clips before the slot. With the theme above, `dropdown.button().style(s -> s.size(120, 20).padding(3, 0))` gives the painter a 19 × 14 slot starting at (101, 3) relative to the button.
 - Add a `CustomPainter` with `new Tabs.Tab("Grid", page, iconPainter)`. The default icon size is 12 with a gap of 4. Omit the icon or set its size to zero to reserve no space. Defaults are `tabGap(2)`, `tabPadding(6, 10)` (vertical, horizontal) and `tabContentGap(6)`. Changing global or subtree theme dimensions reflows the controls while retaining selection and page state.
 - `tabArrowWidth` sets the width of each `Tabs` overflow button. It defaults to 16 logical pixels and is capped at a quarter of the strip. `tabArrowPainter` draws the entire button. `left` is true for the left button, and `ctx.disabled()` is true at the scroll limit or when the control is disabled. Pass `null` to restore the default painter.
 - `scrollbarThickness` takes a positive integer and defaults to 4 logical pixels. The horizontal scrollbar paints last and receives clicks in the shared corner. Use `view.showScrollbar(false)` to hide the bars.

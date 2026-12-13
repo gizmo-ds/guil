@@ -1,6 +1,8 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Align;
 import dev.aika.guil.Display;
+import dev.aika.guil.Length;
 import dev.aika.guil.Node;
 import dev.aika.guil.Size;
 
@@ -12,9 +14,10 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
     private final UiNode slot;
     private Size glyphSize;
     private int appliedWidth;
+    private boolean appliedEnd;
 
     IndicatorButton(String glyph) {
-        this(glyph, TextNode.plain("", false).style(s -> s.minWidth(0)),
+        this(glyph, TextNode.plain("", false).align(TextHorizontalAlign.CENTER).style(s -> s.minWidth(0)),
             new UiNode(Node.leaf().flexShrink(0), List.of(), false).inputEnabled(false));
     }
 
@@ -25,6 +28,7 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
     }
 
     abstract int indicatorWidth(UiMetrics metrics);
+    abstract IndicatorLayout indicatorLayout(UiMetrics metrics);
     abstract CustomPainter indicatorPainter(UiTheme theme);
 
     @Override void onMount(UiRuntime owner) {
@@ -36,12 +40,20 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
 
     @Override void applyMetrics(UiMetrics metrics) {
         int width = indicatorWidth(metrics);
-        if (glyphSize != null && width == appliedWidth) return;
+        boolean end = width != 0 && indicatorLayout(metrics) == IndicatorLayout.END;
+        if (glyphSize != null && width == appliedWidth && end == appliedEnd) return;
         Size size = width == 0 ? Size.ZERO : validateSize(runtime.textMeasurer().measure(glyph), "TextMeasurer");
+        if (end != appliedEnd) {
+            UiNode label = children.get(0);
+            label.applyStyle(label.style.toBuilder().flexGrow(end ? 1 : 0).build());
+        }
         slot.applyStyle(slot.style.toBuilder().display(width == 0 ? Display.NONE : Display.FLEX)
-            .size(width < 0 ? size.width() : width, size.height()).build());
+            .width(width < 0 ? size.width() : width)
+            .height(end ? Length.AUTO : Length.px(size.height()))
+            .alignSelf(end ? Align.STRETCH : Align.AUTO).build());
         glyphSize = size;
         appliedWidth = width;
+        appliedEnd = end;
     }
 
     @Override void paintOverlay(PaintContext context) {
@@ -55,7 +67,8 @@ abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, C
         try {
             if (painter == null) {
                 int x = bounds.left() + (bounds.width() - Math.round(glyphSize.width())) / 2;
-                canvas.drawText(glyph, x, bounds.top(), context.textColor(), context.textShadow());
+                int y = bounds.top() + (bounds.height() - Math.round(glyphSize.height())) / 2;
+                canvas.drawText(glyph, x, y, context.textColor(), context.textShadow());
             } else {
                 painter.paint(new PaintContext(canvas, this, bounds, clip, context.hovered(), context.focused(),
                     context.pressed(), context.disabled(), context.mouseX(), context.mouseY(), context.textColor(),

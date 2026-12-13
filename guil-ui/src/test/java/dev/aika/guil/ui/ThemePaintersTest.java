@@ -335,6 +335,75 @@ class ThemePaintersTest {
     }
 
     @Test
+    void endIndicatorsUseTheContentHeightAndReserveSpaceBeforeClippingLabels() {
+        Dropdown<String> dropdown = Ui.dropdown("5", "A very long dropdown label");
+        CycleButton<String> cycle = Ui.cycleButton("5", "A very long cycle label");
+        dropdown.button().style(s -> s.size(120, 20).padding(3, 0));
+        cycle.button().style(s -> s.size(120, 20).padding(3, 0));
+        UiNode root = Ui.column(dropdown, cycle);
+        int separator = 0xff123456;
+        CustomPainter line = ctx -> {
+            UiRect b = ctx.bounds();
+            ctx.canvas().fillRect(b.left(), b.top(), b.left() + 1, b.bottom(), separator);
+        };
+        UiTheme inline = UiTheme.builder().metrics(m -> m.dropdownArrowWidth(19).cycleIndicatorWidth(19))
+            .dropdownArrowPainter(line).cycleIndicatorPainter(line).build();
+        UiTheme end = inline.toBuilder().metrics(m -> m.dropdownArrowLayout(IndicatorLayout.END)
+            .cycleIndicatorLayout(IndicatorLayout.END)).build().toBuilder().build();
+        UiHost host = () -> text -> new Size(text.length() * 6, 9);
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 120, 60)) {
+            runtime.theme(inline);
+            runtime.layout();
+            UiRect original = dropdown.button().children().get(1).bounds();
+            assertEquals(9, original.height());
+            assertTrue(original.right() < 120);
+
+            runtime.theme(end);
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new UiRect(101, 3, 102, 17), new UiRect(101, 23, 102, 37)),
+                canvas.fills.stream().filter(f -> f.argb() == separator).map(Fill::rect).toList());
+            dropdown.selectedIndex(1);
+            cycle.selectedIndex(1);
+            canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            for (UiNode button : List.of(dropdown.button(), cycle.button())) {
+                UiRect label = button.children().get(0).bounds();
+                assertEquals(101, label.right());
+                assertTrue(canvas.clips.contains(label));
+                assertEquals(101, button.children().get(1).bounds().left());
+            }
+
+            dropdown.selectedIndex(0);
+            dropdown.theme(inline);
+            runtime.layout();
+            assertEquals(original, dropdown.button().children().get(1).bounds());
+            assertEquals(14, cycle.button().children().get(1).bounds().height());
+        }
+    }
+
+    @Test
+    void cycleEndLayoutCentersTheLabelAndBuiltInGlyphInTheirOwnSlots() {
+        CycleButton<String> cycle = Ui.cycleButton("5", "6");
+        cycle.button().style(s -> s.size(120, 20).padding(3, 0));
+        UiHost host = () -> text -> new Size(text.length() * 6, 10);
+        UiTheme inline = UiTheme.builder().metrics(m -> m.cycleIndicatorWidth(20)).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> cycle, host, 120, 20)) {
+            runtime.theme(inline);
+            runtime.layout();
+            runtime.theme(inline.toBuilder().metrics(m -> m.cycleIndicatorLayout(IndicatorLayout.END)).build());
+            List<Integer> positions = new ArrayList<>();
+            runtime.render(new RecordingCanvas() {
+                @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
+                    positions.add(x);
+                    positions.add(y);
+                }
+            });
+            assertEquals(List.of(47, 5, 104, 5), positions);
+        }
+    }
+
+    @Test
     void narrowDropdownKeepsTheIndicatorClickableAndRemeasuresAfterFontChanges() {
         int[] advance = {6};
         UiHost host = () -> text -> new Size(text.length() * advance[0], 10);
@@ -794,7 +863,7 @@ class ThemePaintersTest {
     private record OptionState(int index, boolean selected, boolean highlighted) { }
 
     /** Records clipped fills and every clip rectangle the runtime pushes. */
-    private static final class RecordingCanvas implements PaintCanvas {
+    private static class RecordingCanvas implements PaintCanvas {
         private final List<Fill> fills = new ArrayList<>();
         private final List<Label> labels = new ArrayList<>();
         private final List<Boolean> shadows = new ArrayList<>();

@@ -1,17 +1,21 @@
 package dev.aika.guil.ui;
 
+import java.util.Objects;
+
 /** Immutable theme settings for layout, clipping and hit testing. Dimensions are in logical pixels. */
 public record UiMetrics(
     int scrollbarThickness,
-    int dropdownArrowWidth,
-    int cycleIndicatorWidth,
+    int dropdownArrowWidth, IndicatorLayout dropdownArrowLayout,
+    int cycleIndicatorWidth, IndicatorLayout cycleIndicatorLayout,
     int tabGap, int tabPaddingVertical, int tabPaddingHorizontal, int tabContentGap,
     int tabIconSize, int tabIconGap, int tabArrowWidth
 ) {
-    public static final UiMetrics DEFAULT = new UiMetrics(4, -1,
-        -1, 2, 6, 10, 6, 12, 4, 16);
+    public static final UiMetrics DEFAULT = new UiMetrics(4, -1, IndicatorLayout.INLINE,
+        -1, IndicatorLayout.INLINE, 2, 6, 10, 6, 12, 4, 16);
 
     public UiMetrics {
+        Objects.requireNonNull(dropdownArrowLayout, "dropdownArrowLayout");
+        Objects.requireNonNull(cycleIndicatorLayout, "cycleIndicatorLayout");
         if (scrollbarThickness <= 0) throw new IllegalArgumentException("scrollbarThickness must be positive");
         if (dropdownArrowWidth < -1) throw new IllegalArgumentException("dropdownArrowWidth must be -1 or non-negative");
         if (cycleIndicatorWidth < -1) throw new IllegalArgumentException("cycleIndicatorWidth must be -1 or non-negative");
@@ -29,13 +33,16 @@ public record UiMetrics(
     public static final class Builder {
         private int scrollbarThickness;
         private int dropdownArrowWidth, cycleIndicatorWidth;
+        private IndicatorLayout dropdownArrowLayout, cycleIndicatorLayout;
         private int tabGap, tabPaddingVertical, tabPaddingHorizontal, tabContentGap;
         private int tabIconSize, tabIconGap, tabArrowWidth;
 
         private Builder(UiMetrics metrics) {
             scrollbarThickness = metrics.scrollbarThickness;
             dropdownArrowWidth = metrics.dropdownArrowWidth;
+            dropdownArrowLayout = metrics.dropdownArrowLayout;
             cycleIndicatorWidth = metrics.cycleIndicatorWidth;
+            cycleIndicatorLayout = metrics.cycleIndicatorLayout;
             tabGap = metrics.tabGap;
             tabPaddingVertical = metrics.tabPaddingVertical;
             tabPaddingHorizontal = metrics.tabPaddingHorizontal;
@@ -49,8 +56,10 @@ public record UiMetrics(
         public Builder scrollbarThickness(int pixels) { scrollbarThickness = pixels; return this; }
         /** Use -1 for natural width (default) or 0 to hide the slot. */
         public Builder dropdownArrowWidth(int pixels) { dropdownArrowWidth = pixels; return this; }
+        public Builder dropdownArrowLayout(IndicatorLayout layout) { dropdownArrowLayout = layout; return this; }
         /** Use -1 for natural width (default) or 0 to hide the slot. */
         public Builder cycleIndicatorWidth(int pixels) { cycleIndicatorWidth = pixels; return this; }
+        public Builder cycleIndicatorLayout(IndicatorLayout layout) { cycleIndicatorLayout = layout; return this; }
         public Builder tabGap(int pixels) { tabGap = pixels; return this; }
         /** Padding around each label and its optional icon. */
         public Builder tabPadding(int vertical, int horizontal) {
@@ -65,8 +74,8 @@ public record UiMetrics(
         public Builder tabArrowWidth(int pixels) { tabArrowWidth = pixels; return this; }
 
         public UiMetrics build() {
-            return new UiMetrics(scrollbarThickness, dropdownArrowWidth,
-                cycleIndicatorWidth, tabGap, tabPaddingVertical, tabPaddingHorizontal,
+            return new UiMetrics(scrollbarThickness, dropdownArrowWidth, dropdownArrowLayout,
+                cycleIndicatorWidth, cycleIndicatorLayout, tabGap, tabPaddingVertical, tabPaddingHorizontal,
                 tabContentGap, tabIconSize, tabIconGap, tabArrowWidth);
         }
     }

@@ -79,6 +79,7 @@ public final class CycleButton<T> extends UiNode {
         Trigger() { super(" ↻"); }
 
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.cycleIndicatorWidth(); }
+        @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.cycleIndicatorLayout(); }
         @Override CustomPainter indicatorPainter(UiTheme theme) { return theme.cycleIndicatorPainter(); }
     }
 }
