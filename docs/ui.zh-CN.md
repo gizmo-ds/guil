@@ -218,6 +218,7 @@ runtime.theme(theme);
 - `dropdownArrowPainter` 和 `cycleIndicatorPainter` 分别替换默认的 `▾` 和 `↻`。`ctx.node()` 是触发按钮，绘制范围限制在装饰区域。`dropdownArrowWidth` 和 `cycleIndicatorWidth` 默认 `-1`，按原符号及前导空格测量。`0` 隐藏装饰，正数指定宽度。自绘箭头时，移除原按钮背景绘制器里重复的箭头。
 - 在触发按钮的背景绘制器中，用 `((IndicatorButton) ctx.node()).indicatorBounds()` 获取装饰槽边界，让焦点框避开装饰槽。返回的矩形与 `ctx.bounds()` 使用同一坐标系，隐藏装饰时为空。
 - `dropdownMenuInset(1)` 在菜单四周各预留一个逻辑像素，供 `dropdownMenuPainter` 绘制边框。滚动时，选项和滚动条始终留在边框内。点击边框会保持菜单打开，不会选中选项。默认值为 `0`。
+- `dropdownHighlightedTextColor` 设置键盘高亮项的文字颜色。高亮项与已选项可以不同。传 `null` 恢复跟随 `controlBackground`，传 `0` 设为透明。
 - `dropdownArrowLayout` 和 `cycleIndicatorLayout` 默认使用 `IndicatorLayout.INLINE`，标签和装饰一起居中。选择 `END` 后，装饰槽贴靠内容区右侧并占满内容区高度，标签在剩余空间居中，过长时在装饰槽前裁剪。配合上面的主题，`dropdown.button().style(s -> s.size(120, 20).padding(3, 0))` 会得到 19 × 14 的装饰槽，起点相对按钮左上角为 (101, 3)。
 - 用 `new Tabs.Tab("Grid", page, iconPainter)` 添加 `CustomPainter` 图标。默认图标大小为 12，图文间距为 4。省略图标或将大小设为 0 时不占位。`tabGap` 默认 2，`tabPadding(垂直, 水平)` 默认 `(6, 10)`，`tabContentGap` 默认 6。更改全局或子树的主题尺寸会重新布局，保留选中项和页面状态。
 - `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。

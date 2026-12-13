@@ -261,6 +261,47 @@ class ThemePaintersTest {
     }
 
     @Test
+    void dropdownHighlightedTextColorFollowsKeyboardAndCanBeCleared() {
+        int background = 0xFF123456, highlight = 0xFFABCDEF;
+        UiTheme base = UiTheme.DEFAULT.toBuilder().controlBackground(background).build();
+        assertEquals(background, base.dropdownHighlightedTextColor());
+        UiTheme custom = base.toBuilder().dropdownHighlightedTextColor(highlight).build()
+            .toBuilder().controlBackground(0xFF345678).build();
+        assertEquals(highlight, custom.dropdownHighlightedTextColor());
+        Dropdown<String> dropdown = Ui.dropdown("First", "Second");
+        try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host(custom), 100, 80)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Label("First", highlight), new Label("Second", custom.textColor())),
+                canvas.labels.subList(2, 4));
+
+            assertTrue(runtime.keyDown(UiKey.DOWN, 0));
+            canvas.labels.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Label("First", custom.textColor()), new Label("Second", highlight)),
+                canvas.labels.subList(2, 4));
+
+            UiRect menuBounds = runtime.focused().bounds();
+            UiTheme transparent = custom.toBuilder().dropdownHighlightedTextColor(0).build();
+            runtime.theme(transparent);
+            canvas.labels.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals(new Label("Second", 0), canvas.labels.get(3));
+            assertSame(menuBounds, runtime.focused().bounds());
+
+            UiTheme cleared = transparent.toBuilder().dropdownHighlightedTextColor(null).build()
+                .toBuilder().controlBackground(background).build();
+            runtime.theme(cleared);
+            canvas.labels.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals(new Label("Second", background), canvas.labels.get(3));
+            assertSame(menuBounds, runtime.focused().bounds());
+        }
+    }
+
+    @Test
     void dropdownPaintersReceiveTriggerMenuAndIndependentOptionStates() {
         List<UiNode> triggers = new ArrayList<>();
         List<UiNode> menus = new ArrayList<>();

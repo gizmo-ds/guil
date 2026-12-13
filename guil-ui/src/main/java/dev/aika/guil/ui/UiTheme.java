@@ -18,6 +18,7 @@ public final class UiTheme {
     private final int buttonDisabledBackground;
     private final int accentColor;
     private final int controlBackground;
+    private final Integer dropdownHighlightedTextColor;
     private final int controlBorder;
     private final int controlFocusedBorder;
     private final int placeholderColor;
@@ -54,6 +55,7 @@ public final class UiTheme {
         this.buttonDisabledBackground = b.buttonDisabledBackground;
         this.accentColor = b.accentColor;
         this.controlBackground = b.controlBackground;
+        this.dropdownHighlightedTextColor = b.dropdownHighlightedTextColor;
         this.controlBorder = b.controlBorder;
         this.controlFocusedBorder = b.controlFocusedBorder;
         this.placeholderColor = b.placeholderColor;
@@ -95,6 +97,9 @@ public final class UiTheme {
     public int buttonDisabledBackground() { return buttonDisabledBackground; }
     public int accentColor() { return accentColor; }
     public int controlBackground() { return controlBackground; }
+    public int dropdownHighlightedTextColor() {
+        return dropdownHighlightedTextColor != null ? dropdownHighlightedTextColor : controlBackground;
+    }
     public int controlBorder() { return controlBorder; }
     public int controlFocusedBorder() { return controlFocusedBorder; }
     public int placeholderColor() { return placeholderColor; }
@@ -141,6 +146,7 @@ public final class UiTheme {
         private int buttonDisabledBackground = 0xFF37404A;
         private int accentColor = 0xFF5B9BD5;
         private int controlBackground = 0xFF242B35;
+        private Integer dropdownHighlightedTextColor;
         private int controlBorder = 0xFF526072;
         private int controlFocusedBorder = 0xFFFFD166;
         private int placeholderColor = 0xFF8C97A6;
@@ -179,6 +185,7 @@ public final class UiTheme {
             this.buttonDisabledBackground = t.buttonDisabledBackground;
             this.accentColor = t.accentColor;
             this.controlBackground = t.controlBackground;
+            this.dropdownHighlightedTextColor = t.dropdownHighlightedTextColor;
             this.controlBorder = t.controlBorder;
             this.controlFocusedBorder = t.controlFocusedBorder;
             this.placeholderColor = t.placeholderColor;
@@ -216,6 +223,11 @@ public final class UiTheme {
         public Builder buttonDisabledBackground(int argb) { this.buttonDisabledBackground = argb; return this; }
         public Builder accentColor(int argb) { this.accentColor = argb; return this; }
         public Builder controlBackground(int argb) { this.controlBackground = argb; return this; }
+        /** Sets the keyboard-highlighted option text color. Pass null to follow controlBackground again. */
+        public Builder dropdownHighlightedTextColor(Integer argb) {
+            this.dropdownHighlightedTextColor = argb;
+            return this;
+        }
         public Builder controlBorder(int argb) { this.controlBorder = argb; return this; }
         public Builder controlFocusedBorder(int argb) { this.controlFocusedBorder = argb; return this; }
         public Builder placeholderColor(int argb) { this.placeholderColor = argb; return this; }

@@ -224,7 +224,7 @@ public final class Dropdown<T> extends UiNode {
         }
 
         @Override Integer textColor(UiTheme theme) {
-            if (highlighted()) return theme.controlBackground();
+            if (highlighted()) return theme.dropdownHighlightedTextColor();
             return super.textColor(theme);
         }
 
