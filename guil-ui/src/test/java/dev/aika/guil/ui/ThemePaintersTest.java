@@ -338,6 +338,31 @@ class ThemePaintersTest {
     }
 
     @Test
+    void progressPainterCanDistinguishAnExplicitAccentAndTransparentFillFromTheDefault() {
+        int accent = 0xFF336699;
+        ProgressBar bar = Ui.progressBar().value(1);
+        List<Integer> overrides = new ArrayList<>();
+        UiTheme theme = UiTheme.builder().accentColor(accent).progressBarPainter(ctx ->
+            overrides.add(((ProgressBar) ctx.node()).fillColor())).build().toBuilder().build();
+        try (UiRuntime runtime = new UiRuntime(scope -> bar, host(theme), 100, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertNull(overrides.get(0));
+            bar.fillColor(accent);
+            runtime.render(canvas);
+            assertEquals(accent, overrides.get(1));
+            bar.fillColor(0);
+            runtime.render(canvas);
+            assertEquals(0, overrides.get(2));
+            assertTrue(canvas.fills.isEmpty());
+
+            runtime.theme(theme.toBuilder().progressBarPainter(null).build());
+            runtime.render(canvas);
+            assertTrue(canvas.fills.contains(new Fill(bar.bounds(), 0)));
+        }
+    }
+
+    @Test
     void progressBarLocalPainterOverridesThemeAndNullRestoresIt() {
         ProgressBar bar = Ui.progressBar(0, 100).value(40);
         List<Double> paintedProgress = new ArrayList<>();

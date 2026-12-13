@@ -48,6 +48,9 @@ public final class ProgressBar extends UiNode {
         return this;
     }
 
+    /** Explicit ARGB fill, or {@code null} when the painter should choose its default (normally the theme accent). */
+    public Integer fillColor() { return fillColor; }
+
     /** Overrides the theme's accent color for the filled portion. */
     public ProgressBar fillColor(int argb) {
         checkMutation();
