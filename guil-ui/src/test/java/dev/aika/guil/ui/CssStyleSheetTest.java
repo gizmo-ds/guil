@@ -30,7 +30,7 @@ class CssStyleSheetTest {
         UiStyle style = builder.build();
 
         assertEquals(0xff555555, style.textColor());
-        assertEquals(0xffabcdef, style.background());
+        assertEquals(0xffabcdef, style.backgroundColor());
     }
 
     @Test
@@ -115,7 +115,7 @@ class CssStyleSheetTest {
         UiStyle.Builder builder = UiStyle.builder();
         new CssParser().parse(file).styleFor("button#save.primary").accept(builder);
 
-        assertEquals(0xff123456, builder.build().background());
+        assertEquals(0xff123456, builder.build().backgroundColor());
     }
 
     @Test

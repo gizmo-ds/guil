@@ -134,9 +134,9 @@ public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Opti
 
     @Override
     Integer backgroundColor(UiTheme theme, UiState state) {
-        if (state == UiState.DISABLED) return style.disabledBackground() != null ? style.disabledBackground() : theme.buttonDisabledBackground();
-        if (state == UiState.PRESSED) return style.pressedBackground() != null ? style.pressedBackground() : theme.buttonPressedBackground();
-        if (state == UiState.HOVERED) return style.hoverBackground() != null ? style.hoverBackground() : theme.buttonHoverBackground();
-        return style.background() != null ? style.background() : theme.buttonBackground();
+        if (state == UiState.DISABLED) return style.disabledBackgroundColor() != null ? style.disabledBackgroundColor() : theme.buttonDisabledBackground();
+        if (state == UiState.PRESSED) return style.pressedBackgroundColor() != null ? style.pressedBackgroundColor() : theme.buttonPressedBackground();
+        if (state == UiState.HOVERED) return style.hoverBackgroundColor() != null ? style.hoverBackgroundColor() : theme.buttonHoverBackground();
+        return style.backgroundColor() != null ? style.backgroundColor() : theme.buttonBackground();
     }
 }

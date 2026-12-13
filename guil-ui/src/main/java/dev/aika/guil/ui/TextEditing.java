@@ -7,7 +7,7 @@ final class TextEditing {
         UiRect visible = context.visibleBounds();
         PaintCanvas canvas = context.canvas();
         canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
-            style.background() != null ? style.background() : theme.controlBackground());
+            style.backgroundColor() != null ? style.backgroundColor() : theme.controlBackground());
         int borderColor = context.focused() && !context.disabled()
             ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
             : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());

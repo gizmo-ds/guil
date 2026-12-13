@@ -202,7 +202,8 @@ runtime.theme(theme);
 - Add a `CustomPainter` with `new Tabs.Tab("Grid", page, iconPainter)`. The default icon size is 12 with a gap of 4. Omit the icon or set its size to zero to reserve no space. Defaults are `tabGap(2)`, `tabPadding(6, 10)` (vertical, horizontal) and `tabContentGap(6)`. Changing global or subtree theme dimensions reflows the controls while retaining selection and page state.
 - `tabArrowWidth` sets the width of each `Tabs` overflow button. It defaults to 16 logical pixels and is capped at a quarter of the strip. `tabArrowPainter` draws the entire button. `left` is true for the left button, and `ctx.disabled()` is true at the scroll limit or when the control is disabled. Pass `null` to restore the default painter.
 - `scrollbarThickness` takes a positive integer and defaults to 4 logical pixels. The horizontal scrollbar paints last and receives clicks in the shared corner. Use `view.showScrollbar(false)` to hide the bars.
-- In `progressBarPainter`, read `Integer fill = ((ProgressBar) ctx.node()).fillColor()` and fall back to `ctx.theme().accentColor()` only when `fill == null`. A value of `0` means transparent.
+- `ProgressBar.fillColor()` and `NumberField.invalidBorderColor()` return the explicit override. Pass `null` to clear it. In `progressBarPainter`, fall back to `ctx.theme().accentColor()` only when `fillColor()` returns `null`. A value of `0` means transparent.
+- Each `UiStyle` color can be cleared independently. For example, `hoverBackgroundColor(null)` clears only the hover override. `noBackground()` clears all four background colors.
 - Use `panel.theme(theme)` for one subtree and `panel.theme(null)` to inherit again. Menus, tooltips and anchored overlays follow their source node.
 
 ## Mount a subtree

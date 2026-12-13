@@ -64,10 +64,14 @@ public final class UiStyle {
     public Integer textColor() { return textColor; }
     public Boolean textShadow() { return textShadow; }
     public Integer disabledTextColor() { return disabledTextColor; }
-    public Integer background() { return background; }
-    public Integer hoverBackground() { return hoverBackground; }
-    public Integer pressedBackground() { return pressedBackground; }
-    public Integer disabledBackground() { return disabledBackground; }
+    /** Returns the default background ARGB override, or {@code null} if unset. */
+    public Integer backgroundColor() { return background; }
+    /** Returns the hover background ARGB override, or {@code null} if unset. */
+    public Integer hoverBackgroundColor() { return hoverBackground; }
+    /** Returns the pressed background ARGB override, or {@code null} if unset. */
+    public Integer pressedBackgroundColor() { return pressedBackground; }
+    /** Returns the disabled background ARGB override, or {@code null} if unset. */
+    public Integer disabledBackgroundColor() { return disabledBackground; }
     public Integer focusOutlineColor() { return focusOutlineColor; }
     public Integer borderColor() { return borderColor; }
     public boolean clips() { return clip; }
@@ -260,14 +264,15 @@ public final class UiStyle {
 
         // ---- Visual appearance ----
 
-        public Builder textColor(int argb) {
+        /** Sets the text ARGB color. Pass {@code null} to clear only this override. */
+        public Builder textColor(Integer argb) {
             textColor = argb;
             return this;
         }
 
+        /** Clears the text color override, equivalent to {@code textColor(null)}. */
         public Builder inheritTextColor() {
-            textColor = null;
-            return this;
+            return textColor(null);
         }
 
         /** Sets whether host-native text rendering should draw a shadow. */
@@ -282,31 +287,37 @@ public final class UiStyle {
             return this;
         }
 
-        public Builder disabledTextColor(int argb) {
+        /** Sets the disabled text ARGB color. Pass {@code null} to clear only this override. */
+        public Builder disabledTextColor(Integer argb) {
             disabledTextColor = argb;
             return this;
         }
 
-        public Builder backgroundColor(int argb) {
+        /** Sets the default background ARGB color. Pass {@code null} to clear only this override. */
+        public Builder backgroundColor(Integer argb) {
             background = argb;
             return this;
         }
 
-        public Builder hoverBackgroundColor(int argb) {
+        /** Sets the hover background ARGB color. Pass {@code null} to clear only this override. */
+        public Builder hoverBackgroundColor(Integer argb) {
             hoverBackground = argb;
             return this;
         }
 
-        public Builder pressedBackgroundColor(int argb) {
+        /** Sets the pressed background ARGB color. Pass {@code null} to clear only this override. */
+        public Builder pressedBackgroundColor(Integer argb) {
             pressedBackground = argb;
             return this;
         }
 
-        public Builder disabledBackgroundColor(int argb) {
+        /** Sets the disabled background ARGB color. Pass {@code null} to clear only this override. */
+        public Builder disabledBackgroundColor(Integer argb) {
             disabledBackground = argb;
             return this;
         }
 
+        /** Clears the default, hover, pressed and disabled background overrides. */
         public Builder noBackground() {
             background = null;
             hoverBackground = null;
@@ -315,12 +326,14 @@ public final class UiStyle {
             return this;
         }
 
-        public Builder focusOutlineColor(int argb) {
+        /** Sets the focus outline ARGB color. Pass {@code null} to clear only this override. */
+        public Builder focusOutlineColor(Integer argb) {
             focusOutlineColor = argb;
             return this;
         }
 
-        public Builder borderColor(int argb) {
+        /** Sets the border ARGB color. Pass {@code null} to clear only this override. */
+        public Builder borderColor(Integer argb) {
             borderColor = argb;
             return this;
         }

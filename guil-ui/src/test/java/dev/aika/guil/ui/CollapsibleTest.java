@@ -10,11 +10,22 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CollapsibleTest {
+    @Test
+    void clearingFocusColorRestoresThemeOnHeader() {
+        Collapsible section = Ui.collapsible("Title", Ui.text("Body"));
+        UiNode header = section.children().get(0);
+        section.style(s -> s.focusOutlineColor(0));
+        assertEquals(0, header.style().focusOutlineColor());
+        section.style(s -> s.focusOutlineColor(null));
+        assertNull(header.style().focusOutlineColor());
+    }
+
     private static UiHost host() {
         return () -> text -> new Size(text.length() * 6f, 10f);
     }

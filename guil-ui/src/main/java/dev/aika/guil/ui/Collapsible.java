@@ -120,7 +120,9 @@ public final class Collapsible extends UiNode {
 
     private void applyHeaderFocusStyle() {
         Integer focus = style.focusOutlineColor();
-        if (focus != null) header.style(builder -> builder.focusOutlineColor(focus));
+        if (!Objects.equals(header.style().focusOutlineColor(), focus)) {
+            header.style(builder -> builder.focusOutlineColor(focus));
+        }
     }
 
     @Override

@@ -78,7 +78,7 @@ class CssParserTest {
         assertEquals(Length.px(2), component.style().layoutStyle().gapY());
         assertEquals(Length.px(3), component.style().layoutStyle().paddingLeft());
         assertEquals(0xffaabbcc, component.style().textColor());
-        assertEquals(0x44112233, component.style().background());
+        assertEquals(0x44112233, component.style().backgroundColor());
 
         component.layout.computeLayout(100, 40);
         assertEquals(80, component.layoutSnapshot().width());

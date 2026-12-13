@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgressBarTest {
     @Test
+    void clearsExplicitFillColor() {
+        ProgressBar bar = Ui.progressBar(0, 100);
+        assertNull(bar.fillColor());
+        assertEquals(0, bar.fillColor(0).fillColor());
+        assertNull(bar.fillColor(null).fillColor());
+    }
+
+    @Test
     void paintsBoundProgressFromZeroToFullWithoutTakingFocus() {
         AtomicReference<State<Integer>> energy = new AtomicReference<>();
         int fillColor = 0xff1623a0;

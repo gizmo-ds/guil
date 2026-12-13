@@ -202,7 +202,8 @@ runtime.theme(theme);
 - 用 `new Tabs.Tab("Grid", page, iconPainter)` 添加 `CustomPainter` 图标。默认图标大小为 12，图文间距为 4。省略图标或将大小设为 0 时不占位。`tabGap` 默认 2，`tabPadding(垂直, 水平)` 默认 `(6, 10)`，`tabContentGap` 默认 6。更改全局或子树的主题尺寸会重新布局，保留选中项和页面状态。
 - `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。
 - `scrollbarThickness` 接受正整数，默认 4 个逻辑像素。两轴重叠处由后绘制的横向滚动条接收点击。隐藏滚动条用 `view.showScrollbar(false)`。
-- 在 `progressBarPainter` 中读取 `Integer fill = ((ProgressBar) ctx.node()).fillColor()`，仅当 `fill == null` 时回退到 `ctx.theme().accentColor()`。`0` 是显式透明色。
+- `ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式设置的颜色，传入 `null` 可清除设置。在 `progressBarPainter` 中，仅当 `fillColor()` 返回 `null` 时回退到 `ctx.theme().accentColor()`。`0` 是显式透明色。
+- `UiStyle` 的各项颜色都可以单独重置。`hoverBackgroundColor(null)` 仅清除悬停背景色，`noBackground()` 一次清除四种状态的背景色。
 - 用 `panel.theme(theme)` 只修改当前子树，用 `panel.theme(null)` 恢复继承。菜单、提示和锚定弹层跟随来源节点的主题。
 
 ## 动态挂载子树

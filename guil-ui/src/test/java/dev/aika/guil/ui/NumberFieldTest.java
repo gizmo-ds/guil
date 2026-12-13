@@ -346,10 +346,13 @@ class NumberFieldTest {
             replaceText(runtime, field, "abc");
             assertInvalidOutline(runtime, field, themed);
             field.invalidBorderColor(0xFFABCDEF);
+            assertEquals(0xFFABCDEF, field.invalidBorderColor());
             assertInvalidOutline(runtime, field, 0xFFABCDEF);
             field.invalidBorderColor(0);
+            assertEquals(0, field.invalidBorderColor());
             assertInvalidOutline(runtime, field, 0);
             field.invalidBorderColor(null);
+            assertNull(field.invalidBorderColor());
             assertInvalidOutline(runtime, field, themed);
         }
     }

@@ -787,7 +787,7 @@ public class UiNode {
     void beforeChildBounds() { }
     void onAfterLayout() { }
 
-    Integer backgroundColor(UiTheme theme, UiState state) { return style.background(); }
+    Integer backgroundColor(UiTheme theme, UiState state) { return style.backgroundColor(); }
 
     Integer textColor(UiTheme theme) { return style.textColor(); }
 

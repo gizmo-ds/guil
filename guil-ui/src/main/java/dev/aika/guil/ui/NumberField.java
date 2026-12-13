@@ -138,7 +138,10 @@ public final class NumberField extends UiNode {
         return this;
     }
 
-    /** Outline color while the field is invalid. Pass null to inherit the theme again. */
+    /** Returns the invalid outline ARGB override, or {@code null} to use the theme color. */
+    public Integer invalidBorderColor() { return invalidBorderColor; }
+
+    /** Sets the invalid outline ARGB color. Pass {@code null} to use the theme color again. */
     public NumberField invalidBorderColor(Integer color) {
         checkMutation();
         this.invalidBorderColor = color;
