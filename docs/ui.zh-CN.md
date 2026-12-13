@@ -6,6 +6,8 @@
 
 ## 接入宿主
 
+> 本指南的示例使用当前开发版。使用已发布版本时，请查看对应 Git 标签下的指南。
+
 将 `guil-ui` 和 `guil-layout` 加入类路径，运行 `Settings.java`。第一帧输出 `Volume: 50`，模拟点击勾选静音，下一帧输出 `Muted`。
 
 ![点击 Mute 后，音量滑块保持在中点，状态从 Volume: 50 变为 Muted。](images/ui-settings.svg)
@@ -38,12 +40,14 @@ public class Settings implements PaintCanvas {
         }
     }
 
-    public void drawText(String text, int x, int y, int color) { System.out.println(text); }
+    public void drawText(String text, int x, int y, int color, boolean shadow) { System.out.println(text); }
     public void fillRect(int left, int top, int right, int bottom, int color) {}
     public void pushClip(int left, int top, int right, int bottom) {}
     public void popClip() {}
 }
 ```
+
+宿主只需实现五参数 `drawText`。调用 `canvas.drawText("OK", x, y, color)` 或 `canvas.drawSpan(span, x, y, color)` 时默认不绘制阴影。需要阴影时，在末尾加上 `true`。
 
 控制台示例省略了填色和裁剪。窗口应用需要在 [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) 中维护裁剪栈。[UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) 测量文本时使用与绘制相同的字体和缩放比例。Java2D 实现见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)。
 
@@ -104,8 +108,6 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
-> 以下五节需要 `guil-ui` 0.3.0 及以上版本。
-
 ## 转发快捷键
 
 在宿主的按键回调中，若 GUIL 已处理按键、存在模态层或焦点在文本编辑器上，返回 `true` 拦截宿主快捷键。
@@ -118,7 +120,30 @@ boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
 }
 ```
 
-字符事件始终转发给 `runtime.charTyped(codePoint)`。`TextField` 和 `TextArea` 自动声明文本捕获。可聚焦的自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`，在编辑时返回 `true`。
+无修饰键时调用 `runtime.keyDown(key)`。只需判断 Shift 时，可用 `runtime.keyDown(key, shift)` 传入布尔值。多个修饰键用 `|` 组合，例如 `KeyModifiers.CONTROL | KeyModifiers.SHIFT`。
+
+将每个 Unicode 码点以 `int` 传给 `runtime.charTyped(codePoint)`。`TextField` 和 `TextArea` 自动声明文本捕获。可聚焦的自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`，在编辑时返回 `true`。
+
+在宿主中用 `runtime.cursorAt(mouseX, mouseY)` 查询 `CursorShape`，再映射为系统指针。查询遵循模态层和裁剪规则，忽略提示气泡。宿主可为 `DISABLED` 单独设置指针，遇到不支持的形状可回退到 `DEFAULT`。参见 [Java2D 示例](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)。
+
+在已有拖动处理的节点上设置 `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`。开始拖动后，即使指针移出节点，拖动形状也会保持到释放或取消。传 `null` 清除相应覆盖。设置形状本身不会注册点击或拖动处理。
+
+绘制键盘焦点框时读取 `ctx.focusVisible()`，处理编辑状态时读取 `ctx.focused()`。Tab 导航和控件已处理的方向键会显示焦点提示。鼠标聚焦和 `runtime.focus(node)` 默认关闭提示，`runtime.focus(node, true)` 显式开启。
+
+## 滚动到控件
+
+将下面的 `form` 挂载到运行时，再在输入回调中调用 `runtime.focusAndReveal(name)`，即可滚动所有外层视图并聚焦输入框。
+
+```java
+var name = Ui.textField().placeholder("Name");
+var form = Ui.scroll(Ui.textField().placeholder("Email"),
+    Ui.textField().placeholder("Phone"), Ui.textField().placeholder("Address"), name)
+    .style(s -> s.height(60));
+```
+
+`form.scrollIntoView(name)` 只滚动到 `form` 这一层，不请求焦点。目标在该视图内至少部分可见时返回 `true`。两种方法都按实际布局从内向外滚动，支持不同高度的行。`focusAndReveal` 只有在聚焦成功后才返回 `true`。它不会切换隐藏的标签页，也不会创建尚未挂载的虚拟列表行。
+
+`runtime.isMounted(node)` 检查节点是否属于当前运行时。隐藏、禁用、被裁剪的节点和仍在退场的浮层内容也算已挂载。
 
 ## 应用主题
 
@@ -129,6 +154,16 @@ var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
     .scrollbarThickness(8)
+    .invalidBorderColor(0xFFFF7755)
+    .dropdownArrowWidth(16)
+    .dropdownArrowPainter(ctx -> {
+        var b = ctx.bounds();
+        int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
+        ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
+            3, 1, ctx.textColor());
+    })
+    .tabGap(4).tabPadding(5, 8).tabContentGap(8)
+    .tabIconSize(14).tabIconGap(4)
     .tabArrowWidth(22)
     .tabArrowPainter((ctx, left) -> {
         var b = ctx.bounds();
@@ -161,6 +196,9 @@ runtime.theme(theme);
 - `textFieldSurfacePainter` 保留占位文字、正文、选区和光标。整框绘制优先，先看 `TextField.painter`，再看 `textFieldPainter`。多行框的 `textAreaPainter` 本身只绘制背景和边框。
 - 两个控件的矩形均未裁剪，与 `PaintContext.bounds()` 使用相同的变换前坐标。
 - `inputTextColor` 设置 `TextField`、`TextArea` 和 `NumberField` 内嵌编辑器的文字与光标颜色。控件或祖先显式设置的文字颜色优先。传 `null` 恢复跟随主题正文色。禁用文字和占位符仍使用各自的颜色。
+- `NumberField.invalidBorderColor` 优先于主题。传 `null` 恢复继承，传 `0` 使用透明色。
+- `dropdownArrowPainter` 和 `cycleIndicatorPainter` 分别替换默认的 `▾` 和 `↻`。`ctx.node()` 是触发按钮，绘制范围限制在装饰区域。`dropdownArrowWidth` 和 `cycleIndicatorWidth` 默认 `-1`，按原符号及前导空格测量。`0` 隐藏装饰，正数指定宽度。自绘箭头时，移除原按钮背景绘制器里重复的箭头。
+- 用 `new Tabs.Tab("Grid", page, iconPainter)` 添加 `CustomPainter` 图标。默认图标大小为 12，图文间距为 4。省略图标或将大小设为 0 时不占位。`tabGap` 默认 2，`tabPadding(垂直, 水平)` 默认 `(6, 10)`，`tabContentGap` 默认 6。更改全局或子树的主题尺寸会重新布局，保留选中项和页面状态。
 - `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。
 - `scrollbarThickness` 接受正整数，默认 4 个逻辑像素。两轴重叠处由后绘制的横向滚动条接收点击。隐藏滚动条用 `view.showScrollbar(false)`。
 - 在 `progressBarPainter` 中读取 `Integer fill = ((ProgressBar) ctx.node()).fillColor()`，仅当 `fill == null` 时回退到 `ctx.theme().accentColor()`。`0` 是显式透明色。

@@ -59,6 +59,7 @@ Element themed = GraphEditor.builder(graph).theme(theme).build();
 
 - `canvas` replaces both background and grid. The graph origin is at `ctx.bounds()`’s top left plus `view.panX()` and `view.panY()`. Multiply world distances by `view.zoom()` here. Card painters already have the transform applied.
 - `node`, `header`, `parameters` and `toggle` replace individual surfaces. The header spans the full row. The toggle painter draws its own arrow and focus indication. Each receives the current node snapshot and collapsed state. Paint within `bounds()` using `visibleBounds()` to limit work. Keep graph edits in input handlers.
+- `runtime.cursorAt(x, y)` reports `GRAB` over the draggable title, `GRABBING` during a drag and `POINTER` over the separate toggle. Use `GraphPaintContext.focusVisible()` for a keyboard focus ring in a custom toggle painter.
 - `titleColor`, `labelColor` and `textShadow` style the card text. `GraphMetrics` controls actual layout, including border space, hit areas and spacing. Embedded controls keep their `UiTheme`.
 - `port` receives the port declaration and whether any edge touches it. An explicit `PortType` painter takes priority.
 - `BEZIER` is the default. `ORTHOGONAL` draws axis-aligned segments without obstacle detection. Width and outline thickness per side scale with zoom. The inner stroke is at least one logical pixel wide. Colors inherit the output port (the dragged port during preview). Omit `previewWire` to reuse `wire`.

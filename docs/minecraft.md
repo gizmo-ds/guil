@@ -6,7 +6,7 @@
 
 The [Fabric example](../examples/minecraft-fabric) targets Minecraft Java 1.20.1 with Mojang mappings. Its [client adapter](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric) lives in the example. Copy the adapter into your mod and add `guil-ui` as described in [Installation](../README.md#installation).
 
-> Match the adapter to your library version. This adapter targets `guil-ui` 0.3.0; for `0.2.0`, copy the adapter from tag `0.2.0`.
+> This adapter uses the current development build of `guil-ui`, including `Feedback.TAB_SELECT` and the five-argument `drawText`. For a published version, copy the adapter from the matching Git tag.
 
 ## Run the demo
 

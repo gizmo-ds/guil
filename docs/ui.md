@@ -6,6 +6,8 @@
 
 ## Connect a host
 
+> These examples use the current development build. For a published version, open this guide at the matching Git tag.
+
 Run `Settings.java` with `guil-ui` and `guil-layout` on the classpath. The first frame prints `Volume: 50`. The simulated click checks the box and the next frame prints `Muted`.
 
 ![Clicking Mute changes Volume: 50 to Muted and leaves the slider halfway.](images/ui-settings.svg)
@@ -38,12 +40,14 @@ public class Settings implements PaintCanvas {
         }
     }
 
-    public void drawText(String text, int x, int y, int color) { System.out.println(text); }
+    public void drawText(String text, int x, int y, int color, boolean shadow) { System.out.println(text); }
     public void fillRect(int left, int top, int right, int bottom, int color) {}
     public void pushClip(int left, int top, int right, int bottom) {}
     public void popClip() {}
 }
 ```
+
+Implement the five-argument `drawText` once. Call `canvas.drawText("OK", x, y, color)` or `canvas.drawSpan(span, x, y, color)` without a shadow. Pass `true` as the last argument to request one.
 
 This console host skips fills and clipping. For a window, implement [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) with a clip stack. Use the same font and scale for [UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) measurements and drawing. See [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java) for Java2D.
 
@@ -104,8 +108,6 @@ var dialog = runtime.showModal(panel, 24, 16)
 close.onClick(dialog::close);
 ```
 
-> The next five examples require `guil-ui` 0.3.0 or later.
-
 ## Route keyboard shortcuts
 
 In the host’s key handler, return `true` to block the host shortcut if GUIL consumed the key, a modal is open or a text editor has focus.
@@ -118,7 +120,30 @@ boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
 }
 ```
 
-Always forward character events to `runtime.charTyped(codePoint)`. `TextField` and `TextArea` report text capture automatically. A focusable custom editor can override `CustomInputHandler.capturesTextInput(UiNode)` to return `true` while editing.
+Use `runtime.keyDown(key)` for an unmodified key or `runtime.keyDown(key, shift)` for a boolean Shift flag. Combine multiple `KeyModifiers` flags with `|`, as in `KeyModifiers.CONTROL | KeyModifiers.SHIFT`.
+
+Forward each Unicode code point as an `int` to `runtime.charTyped(codePoint)`. `TextField` and `TextArea` report text capture automatically. A focusable custom editor can override `CustomInputHandler.capturesTextInput(UiNode)` to return `true` while editing.
+
+Map `runtime.cursorAt(mouseX, mouseY)` to a native cursor in the host. It respects modal layers and clipping and ignores tooltips. Hosts can give `CursorShape.DISABLED` a distinct shape and fall back to `DEFAULT` for unsupported hints. See the [Java2D example](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java).
+
+On a node with a drag handler, use `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`. Once dragging starts, the drag cursor follows capture until release or cancellation. Pass `null` to clear either override. Setting a cursor alone leaves click and drag handling unchanged.
+
+Read `ctx.focusVisible()` for keyboard focus rings and `ctx.focused()` for editing state. Tab navigation and handled arrow keys show the indicator. Pointer focus and `runtime.focus(node)` hide it. Use `runtime.focus(node, true)` to request it explicitly.
+
+## Scroll to a control
+
+Mount `form` below, then call `runtime.focusAndReveal(name)` from an input handler to scroll every enclosing view and focus the editor.
+
+```java
+var name = Ui.textField().placeholder("Name");
+var form = Ui.scroll(Ui.textField().placeholder("Email"),
+    Ui.textField().placeholder("Phone"), Ui.textField().placeholder("Address"), name)
+    .style(s -> s.height(60));
+```
+
+`form.scrollIntoView(name)` stops at `form` without requesting focus. It returns `true` when at least part of the target is visible within that view. Both methods scroll from the inside out using measured bounds, including rows of different heights. `focusAndReveal` returns `true` only when focus succeeds. It leaves hidden tabs alone and cannot create unmounted virtual rows.
+
+`runtime.isMounted(node)` checks ownership. Hidden, disabled and clipped nodes still count, including overlay content retained for an exit animation.
 
 ## Apply a theme
 
@@ -129,6 +154,16 @@ var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
     .scrollbarThickness(8)
+    .invalidBorderColor(0xFFFF7755)
+    .dropdownArrowWidth(16)
+    .dropdownArrowPainter(ctx -> {
+        var b = ctx.bounds();
+        int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
+        ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
+            3, 1, ctx.textColor());
+    })
+    .tabGap(4).tabPadding(5, 8).tabContentGap(8)
+    .tabIconSize(14).tabIconGap(4)
     .tabArrowWidth(22)
     .tabArrowPainter((ctx, left) -> {
         var b = ctx.bounds();
@@ -161,6 +196,9 @@ runtime.theme(theme);
 - `textFieldSurfacePainter` keeps the placeholder, text, selection and caret. Full painters take priority, first `TextField.painter`, then `textFieldPainter`. `textAreaPainter` already paints only the surface.
 - Both control rectangles are unclipped and share the untransformed coordinates of `PaintContext.bounds()`.
 - `inputTextColor` sets the text and caret color in `TextField`, `TextArea` and the editor inside `NumberField`. Explicit text styles on the control or its ancestors take priority. Pass `null` to follow the theme text color again. Disabled text and placeholders keep their own colors.
+- `NumberField.invalidBorderColor` overrides the theme. Pass `null` to inherit again or `0` for transparent.
+- `dropdownArrowPainter` and `cycleIndicatorPainter` replace the default `▾` and `↻`. Each receives the trigger button as `ctx.node()` and a clipped slot. `dropdownArrowWidth` and `cycleIndicatorWidth` default to `-1` for the measured glyph and leading space. Use `0` to hide the slot or a positive width to reserve space. Remove any duplicate arrow from your button surface painter.
+- Add a `CustomPainter` with `new Tabs.Tab("Grid", page, iconPainter)`. The default icon size is 12 with a gap of 4. Omit the icon or set its size to zero to reserve no space. Defaults are `tabGap(2)`, `tabPadding(6, 10)` (vertical, horizontal) and `tabContentGap(6)`. Changing global or subtree theme dimensions reflows the controls while retaining selection and page state.
 - `tabArrowWidth` sets the width of each `Tabs` overflow button. It defaults to 16 logical pixels and is capped at a quarter of the strip. `tabArrowPainter` draws the entire button. `left` is true for the left button, and `ctx.disabled()` is true at the scroll limit or when the control is disabled. Pass `null` to restore the default painter.
 - `scrollbarThickness` takes a positive integer and defaults to 4 logical pixels. The horizontal scrollbar paints last and receives clicks in the shared corner. Use `view.showScrollbar(false)` to hide the bars.
 - In `progressBarPainter`, read `Integer fill = ((ProgressBar) ctx.node()).fillColor()` and fall back to `ctx.theme().accentColor()` only when `fill == null`. A value of `0` means transparent.
