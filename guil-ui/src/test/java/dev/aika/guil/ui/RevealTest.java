@@ -86,6 +86,30 @@ class RevealTest {
     }
 
     @Test
+    void focusAndRevealAppliesIndicatorPreferenceOnlyOnSuccess() {
+        Button target = Ui.button("go").style(s -> s.size(40, 20).flexShrink(0));
+        ScrollView view = Ui.scroll(block(40, 80), target).style(s -> s.size(80, 40));
+        try (UiRuntime runtime = mount(view)) {
+            assertTrue(target.visibleBounds().isEmpty());
+            assertTrue(runtime.focusAndReveal(target, true));
+            assertEquals(target.bounds(), target.visibleBounds());
+            assertSame(target, runtime.focused());
+            assertTrue(runtime.focusVisible());
+
+            assertFalse(runtime.focusAndReveal(Ui.button("unmounted"), false));
+            assertSame(target, runtime.focused());
+            assertTrue(runtime.focusVisible());
+
+            assertTrue(runtime.focusAndReveal(target, false));
+            assertFalse(runtime.focusVisible());
+            assertTrue(runtime.focusAndReveal(target, true));
+            assertTrue(runtime.focusVisible());
+            assertTrue(runtime.focusAndReveal(target));
+            assertFalse(runtime.focusVisible());
+        }
+    }
+
+    @Test
     void partiallyClippedViewUsesTheRemainingViewport() {
         Button target = Ui.button("go").style(s -> s.size(40, 20).flexShrink(0));
         ScrollView view = Ui.scroll(block(40, 50), target, block(40, 80))

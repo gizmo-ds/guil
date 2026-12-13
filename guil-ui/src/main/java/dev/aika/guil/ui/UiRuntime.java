@@ -294,11 +294,23 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     /**
-     * Scrolls enclosing views from the inside out, then requests programmatic focus.
-     * Hidden pages, unmounted nodes and controls outside the current focus scope are not revealed.
+     * Reveals and focuses the control without showing a keyboard navigation indicator.
+     * Equivalent to {@link #focusAndReveal(UiNode, boolean) focusAndReveal(node, false)}.
      */
     public boolean focusAndReveal(UiNode node) {
-        return reveal(node, null) && focus(node);
+        return focusAndReveal(node, false);
+    }
+
+    /**
+     * Scrolls enclosing views from the inside out, then requests focus.
+     * Hidden pages, unmounted nodes and controls outside the current focus scope are not revealed.
+     *
+     * @param node the control to reveal and focus
+     * @param focusVisible whether to show the keyboard navigation indicator on success
+     * @return true if the control was revealed and focused
+     */
+    public boolean focusAndReveal(UiNode node, boolean focusVisible) {
+        return reveal(node, null) && focus(node, focusVisible);
     }
 
     // A null boundary means a focus request through all ancestors, including the outermost view.

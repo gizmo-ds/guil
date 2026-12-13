@@ -133,6 +133,7 @@ Read `ctx.focusVisible()` for keyboard focus rings and `ctx.focused()` for editi
 ## Scroll to a control
 
 Mount `form` below, then call `runtime.focusAndReveal(name)` from an input handler to scroll every enclosing view and focus the editor.
+For arrow-key navigation, call `runtime.focusAndReveal(row, true)` to show the keyboard focus outline after scrolling. The one-argument call hides it.
 
 ```java
 var name = Ui.textField().placeholder("Name");

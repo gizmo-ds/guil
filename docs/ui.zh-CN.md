@@ -133,6 +133,7 @@ boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
 ## 滚动到控件
 
 将下面的 `form` 挂载到运行时，再在输入回调中调用 `runtime.focusAndReveal(name)`，即可滚动所有外层视图并聚焦输入框。
+用方向键导航列表时，调用 `runtime.focusAndReveal(row, true)`，滚动后即可显示键盘焦点框。单参数调用会隐藏焦点框。
 
 ```java
 var name = Ui.textField().placeholder("Name");
