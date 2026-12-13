@@ -227,8 +227,9 @@ public final class UiRuntime implements AutoCloseable {
 
     public void theme(UiTheme theme) {
         checkOverlayMutation();
+        UiTheme previous = this.theme;
         this.theme = Objects.requireNonNull(theme, "theme must not be null");
-        themeChanged();
+        if (!previous.metrics().equals(theme.metrics())) themeChanged();
     }
 
     void trackThemeLayout(UiNode node) { themedLayouts.add(node); }

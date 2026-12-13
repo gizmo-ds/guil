@@ -17,6 +17,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Covers theme painter dispatch and fallback drawing. */
 class ThemePaintersTest {
     @Test
+    void colorChangesRepaintWithoutRebuildingBounds() {
+        UiNode label = Ui.text("Label");
+        UiNode group = Ui.column(label);
+        UiNode root = Ui.column(group, Ui.tabs(new Tabs.Tab("Tab", Ui.text("Content"))));
+        // An independently built set of equal metrics must also reuse geometry.
+        UiTheme red = UiTheme.DEFAULT.toBuilder().metrics(UiMetrics.builder().build()).textColor(0xffff0000).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(UiTheme.DEFAULT), 400, 240)) {
+            runtime.layout();
+            UiRect bounds = label.bounds();
+            runtime.theme(red);
+            assertLabelColor(runtime, label, bounds, red.textColor());
+            group.theme(UiTheme.DEFAULT);
+            assertLabelColor(runtime, label, bounds, UiTheme.DEFAULT.textColor());
+            group.theme(null);
+            assertLabelColor(runtime, label, bounds, red.textColor());
+        }
+    }
+
+    private static void assertLabelColor(UiRuntime runtime, UiNode label, UiRect bounds, int color) {
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas, -1, -1);
+        assertTrue(canvas.labels.contains(new Label("Label", color)));
+        assertSame(bounds, label.bounds());
+    }
+
+    @Test
     void thumbBoundsMatchDefaultPaintingAndTrackTheCurrentValue() {
         Slider slider = Ui.slider(-1, 1).value(0).style(s -> s.size(101, 20));
         assertEquals(UiRect.EMPTY, slider.thumbBounds());

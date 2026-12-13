@@ -193,7 +193,7 @@ var theme = runtime.theme().toBuilder()
 runtime.theme(theme);
 ```
 
-`UiMetrics` 保存布局、裁剪和命中检测参数。`metrics(m -> ...)` 只修改指定的参数，也可以用 `metrics(existingMetrics)` 共享已有配置。
+`UiMetrics` 保存布局、裁剪和命中检测参数。`metrics(m -> ...)` 只修改指定的参数，也可以用 `metrics(existingMetrics)` 共享已有配置。仅修改颜色或绘制器时，控件复用已有边界。
 
 - `textFieldSurfacePainter` 保留占位文字、正文、选区和光标。整框绘制优先，先看 `TextField.painter`，再看 `textFieldPainter`。多行框的 `textAreaPainter` 本身只绘制背景和边框。
 - 两个控件的矩形均未裁剪，与 `PaintContext.bounds()` 使用相同的变换前坐标。

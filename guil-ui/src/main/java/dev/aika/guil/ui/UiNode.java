@@ -143,8 +143,10 @@ public class UiNode {
      */
     public UiNode theme(UiTheme theme) {
         checkMutation();
+        if (themeOverride == theme) return this;
+        UiTheme previous = runtime == null ? null : runtime.themeFor(this);
         themeOverride = theme;
-        if (runtime != null) runtime.themeChanged();
+        if (runtime != null && !previous.metrics().equals(runtime.themeFor(this).metrics())) runtime.themeChanged();
         return this;
     }
 

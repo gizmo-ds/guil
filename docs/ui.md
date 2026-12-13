@@ -193,7 +193,7 @@ var theme = runtime.theme().toBuilder()
 runtime.theme(theme);
 ```
 
-`UiMetrics` holds layout, clipping and hit-testing settings. Use `metrics(m -> ...)` to edit individual settings or `metrics(existingMetrics)` to share them between themes.
+`UiMetrics` holds layout, clipping and hit-testing settings. Use `metrics(m -> ...)` to edit individual settings or `metrics(existingMetrics)` to share them between themes. Changing only colors or painters preserves control bounds.
 
 - `textFieldSurfacePainter` keeps the placeholder, text, selection and caret. Full painters take priority, first `TextField.painter`, then `textFieldPainter`. `textAreaPainter` already paints only the surface.
 - Both control rectangles are unclipped and share the untransformed coordinates of `PaintContext.bounds()`.
