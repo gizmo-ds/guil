@@ -11,13 +11,6 @@ import java.util.function.Function;
 
 /** A focusable, primary-pointer and keyboard-activatable button control. */
 public sealed class Button extends UiNode permits Dropdown.Trigger, Dropdown.Option {
-    public static final int BACKGROUND = UiTheme.DEFAULT.buttonBackground();
-    public static final int HOVER_BACKGROUND = UiTheme.DEFAULT.buttonHoverBackground();
-    public static final int PRESSED_BACKGROUND = UiTheme.DEFAULT.buttonPressedBackground();
-    public static final int DISABLED_BACKGROUND = UiTheme.DEFAULT.buttonDisabledBackground();
-    public static final int DISABLED_TEXT = UiTheme.DEFAULT.disabledTextColor();
-    public static final int FOCUS_OUTLINE = UiTheme.DEFAULT.focusOutlineColor();
-
     private UiNode labelNode;
     private Runnable onClick;
     private CustomPainter painter;

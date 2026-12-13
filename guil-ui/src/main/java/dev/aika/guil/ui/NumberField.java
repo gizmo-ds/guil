@@ -34,9 +34,6 @@ import java.util.function.DoubleConsumer;
  * step grid.</p>
  */
 public final class NumberField extends UiNode {
-    /** Default outline color used while the field contains invalid text. */
-    public static final int DEFAULT_INVALID_BORDER_COLOR = 0xFFE05252;
-
     private static final int STEP_BUTTON_WIDTH = 18;
     private static final int FIELD_HEIGHT = 20;
 
@@ -51,7 +48,7 @@ public final class NumberField extends UiNode {
     private State<Double> boundState;
     private DoubleConsumer onChange;
     private boolean valid = true;
-    private int invalidBorderColor = DEFAULT_INVALID_BORDER_COLOR;
+    private Integer invalidBorderColor;
 
     NumberField(double min, double max) {
         this(min, max, createParts());
@@ -141,8 +138,8 @@ public final class NumberField extends UiNode {
         return this;
     }
 
-    /** Outline color drawn around the editor while {@link #valid()} is false. */
-    public NumberField invalidBorderColor(int color) {
+    /** Outline color while the field is invalid. Pass null to inherit the theme again. */
+    public NumberField invalidBorderColor(Integer color) {
         checkMutation();
         this.invalidBorderColor = color;
         return this;
@@ -205,7 +202,8 @@ public final class NumberField extends UiNode {
         UiRect visible = geometry == VisualGeometry.IDENTITY
             ? field.visibleBounds : geometry.screenRect(field.visibleBounds);
         if (visible.isEmpty()) return;
-        drawOutline(context.canvas(), bounds, visible, invalidBorderColor);
+        drawOutline(context.canvas(), bounds, visible,
+            invalidBorderColor != null ? invalidBorderColor : context.theme().invalidBorderColor());
     }
 
     private boolean adjust(double direction) {

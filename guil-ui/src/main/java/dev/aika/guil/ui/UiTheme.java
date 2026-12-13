@@ -18,6 +18,7 @@ public final class UiTheme {
     private final int controlBorder;
     private final int controlFocusedBorder;
     private final int placeholderColor;
+    private final int invalidBorderColor;
     private final int scrollbarTrack;
     private final int scrollbarThumb;
     private final int scrollbarThickness;
@@ -52,6 +53,7 @@ public final class UiTheme {
         this.controlBorder = b.controlBorder;
         this.controlFocusedBorder = b.controlFocusedBorder;
         this.placeholderColor = b.placeholderColor;
+        this.invalidBorderColor = b.invalidBorderColor;
         this.scrollbarTrack = b.scrollbarTrack;
         this.scrollbarThumb = b.scrollbarThumb;
         this.scrollbarThickness = b.scrollbarThickness;
@@ -90,6 +92,7 @@ public final class UiTheme {
     public int controlBorder() { return controlBorder; }
     public int controlFocusedBorder() { return controlFocusedBorder; }
     public int placeholderColor() { return placeholderColor; }
+    public int invalidBorderColor() { return invalidBorderColor; }
     public int scrollbarTrack() { return scrollbarTrack; }
     public int scrollbarThumb() { return scrollbarThumb; }
     /** Width of vertical tracks and height of horizontal tracks in logical pixels. */
@@ -137,6 +140,7 @@ public final class UiTheme {
         private int controlBorder = 0xFF526072;
         private int controlFocusedBorder = 0xFFFFD166;
         private int placeholderColor = 0xFF8C97A6;
+        private int invalidBorderColor = 0xFFE05252;
         private int scrollbarTrack = 0x441A2029;
         private int scrollbarThumb = 0xAA6A7A8E;
         private int scrollbarThickness = 4;
@@ -173,6 +177,7 @@ public final class UiTheme {
             this.controlBorder = t.controlBorder;
             this.controlFocusedBorder = t.controlFocusedBorder;
             this.placeholderColor = t.placeholderColor;
+            this.invalidBorderColor = t.invalidBorderColor;
             this.scrollbarTrack = t.scrollbarTrack;
             this.scrollbarThumb = t.scrollbarThumb;
             this.scrollbarThickness = t.scrollbarThickness;
@@ -208,6 +213,7 @@ public final class UiTheme {
         public Builder controlBorder(int argb) { this.controlBorder = argb; return this; }
         public Builder controlFocusedBorder(int argb) { this.controlFocusedBorder = argb; return this; }
         public Builder placeholderColor(int argb) { this.placeholderColor = argb; return this; }
+        public Builder invalidBorderColor(int argb) { this.invalidBorderColor = argb; return this; }
         public Builder scrollbarTrack(int argb) { this.scrollbarTrack = argb; return this; }
         public Builder scrollbarThumb(int argb) { this.scrollbarThumb = argb; return this; }
         /** Sets a positive thickness (default 4). Use {@link ScrollView#showScrollbar} to hide tracks. */

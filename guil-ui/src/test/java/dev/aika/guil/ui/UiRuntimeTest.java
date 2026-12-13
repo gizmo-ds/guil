@@ -507,26 +507,26 @@ class UiRuntimeTest {
         RecordingCanvas canvas = new RecordingCanvas();
 
         runtime.render(canvas, 100, 100);
-        assertEquals(Button.BACKGROUND, canvas.fillColors.get(0));
+        assertEquals(UiTheme.DEFAULT.buttonBackground(), canvas.fillColors.get(0));
         assertTrue(runtime.keyDown(UiKey.TAB, false));
 
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
-        assertEquals(Button.HOVER_BACKGROUND, canvas.fillColors.get(0));
-        assertTrue(canvas.fillColors.contains(Button.FOCUS_OUTLINE), "focus remains visible while hovered");
+        assertEquals(UiTheme.DEFAULT.buttonHoverBackground(), canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(UiTheme.DEFAULT.focusOutlineColor()), "focus remains visible while hovered");
 
         assertTrue(runtime.mouseDown(1, 1, 0));
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
-        assertEquals(Button.PRESSED_BACKGROUND, canvas.fillColors.get(0));
-        assertTrue(canvas.fillColors.contains(Button.FOCUS_OUTLINE), "focus remains visible while pressed");
+        assertEquals(UiTheme.DEFAULT.buttonPressedBackground(), canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(UiTheme.DEFAULT.focusOutlineColor()), "focus remains visible while pressed");
         runtime.mouseUp(1, 1, 0);
 
         button.disabled(true);
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
-        assertEquals(Button.DISABLED_BACKGROUND, canvas.fillColors.get(0));
-        assertEquals(Button.DISABLED_TEXT, canvas.textColors.get(0));
+        assertEquals(UiTheme.DEFAULT.buttonDisabledBackground(), canvas.fillColors.get(0));
+        assertEquals(UiTheme.DEFAULT.disabledTextColor(), canvas.textColors.get(0));
         runtime.close();
     }
 

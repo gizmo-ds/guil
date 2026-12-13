@@ -315,7 +315,7 @@ class NumberFieldTest {
         try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 240, 40)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas);
-            assertFalse(canvas.fillColors.contains(NumberField.DEFAULT_INVALID_BORDER_COLOR));
+            assertFalse(canvas.fillColors.contains(UiTheme.DEFAULT.invalidBorderColor()));
 
             replaceText(runtime, field, "abc");
             assertFalse(field.valid());
@@ -325,13 +325,40 @@ class NumberFieldTest {
             UiRect editor = field.textField().bounds();
             UiRect composite = field.bounds();
             assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.right(), editor.top() + 1),
-                NumberField.DEFAULT_INVALID_BORDER_COLOR), "invalid text is outlined with the configured color");
+                UiTheme.DEFAULT.invalidBorderColor()), "invalid text is outlined with the configured color");
             assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.left() + 1, editor.bottom()),
-                NumberField.DEFAULT_INVALID_BORDER_COLOR));
+                UiTheme.DEFAULT.invalidBorderColor()));
             assertFalse(canvas.hasFill(new UiRect(composite.left(), composite.top(), composite.right(), composite.top() + 1),
-                NumberField.DEFAULT_INVALID_BORDER_COLOR),
+                UiTheme.DEFAULT.invalidBorderColor()),
                 "the outline follows the editor, not the whole composite");
         }
+    }
+
+    @Test
+    void invalidOutlineInheritsThemeUnlessExplicitlyOverridden() {
+        assertEquals(0xFFE05252, UiTheme.DEFAULT.invalidBorderColor());
+        int themed = 0xFF234567;
+        UiTheme theme = UiTheme.builder().invalidBorderColor(themed).build().toBuilder().build();
+        assertEquals(themed, theme.invalidBorderColor());
+        NumberField field = new NumberField(0, 10);
+        try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 240, 40)) {
+            runtime.theme(theme);
+            replaceText(runtime, field, "abc");
+            assertInvalidOutline(runtime, field, themed);
+            field.invalidBorderColor(0xFFABCDEF);
+            assertInvalidOutline(runtime, field, 0xFFABCDEF);
+            field.invalidBorderColor(0);
+            assertInvalidOutline(runtime, field, 0);
+            field.invalidBorderColor(null);
+            assertInvalidOutline(runtime, field, themed);
+        }
+    }
+
+    private static void assertInvalidOutline(UiRuntime runtime, NumberField field, int color) {
+        RecordingCanvas canvas = new RecordingCanvas();
+        runtime.render(canvas);
+        UiRect editor = field.textField().bounds();
+        assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.right(), editor.top() + 1), color));
     }
 
     @Test
@@ -345,7 +372,7 @@ class NumberFieldTest {
 
             UiRect expected = field.textField().localGeometry.screenRect(field.textField().bounds());
             assertTrue(canvas.hasFill(new UiRect(expected.left(), expected.top(), expected.right(), expected.top() + 1),
-                NumberField.DEFAULT_INVALID_BORDER_COLOR),
+                UiTheme.DEFAULT.invalidBorderColor()),
                 "the invalid outline follows the editor's paint transform");
         }
     }
