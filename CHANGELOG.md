@@ -10,6 +10,7 @@ GUIL has not declared adherence to [Semantic Versioning](https://semver.org/spec
 
 ### Added
 
+- [UI themes](docs/ui.md#apply-a-theme) can set editor text and caret colors and scrollbar thickness. Custom painters can read each progress bar's explicit `fillColor()`.
 - [Graph editor themes](docs/graph.md#theme-an-editor) customize each view's canvas, cards, ports, spacing and wires. Try outlined orthogonal connections in **UI → Themed Graph**.
 - `Tabs` shows left and right arrows when labels overflow. The arrows scroll the strip without changing the selection. Selecting a tab brings its label into view, and Home or End reveals the first or last tab even if it’s already selected.
 

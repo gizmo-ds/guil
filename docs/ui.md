@@ -127,6 +127,8 @@ Copy the current theme to preserve other host painters. This paints a field back
 ```java
 var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
+    .inputTextColor(0xFFF0F4F8)
+    .scrollbarThickness(8)
     .textFieldSurfacePainter(ctx -> {
         var b = ctx.bounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
@@ -148,6 +150,9 @@ runtime.theme(theme);
 
 - `textFieldSurfacePainter` keeps the placeholder, text, selection and caret. Full painters take priority, first `TextField.painter`, then `textFieldPainter`. `textAreaPainter` already paints only the surface.
 - Both control rectangles are unclipped and share the untransformed coordinates of `PaintContext.bounds()`.
+- `inputTextColor` sets the text and caret color in `TextField`, `TextArea` and the editor inside `NumberField`. Explicit text styles on the control or its ancestors take priority. Pass `null` to follow the theme text color again. Disabled text and placeholders keep their own colors.
+- `scrollbarThickness` takes a positive integer and defaults to 4 logical pixels. The horizontal scrollbar paints last and receives clicks in the shared corner. Use `view.showScrollbar(false)` to hide the bars.
+- In `progressBarPainter`, read `Integer fill = ((ProgressBar) ctx.node()).fillColor()` and fall back to `ctx.theme().accentColor()` only when `fill == null`. A value of `0` means transparent.
 - Use `panel.theme(theme)` for one subtree and `panel.theme(null)` to inherit again. Menus, tooltips and anchored overlays follow their source node.
 
 ## Mount a subtree
