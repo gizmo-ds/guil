@@ -12,6 +12,44 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DropdownTest {
     @Test
+    void nativeOptionChangesResizeTheOpenMenuAndPreserveKeyboardSelection() {
+        var size = new AtomicReference<>(new Size(100, 20));
+        var state = new AtomicReference<State<TextContent>>();
+        HostText nativeText = new HostText() {
+            @Override public Size measure(float maxWidth, boolean wrap) { return size.get(); }
+            @Override public void paint(PaintContext ctx, UiRect box, boolean wrap, TextHorizontalAlign align) { }
+        };
+        RichText rich = RichText.of(TextSpan.colored("A", 0xffff0000), TextSpan.of("B"));
+        Dropdown<Integer> dropdown = Ui.dropdownContent(List.of(1, 2), i -> rich).style(s -> s.width(80));
+        UiNode slot = dropdown.button().children().get(1);
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            state.set(scope.state(rich));
+            return Ui.column(dropdown.labelContent(0, state.get(), t -> t));
+        }, () -> text -> new Size(text.length() * 5, 10), 300, 200)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            assertEquals(36, menu.bounds().height());
+            runtime.keyDown(UiKey.DOWN, 0);
+            state.get().set(nativeText);
+            runtime.layout();
+            assertSame(slot, dropdown.button().children().get(1));
+            assertSame(menu, runtime.focused());
+            assertEquals(124, menu.bounds().width());
+            assertEquals(56, menu.bounds().height());
+            assertNotSame(menu.children().get(0).children().get(0), dropdown.button().children().get(0));
+            size.set(new Size(130, 26));
+            runtime.invalidateTextMetrics();
+            runtime.layout();
+            assertEquals(154, menu.bounds().width());
+            assertEquals(68, menu.bounds().height());
+            runtime.keyDown(UiKey.ENTER, 0);
+            assertEquals(2, dropdown.selected());
+            assertSame(rich, ((TextNode) dropdown.button().children().get(0)).richText());
+        }
+    }
+
+    @Test
     void keyboardSelectsOffscreenRowsAndRestoresTriggerFocus() {
         AtomicReference<State<Integer>> selected = new AtomicReference<>();
         List<Integer> changes = new ArrayList<>();

@@ -124,6 +124,12 @@ public final class Ui {
     }
 
     public static <T> CycleButton<T> cycleButton(List<T> options, Function<? super T, String> label) {
+        return cycleButtonContent(options, Labels.plain(label));
+    }
+
+    /** Formats each option once, retaining separate nodes for each appearance of its label. */
+    public static <T> CycleButton<T> cycleButtonContent(List<T> options,
+            Function<? super T, ? extends TextContent> label) {
         return new CycleButton<>(options, label);
     }
 
@@ -132,6 +138,12 @@ public final class Ui {
     }
 
     public static <T> Dropdown<T> dropdown(List<T> options, Function<? super T, String> label) {
+        return dropdownContent(options, Labels.plain(label));
+    }
+
+    /** Formats each option once, retaining separate nodes for each appearance of its label. */
+    public static <T> Dropdown<T> dropdownContent(List<T> options,
+            Function<? super T, ? extends TextContent> label) {
         return new Dropdown<>(options, label);
     }
 

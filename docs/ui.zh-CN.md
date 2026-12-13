@@ -65,6 +65,8 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 用 `label(state, formatter)` 绑定字符串，用 `labelContent(state, formatter)` 绑定富文本或宿主文本。重新绑定只影响对应的标签。标签页的首个参数为页码，从零开始，例如 `tabs.label(0, "声音")`。
 
+用 `Ui.dropdownContent(options, formatter)` 或 `Ui.cycleButtonContent(options, formatter)` 创建带 `TextContent` 选项的控件。每个选项只格式化一次。可按索引更新或绑定，例如 `dropdown.label(0, "自动")` 或 `dropdown.labelContent(0, title, t -> t)`。重载字体后调用 `runtime.invalidateTextMetrics()`，已打开的菜单也会调整尺寸。
+
 ## 输入时筛选列表
 
 将上例传入运行时的 `settings` 换成 `search`。输入变化时，`scope.derived` 自动更新结果。

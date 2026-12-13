@@ -1,10 +1,15 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.AvailableSpace;
+import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Node;
+import dev.aika.guil.Size;
 import dev.aika.guil.ui.animation.UiState;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalDouble;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -18,7 +23,7 @@ public final class Dropdown<T> extends UiNode {
     }
 
     private final List<T> options;
-    private final List<String> labels;
+    private final List<TextContent> labels;
     private final IndicatorButton button;
     private int selectedIndex;
     private State<Integer> boundState;
@@ -26,15 +31,17 @@ public final class Dropdown<T> extends UiNode {
     private Menu menu;
     private UiOverlay popup;
 
-    Dropdown(List<T> options, Function<? super T, String> label) {
+    Dropdown(List<T> options, Function<? super T, ? extends TextContent> label) {
         this(List.copyOf(options), label, new Trigger());
     }
 
-    private Dropdown(List<T> options, Function<? super T, String> label, IndicatorButton button) {
+    private Dropdown(List<T> options, Function<? super T, ? extends TextContent> label, IndicatorButton button) {
         super(Node.column(button.layout).minWidth(0), List.of(button), false);
         if (options.isEmpty()) throw new IllegalArgumentException("Dropdown requires at least one option");
         this.options = options;
-        this.labels = options.stream().map(label).map(Objects::requireNonNull).toList();
+        Objects.requireNonNull(label, "label must not be null");
+        this.labels = new ArrayList<>(options.size());
+        for (T option : options) labels.add(Objects.requireNonNull(label.apply(option), "label must not be null"));
         this.button = button;
         button.internalAction(this::openMenu);
         selectedIndex(0);
@@ -46,6 +53,32 @@ public final class Dropdown<T> extends UiNode {
     public int selectedIndex() { return selectedIndex; }
     public T selected() { return options.get(selectedIndex); }
     public boolean isOpen() { return popup != null; }
+
+    public Dropdown<T> label(int index, String label) { return label(index, RichText.plain(label)); }
+
+    /** Updates one option without changing the selection or notifying the change listener. */
+    public Dropdown<T> label(int index, TextContent label) {
+        checkMutation();
+        labels.set(index, Objects.requireNonNull(label, "label must not be null"));
+        if (index == selectedIndex) button.label(label);
+        if (isOpen()) {
+            ((Button) menu.children.get(index)).label(label);
+            menu.metricsDirty = true;
+        }
+        return this;
+    }
+
+    public <S> Dropdown<T> label(int index, ReadOnlyState<S> state, Function<? super S, String> formatter) {
+        return labelContent(index, state, Labels.plain(formatter));
+    }
+
+    public <S> Dropdown<T> labelContent(int index, ReadOnlyState<S> state,
+            Function<? super S, ? extends TextContent> formatter) {
+        Objects.checkIndex(index, options.size());
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
+        return this;
+    }
 
     /** Selects an option without firing the user change callback. */
     public Dropdown<T> selectedIndex(int index) {
@@ -105,27 +138,28 @@ public final class Dropdown<T> extends UiNode {
 
     private void openMenu() {
         if (isOpen() || runtime == null || disabled() || button.visibleBounds().isEmpty()) return;
-        TextMeasurer measurer = runtime.textMeasurer();
-        int rowHeight = 8 + (int) Math.ceil(measurer.lineHeight());
-        int preferredWidth = 0;
         Button[] items = new Button[options.size()];
         for (int i = 0; i < items.length; i++) {
-            String label = labels.get(i);
-            preferredWidth = Math.max(preferredWidth, 24 + (int) Math.ceil(measurer.measure(label).width()));
-            items[i] = new Option(label, i).managedFocus().style(s -> s.height(rowHeight).flexShrink(0));
+            items[i] = new Option(labels.get(i), i).managedFocus();
         }
-        menu = new Menu(items, rowHeight, preferredWidth);
+        menu = new Menu(items);
         popup = runtime.showModal(menu, 0, 0).dismissOnBackdropClick(true).onClose(() -> {
             popup = null;
             menu = null;
         });
         popup.themeOwner = button;
-        positionMenu();
-        menu.highlight(selectedIndex);
-        runtime.focus(menu);
+        try {
+            positionMenu();
+            menu.highlight(selectedIndex);
+            runtime.focus(menu);
+        } catch (RuntimeException | Error failure) {
+            close();
+            throw failure;
+        }
     }
 
     private void positionMenu() {
+        if (menu.metricsDirty) menu.measureOptions();
         UiRect viewport = runtime.viewport();
         UiRect anchor = button.visibleBounds().intersect(viewport);
         int width = Math.min(viewport.width(), Math.max(menu.preferredWidth, anchor.width()));
@@ -170,7 +204,7 @@ public final class Dropdown<T> extends UiNode {
     final class Option extends Button {
         private final int index;
 
-        Option(String label, int index) {
+        Option(TextContent label, int index) {
             super(label);
             this.index = index;
             onClick(() -> choose(index));
@@ -196,17 +230,49 @@ public final class Dropdown<T> extends UiNode {
     }
 
     private final class Menu extends ScrollView {
-        private final int rowHeight;
-        private final int preferredWidth;
+        private static final MeasureInput INTRINSIC = new MeasureInput(OptionalDouble.empty(), OptionalDouble.empty(),
+            AvailableSpace.maxContent(), AvailableSpace.maxContent());
+        private boolean metricsDirty = true;
+        private boolean revealHighlight;
+        private int rowHeight;
+        private int preferredWidth;
         private int width;
         private int height;
         private int highlighted = -1;
 
-        Menu(Button[] items, int rowHeight, int preferredWidth) {
+        Menu(Button[] items) {
             super(false, true, items);
-            this.rowHeight = rowHeight;
-            this.preferredWidth = preferredWidth;
+        }
+
+        @Override void onInvalidateTextMetrics() { metricsDirty = true; }
+
+        void measureOptions() {
+            float maxWidth = 0;
+            float maxHeight = runtime.textMeasurer().lineHeight();
+            for (UiNode item : children) {
+                // Use the mounted label's own measurement and cache, including span and host metrics.
+                Size size = item.children.get(0).layout.measure().measure(INTRINSIC);
+                maxWidth = Math.max(maxWidth, size.width());
+                maxHeight = Math.max(maxHeight, size.height());
+            }
+            preferredWidth = 24 + (int) Math.ceil(maxWidth);
+            int height = 8 + (int) Math.ceil(maxHeight);
+            if (height != rowHeight) {
+                for (UiNode item : children) item.style(s -> s.height(height).flexShrink(0));
+                rowHeight = height;
+                revealHighlight = highlighted >= 0;
+            }
             scrollStep(rowHeight);
+            metricsDirty = false;
+        }
+
+        @Override void onAfterLayout() {
+            if (revealHighlight) runtime.afterGeometry(this);
+        }
+
+        @Override void onGeometryReady() {
+            revealHighlight = false;
+            if (runtime != null) revealChild(children.get(highlighted), this);
         }
 
         @Override boolean isFocusableNode() { return true; }

@@ -65,6 +65,8 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 Use `label(state, formatter)` for strings or `labelContent(state, formatter)` for rich or host text. Rebinding updates just that label. Tabs take the page index first, as in `tabs.label(0, "Sound")`.
 
+Use `Ui.dropdownContent(options, formatter)` or `Ui.cycleButtonContent(options, formatter)` for `TextContent` options. The formatter runs once per option. Update or bind individual options by index, for example `dropdown.label(0, "Auto")` or `dropdown.labelContent(0, title, t -> t)`. Call `runtime.invalidateTextMetrics()` after a font reload to resize open menus.
+
 ## Filter a list as you type
 
 Use `search` in place of `settings` in the example above. `scope.derived` recomputes the results whenever the query changes.

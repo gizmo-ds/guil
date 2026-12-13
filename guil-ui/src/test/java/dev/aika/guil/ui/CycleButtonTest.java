@@ -11,6 +11,37 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CycleButtonTest {
     @Test
+    void changingLabelTypeRetainsTheIndicatorAndFollowsThemeAlignment() {
+        HostText nativeText = new HostText() {
+            @Override public Size measure(float width, boolean wrap) { return new Size(9, 9); }
+            @Override public void paint(PaintContext ctx, UiRect box, boolean wrap, TextHorizontalAlign align) { }
+        };
+        var cycle = Ui.cycleButtonContent(List.of(1, 2), i -> i == 1 ? nativeText : RichText.plain("B"));
+        Button button = cycle.button().style(s -> s.size(120, 20).padding(3, 0));
+        UiNode slot = button.children().get(1);
+        UiTheme end = UiTheme.builder().metrics(m -> m.cycleIndicatorWidth(19)
+            .cycleIndicatorLayout(IndicatorLayout.END)).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            var label = scope.state("Second");
+            return cycle.label(1, label, s -> s);
+        }, () -> text -> new Size(text.length() * 5, 9), 120, 20)) {
+            runtime.theme(end);
+            runtime.layout();
+            assertEquals(101, slot.bounds().left());
+            cycle.selectedIndex(1);
+            runtime.layout();
+            assertEquals("Second", ((TextNode) button.children().get(0)).text());
+            assertEquals(101, slot.bounds().left());
+            cycle.label(1, nativeText);
+            runtime.theme(UiTheme.DEFAULT);
+            runtime.layout();
+            assertSame(slot, button.children().get(1));
+            assertEquals(9, button.children().get(0).bounds().width());
+            assertEquals(TextHorizontalAlign.CENTER, ((HostTextNode) button.children().get(0)).align());
+        }
+    }
+
+    @Test
     void replacingClickListenerPreservesCycleAction() {
         CycleButton<String> cycle = Ui.cycleButton("First", "Second");
         Button trigger = cycle.button();
