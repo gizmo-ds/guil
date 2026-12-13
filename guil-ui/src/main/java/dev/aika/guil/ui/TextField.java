@@ -8,7 +8,10 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** A focusable single-line text input control supporting cursor movement, editing, and submission. */
-public final class TextField extends UiNode {
+public final class TextField extends FluentNode<TextField> {
+    @Override
+    TextField self() { return this; }
+
     private static final long CARET_BLINK_NANOS = 500_000_000L;
     private String text = "";
     private String placeholder = "";
@@ -92,11 +95,6 @@ public final class TextField extends UiNode {
         this.painter = painter;
         return this;
     }
-
-    @Override public TextField style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public TextField style(UiStyle style) { super.style(style); return this; }
-    @Override public TextField visible(boolean visible) { super.visible(visible); return this; }
-    @Override public TextField visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private void commitText(String next, int nextCursor) {
         text = next;

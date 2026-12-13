@@ -9,7 +9,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A button that advances through a fixed list of options and wraps to the first. */
-public final class CycleButton<T> extends UiNode {
+public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
+    @Override
+    CycleButton<T> self() { return this; }
+
     private final List<T> options;
     private final List<TextContent> labels;
     private final IndicatorButton button;
@@ -87,11 +90,6 @@ public final class CycleButton<T> extends UiNode {
     public CycleButton<T> disabled(boolean disabled) { button.disabled(disabled); return this; }
     public CycleButton<T> disabled(ReadOnlyState<Boolean> state) { button.disabled(state); return this; }
     public boolean disabled() { return button.disabled(); }
-
-    @Override public CycleButton<T> style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public CycleButton<T> style(UiStyle style) { super.style(style); return this; }
-    @Override public CycleButton<T> visible(boolean visible) { super.visible(visible); return this; }
-    @Override public CycleButton<T> visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private void advance() {
         if (options.size() == 1) return;

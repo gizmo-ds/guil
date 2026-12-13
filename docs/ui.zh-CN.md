@@ -27,7 +27,7 @@ public class Settings implements PaintCanvas {
                 (off, level) -> off ? "Muted" : "Volume: " + level.intValue());
             return Ui.column(
                 Ui.checkbox("Mute", mute),
-                Ui.slider(0, 100, volume).step(1),
+                Ui.slider(0, 100, volume).tooltip(() -> Ui.text("Volume")).step(1),
                 Ui.text(status, value -> value)
             ).style(s -> s.fillWidth().gap(4));
         };

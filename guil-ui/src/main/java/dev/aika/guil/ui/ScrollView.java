@@ -8,10 +8,12 @@ import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
 
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /** Clipped scrollable viewport supporting vertical and/or horizontal scrolling without relayout on scroll. */
-public class ScrollView extends UiNode {
+public class ScrollView extends FluentNode<ScrollView> {
+    @Override
+    ScrollView self() { return this; }
+
     private static final float DEFAULT_SCROLL_STEP = 20.0f;
 
     private final Node contentLayout;
@@ -160,30 +162,6 @@ public class ScrollView extends UiNode {
     private static int revealDelta(int start, int end, int low, int high) {
         if (start < low || end - start > high - low) return start - low;
         return Math.max(0, end - high);
-    }
-
-    @Override
-    public ScrollView style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public ScrollView style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public ScrollView visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public ScrollView visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
-        return this;
     }
 
     @Override

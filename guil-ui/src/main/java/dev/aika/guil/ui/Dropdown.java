@@ -14,7 +14,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A button that opens a scrollable, single-selection menu. */
-public final class Dropdown<T> extends UiNode {
+public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
+    @Override
+    Dropdown<T> self() { return this; }
+
     /** Paints one option's surface beneath its label. Draw within the context's visible bounds. */
     @FunctionalInterface
     public interface OptionPainter {
@@ -110,10 +113,7 @@ public final class Dropdown<T> extends UiNode {
     }
     public boolean disabled() { return button.disabled(); }
 
-    @Override public Dropdown<T> style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public Dropdown<T> style(UiStyle style) { super.style(style); return this; }
     @Override public Dropdown<T> visible(boolean visible) { super.visible(visible); if (!visible) close(); return this; }
-    @Override public Dropdown<T> visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override
     public Dropdown<T> inputEnabled(boolean enabled) {

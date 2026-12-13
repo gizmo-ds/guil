@@ -16,7 +16,10 @@ import java.util.function.Function;
  * {@link UiKey#ENTER}/{@link UiKey#SPACE}, focus handling, feedback and themed painting. A textual
  * {@code ▸}/{@code ▾} indicator shows the current state. The default state is collapsed.</p>
  */
-public final class Collapsible extends UiNode {
+public final class Collapsible extends FluentNode<Collapsible> {
+    @Override
+    Collapsible self() { return this; }
+
     private record Parts(Button header, UiNode contentArea, TextNode indicator) { }
 
     private final Button header;
@@ -146,17 +149,5 @@ public final class Collapsible extends UiNode {
         if (!Objects.equals(header.style().focusOutlineColor(), focus)) {
             header.style(builder -> builder.focusOutlineColor(focus));
         }
-    }
-
-    @Override
-    public Collapsible visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public Collapsible visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
-        return this;
     }
 }

@@ -27,7 +27,10 @@ import java.util.function.Function;
  * {@link UiKey#HOME} and {@link UiKey#END} jump to the first and last tab. The default selection
  * is the first tab.</p>
  */
-public final class Tabs extends UiNode {
+public final class Tabs extends FluentNode<Tabs> {
+    @Override
+    Tabs self() { return this; }
+
     /** Paints one tab's surface beneath its label. Draw within the context's visible bounds. */
     @FunctionalInterface
     public interface TabPainter {
@@ -436,29 +439,5 @@ public final class Tabs extends UiNode {
         } finally {
             canvas.popClip();
         }
-    }
-
-    @Override
-    public Tabs style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public Tabs style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public Tabs visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public Tabs visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
-        return this;
     }
 }

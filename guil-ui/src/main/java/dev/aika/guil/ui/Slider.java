@@ -4,11 +4,13 @@ import dev.aika.guil.Node;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 /** A focusable range slider supporting pointer press, drag, and keyboard adjustment. */
-public final class Slider extends UiNode {
+public final class Slider extends FluentNode<Slider> {
+    @Override
+    Slider self() { return this; }
+
     private static final int THUMB_WIDTH = 8;
 
     private final double min;
@@ -99,11 +101,6 @@ public final class Slider extends UiNode {
         this.painter = painter;
         return this;
     }
-
-    @Override public Slider style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public Slider style(UiStyle style) { super.style(style); return this; }
-    @Override public Slider visible(boolean visible) { super.visible(visible); return this; }
-    @Override public Slider visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private double clampAndSnap(double raw) {
         if (!Double.isFinite(raw)) return min;

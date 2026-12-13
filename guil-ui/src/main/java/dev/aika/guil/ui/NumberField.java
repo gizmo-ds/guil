@@ -5,7 +5,6 @@ import dev.aika.guil.Node;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -33,7 +32,10 @@ import java.util.function.DoubleConsumer;
  * is clamped to {@code [min, max]}; typed values are accepted exactly and are not snapped to the
  * step grid.</p>
  */
-public final class NumberField extends UiNode {
+public final class NumberField extends FluentNode<NumberField> {
+    @Override
+    NumberField self() { return this; }
+
     private static final int STEP_BUTTON_WIDTH = 18;
     private static final int FIELD_HEIGHT = 20;
 
@@ -171,11 +173,6 @@ public final class NumberField extends UiNode {
         decrementButton.disabled(disabled);
         incrementButton.disabled(disabled);
     }
-
-    @Override public NumberField style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public NumberField style(UiStyle style) { super.style(style); return this; }
-    @Override public NumberField visible(boolean visible) { super.visible(visible); return this; }
-    @Override public NumberField visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override boolean isScrollable() { return true; }
 

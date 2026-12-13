@@ -4,10 +4,12 @@ import dev.aika.guil.Node;
 import dev.aika.guil.ui.animation.UiState;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /** A read-only horizontal indicator for a value in a finite range. */
-public final class ProgressBar extends UiNode {
+public final class ProgressBar extends FluentNode<ProgressBar> {
+    @Override
+    ProgressBar self() { return this; }
+
     private final double min;
     private final double max;
     private double value;
@@ -64,11 +66,6 @@ public final class ProgressBar extends UiNode {
         this.painter = painter;
         return this;
     }
-
-    @Override public ProgressBar style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public ProgressBar style(UiStyle style) { super.style(style); return this; }
-    @Override public ProgressBar visible(boolean visible) { super.visible(visible); return this; }
-    @Override public ProgressBar visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override
     Integer backgroundColor(UiTheme theme, UiState state) {

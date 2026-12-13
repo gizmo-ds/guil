@@ -7,12 +7,14 @@ import dev.aika.guil.Size;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 
 /** Retained text leaf supporting plain or {@link RichText} spans and optional width-constrained wrapping. */
-public final class TextNode extends UiNode {
+public final class TextNode extends FluentNode<TextNode> {
+    @Override
+    TextNode self() { return this; }
+
     private RichText richText;
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
@@ -98,30 +100,6 @@ public final class TextNode extends UiNode {
         if (this.scale == value) return this;
         this.scale = value;
         invalidate();
-        return this;
-    }
-
-    @Override
-    public TextNode style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public TextNode style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public TextNode visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public TextNode visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
         return this;
     }
 

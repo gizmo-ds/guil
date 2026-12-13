@@ -6,11 +6,13 @@ import dev.aika.guil.ui.animation.UiState;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A focusable, primary-pointer and keyboard-activatable button control. */
-public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Option {
+public sealed class Button extends FluentNode<Button> permits IndicatorButton, Dropdown.Option {
+    @Override
+    Button self() { return this; }
+
     private UiNode labelNode;
     private Runnable internalAction;
     private Runnable onClick;
@@ -80,11 +82,6 @@ public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Opti
         this.painter = painter;
         return this;
     }
-
-    @Override public Button style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public Button style(UiStyle style) { super.style(style); return this; }
-    @Override public Button visible(boolean visible) { super.visible(visible); return this; }
-    @Override public Button visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     public Button disabled(boolean disabled) { setDisabled(disabled); return this; }
     public Button disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }

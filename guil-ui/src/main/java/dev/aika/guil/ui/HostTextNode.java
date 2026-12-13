@@ -6,10 +6,12 @@ import dev.aika.guil.Size;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /** Retained leaf that delegates text layout and painting to host-native text content. */
-public final class HostTextNode extends UiNode {
+public final class HostTextNode extends FluentNode<HostTextNode> {
+    @Override
+    HostTextNode self() { return this; }
+
     private HostText text;
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
@@ -68,30 +70,6 @@ public final class HostTextNode extends UiNode {
         if (this.scale == value) return this;
         this.scale = value;
         invalidateMeasure();
-        return this;
-    }
-
-    @Override
-    public HostTextNode style(Consumer<UiStyle.Builder> editor) {
-        super.style(editor);
-        return this;
-    }
-
-    @Override
-    public HostTextNode style(UiStyle style) {
-        super.style(style);
-        return this;
-    }
-
-    @Override
-    public HostTextNode visible(boolean visible) {
-        super.visible(visible);
-        return this;
-    }
-
-    @Override
-    public HostTextNode visible(ReadOnlyState<Boolean> state) {
-        super.visible(state);
         return this;
     }
 

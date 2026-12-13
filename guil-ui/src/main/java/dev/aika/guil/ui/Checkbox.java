@@ -9,7 +9,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A focusable boolean toggle control with a checkbox indicator and label. */
-public final class Checkbox extends UiNode {
+public final class Checkbox extends FluentNode<Checkbox> {
+    @Override
+    Checkbox self() { return this; }
+
     private static final int BOX_SIZE = 12;
 
     private final UiNode boxNode;
@@ -87,11 +90,6 @@ public final class Checkbox extends UiNode {
         this.painter = painter;
         return this;
     }
-
-    @Override public Checkbox style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public Checkbox style(UiStyle style) { super.style(style); return this; }
-    @Override public Checkbox visible(boolean visible) { super.visible(visible); return this; }
-    @Override public Checkbox visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     private void toggle() {
         if (disabled) return;

@@ -7,7 +7,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Extensible UI node with custom measurement, painting, post-layout callbacks, and input hooks. */
-public final class CustomNode extends UiNode {
+public final class CustomNode extends FluentNode<CustomNode> {
+    @Override
+    CustomNode self() { return this; }
+
     private CustomPainter painter;
     private CustomInputHandler inputHandler;
     private Consumer<CustomNode> onLayout;
@@ -60,11 +63,6 @@ public final class CustomNode extends UiNode {
     public CustomNode disabled(boolean disabled) { setDisabled(disabled); return this; }
     public CustomNode disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
-
-    @Override public CustomNode style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public CustomNode style(UiStyle style) { super.style(style); return this; }
-    @Override public CustomNode visible(boolean visible) { super.visible(visible); return this; }
-    @Override public CustomNode visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override boolean isFocusableNode() { return focusable; }
     @Override boolean capturesTextInput() { return inputHandler != null && inputHandler.capturesTextInput(this); }

@@ -13,7 +13,10 @@ import java.util.function.Consumer;
  * <p>Plain Enter inserts a newline. Submission is bound to Ctrl/Cmd+Enter so that Enter
  * remains available for editing.</p>
  */
-public final class TextArea extends UiNode {
+public final class TextArea extends FluentNode<TextArea> {
+    @Override
+    TextArea self() { return this; }
+
     private static final long CARET_BLINK_NANOS = 500_000_000L;
     private static final float WHEEL_STEP = 20.0f;
 
@@ -122,11 +125,6 @@ public final class TextArea extends UiNode {
         this.painter = painter;
         return this;
     }
-
-    @Override public TextArea style(Consumer<UiStyle.Builder> editor) { super.style(editor); return this; }
-    @Override public TextArea style(UiStyle style) { super.style(style); return this; }
-    @Override public TextArea visible(boolean visible) { super.visible(visible); return this; }
-    @Override public TextArea visible(ReadOnlyState<Boolean> state) { super.visible(state); return this; }
 
     @Override CursorShape defaultCursor(double x, double y) {
         return CursorShape.TEXT;
