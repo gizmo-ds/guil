@@ -386,6 +386,36 @@ class OverlayInteractionTest {
     }
 
     @Test
+    void exitingAnimatedModalClosingAnotherOverlayDoesNotThrow() {
+        long[] now = {0};
+        UiHost host = new UiHost() {
+            @Override public TextMeasurer textMeasurer() { return HOST.textMeasurer(); }
+            @Override public long nanoTime() { return now[0]; }
+        };
+        UiNode root = Ui.column().style(style -> style.size(100, 80));
+        Presence presence = Presence.builder()
+            .exit(Motion.tween(Duration.ofMillis(100), Easing.LINEAR), visual -> visual.opacity(0))
+            .build();
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 80)) {
+            UiOverlay lower = runtime.showOverlay(content(), 0, 0);
+            UiNode upperContent = new ScrollView(false, true) {
+                @Override void onUnmount() { lower.close(); }
+            };
+            upperContent.style(style -> style.size(20, 20));
+            AnimatedOverlay upper = runtime.animatedModal(() -> upperContent, 10, 10, presence);
+            upper.open(true);
+            runtime.render(new Canvas(true));
+
+            upper.open(false);
+            now[0] = Duration.ofMillis(200).toNanos();
+            runtime.render(new Canvas(true));
+
+            assertTrue(lower.isClosed());
+            assertFalse(upper.isOpen());
+        }
+    }
+
+    @Test
     void backdropDismissalClearsOldPointerCapture() {
         AtomicInteger clicks = new AtomicInteger();
         Button button = Ui.button("lower").onClick(clicks::incrementAndGet)

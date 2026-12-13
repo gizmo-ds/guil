@@ -518,7 +518,7 @@ public final class UiRuntime implements AutoCloseable {
         phase = PHASE_UPDATE;
         try {
             scope.advanceAnimations(frameTime);
-            for (int i = overlays.size() - 1; i >= 0; i--) {
+            for (int i = overlays.size() - 1; i >= 0; i = Math.min(i - 1, overlays.size() - 1)) {
                 UiOverlay overlay = overlays.get(i);
                 if (overlay.animation != null) overlay.animation.advance(frameTime);
             }
