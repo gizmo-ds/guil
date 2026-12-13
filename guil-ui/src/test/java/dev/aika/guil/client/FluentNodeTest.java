@@ -3,6 +3,7 @@ package dev.aika.guil.client;
 import dev.aika.guil.ui.Button;
 import dev.aika.guil.ui.CycleButton;
 import dev.aika.guil.ui.Dropdown;
+import dev.aika.guil.ui.FluentNode;
 import dev.aika.guil.ui.IndicatorButton;
 import dev.aika.guil.ui.Slider;
 import dev.aika.guil.ui.Ui;
@@ -10,6 +11,7 @@ import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiRect;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
@@ -40,7 +42,14 @@ class FluentNodeTest {
     @Test
     void everySelfReturningOverloadUsesTheControlType() throws ReflectiveOperationException {
         Class<?> fluent = Button.class.getSuperclass();
-        assertFalse(Modifier.isPublic(fluent.getModifiers()));
+        assertEquals(FluentNode.class, fluent);
+        assertTrue(Modifier.isPublic(fluent.getModifiers()));
+        for (Constructor<?> constructor : fluent.getDeclaredConstructors()) {
+            int modifiers = constructor.getModifiers();
+            assertFalse(Modifier.isPublic(modifiers) || Modifier.isProtected(modifiers));
+        }
+        Button button = Ui.button("Reflect");
+        assertSame(button, Button.class.getMethod("clip").invoke(button));
         for (Method method : UiNode.class.getDeclaredMethods()) {
             if (!Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())
                 || method.getReturnType() != UiNode.class) continue;

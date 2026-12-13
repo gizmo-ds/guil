@@ -9,7 +9,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Preserves the concrete control type across UiNode operations that return this node. */
-abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
+public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     FluentNode(Node layout, List<UiNode> initialChildren, boolean acceptsChildren) {
         super(layout, initialChildren, acceptsChildren);
     }
