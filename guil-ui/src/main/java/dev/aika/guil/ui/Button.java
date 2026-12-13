@@ -18,15 +18,11 @@ public sealed class Button extends UiNode permits IndicatorButton, Dropdown.Opti
     private boolean focusable = true;
 
     Button(String label) {
-        this(TextNode.plain(Objects.requireNonNull(label, "label must not be null"), false), false);
+        this(RichText.plain(label));
     }
 
-    Button(RichText label) {
-        this(new TextNode(Objects.requireNonNull(label, "label must not be null"), false), false);
-    }
-
-    Button(HostText label) {
-        this(new HostTextNode(Objects.requireNonNull(label, "label must not be null")), false);
+    Button(TextContent label) {
+        this(Labels.create(label), false);
     }
 
     Button(UiNode... content) {

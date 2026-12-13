@@ -53,6 +53,16 @@ public class Settings implements PaintCanvas {
 
 在 UI 线程复用同一个 `UiRuntime`。窗口变化时调用 `runtime.resize(width, height)`，每帧调用 `runtime.render(canvas, mouseX, mouseY)`，界面移除时调用 `runtime.close()`。输入和绘制使用同一套逻辑坐标。
 
+## 复用带样式的标签
+
+按钮、复选框、折叠标题和标签页都接受字符串或 `TextContent`，后者可以是 `RichText` 或宿主提供的 `HostText`。每个控件都有独立的标签节点。
+
+```java
+var title = RichText.of(TextSpan.colored("音频", 0xff55ccff));
+var panel = Ui.collapsible(title, Ui.checkbox("静音"));
+var tabs = Ui.tabs(new Tabs.Tab(title, panel));
+```
+
 ## 输入时筛选列表
 
 将上例传入运行时的 `settings` 换成 `search`。输入变化时，`scope.derived` 自动更新结果。

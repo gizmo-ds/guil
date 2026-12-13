@@ -177,7 +177,7 @@ class CollapsibleTest {
 
     @Test
     void rejectsNullParts() {
-        assertThrows(NullPointerException.class, () -> new Collapsible(null, fixed(1, 1)));
+        assertThrows(NullPointerException.class, () -> new Collapsible((TextContent) null, fixed(1, 1)));
         assertThrows(NullPointerException.class, () -> new Collapsible("x", null));
     }
 }

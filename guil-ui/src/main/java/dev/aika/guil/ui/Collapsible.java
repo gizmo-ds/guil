@@ -26,6 +26,10 @@ public final class Collapsible extends UiNode {
     private Consumer<Boolean> onChange;
 
     Collapsible(String label, UiNode content) {
+        this(RichText.plain(label), content);
+    }
+
+    Collapsible(TextContent label, UiNode content) {
         this(createParts(label, content));
     }
 
@@ -39,11 +43,10 @@ public final class Collapsible extends UiNode {
         applyExpanded(false);
     }
 
-    private static Parts createParts(String label, UiNode content) {
+    private static Parts createParts(TextContent label, UiNode content) {
         Objects.requireNonNull(content, "content must not be null");
         TextNode indicator = TextNode.plain("▸", false);
-        TextNode text = TextNode.plain(label, false);
-        Button header = new Button(indicator, text);
+        Button header = new Button(indicator, Labels.create(label));
         UiNode contentArea = new UiNode(Node.column(content.layout).padding(4, 6, 6, 6),
             List.of(content), false);
         return new Parts(header, contentArea, indicator);

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 /** Immutable sequence of styled {@link TextSpan} segments. */
-public final class RichText {
+public final class RichText implements TextContent {
     public static final RichText EMPTY = new RichText(List.of());
 
     private final List<TextSpan> spans;

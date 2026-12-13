@@ -53,6 +53,16 @@ This console host skips fills and clipping. For a window, implement [PaintCanvas
 
 Keep one `UiRuntime` on the UI thread. Call `runtime.resize(width, height)` on resize, `runtime.render(canvas, mouseX, mouseY)` each frame and `runtime.close()` on removal. Use the same logical coordinates for input and drawing.
 
+## Share styled labels
+
+Buttons, checkboxes, collapsible headers and tabs accept a string or `TextContent` (`RichText` or the host's `HostText`). Each control owns its label node.
+
+```java
+var title = RichText.of(TextSpan.colored("Audio", 0xff55ccff));
+var panel = Ui.collapsible(title, Ui.checkbox("Mute"));
+var tabs = Ui.tabs(new Tabs.Tab(title, panel));
+```
+
 ## Filter a list as you type
 
 Use `search` in place of `settings` in the example above. `scope.derived` recomputes the results whenever the query changes.

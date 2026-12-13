@@ -42,8 +42,12 @@ public final class Tabs extends UiNode {
     }
 
     /** A retained page with an optional leading icon, painted in a clipped slot with the tab's state. */
-    public record Tab(String label, UiNode content, CustomPainter iconPainter) {
-        public Tab(String label, UiNode content) { this(label, content, null); }
+    public record Tab(TextContent label, UiNode content, CustomPainter iconPainter) {
+        public Tab(String label, UiNode content) { this(RichText.plain(label), content); }
+        public Tab(TextContent label, UiNode content) { this(label, content, null); }
+        public Tab(String label, UiNode content, CustomPainter iconPainter) {
+            this(RichText.plain(label), content, iconPainter);
+        }
 
         public Tab {
             Objects.requireNonNull(label, "label must not be null");
@@ -151,7 +155,7 @@ public final class Tabs extends UiNode {
         UiNode[] bodies = new UiNode[copy.length];
         for (int i = 0; i < copy.length; i++) {
             Tab tab = Objects.requireNonNull(copy[i], "tab must not be null");
-            TextNode label = TextNode.plain(tab.label(), false);
+            UiNode label = Labels.create(tab.label());
             UiNode icon = tab.iconPainter() == null ? null : new UiNode(Node.leaf().flexShrink(0), List.of(), false);
             Node row = icon == null ? Node.row(label.layout) : Node.row(icon.layout, label.layout);
             headers[i] = new UiNode(row.alignItems(Align.CENTER).flexShrink(0),

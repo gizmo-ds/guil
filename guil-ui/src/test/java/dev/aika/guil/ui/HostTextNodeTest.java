@@ -18,6 +18,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HostTextNodeTest {
     @Test
+    void sharedLabelsUseIndependentNodesAndRefreshNativeMetrics() {
+        AtomicInteger width = new AtomicInteger(32);
+        AtomicInteger paints = new AtomicInteger();
+        TextContent title = new HostText() {
+            @Override public Size measure(float maxWidth, boolean wrap) {
+                assertFalse(wrap);
+                return new Size(width.get(), 14);
+            }
+            @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) {
+                assertEquals(width.get(), bounds.width());
+                paints.incrementAndGet();
+            }
+        };
+        RichText rich = RichText.of(TextSpan.colored("Keep", 0xff00ffff));
+        Checkbox box = Ui.checkbox(rich);
+        Collapsible section = Ui.collapsible(title, box).expanded(true);
+        Tabs tabs = Ui.tabs(new Tabs.Tab(title, section, ctx -> { }), new Tabs.Tab(rich, Ui.text("Page")));
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, () -> text -> new Size(text.length() * 6, 10), 240, 140)) {
+            runtime.render(new EmptyCanvas());
+            assertSame(rich, ((TextNode) box.children().get(1)).richText());
+            assertEquals(2, paints.get());
+            width.set(56);
+            runtime.invalidateTextMetrics();
+            runtime.render(new EmptyCanvas());
+            assertEquals(4, paints.get());
+        }
+    }
+
+    @Test
     void hostTextReceivesWrappingAlignmentAndBounds() {
         AtomicReference<Float> maxWidth = new AtomicReference<>();
         AtomicReference<Boolean> measuredWrap = new AtomicReference<>();

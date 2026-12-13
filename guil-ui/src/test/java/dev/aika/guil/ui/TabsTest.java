@@ -381,7 +381,7 @@ class TabsTest {
     void rejectsInvalidConfiguration() {
         assertThrows(IllegalArgumentException.class, () -> new Tabs());
         assertThrows(NullPointerException.class, () -> new Tabs((Tabs.Tab[]) null));
-        assertThrows(NullPointerException.class, () -> new Tabs.Tab(null, fixed(1, 1)));
+        assertThrows(NullPointerException.class, () -> new Tabs.Tab((TextContent) null, fixed(1, 1)));
 
         UiNode shared = fixed(10, 10);
         assertThrows(IllegalArgumentException.class,

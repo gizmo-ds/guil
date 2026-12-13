@@ -19,13 +19,11 @@ public final class Checkbox extends UiNode {
     private CustomPainter painter;
 
     Checkbox(String label) {
-        this(new UiNode(Node.leaf().size(BOX_SIZE, BOX_SIZE), List.of(), false),
-            TextNode.plain(Objects.requireNonNull(label, "label must not be null"), false));
+        this(RichText.plain(label));
     }
 
-    Checkbox(HostText label) {
-        this(new UiNode(Node.leaf().size(BOX_SIZE, BOX_SIZE), List.of(), false),
-            new HostTextNode(Objects.requireNonNull(label, "label must not be null")));
+    Checkbox(TextContent label) {
+        this(new UiNode(Node.leaf().size(BOX_SIZE, BOX_SIZE), List.of(), false), Labels.create(label));
     }
 
     private Checkbox(UiNode boxNode, UiNode labelNode) {

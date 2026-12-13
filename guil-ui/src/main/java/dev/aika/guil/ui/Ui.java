@@ -114,8 +114,7 @@ public final class Ui {
     }
 
     public static Button button(String label) { return new Button(label); }
-    public static Button button(RichText label) { return new Button(label); }
-    public static Button button(HostText label) { return new Button(label); }
+    public static Button button(TextContent label) { return new Button(label); }
 
     /** Creates a button with arbitrary retained child content. */
     public static Button button(UiNode... content) { return new Button(content); }
@@ -141,10 +140,12 @@ public final class Ui {
 
     /** Creates a collapsed panel with a clickable header. */
     public static Collapsible collapsible(String label, UiNode content) { return new Collapsible(label, content); }
+    public static Collapsible collapsible(TextContent label, UiNode content) { return new Collapsible(label, content); }
 
     public static Checkbox checkbox(String label) { return new Checkbox(label); }
     public static Checkbox checkbox(String label, State<Boolean> checked) { return new Checkbox(label).checked(checked); }
-    public static Checkbox checkbox(HostText label) { return new Checkbox(label); }
+    public static Checkbox checkbox(TextContent label) { return new Checkbox(label); }
+    public static Checkbox checkbox(TextContent label, State<Boolean> checked) { return checkbox(label).checked(checked); }
 
     public static Slider slider(double min, double max) {
         return new Slider(min, max);
