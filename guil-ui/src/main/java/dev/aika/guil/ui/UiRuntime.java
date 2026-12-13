@@ -213,6 +213,12 @@ public final class UiRuntime implements AutoCloseable {
     public void theme(UiTheme theme) {
         checkOverlayMutation();
         this.theme = Objects.requireNonNull(theme, "theme must not be null");
+        themeChanged();
+    }
+
+    void themeChanged() {
+        // Theme metrics such as the tab arrow width affect child clipping and hit testing.
+        markBoundsDirty();
         invalidateHover();
     }
 

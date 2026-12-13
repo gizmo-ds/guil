@@ -142,7 +142,7 @@ public class UiNode {
     public UiNode theme(UiTheme theme) {
         checkMutation();
         themeOverride = theme;
-        if (runtime != null) runtime.invalidateHover();
+        if (runtime != null) runtime.themeChanged();
         return this;
     }
 

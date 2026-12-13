@@ -338,6 +338,67 @@ class ThemePaintersTest {
     }
 
     @Test
+    void tabArrowPainterReceivesClippedButtonsAndInteractionStateOnlyOnOverflow() {
+        List<PaintContext> arrows = new ArrayList<>();
+        int color = 0xFF123456;
+        UiTheme theme = UiTheme.builder().tabArrowWidth(40).tabArrowPainter((ctx, left) -> {
+            assertEquals(left, ctx.bounds().left() == 0);
+            arrows.add(ctx);
+            ctx.canvas().fillRect(-100, -100, 200, 200, color);
+        }).build();
+        assertEquals(16, UiTheme.DEFAULT.tabArrowWidth());
+        assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().tabArrowWidth(0).build());
+        assertNull(theme.toBuilder().tabArrowPainter(null).build().tabArrowPainter());
+        Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
+            new Tabs.Tab("Three", Ui.text("C")));
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(theme.toBuilder().build()), 76, 80)) {
+            assertTrue(runtime.mouseDown(60, 5, 0));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 60, 5);
+            assertEquals(2, arrows.size());
+            assertEquals(19, arrows.get(0).bounds().width());
+            assertTrue(arrows.get(0).disabled());
+            PaintContext right = arrows.get(1);
+            assertEquals(57, right.bounds().left());
+            assertFalse(right.disabled());
+            assertTrue(right.hovered());
+            assertTrue(right.pressed());
+            assertEquals(arrows.stream().map(PaintContext::bounds).toList(),
+                canvas.fills.stream().filter(f -> f.argb == color).map(Fill::rect).toList());
+            assertTrue(runtime.mouseUp(60, 5, 0));
+            tabs.disabled(true);
+            arrows.clear();
+            runtime.render(canvas, 60, 5);
+            assertEquals(2, arrows.size());
+            assertTrue(arrows.stream().allMatch(PaintContext::disabled));
+            arrows.clear();
+            tabs.disabled(false);
+            runtime.resize(200, 80);
+            runtime.render(canvas);
+            assertTrue(arrows.isEmpty());
+        }
+    }
+
+    @Test
+    void tabArrowHitTargetsFollowRuntimeAndSubtreeThemesBeforeRepaint() {
+        Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
+            new Tabs.Tab("Three", Ui.text("C")));
+        UiNode root = Ui.column(tabs).style(s -> s.fillWidth());
+        UiTheme narrow = UiTheme.builder().tabArrowWidth(6).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(narrow), 76, 80)) {
+            runtime.render(new RecordingCanvas());
+            runtime.theme(UiTheme.DEFAULT);
+            assertTrue(runtime.mouseDown(68, 5, 0));
+            assertTrue(runtime.mouseUp(68, 5, 0));
+            assertEquals(0, tabs.selectedIndex());
+            root.theme(narrow);
+            assertTrue(runtime.mouseDown(68, 5, 0));
+            assertTrue(runtime.mouseUp(68, 5, 0));
+            assertEquals(2, tabs.selectedIndex());
+        }
+    }
+
+    @Test
     void progressPainterCanDistinguishAnExplicitAccentAndTransparentFillFromTheDefault() {
         int accent = 0xFF336699;
         ProgressBar bar = Ui.progressBar().value(1);

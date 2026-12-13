@@ -129,6 +129,16 @@ var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
     .scrollbarThickness(8)
+    .tabArrowWidth(22)
+    .tabArrowPainter((ctx, left) -> {
+        var b = ctx.bounds();
+        int bg = ctx.pressed() ? 0xFF256997 : ctx.hovered() ? 0xFF345578 : 0xFF202830;
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), bg);
+        int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
+        int dx = left ? -2 : 2;
+        ctx.canvas().strokePolyline(new double[]{x - dx, y - 4, x + dx, y, x - dx, y + 4},
+            3, 2, ctx.disabled() ? 0xFF627080 : 0xFF77CCFF);
+    })
     .textFieldSurfacePainter(ctx -> {
         var b = ctx.bounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
@@ -151,6 +161,7 @@ runtime.theme(theme);
 - `textFieldSurfacePainter` keeps the placeholder, text, selection and caret. Full painters take priority, first `TextField.painter`, then `textFieldPainter`. `textAreaPainter` already paints only the surface.
 - Both control rectangles are unclipped and share the untransformed coordinates of `PaintContext.bounds()`.
 - `inputTextColor` sets the text and caret color in `TextField`, `TextArea` and the editor inside `NumberField`. Explicit text styles on the control or its ancestors take priority. Pass `null` to follow the theme text color again. Disabled text and placeholders keep their own colors.
+- `tabArrowWidth` sets the width of each `Tabs` overflow button. It defaults to 16 logical pixels and is capped at a quarter of the strip. `tabArrowPainter` draws the entire button. `left` is true for the left button, and `ctx.disabled()` is true at the scroll limit or when the control is disabled. Pass `null` to restore the default painter.
 - `scrollbarThickness` takes a positive integer and defaults to 4 logical pixels. The horizontal scrollbar paints last and receives clicks in the shared corner. Use `view.showScrollbar(false)` to hide the bars.
 - In `progressBarPainter`, read `Integer fill = ((ProgressBar) ctx.node()).fillColor()` and fall back to `ctx.theme().accentColor()` only when `fill == null`. A value of `0` means transparent.
 - Use `panel.theme(theme)` for one subtree and `panel.theme(null)` to inherit again. Menus, tooltips and anchored overlays follow their source node.

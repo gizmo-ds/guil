@@ -34,6 +34,13 @@ public final class Tabs extends UiNode {
         void paint(PaintContext context, int index, boolean selected);
     }
 
+    /** Paints an entire overflow button, clipped to its visible bounds. */
+    @FunctionalInterface
+    public interface ArrowPainter {
+        /** The node is the Tabs control. The button is disabled at its scroll limit or when Tabs is disabled. */
+        void paint(PaintContext context, boolean left);
+    }
+
     /** A tab label and its retained content node. */
     public record Tab(String label, UiNode content) {
         public Tab {
@@ -50,7 +57,6 @@ public final class Tabs extends UiNode {
 
     /** Keep the labels in their original row so both text and hit testing use the same viewport. */
     private static final class HeaderRow extends UiNode {
-        private static final int ARROW_WIDTH = 16;
         private UiRect viewport = UiRect.EMPTY;
         private UiNode active;
         private Layout lastActiveLayout;
@@ -66,7 +72,7 @@ public final class Tabs extends UiNode {
         void beforeChildBounds() {
             Layout row = layoutSnapshot();
             int overflow = Math.round(row.scrollWidth());
-            int inset = overflow > 0 ? Math.min(ARROW_WIDTH, bounds.width() / 4) : 0;
+            int inset = overflow > 0 ? Math.min(runtime.themeFor(parent).tabArrowWidth(), bounds.width() / 4) : 0;
             int width = bounds.width() - 2 * inset;
             int limit = overflow + 2 * inset;
             contentLeft = Math.round(row.scrollableOverflow().left());
@@ -315,19 +321,27 @@ public final class Tabs extends UiNode {
         boolean enabled = !disabled && headerRow.canScroll(arrow);
         boolean hovered = enabled && context.hovered() && clip.contains(context.mouseX(), context.mouseY());
         boolean pressed = hovered && context.pressed() && pressedTarget == arrow;
-        int background = pressed ? theme.buttonPressedBackground()
-            : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
-        canvas.fillRect(clip.left(), clip.top(), clip.right(), clip.bottom(), background);
-
-        int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
-        if (radius < 1) return;
-        int x = button.left() + button.width() / 2;
-        int y = button.top() + button.height() / 2;
-        double dx = (arrow == SCROLL_LEFT ? -0.5 : 0.5) * radius;
+        boolean left = arrow == SCROLL_LEFT;
+        int color = enabled ? context.textColor() : theme.disabledTextColor();
         canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
         try {
+            if (theme.tabArrowPainter() != null) {
+                PaintContext part = new PaintContext(canvas, this, button, clip, hovered, false, pressed,
+                    !enabled, context.mouseX(), context.mouseY(), color, context.textShadow(),
+                    context.nanoTime(), theme, context.opacity());
+                theme.tabArrowPainter().paint(part, left);
+                return;
+            }
+            int background = pressed ? theme.buttonPressedBackground()
+                : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
+            canvas.fillRect(clip.left(), clip.top(), clip.right(), clip.bottom(), background);
+            int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
+            if (radius < 1) return;
+            int x = button.left() + button.width() / 2;
+            int y = button.top() + button.height() / 2;
+            double dx = (left ? -0.5 : 0.5) * radius;
             canvas.strokePolyline(new double[]{x - dx, y - radius, x + dx, y, x - dx, y + radius},
-                3, 1, enabled ? context.textColor() : theme.disabledTextColor());
+                3, 1, color);
         } finally {
             canvas.popClip();
         }

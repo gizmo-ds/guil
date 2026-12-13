@@ -129,6 +129,16 @@ var theme = runtime.theme().toBuilder()
     .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
     .scrollbarThickness(8)
+    .tabArrowWidth(22)
+    .tabArrowPainter((ctx, left) -> {
+        var b = ctx.bounds();
+        int bg = ctx.pressed() ? 0xFF256997 : ctx.hovered() ? 0xFF345578 : 0xFF202830;
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), bg);
+        int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
+        int dx = left ? -2 : 2;
+        ctx.canvas().strokePolyline(new double[]{x - dx, y - 4, x + dx, y, x - dx, y + 4},
+            3, 2, ctx.disabled() ? 0xFF627080 : 0xFF77CCFF);
+    })
     .textFieldSurfacePainter(ctx -> {
         var b = ctx.bounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
@@ -151,6 +161,7 @@ runtime.theme(theme);
 - `textFieldSurfacePainter` 保留占位文字、正文、选区和光标。整框绘制优先，先看 `TextField.painter`，再看 `textFieldPainter`。多行框的 `textAreaPainter` 本身只绘制背景和边框。
 - 两个控件的矩形均未裁剪，与 `PaintContext.bounds()` 使用相同的变换前坐标。
 - `inputTextColor` 设置 `TextField`、`TextArea` 和 `NumberField` 内嵌编辑器的文字与光标颜色。控件或祖先显式设置的文字颜色优先。传 `null` 恢复跟随主题正文色。禁用文字和占位符仍使用各自的颜色。
+- `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。
 - `scrollbarThickness` 接受正整数，默认 4 个逻辑像素。两轴重叠处由后绘制的横向滚动条接收点击。隐藏滚动条用 `view.showScrollbar(false)`。
 - 在 `progressBarPainter` 中读取 `Integer fill = ((ProgressBar) ctx.node()).fillColor()`，仅当 `fill == null` 时回退到 `ctx.theme().accentColor()`。`0` 是显式透明色。
 - 用 `panel.theme(theme)` 只修改当前子树，用 `panel.theme(null)` 恢复继承。菜单、提示和锚定弹层跟随来源节点的主题。

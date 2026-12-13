@@ -32,6 +32,8 @@ public final class UiTheme {
     private final CustomPainter dropdownMenuPainter;
     private final Dropdown.OptionPainter dropdownOptionPainter;
     private final Tabs.TabPainter tabPainter;
+    private final Tabs.ArrowPainter tabArrowPainter;
+    private final int tabArrowWidth;
     private final CustomPainter panelPainter;
     private final ScrollbarPainter scrollbarPainter;
 
@@ -64,6 +66,8 @@ public final class UiTheme {
         this.dropdownMenuPainter = b.dropdownMenuPainter;
         this.dropdownOptionPainter = b.dropdownOptionPainter;
         this.tabPainter = b.tabPainter;
+        this.tabArrowPainter = b.tabArrowPainter;
+        this.tabArrowWidth = b.tabArrowWidth;
         this.panelPainter = b.panelPainter;
         this.scrollbarPainter = b.scrollbarPainter;
     }
@@ -109,6 +113,10 @@ public final class UiTheme {
     public Dropdown.OptionPainter dropdownOptionPainter() { return dropdownOptionPainter; }
     /** Optional surface painter for {@link Tabs} labels. */
     public Tabs.TabPainter tabPainter() { return tabPainter; }
+    /** Optional full painter for each overflow arrow button in {@link Tabs}. */
+    public Tabs.ArrowPainter tabArrowPainter() { return tabArrowPainter; }
+    /** Preferred width of each overflow arrow button in logical pixels. */
+    public int tabArrowWidth() { return tabArrowWidth; }
     /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
     public CustomPainter panelPainter() { return panelPainter; }
     /** Optional painter for {@link ScrollView} scrollbars. A {@code null} value uses track and thumb colors. */
@@ -143,6 +151,8 @@ public final class UiTheme {
         private CustomPainter dropdownMenuPainter;
         private Dropdown.OptionPainter dropdownOptionPainter;
         private Tabs.TabPainter tabPainter;
+        private Tabs.ArrowPainter tabArrowPainter;
+        private int tabArrowWidth = 16;
         private CustomPainter panelPainter;
         private ScrollbarPainter scrollbarPainter;
 
@@ -177,6 +187,8 @@ public final class UiTheme {
             this.dropdownMenuPainter = t.dropdownMenuPainter;
             this.dropdownOptionPainter = t.dropdownOptionPainter;
             this.tabPainter = t.tabPainter;
+            this.tabArrowPainter = t.tabArrowPainter;
+            this.tabArrowWidth = t.tabArrowWidth;
             this.panelPainter = t.panelPainter;
             this.scrollbarPainter = t.scrollbarPainter;
         }
@@ -216,6 +228,14 @@ public final class UiTheme {
         public Builder dropdownMenuPainter(CustomPainter painter) { this.dropdownMenuPainter = painter; return this; }
         public Builder dropdownOptionPainter(Dropdown.OptionPainter painter) { this.dropdownOptionPainter = painter; return this; }
         public Builder tabPainter(Tabs.TabPainter painter) { this.tabPainter = painter; return this; }
+        /** Pass {@code null} to restore the built-in chevrons and button backgrounds. */
+        public Builder tabArrowPainter(Tabs.ArrowPainter painter) { this.tabArrowPainter = painter; return this; }
+        /** Defaults to 16 logical pixels. Each button occupies at most a quarter of the strip. */
+        public Builder tabArrowWidth(int pixels) {
+            if (pixels <= 0) throw new IllegalArgumentException("tabArrowWidth must be positive");
+            this.tabArrowWidth = pixels;
+            return this;
+        }
         public Builder panelPainter(CustomPainter painter) { this.panelPainter = painter; return this; }
         public Builder scrollbarPainter(ScrollbarPainter painter) { this.scrollbarPainter = painter; return this; }
 
