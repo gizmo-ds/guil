@@ -22,7 +22,7 @@ public final class NodeType {
         public PortType(String id, int color) { this(id, color, null); }
     }
 
-    /** Values should be immutable. Each mounted editor gets its own state backed by the graph. */
+    /** Values should be immutable. Reuse the declared instance as the key for {@link Graph.Node#value} and {@link Graph#set}; each mounted editor gets its own state backed by the graph. */
     public record Parameter<T>(String id, T initial, Function<State<T>, Element> editor) {
         public Parameter {
             checkId(id);

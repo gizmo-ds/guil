@@ -23,6 +23,7 @@ public final class Graph {
             values = Map.copyOf(values);
         }
         public Endpoint port(String name) { return new Endpoint(id, name); }
+        /** Reads a parameter value. {@code key} must be the exact {@link Parameter} instance declared on {@link #type}. */
         @SuppressWarnings("unchecked")
         public <T> T value(Parameter<T> key) {
             if (type.parameters().stream().noneMatch(p -> p == key)) throw new IllegalArgumentException("Unknown parameter");
@@ -88,6 +89,7 @@ public final class Graph {
         changed();
     }
 
+    /** Updates a parameter value. {@code key} must be the exact {@link Parameter} instance declared on the node's type. */
     public <T> void set(long id, Parameter<T> key, T value) {
         Node n = node(id);
         if (Objects.equals(n.value(key), value)) return;
