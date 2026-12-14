@@ -28,6 +28,19 @@ class MarkdownThemeTest {
     }
 
     @Test
+    void listMarkersSurviveThemeCopiesAndBuilderReuse() {
+        var builder = MarkdownTheme.builder().bulletMarker("-").taskMarkers("□", "■");
+        var copy = builder.build().toBuilder().blockGap(1).build();
+        builder.bulletMarker("+").taskMarkers("[ ]", "[x]");
+        assertEquals("-", copy.bulletMarker());
+        assertEquals("□", copy.taskMarker(false));
+        assertEquals("■", copy.taskMarker(true));
+        assertThrows(NullPointerException.class, builder.bulletMarker(null)::build);
+        assertThrows(NullPointerException.class, builder.bulletMarker("-").taskMarkers(null, "x")::build);
+        assertThrows(NullPointerException.class, builder.taskMarkers("o", null)::build);
+    }
+
+    @Test
     void tableDefaultsAreIndependentOfQuoteAndCodeStyles() {
         var theme = MarkdownTheme.builder().quoteBarColor(0xFFFF0000).codeBackground(0xFF0000FF).build();
         assertEquals(0xFF8794A8, theme.tableBorderColor());

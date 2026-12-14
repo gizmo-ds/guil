@@ -87,7 +87,7 @@ public class MarkdownRenderer {
             UiNode body = render(list.items().get(i));
             Boolean checked = list.tasks().isEmpty() ? null : list.tasks().get(i);
             if (body.children().isEmpty() && checked == null) continue;
-            String marker = checked == null ? "•" : checked ? "☑" : "☐";
+            String marker = checked == null ? theme.bulletMarker() : theme.taskMarker(checked);
             if (list.start() != null) marker = (list.start() + i) + "." + (checked == null ? "" : " " + marker);
             cells[count++] = Ui.text(marker).align(TextHorizontalAlign.END);
             cells[count++] = body;

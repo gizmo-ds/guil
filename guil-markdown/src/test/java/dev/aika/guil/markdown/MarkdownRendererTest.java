@@ -123,6 +123,20 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void themedMarkersAlignMixedListsAndKeepOrderedTaskNumbers() {
+        var theme = MarkdownTheme.builder().bulletMarker("-").taskMarkers("[ ]", "[x]").build();
+        var page = new MarkdownRenderer(theme).render("- plain\n- [ ] todo\n- [x] done\n8.\n9. [x] last\n10. next");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.render(this);
+            assertEquals(List.of("-", "plain", "[ ]", "todo", "[x]", "done", "9. [x]", "last", "10.", "next"),
+                painted.stream().map(TextSpan::text).toList());
+            assertEquals(textX.get("plain"), textX.get("todo"));
+            assertEquals(textX.get("last"), textX.get("next"));
+            assertEquals(10, textX.get("-"));
+        }
+    }
+
+    @Test
     void mixedListsSkipEmptyRowsAndKeepOriginalNumbers() {
         var page = Markdown.render("-\n- visible\n- ![](hidden)\n8. first\n9.\n10. last");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {

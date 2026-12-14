@@ -1,5 +1,7 @@
 package dev.aika.guil.markdown;
 
+import java.util.Objects;
+
 /** Immutable Markdown appearance with ARGB colors and logical spacing. */
 public final class MarkdownTheme {
     public static final MarkdownTheme DEFAULT = builder().build();
@@ -7,6 +9,7 @@ public final class MarkdownTheme {
     private final float blockGap;
     private final float[] headingScales;
     private final int headingColor, linkColor, codeColor, codeBackground, quoteBarColor;
+    private final String bulletMarker, uncheckedMarker, checkedMarker;
     private final int tableBorderColor, tableHeaderBackground;
     private final float tableCellMaxWidth;
 
@@ -22,6 +25,9 @@ public final class MarkdownTheme {
         codeColor = b.codeColor;
         codeBackground = b.codeBackground;
         quoteBarColor = b.quoteBarColor;
+        bulletMarker = Objects.requireNonNull(b.bulletMarker, "bulletMarker");
+        uncheckedMarker = Objects.requireNonNull(b.uncheckedMarker, "uncheckedMarker");
+        checkedMarker = Objects.requireNonNull(b.checkedMarker, "checkedMarker");
         tableBorderColor = b.tableBorderColor;
         tableHeaderBackground = b.tableHeaderBackground;
         tableCellMaxWidth = b.tableCellMaxWidth;
@@ -43,6 +49,8 @@ public final class MarkdownTheme {
     public int codeColor() { return codeColor; }
     public int codeBackground() { return codeBackground; }
     public int quoteBarColor() { return quoteBarColor; }
+    public String bulletMarker() { return bulletMarker; }
+    public String taskMarker(boolean checked) { return checked ? checkedMarker : uncheckedMarker; }
     public int tableBorderColor() { return tableBorderColor; }
     public int tableHeaderBackground() { return tableHeaderBackground; }
     public float tableCellMaxWidth() { return tableCellMaxWidth; }
@@ -57,6 +65,7 @@ public final class MarkdownTheme {
         private final float[] headingScales;
         private int headingColor = 0xFFFFD780, linkColor = 0xFF80CFFF, codeColor = 0xFFA8E6B0;
         private int codeBackground = 0x66000000, quoteBarColor = 0xFF8794A8;
+        private String bulletMarker = "•", uncheckedMarker = "☐", checkedMarker = "☑";
         private int tableBorderColor = 0xFF8794A8, tableHeaderBackground = 0x66000000;
         private float tableCellMaxWidth = 240;
 
@@ -70,6 +79,9 @@ public final class MarkdownTheme {
             codeColor = theme.codeColor;
             codeBackground = theme.codeBackground;
             quoteBarColor = theme.quoteBarColor;
+            bulletMarker = theme.bulletMarker;
+            uncheckedMarker = theme.uncheckedMarker;
+            checkedMarker = theme.checkedMarker;
             tableBorderColor = theme.tableBorderColor;
             tableHeaderBackground = theme.tableHeaderBackground;
             tableCellMaxWidth = theme.tableCellMaxWidth;
@@ -95,6 +107,14 @@ public final class MarkdownTheme {
         public Builder codeColor(int argb) { codeColor = argb; return this; }
         public Builder codeBackground(int argb) { codeBackground = argb; return this; }
         public Builder quoteBarColor(int argb) { quoteBarColor = argb; return this; }
+        /** Marker for ordinary unordered items. Defaults to •. */
+        public Builder bulletMarker(String marker) { bulletMarker = marker; return this; }
+        /** Task markers in unchecked, checked order. Defaults to ☐ and ☑. */
+        public Builder taskMarkers(String unchecked, String checked) {
+            uncheckedMarker = unchecked;
+            checkedMarker = checked;
+            return this;
+        }
         public Builder tableBorderColor(int argb) { tableBorderColor = argb; return this; }
         public Builder tableHeaderBackground(int argb) { tableHeaderBackground = argb; return this; }
         /** Positive, finite width in logical pixels, including cell padding and borders. Defaults to 240. */
