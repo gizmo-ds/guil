@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="656" height="160" viewBox="0 0 328 80" font-family="DejaVu Sans Mono, monospace" font-size="10" xml:space="preserve">
   <title>Left and right ends of the same scrollable Markdown table</title>
-  <defs><clipPath id="table"><rect x="8" y="8" width="148" height="63"/></clipPath></defs>
+  <defs><clipPath id="table"><rect x="8" y="8" width="148" height="62"/></clipPath></defs>
   <g transform="translate(0 0)">
   <rect width="164" height="80" fill="#18212c"/>
   <g clip-path="url(#table)">
@@ -40,8 +40,8 @@
   <rect x="115" y="65" width="41" height="1" fill="#8794a8"/>
   <rect x="155" y="47" width="1" height="19" fill="#8794a8"/>
   <text x="144" y="59" fill="#ffffff">8</text>
-  <rect x="8" y="67" width="148" height="4" fill="#1a2029"/>
-  <rect x="8" y="67" width="109" height="4" fill="#6a7a8e"/>
+  <rect x="8" y="66" width="148" height="4" fill="#1a2029"/>
+  <rect x="8" y="66" width="109" height="4" fill="#6a7a8e"/>
   </g></g>
   <g transform="translate(164 0)">
   <rect width="164" height="80" fill="#18212c"/>
@@ -90,7 +90,7 @@
   <rect x="103" y="65" width="53" height="1" fill="#8794a8"/>
   <rect x="155" y="47" width="1" height="19" fill="#8794a8"/>
   <text x="108" y="59" fill="#ffffff">Layout</text>
-  <rect x="8" y="67" width="148" height="4" fill="#1a2029"/>
-  <rect x="47" y="67" width="109" height="4" fill="#6a7a8e"/>
+  <rect x="8" y="66" width="148" height="4" fill="#1a2029"/>
+  <rect x="47" y="66" width="109" height="4" fill="#6a7a8e"/>
   </g></g>
 </svg>

@@ -131,6 +131,26 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void codeAndTableReserveOnlyTheVisibleTrackHeight() {
+        var page = Markdown.render("```\n01234567890123456789\n```\n\nName | Description\n--- | ---\nItem | Long description");
+        var view = Ui.scroll(page).style(s -> s.fill());
+        view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(11)).build());
+        try (var runtime = new UiRuntime(scope -> view, host, 200, 180)) {
+            for (int width : new int[]{200, 80, 200}) {
+                runtime.resize(width, 180);
+                runtime.layout();
+                for (var block : page.children()) {
+                    assertEquals(width == 80, ((ScrollView) block).maxScrollX() > 0);
+                    var body = block.children().get(0);
+                    assertEquals(width == 80 ? 11 : 0, block.bounds().bottom() - body.bounds().bottom());
+                }
+                assertEquals(MarkdownTheme.DEFAULT.blockGap(),
+                    page.children().get(1).bounds().top() - page.children().get(0).bounds().bottom());
+            }
+        }
+    }
+
+    @Test
     void verticalWheelScrollsTheDocumentOverWideCodeAndTables() {
         for (String block : List.of("```\n012345678901234567890123456789\n```",
                 "Name | Description\n--- | ---\nItem | A long description")) {

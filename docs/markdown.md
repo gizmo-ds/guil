@@ -30,7 +30,7 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ![Monospaced layout of the project summary with file counts, a link and a command](images/markdown.svg)
 
-`fill()` constrains the root scroll view to the viewport. Paragraphs wrap to fit. The vertical wheel scrolls the page even over wide code blocks and tables. To move those blocks sideways, use horizontal scrolling or drag their bottom scrollbar.
+`fill()` constrains the root scroll view to the viewport. Paragraphs wrap to fit. The vertical wheel scrolls the page even over wide code blocks and tables. To move those blocks sideways, use horizontal scrolling or drag their bottom scrollbar. Only overflowing blocks reserve space below the content for the scrollbar, using the current UI theme's `scrollbarThickness`.
 
 ## Supported syntax
 

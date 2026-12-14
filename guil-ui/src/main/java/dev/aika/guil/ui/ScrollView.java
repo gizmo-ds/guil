@@ -27,6 +27,8 @@ public class ScrollView extends FluentNode<ScrollView> {
     private float scrollStep = DEFAULT_SCROLL_STEP;
     private boolean verticalWheelAsHorizontal = true;
     private boolean showScrollbar = true;
+    private boolean reserveHorizontalScrollbar;
+    private int horizontalGutter;
     private int draggingScrollbar;
     private float scrollbarDragOffset;
 
@@ -93,7 +95,22 @@ public class ScrollView extends FluentNode<ScrollView> {
         checkMutation();
         if (showScrollbar == show) return this;
         this.showScrollbar = show;
+        if (reserveHorizontalScrollbar && runtime != null) runtime.markBoundsDirty();
         notifyAvailability();
+        return this;
+    }
+
+    /**
+     * For horizontal-only views, reserve the theme's scrollbar thickness below overflowing content.
+     * This overrides the style's fixed scrollbar width while enabled. Defaults to false.
+     */
+    public ScrollView reserveHorizontalScrollbar(boolean enabled) {
+        checkMutation();
+        if (!scrollHorizontal || scrollVertical || reserveHorizontalScrollbar == enabled) return this;
+        reserveHorizontalScrollbar = enabled;
+        horizontalGutter = 0;
+        syncLayoutStyle();
+        markDirty();
         return this;
     }
 
@@ -209,6 +226,7 @@ public class ScrollView extends FluentNode<ScrollView> {
                 scrollHorizontal ? Overflow.SCROLL : Overflow.HIDDEN,
                 scrollVertical ? Overflow.SCROLL : Overflow.HIDDEN
             );
+        if (reserveHorizontalScrollbar) outer.scrollbarWidth(horizontalGutter);
         layout.style(outer.build());
 
         // Inner content container receives flow, padding, and gap without shrinking.
@@ -260,6 +278,32 @@ public class ScrollView extends FluentNode<ScrollView> {
 
     int measuredContentHeight(Layout content) {
         return Math.round(Math.max(content.height(), content.contentHeight()));
+    }
+
+    private int requiredHorizontalGutter() {
+        return showScrollbar && maxScrollX() > 0 ? scrollbarThickness() : 0;
+    }
+
+    @Override
+    void onAfterLayout() {
+        if (reserveHorizontalScrollbar && horizontalGutter != requiredHorizontalGutter()) {
+            runtime.afterGeometry(this);
+        }
+    }
+
+    @Override
+    void onGeometryReady() {
+        horizontalGutter = requiredHorizontalGutter();
+        layout.scrollbarWidth(horizontalGutter);
+        markDirty();
+    }
+
+    @Override
+    UiRect clipChildrenTo(UiRect inheritedClip) {
+        UiRect clip = super.clipChildrenTo(inheritedClip);
+        if (horizontalGutter == 0) return clip;
+        int bottom = bounds.bottom() - Math.round(layout.layout().border().bottom()) - horizontalGutter;
+        return new UiRect(clip.left(), clip.top(), clip.right(), Math.max(clip.top(), Math.min(clip.bottom(), bottom)));
     }
 
     @Override

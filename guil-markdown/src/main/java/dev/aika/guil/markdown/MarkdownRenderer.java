@@ -4,6 +4,7 @@ import dev.aika.guil.Length;
 import dev.aika.guil.Track;
 import dev.aika.guil.ui.HostTextNode;
 import dev.aika.guil.ui.RichText;
+import dev.aika.guil.ui.ScrollView;
 import dev.aika.guil.ui.TextHorizontalAlign;
 import dev.aika.guil.ui.TextNode;
 import dev.aika.guil.ui.TextSpan;
@@ -67,8 +68,12 @@ public class MarkdownRenderer {
         UiNode[] rows = new UiNode[lines.length];
         for (int i = 0; i < lines.length; i++) rows[i] = Ui.text(lines[i]);
         UiNode body = Ui.column(rows).style(s -> s.flexShrink(0).padding(5).textColor(theme.codeColor()));
-        return Ui.scrollHorizontal(body).verticalWheelAsHorizontal(false)
-            .style(s -> s.minWidth(0).backgroundColor(theme.codeBackground()));
+        return horizontalBlock(body).style(s -> s.backgroundColor(theme.codeBackground()));
+    }
+
+    private static ScrollView horizontalBlock(UiNode content) {
+        return Ui.scrollHorizontal(content).verticalWheelAsHorizontal(false)
+            .reserveHorizontalScrollbar(true).style(s -> s.minWidth(0));
     }
 
     private UiNode renderList(ListBlock list) {
@@ -104,7 +109,7 @@ public class MarkdownRenderer {
             });
         }
         UiNode grid = Ui.grid(cells).style(s -> s.columnTracks(columns).width(Length.maxContent()).flexShrink(0));
-        return Ui.scrollHorizontal(grid).verticalWheelAsHorizontal(false).style(s -> s.minWidth(0).paddingBottom(5));
+        return horizontalBlock(grid);
     }
 
     /** Override to apply column alignment to a custom text node. */

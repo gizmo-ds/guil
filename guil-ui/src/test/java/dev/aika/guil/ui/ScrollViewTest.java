@@ -120,6 +120,34 @@ class ScrollViewTest {
     }
 
     @Test
+    void horizontalGutterTracksOverflowVisibilityAndInheritedTheme() {
+        var child = Ui.spacer().style(s -> s.size(120, 20).flexShrink(0));
+        var view = Ui.scrollHorizontal(child).reserveHorizontalScrollbar(true);
+        var root = Ui.column(view).style(s -> s.fill());
+        try (var runtime = new UiRuntime(scope -> root, () -> text -> new Size(8, 10), 120, 80)) {
+            assertEquals(20, view.bounds().height());
+            runtime.resize(119, 80);
+            runtime.layout();
+            assertEquals(20 + UiMetrics.DEFAULT.scrollbarThickness(), view.bounds().height());
+            root.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(9)).build());
+            runtime.layout();
+            assertEquals(29, view.bounds().height());
+            assertEquals(20, child.bounds().height());
+            assertTrue(view.interceptsPointer(5, 20));
+            view.showScrollbar(false);
+            runtime.layout();
+            assertEquals(20, view.bounds().height());
+            assertEquals(1, view.maxScrollX());
+            view.showScrollbar(true);
+            runtime.layout();
+            assertEquals(29, view.bounds().height());
+            runtime.resize(120, 80);
+            runtime.layout();
+            assertEquals(20, view.bounds().height());
+        }
+    }
+
+    @Test
     void oversizedThicknessFitsTinyHorizontalTrackAndFullThumb() {
         ScrollView view = Ui.scrollHorizontal(Ui.text("wide").style(s -> s.size(80, 3).flexShrink(0)))
             .style(s -> s.size(8, 3));
