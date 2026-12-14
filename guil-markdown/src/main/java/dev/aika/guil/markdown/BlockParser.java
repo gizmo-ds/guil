@@ -30,13 +30,15 @@ final class BlockParser {
     private MarkdownDocument document() {
         while (cursor < lines.size()) {
             String raw = lines.get(cursor);
-            String line = raw.stripLeading();
+            int indent = run(raw, ' ');
+            int start = skipSpaces(raw, indent);
+            String line = raw.substring(start);
             if (line.isEmpty()) {
                 flush();
                 cursor++;
                 continue;
             }
-            MarkdownBlock block = block(raw, line);
+            MarkdownBlock block = indent <= 3 && indent == start ? block(raw, line, indent) : null;
             if (block == null) {
                 appendLine(line);
                 cursor++;
@@ -50,17 +52,17 @@ final class BlockParser {
     }
 
     /** Consume one block, leaving the cursor in place for ordinary paragraph lines. */
-    private MarkdownBlock block(String raw, String line) {
+    private MarkdownBlock block(String raw, String line, int indent) {
         int fence = openingFenceLength(line);
-        if (fence > 0) return code(line, fence, run(raw, ' '));
+        if (fence > 0) return code(line, fence, indent);
         int level = headingLevel(line);
         if (level > 0) {
             cursor++;
-            String title = line.substring(level).stripTrailing();
+            String title = trimEnd(line.substring(level));
             int end = title.length();
             while (end > 0 && title.charAt(end - 1) == '#') end--;
-            if (end > 0 && Character.isWhitespace(title.charAt(end - 1))) title = title.substring(0, end);
-            return new Heading(level, InlineParser.parse(title.strip()));
+            if (end > 0 && space(title.charAt(end - 1))) title = title.substring(0, end);
+            return new Heading(level, InlineParser.parse(trim(title)));
         }
         if (divider(line, 0)) {
             cursor++;
@@ -69,7 +71,9 @@ final class BlockParser {
         if (depth < MAX_DEPTH) {
             if (line.startsWith(">")) return quote();
             Marker marker = marker(raw);
-            if (marker != null) return list(marker);
+            if (marker != null && (paragraph.isEmpty() || marker.start < raw.length())) {
+                return list(marker);
+            }
         }
         Image image = image(line);
         if (image == null) return table(line);
@@ -91,9 +95,10 @@ final class BlockParser {
     private Quote quote() {
         List<String> body = new ArrayList<>();
         while (cursor < lines.size()) {
-            String line = lines.get(cursor).stripLeading();
-            if (!line.startsWith(">")) break;
-            body.add(line.substring(line.startsWith("> ") ? 2 : 1));
+            String raw = lines.get(cursor);
+            int indent = run(raw, ' ');
+            if (indent > 3 || !raw.startsWith(">", indent)) break;
+            body.add(raw.substring(indent + (raw.startsWith("> ", indent) ? 2 : 1)));
             cursor++;
         }
         return new Quote(new BlockParser(body, depth + 1).document());
@@ -110,7 +115,7 @@ final class BlockParser {
                 paragraph.append(previous.endsWith("  ") ? '\n' : ' ');
             }
         }
-        paragraph.append(line.stripTrailing());
+        paragraph.append(trimEnd(line));
     }
 
     private void flush() {
@@ -123,7 +128,7 @@ final class BlockParser {
         if (cursor + 1 >= lines.size() || !line.contains("|")) return null;
         String delimiter = lines.get(cursor + 1);
         if (!delimiter.contains("|") || !delimiter.contains("-")) return null;
-        List<String> separators = cells(delimiter.strip(), Integer.MAX_VALUE);
+        List<String> separators = cells(trim(delimiter), Integer.MAX_VALUE);
         if (separators.isEmpty()) return null;
         int width = separators.size();
         List<Alignment> alignments = new ArrayList<>(width);
@@ -133,7 +138,7 @@ final class BlockParser {
             if (separator.endsWith(":")) alignments.add(left ? Alignment.CENTER : Alignment.RIGHT);
             else alignments.add(left ? Alignment.LEFT : Alignment.NONE);
         }
-        List<String> header = cells(line.stripTrailing(), width + 1);
+        List<String> header = cells(trimEnd(line), width + 1);
         if (header.size() != width) return null;
         List<List<Paragraph>> rows = new ArrayList<>();
         rows.add(tableRow(header, width));
@@ -141,7 +146,7 @@ final class BlockParser {
         int remaining = MAX_IMPLICIT_CELLS;
         while (cursor < lines.size()) {
             String raw = lines.get(cursor);
-            String next = raw.strip();
+            String next = trim(raw);
             if (!next.contains("|") || next.startsWith(">") || marker(raw) != null || openingFenceLength(next) > 0
                 || headingLevel(next) > 0 || image(next) != null) break;
             List<String> row = cells(next, width);
@@ -175,13 +180,13 @@ final class BlockParser {
             } else if (c == '`') {
                 i = InlineParser.codeSpan(line, i).next() - 1;
             } else if (c == '|') {
-                cells.add(line.substring(start, i).strip());
+                cells.add(trim(line.substring(start, i)));
                 if (cells.size() == limit) return cells;
                 start = i + 1;
             }
         }
         if (start == 0) return List.of();
-        if (start < line.length()) cells.add(line.substring(start).strip());
+        if (start < line.length()) cells.add(trim(line.substring(start)));
         return cells;
     }
 
@@ -190,32 +195,31 @@ final class BlockParser {
         int start = ++cursor;
         while (cursor < lines.size()) {
             String raw = lines.get(cursor);
-            String line = raw.strip();
-            if (line.length() >= length && run(line, opening.charAt(0)) == line.length()) break;
+            int spaces = run(raw, ' ');
+            if (spaces <= 3 && raw.regionMatches(spaces, opening, 0, length)) {
+                int end = spaces + length;
+                while (end < raw.length() && raw.charAt(end) == opening.charAt(0)) end++;
+                if (skipSpaces(raw, end) == raw.length()) break;
+            }
             if (cursor > start) code.append('\n');
-            int skip = indent == 0 ? 0 : Math.min(indent, run(raw, ' '));
-            code.append(raw, skip, raw.length());
+            code.append(raw, Math.min(indent, spaces), raw.length());
             cursor++;
         }
         if (cursor < lines.size()) cursor++;
-        return new CodeBlock(opening.substring(length).strip(), code.toString());
+        return new CodeBlock(trim(opening.substring(length)), code.toString());
     }
 
     private ListBlock list(Marker first) {
         List<MarkdownDocument> items = new ArrayList<>();
         Marker current = first;
-        while (current != null && current.indent == first.indent && (current.number == null) == (first.number == null)) {
+        while (current != null && (current.number == null) == (first.number == null)) {
             List<String> item = new ArrayList<>();
-            item.add(lines.get(cursor++).substring(current.content));
+            item.add(lines.get(cursor++).substring(current.start));
             while (cursor < lines.size()) {
                 String next = lines.get(cursor);
-                if (next.isBlank()) {
-                    item.add("");
-                } else if (run(next, ' ') >= current.content) {
-                    item.add(next.substring(current.content));
-                } else {
-                    break;
-                }
+                String continuation = continuation(next, current.column);
+                if (continuation == null) break;
+                item.add(continuation);
                 cursor++;
             }
             items.add(new BlockParser(item, depth + 1).document());
@@ -224,11 +228,27 @@ final class BlockParser {
         return new ListBlock(first.number, items);
     }
 
-    private record Marker(int indent, int content, Integer number) { }
+    private static int advance(int column, char space) {
+        return space == '\t' ? column + 4 - column % 4 : column + 1;
+    }
+
+    private static String continuation(String line, int required) {
+        int pos = 0, column = 0;
+        while (column < required && pos < line.length() && space(line.charAt(pos))) {
+            column = advance(column, line.charAt(pos++));
+        }
+        if (pos == line.length()) return "";
+        if (column < required) return null;
+        // A tab may straddle the item's left edge. Preserve the remaining indentation.
+        if (column > required) return " ".repeat(column - required) + line.substring(pos);
+        return line.substring(pos);
+    }
+
+    private record Marker(int start, int column, Integer number) { }
 
     private static Marker marker(String raw) {
         int indent = run(raw, ' ');
-        if (indent == raw.length()) return null;
+        if (indent > 3 || indent == raw.length()) return null;
         int pos = indent;
         Integer number = null;
         if ("-*+".indexOf(raw.charAt(pos)) < 0) {
@@ -238,7 +258,13 @@ final class BlockParser {
         }
         pos++;
         if (!spaceOrEnd(raw, pos) || divider(raw, indent)) return null;
-        return new Marker(indent, Math.min(pos + 1, raw.length()), number);
+        int start = pos, column = pos;
+        while (start < raw.length() && space(raw.charAt(start))) {
+            column = advance(column, raw.charAt(start++));
+        }
+        if (start == raw.length()) return new Marker(start, pos + 1, number);
+        if (column - pos > 4) return new Marker(pos + 1, pos + 1, number);
+        return new Marker(start, column, number);
     }
 
     private static boolean divider(String line, int start) {
@@ -247,14 +273,14 @@ final class BlockParser {
         int count = 0;
         for (int i = start; i < line.length(); i++) {
             if (line.charAt(i) == mark) count++;
-            else if (!Character.isWhitespace(line.charAt(i))) return false;
+            else if (!space(line.charAt(i))) return false;
         }
         return count >= 3;
     }
 
     private static Image image(String line) {
         if (!line.startsWith("![")) return null;
-        line = line.stripTrailing();
+        line = trimEnd(line);
         if (!line.endsWith(")")) return null;
         // Match the final parenthesis backwards: both the alt text and the target can contain ](.
         int depth = 0;
@@ -289,8 +315,23 @@ final class BlockParser {
     }
 
     private static boolean spaceOrEnd(String line, int pos) {
-        return pos == line.length() || Character.isWhitespace(line.charAt(pos));
+        return pos == line.length() || space(line.charAt(pos));
     }
+
+    private static boolean space(char c) { return c == ' ' || c == '\t'; }
+
+    private static int skipSpaces(String line, int pos) {
+        while (pos < line.length() && space(line.charAt(pos))) pos++;
+        return pos;
+    }
+
+    private static String trimEnd(String line) {
+        int end = line.length();
+        while (end > 0 && space(line.charAt(end - 1))) end--;
+        return line.substring(0, end);
+    }
+
+    private static String trim(String line) { return trimEnd(line.substring(skipSpaces(line, 0))); }
 
     private static int run(String line, char c) {
         int i = 0;

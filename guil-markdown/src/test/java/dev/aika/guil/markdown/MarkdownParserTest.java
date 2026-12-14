@@ -22,6 +22,30 @@ class MarkdownParserTest {
     }
 
     @Test
+    void blockMarkersUseAsciiWhitespaceAndAtMostThreeLeadingSpaces() {
+        assertEquals(List.of(paragraph("　# 标题　 #　标题 末尾　"),
+                new Heading(1, List.of(new Text("标题　"))), paragraph("a # b *** - c > d")),
+            Markdown.parse("　# 标题　\n#　标题\n末尾　\n   #\t标题　\na\n    # b\n    ***\n    - c\n\t> d").blocks());
+        var table = (Table) Markdown.parse("| H |\n| --- |\n| 　内容　 |").blocks().get(0);
+        assertEquals(paragraph("　内容　"), table.rows().get(1).get(0));
+    }
+
+    @Test
+    void deeplyIndentedFencesRemainInsideCode() {
+        assertEquals(List.of(new CodeBlock("", "A\n    ```\nB\n\t```"), paragraph("after")),
+            Markdown.parse("```\nA\n    ```\nB\n\t```\n   ````\t\nafter").blocks());
+        assertEquals(List.of(new CodeBlock("lang", "    ~~~\nend")),
+            Markdown.parse("~~~lang\n    ~~~\nend\n~~~").blocks());
+    }
+
+    @Test
+    void emptyMarkersCannotInterruptParagraphsButStillCountWithinLists() {
+        assertEquals(List.of(paragraph("A + *\n2. B"),
+                new ListBlock(2, List.of(Markdown.parse("second"), Markdown.parse(""), Markdown.parse("fourth")))),
+            Markdown.parse("A\n+\n*  \n2.\t\nB\n2. second\n3.\n4. fourth").blocks());
+    }
+
+    @Test
     void underscoreDividersRequireThreeMatchingMarksOnTheirOwnLine() {
         assertEquals(List.of(paragraph("before"), new Divider(), new Divider(), paragraph("__ a___b _-_")),
             Markdown.parse("before\n___\n  _ _ _ _\n__\na___b\n_-_").blocks());
@@ -133,6 +157,20 @@ class MarkdownParserTest {
             Markdown.parse("  ```java\n \n  first  \n    second\n third\n\tfourth\n\n ```\nafter").blocks());
         assertEquals(List.of(new Quote(new MarkdownDocument(List.of(new CodeBlock("", "  body"))))),
             Markdown.parse(">   ~~~\n>     body\n> ~~~").blocks());
+    }
+
+    @Test
+    void listIndentationUsesColumnsAndTheActualMarkerPadding() {
+        var siblings = new ListBlock(null, List.of(Markdown.parse("a"), Markdown.parse("b")));
+        assertEquals(List.of(siblings), Markdown.parse("-    a\n  - b").blocks());
+        assertEquals(List.of(siblings), Markdown.parse("- a\n - b").blocks());
+        assertEquals(List.of(new ListBlock(1, siblings.items())), Markdown.parse("1. a\n 2. b").blocks());
+        assertEquals(Markdown.parse("- a\n  - b"), Markdown.parse("- a\n\t- b"));
+        assertEquals(Markdown.parse("1. a\n   - b"), Markdown.parse("1.\ta\n\t- b"));
+        assertEquals(List.of(new ListBlock(null, List.of(Markdown.parse("foo"))), paragraph("bar")),
+            Markdown.parse("-    foo\n\n  bar").blocks());
+        assertEquals(List.of(new ListBlock(null, List.of(Markdown.parse("foo\n\nbar")))),
+            Markdown.parse("  - foo\n\n\tbar").blocks());
     }
 
     @Test

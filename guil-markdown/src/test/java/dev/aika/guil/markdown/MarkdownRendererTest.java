@@ -82,7 +82,7 @@ class MarkdownRendererTest implements PaintCanvas {
     @Test
     void emptyListsLeaveNoMarkersOrBlockGaps() {
         assertTrue(Markdown.render("-").children().isEmpty());
-        var page = Markdown.render("before\n-\n- ![](hidden)\n- -\n> 1.\nafter");
+        var page = Markdown.render("before\n\n-\n- ![](hidden)\n- -\n> 1.\nafter");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
             runtime.render(this);
             assertEquals(List.of("before", "after"), painted.stream().map(TextSpan::text).toList());
