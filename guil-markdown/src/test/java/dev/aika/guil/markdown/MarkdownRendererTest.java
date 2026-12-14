@@ -137,6 +137,31 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void customMarkerNodesUseOriginalIndicesAndShareTheMarkerColumn() {
+        var indices = new ArrayList<Integer>();
+        var theme = MarkdownTheme.builder().bulletMarker("-").taskMarkers("□", "■").build();
+        var renderer = new MarkdownRenderer(theme) {
+            @Override protected UiNode renderListMarker(MarkdownBlock.ListBlock list, int index) {
+                indices.add(index);
+                if (list.start() == null && Boolean.TRUE.equals(list.tasks().get(index))) {
+                    return Ui.spacer(12).style(s -> s.backgroundColor(0xFF123456));
+                }
+                return super.renderListMarker(list, index);
+            }
+        };
+        var page = renderer.render("- first\n-\n- [x] done\n- [ ]\n8. [x] numbered");
+        assertEquals(List.of(0, 2, 3, 0), indices);
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.render(this);
+            assertTrue(fills.contains(0xFF123456));
+            assertEquals(List.of("-", "first", "done", "□", "8. ■", "numbered"),
+                painted.stream().map(TextSpan::text).toList());
+            assertEquals(16, textX.get("first"));
+            assertEquals(textX.get("first"), textX.get("done"));
+        }
+    }
+
+    @Test
     void mixedListsSkipEmptyRowsAndKeepOriginalNumbers() {
         var page = Markdown.render("-\n- visible\n- ![](hidden)\n8. first\n9.\n10. last");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {

@@ -85,17 +85,25 @@ public class MarkdownRenderer {
         int count = 0;
         for (int i = 0; i < list.items().size(); i++) {
             UiNode body = render(list.items().get(i));
-            Boolean checked = list.tasks().isEmpty() ? null : list.tasks().get(i);
-            if (body.children().isEmpty() && checked == null) continue;
-            String marker = checked == null ? theme.bulletMarker() : theme.taskMarker(checked);
-            if (list.start() != null) marker = (list.start() + i) + "." + (checked == null ? "" : " " + marker);
-            cells[count++] = Ui.text(marker).align(TextHorizontalAlign.END);
+            if (body.children().isEmpty() && !list.tasks().containsKey(i)) continue;
+            cells[count++] = Objects.requireNonNull(renderListMarker(list, i), "renderListMarker returned null");
             cells[count++] = body;
         }
         if (count == 0) return null;
         return Ui.grid(renderedNodes(cells, count)).style(s -> s
             .columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1)))
             .gap(4, theme.blockGap() / 2).minWidth(0));
+    }
+
+    /**
+     * Returns a fresh node for the entire marker cell, including any ordered list number.
+     * The index is zero-based in the original list, before empty items are skipped.
+     */
+    protected UiNode renderListMarker(ListBlock list, int index) {
+        Boolean checked = list.tasks().isEmpty() ? null : list.tasks().get(index);
+        String marker = checked == null ? theme.bulletMarker() : theme.taskMarker(checked);
+        if (list.start() != null) marker = (list.start() + index) + "." + (checked == null ? "" : " " + marker);
+        return Ui.text(marker).align(TextHorizontalAlign.END);
     }
 
     private UiNode renderTable(Table table) {
