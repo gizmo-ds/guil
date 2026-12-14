@@ -293,19 +293,39 @@ final class BlockParser {
         if (!line.startsWith("![")) return null;
         line = trimEnd(line);
         if (!line.endsWith(")")) return null;
-        // Match the final parenthesis backwards: both the alt text and the target can contain ](.
-        int depth = 0;
-        for (int i = line.length() - 2; i >= 3; i--) {
-            char c = line.charAt(i);
-            if (Character.isWhitespace(c) || c == '[') return null;
-            if (c == ')') depth++;
-            if (c == '(' && depth-- == 0) {
-                if (line.charAt(i - 1) != ']') return null;
-                String alt = imageAlt(line, i - 1);
-                return alt == null ? null : new Image(alt, line.substring(i + 1, line.length() - 1));
-            }
+        int split = line.indexOf("](", 2);
+        if (split < 0) return null;
+        InlineParser.Target target = InlineParser.target(line, split + 2);
+        if (target == null || target.next() != line.length()) {
+            // A standalone alt may itself contain ](. Find the outer destination without
+            // retrying the target parser on every candidate in a malformed line.
+            int outer = imageBoundary(line);
+            if (outer <= split) return null;
+            split = outer;
+            target = InlineParser.target(line, split + 2);
+            if (target == null || target.next() != line.length()) return null;
         }
-        return null;
+        String alt = imageAlt(line, split);
+        return alt == null ? null : new Image(alt, target.value());
+    }
+
+    private static int imageBoundary(String line) {
+        int end = line.length() - 2;
+        while (end > 1 && space(line.charAt(end))) end--;
+        boolean angled = line.charAt(end) == '>';
+        int depth = 0;
+        for (int i = end; i >= 3; i--) {
+            char c = line.charAt(i);
+            int before = i;
+            while (before > 0 && line.charAt(before - 1) == '\\') before--;
+            if (((i - before) & 1) != 0) { i = before; continue; }
+            if (angled) {
+                if (c == '<') angled = false;
+            } else if (c == ')') depth++;
+            else if (c == '(' && depth-- == 0) return line.charAt(i - 1) == ']' ? i - 1 : -1;
+            i = before;
+        }
+        return -1;
     }
 
     private static String imageAlt(String line, int end) {

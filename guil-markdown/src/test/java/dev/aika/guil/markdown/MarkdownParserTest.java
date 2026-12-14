@@ -151,6 +151,29 @@ class MarkdownParserTest {
     }
 
     @Test
+    void destinationsDecodeEscapedPunctuationAndTrimOnlyOutsidePadding() {
+        assertEquals(List.of(new Paragraph(List.of(
+            new Link(List.of(new Text(" guide ")), "a)b"), new Text(" / "),
+            new Link(List.of(new Text("x")), "page:(ore)*"), new Text(" / "),
+            new InlineImage(List.of(new Text("icon")), "asset:a b"))),
+            new Image("icon", "a)b"), new Image("icon", "asset:one (red) > two")),
+            Markdown.parse("[ guide ]( a\\)b ) / [x](\tpage:\\(ore\\)\\*\t) / ![icon](<asset:a b>)\n"
+                + "![icon](a\\)b)\n![icon](  <asset:one (red) \\> two> )").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Link(List.of(new Text(" ")), ""),
+                new Text(" "), new Link(List.of(new Text("x")), "url")))),
+            Markdown.parse("[ ](<>) [x](<url>)").blocks());
+    }
+
+    @Test
+    void malformedDestinationsCannotSwallowAFollowingLink() {
+        String bad = "[x](a b) [x](<a> extra) [x](a[b]) [x](<a) [x](u \"title\") ";
+        assertEquals(List.of(new Paragraph(List.of(new Text(bad), new Link(List.of(new Text("ok")), "v")))),
+            Markdown.parse(bad + "[ok]( v )").blocks());
+        assertEquals(List.of(new Image("a](b", "a)b"), new Image("a](b", "a ) b")),
+            Markdown.parse("![a](b](a\\)b)\n![a](b](<a ) b>)").blocks());
+    }
+
+    @Test
     void imageTargetFollowsTheWholeAltText() {
         assertEquals(List.of(new Image("a](b", "asset:icon(2)"),
                 new Image("see [guide](page:start)", "asset:icon"),

@@ -42,7 +42,8 @@ Block markers and closing fences allow up to three leading spaces. Deeper indent
 - Fence code blocks with at least three backticks or tildes. Only tilde fences allow backticks in the info string. If the opening fence is indented by N spaces, each code line loses up to N leading spaces.
 - For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. If the content starts and ends with a space, one space is removed from each end unless the content consists entirely of spaces. The sequence ` ```code``` ` also works at the start of a line.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.
-- `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. Default link labels keep the surrounding text style and inline formatting. They are not clickable. The default renderer shows image alt text and skips images with blank alt text. The document retains all targets for custom renderers.
+- Links and images accept padding around the target, as in `[label]( page:guide )`. Spaces inside the label are preserved. Use balanced parentheses or backslash escapes for punctuation in a target. Enclose a target containing spaces in angle brackets, as in `![alt](<assets/my icon.png>)`. The host receives the unescaped target without the brackets or URL encoding. Link titles are unsupported.
+- Default link labels keep the surrounding text style and inline formatting. They are not clickable. The default renderer shows image alt text and skips standalone images with blank alt text. The document retains all targets for custom renderers.
 
 Unmatched style markers stay visible inside a link label or a surrounding style. For example, `[file*.txt](url)` links the full label `file*.txt`, and `**hello ~~world**` renders `hello ~~world` in bold. Markers inside a label cannot close a style outside it.
 

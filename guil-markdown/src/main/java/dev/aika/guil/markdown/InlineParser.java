@@ -135,10 +135,10 @@ final class InlineParser {
                     continue;
                 }
                 boolean canLink = !frame.containsLink || frame.opener.equals("![");
-                int end = canLink && source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
-                if (end >= 0) {
-                    frame = frame.closeLabel(source.substring(i + 2, end));
-                    i = end + 1;
+                Target target = canLink && source.startsWith("](", i) ? target(source, i + 2) : null;
+                if (target != null) {
+                    frame = frame.closeLabel(target.value());
+                    i = target.next();
                 } else {
                     frame = frame.closeAsText();
                     frame.text.append(c);
@@ -159,7 +159,8 @@ final class InlineParser {
                 continue;
             }
             i += opener.length();
-            if (frame.depth < MAX_DEPTH && i < source.length() && !Character.isWhitespace(source.charAt(i))) {
+            if (frame.depth < MAX_DEPTH && i < source.length()
+                    && (opener.endsWith("[") || !Character.isWhitespace(source.charAt(i)))) {
                 frame = new Frame(frame, opener);
             } else {
                 frame.text.append(opener);
@@ -200,16 +201,44 @@ final class InlineParser {
         return end;
     }
 
-    /** Accept balanced parentheses in targets, but no whitespace or link titles. */
-    private static int targetEnd(String source, int start) {
+    record Target(String value, int next) { }
+
+    /** Read a bare or angle-delimited destination and the final closing parenthesis. */
+    static Target target(String source, int start) {
+        start = skipPadding(source, start);
+        boolean angled = source.startsWith("<", start);
+        if (angled) start++;
+        StringBuilder decoded = null;
         int depth = 0;
         for (int i = start; i < source.length(); i++) {
             char c = source.charAt(i);
-            if (Character.isWhitespace(c) || c == '[') return -1;
-            if (c == '(') depth++;
-            if (c == ')' && depth-- == 0) return i;
+            if (c == '\\' && i + 1 < source.length() && isPunctuation(source.charAt(i + 1))) {
+                if (decoded == null) decoded = new StringBuilder();
+                decoded.append(source, start, i).append(source.charAt(++i));
+                start = i + 1;
+                continue;
+            }
+            if (angled) {
+                if (c == '<' || c == '\n') return null;
+                if (c != '>') continue;
+            } else {
+                if (c == '[') return null;
+                if (c == '(') depth++;
+                if (c == ')' && depth > 0) { depth--; continue; }
+                if (c != ')' && !Character.isWhitespace(c)) continue;
+                if (depth != 0) return null;
+            }
+            int close = skipPadding(source, angled ? i + 1 : i);
+            if (!source.startsWith(")", close)) return null;
+            String value = decoded == null ? source.substring(start, i) : decoded.append(source, start, i).toString();
+            return new Target(value, close + 1);
         }
-        return -1;
+        return null;
+    }
+
+    private static int skipPadding(String source, int pos) {
+        while (pos < source.length() && (source.charAt(pos) == ' ' || source.charAt(pos) == '\t')) pos++;
+        return pos;
     }
 
     private static boolean isPunctuation(char c) {
