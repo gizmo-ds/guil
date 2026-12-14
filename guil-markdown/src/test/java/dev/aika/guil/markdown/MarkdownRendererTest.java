@@ -35,6 +35,26 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void headingSpacingStartsAfterTheFirstBlockOfEachContainer() {
+        var page = Markdown.render("# Title\n## Section\n> # Quote\n> ## Detail\n- # First\n- ## Second");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.render(this);
+            var blocks = page.children();
+            var quote = blocks.get(2).children();
+            var items = blocks.get(3).children();
+            int lineHeight = 9;
+            assertEquals(lineHeight, blocks.get(0).bounds().height());
+            assertEquals(lineHeight, quote.get(0).bounds().height());
+            assertEquals(lineHeight, items.get(0).bounds().height());
+            assertEquals(lineHeight, items.get(1).bounds().height());
+            for (var body : List.of(blocks, quote)) {
+                assertEquals(lineHeight + MarkdownTheme.DEFAULT.blockGap() + 4,
+                    body.get(1).bounds().bottom() - body.get(0).bounds().bottom());
+            }
+        }
+    }
+
+    @Test
     void listReflowsAtNarrowWidthAndCodeScrollsIndependently() {
         var page = Markdown.render("3. abcdefghijklmnop\n4. next\n```\n  long_code_01234567890123456789\n\n  end\n```");
         var view = Ui.scroll(page).style(s -> s.fill());
@@ -144,8 +164,25 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void integerHeadingScalesControlLayoutWithoutScalingBodyText() {
+        var theme = MarkdownTheme.builder().headingScale(1, 3).headingScale(2, 2).build();
+        var renderer = new MarkdownRenderer(theme);
+        var page = renderer.render("# One\n## Two\n### Three\n#### Four\n##### Five\n###### Six\nBody");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.layout();
+            var nodes = page.children();
+            assertEquals(List.of(3f, 2f, 1f, 1f, 1f, 1f, 1f),
+                nodes.stream().map(node -> ((TextNode) node).scale()).toList());
+            assertEquals(27, nodes.get(0).bounds().height());
+            assertEquals(2 * 9 + 4, nodes.get(1).bounds().height()); // Double scale plus H2 padding.
+            assertEquals(9, nodes.get(6).bounds().height());
+        }
+    }
+
+    @Test
     void customThemeAndResourceRenderingAlsoApplyInsideQuotes() {
-        var renderer = new MarkdownRenderer(new MarkdownTheme(2, 2, 1, 2, 3, 4, 5)) {
+        var theme = MarkdownTheme.builder().headingScale(2).headingColor(0xFFABCDEF).build();
+        var renderer = new MarkdownRenderer(theme) {
             @Override protected UiNode renderBlock(MarkdownBlock block) {
                 if (block instanceof MarkdownBlock.Image image) return Ui.text(image.target());
                 return super.renderBlock(block);
@@ -154,7 +191,7 @@ class MarkdownRendererTest implements PaintCanvas {
         var nodes = renderer.render("> # title\n> ![alt](recipe:mod:test)").children().get(0).children();
         var title = (TextNode) nodes.get(0);
         assertEquals(2, title.scale());
-        assertEquals(1, title.richText().spans().get(0).color());
+        assertEquals(0xFFABCDEF, title.richText().spans().get(0).color());
         assertEquals("recipe:mod:test", ((TextNode) nodes.get(1)).text());
     }
 

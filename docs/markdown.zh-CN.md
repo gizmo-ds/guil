@@ -61,6 +61,28 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ## 宿主与主题
 
-用 `new MarkdownRenderer(theme).render(guide)` 自定义 `MarkdownTheme`。默认标题按原字号绘制，用颜色、粗体和上方间距区分。`headingScale` 指定一级标题的缩放比例，逐级递减到六级的 `1`。设置大于 `1` 的值需要画布支持变换。
+`MarkdownTheme.builder()` 从默认配置开始。要在已有主题上只改一项，可以用 `toBuilder()` 复制配置，原主题保持不变。
+
+```java
+import dev.aika.guil.markdown.MarkdownRenderer;
+import dev.aika.guil.markdown.MarkdownTheme;
+
+var theme = MarkdownTheme.builder().blockGap(8).build();
+var variant = theme.toBuilder().linkColor(0xFF55AAFF).build();
+var content = new MarkdownRenderer(variant).render(guide);
+```
+
+默认各级标题均按原字号绘制，用颜色和粗体区分。标题位于文档、引用或列表项的首块时，上方不加额外间距。
+
+点阵字体可用 `headingScale(级别, 倍率)` 单独设置整数倍率。例如，下面的主题将一级和二级标题放大两倍，其余标题和正文保持原字号。
+
+```java
+var pixelTheme = MarkdownTheme.builder()
+    .headingScale(1, 2)
+    .headingScale(2, 2)
+    .build();
+```
+
+单参数 `headingScale(倍率)` 会重设全部六级标题，从一级的指定倍率到六级的 `1` 线性插值，中间可能出现小数。要单独调整某一级，在它之后调用双参数方法。用 `theme.headingScale(级别)` 查询指定级别的倍率。`build()` 要求 `blockGap` 和所有倍率均为有限值，间距不能小于 `0`，倍率不能小于 `1`。大于 `1` 的倍率需要画布支持变换。
 
 字形样式取决于宿主的 `TextMeasurer` 和 `PaintCanvas.drawSpan`。覆写 `renderText` 时，用 `forEachSpan` 取得每段文字的样式和链接目标（链接外为 `null`）。覆写 `renderBlock` 可以将 `MarkdownBlock.Image` 替换为资源节点。

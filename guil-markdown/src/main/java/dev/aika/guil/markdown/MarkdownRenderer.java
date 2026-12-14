@@ -28,16 +28,21 @@ public class MarkdownRenderer {
     public UiNode render(String source) { return render(Markdown.parse(source)); }
 
     public UiNode render(MarkdownDocument document) {
-        UiNode[] children = document.blocks().stream().map(this::renderBlock).toArray(UiNode[]::new);
+        UiNode[] children = new UiNode[document.blocks().size()];
+        for (int i = 0; i < children.length; i++) {
+            MarkdownBlock block = document.blocks().get(i);
+            children[i] = renderBlock(block);
+            if (i > 0 && block instanceof Heading h) {
+                children[i].style(s -> s.paddingTop(6 - h.level()));
+            }
+        }
         return Ui.column(children).style(s -> s.gap(theme.blockGap()).minWidth(0).fillWidth());
     }
 
     /** Override to supply host-specific blocks, including resource images. */
     protected UiNode renderBlock(MarkdownBlock block) {
         if (block instanceof Paragraph p) return renderText(p.content(), 0);
-        if (block instanceof Heading h) {
-            return renderText(h.content(), h.level()).style(s -> s.paddingTop(6 - h.level()));
-        }
+        if (block instanceof Heading h) return renderText(h.content(), h.level());
         if (block instanceof Divider) return Ui.divider();
         if (block instanceof Table table) return renderTable(table);
         if (block instanceof Image image) return Ui.multilineText(image.alt());
@@ -99,7 +104,7 @@ public class MarkdownRenderer {
     }
 
     protected final double textScale(int headingLevel) {
-        return headingLevel == 0 ? 1 : 1 + (theme.headingScale() - 1) * ((6 - headingLevel) / 5.0);
+        return headingLevel == 0 ? 1 : theme.headingScale(headingLevel);
     }
 
     /** Visits styled runs in reading order. The target is null outside a link. */

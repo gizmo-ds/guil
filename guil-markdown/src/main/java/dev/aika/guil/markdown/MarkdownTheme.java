@@ -1,13 +1,83 @@
 package dev.aika.guil.markdown;
 
-/** ARGB colors and logical spacing. A heading scale above 1 requires canvas transforms. */
-public record MarkdownTheme(float blockGap, float headingScale, int headingColor, int linkColor,
-                            int codeColor, int codeBackground, int quoteBarColor) {
-    public static final MarkdownTheme DEFAULT = new MarkdownTheme(
-        6, 1, 0xFFFFD780, 0xFF80CFFF, 0xFFA8E6B0, 0x66000000, 0xFF8794A8);
+/** Immutable Markdown appearance with ARGB colors and logical spacing. */
+public final class MarkdownTheme {
+    public static final MarkdownTheme DEFAULT = builder().build();
 
-    public MarkdownTheme {
+    private final float blockGap;
+    private final float[] headingScales;
+    private final int headingColor, linkColor, codeColor, codeBackground, quoteBarColor;
+
+    private MarkdownTheme(Builder b) {
+        blockGap = b.blockGap;
         if (!Float.isFinite(blockGap) || blockGap < 0) throw new IllegalArgumentException("Invalid block gap");
-        if (!Float.isFinite(headingScale) || headingScale < 1) throw new IllegalArgumentException("Invalid heading scale");
+        headingScales = b.headingScales.clone();
+        for (float scale : headingScales) {
+            if (!Float.isFinite(scale) || scale < 1) throw new IllegalArgumentException("Invalid heading scale");
+        }
+        headingColor = b.headingColor;
+        linkColor = b.linkColor;
+        codeColor = b.codeColor;
+        codeBackground = b.codeBackground;
+        quoteBarColor = b.quoteBarColor;
+    }
+
+    public static Builder builder() { return new Builder(); }
+    public Builder toBuilder() { return new Builder(this); }
+
+    public float blockGap() { return blockGap; }
+    /** Returns the level-one heading scale. */
+    public float headingScale() { return headingScale(1); }
+    /** Returns the scale for a heading level from 1 to 6. */
+    public float headingScale(int level) { return headingScales[headingIndex(level)]; }
+    public int headingColor() { return headingColor; }
+    public int linkColor() { return linkColor; }
+    public int codeColor() { return codeColor; }
+    public int codeBackground() { return codeBackground; }
+    public int quoteBarColor() { return quoteBarColor; }
+
+    private static int headingIndex(int level) {
+        if (level < 1 || level > 6) throw new IllegalArgumentException("Heading level must be 1 to 6");
+        return level - 1;
+    }
+
+    public static final class Builder {
+        private float blockGap = 6;
+        private final float[] headingScales;
+        private int headingColor = 0xFFFFD780, linkColor = 0xFF80CFFF, codeColor = 0xFFA8E6B0;
+        private int codeBackground = 0x66000000, quoteBarColor = 0xFF8794A8;
+
+        private Builder() { headingScales = new float[]{1, 1, 1, 1, 1, 1}; }
+
+        private Builder(MarkdownTheme theme) {
+            blockGap = theme.blockGap;
+            headingScales = theme.headingScales.clone();
+            headingColor = theme.headingColor;
+            linkColor = theme.linkColor;
+            codeColor = theme.codeColor;
+            codeBackground = theme.codeBackground;
+            quoteBarColor = theme.quoteBarColor;
+        }
+
+        /** Non-negative spacing between blocks, in logical pixels. */
+        public Builder blockGap(float gap) { blockGap = gap; return this; }
+        /** Resets all six scales using linear interpolation from the given H1 scale to 1 at H6. */
+        public Builder headingScale(float scale) {
+            for (int i = 0; i < headingScales.length; i++) {
+                headingScales[i] = (float) (1 + (scale - 1) * ((5 - i) / 5.0));
+            }
+            return this;
+        }
+        /** Sets only the given level (1–6). Scales must be at least 1 and larger values require canvas transforms. */
+        public Builder headingScale(int level, float scale) {
+            headingScales[headingIndex(level)] = scale;
+            return this;
+        }
+        public Builder headingColor(int argb) { headingColor = argb; return this; }
+        public Builder linkColor(int argb) { linkColor = argb; return this; }
+        public Builder codeColor(int argb) { codeColor = argb; return this; }
+        public Builder codeBackground(int argb) { codeBackground = argb; return this; }
+        public Builder quoteBarColor(int argb) { quoteBarColor = argb; return this; }
+        public MarkdownTheme build() { return new MarkdownTheme(this); }
     }
 }

@@ -1,0 +1,54 @@
+package dev.aika.guil.markdown;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MarkdownThemeTest {
+    @Test
+    void derivedThemeChangesOnlyTheRequestedStyle() {
+        var original = MarkdownTheme.builder().blockGap(0).headingScale(1.5f).headingColor(0xFFABCDEF)
+            .linkColor(0xFF112233).codeColor(0xFF445566).codeBackground(0xFF778899).quoteBarColor(0xFFAABBCC).build();
+        var builder = original.toBuilder();
+        var copy = builder.linkColor(0xFF00AAFF).build();
+        builder.linkColor(0);
+
+        assertEquals(0xFF112233, original.linkColor());
+        assertEquals(0xFF00AAFF, copy.linkColor());
+        assertEquals(original.blockGap(), copy.blockGap());
+        assertEquals(original.headingScale(), copy.headingScale());
+        assertEquals(original.headingColor(), copy.headingColor());
+        assertEquals(original.codeColor(), copy.codeColor());
+        assertEquals(original.codeBackground(), copy.codeBackground());
+        assertEquals(original.quoteBarColor(), copy.quoteBarColor());
+    }
+
+    @Test
+    void levelOverridesAreIndependentOfLinearPresetAndBuilderReuse() {
+        var original = MarkdownTheme.builder().headingScale(2).build();
+        assertEquals(1.8f, original.headingScale(2));
+        assertEquals(1.2f, original.headingScale(5));
+        var builder = original.toBuilder().headingScale(2, 2).headingScale(6, 2);
+        var custom = builder.build();
+        var reset = builder.headingScale(1).build();
+        assertEquals(1.8f, original.headingScale(2));
+        assertEquals(2, custom.headingScale(2));
+        assertEquals(1.6f, custom.headingScale(3));
+        assertEquals(2, custom.headingScale(6));
+        assertEquals(1, reset.headingScale(2));
+        assertEquals(1, reset.headingScale(6));
+    }
+
+    @Test
+    void themeValidatesSpacingAndScaleAtBuildTime() {
+        var builder = MarkdownTheme.builder().blockGap(-1);
+        assertThrows(IllegalArgumentException.class, builder::build);
+        assertThrows(IllegalArgumentException.class, builder.blockGap(Float.NaN)::build);
+        assertThrows(IllegalArgumentException.class, builder.blockGap(0).headingScale(0.5f)::build);
+        assertThrows(IllegalArgumentException.class, builder.headingScale(Float.POSITIVE_INFINITY)::build);
+        assertThrows(IllegalArgumentException.class, builder.headingScale(1).headingScale(3, Float.NaN)::build);
+        assertThrows(IllegalArgumentException.class, builder.headingScale(3, 0.5f)::build);
+        assertThrows(IllegalArgumentException.class, () -> builder.headingScale(0, 2));
+        assertThrows(IllegalArgumentException.class, () -> MarkdownTheme.DEFAULT.headingScale(7));
+    }
+}

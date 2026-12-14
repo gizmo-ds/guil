@@ -61,6 +61,28 @@ Columns size to their contents. Cells wrap at a maximum width of 240 logical pix
 
 ## Hosts and themes
 
-Pass a `MarkdownTheme` to `new MarkdownRenderer(theme).render(guide)`. Default headings use color, bold text and top spacing at the regular font size. `headingScale` sets the level-one scale, which tapers to `1` for level six. Values above `1` require canvas transforms.
+`MarkdownTheme.builder()` starts with the defaults. Use `toBuilder()` to change individual settings on a copy of an existing theme.
+
+```java
+import dev.aika.guil.markdown.MarkdownRenderer;
+import dev.aika.guil.markdown.MarkdownTheme;
+
+var theme = MarkdownTheme.builder().blockGap(8).build();
+var variant = theme.toBuilder().linkColor(0xFF55AAFF).build();
+var content = new MarkdownRenderer(variant).render(guide);
+```
+
+Default headings use color and bold text at the regular font size. A heading that starts a document, quote or list item has no extra space above it.
+
+For bitmap fonts, use `headingScale(level, scale)` to set integer scales independently. This theme doubles H1 and H2 while keeping the other headings and body text at their original size.
+
+```java
+var pixelTheme = MarkdownTheme.builder()
+    .headingScale(1, 2)
+    .headingScale(2, 2)
+    .build();
+```
+
+The single-argument `headingScale(scale)` resets all six levels by interpolating linearly from the given H1 scale to `1` at H6. Intermediate scales can be fractional. Apply individual overrides after this call. Read a level's scale with `theme.headingScale(level)`. `build()` requires a finite, non-negative `blockGap` and finite scales of at least `1`. Values above `1` require canvas transforms.
 
 Font styles depend on the host's `TextMeasurer` and `PaintCanvas.drawSpan`. Override `renderText` and use `forEachSpan` to receive each styled run and its link target (`null` outside a link). Override `renderBlock` to replace a `MarkdownBlock.Image` with a resource node.
