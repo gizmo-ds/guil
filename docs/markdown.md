@@ -38,6 +38,7 @@ Block markers and closing fences allow up to three leading spaces. Deeper indent
 
 - Headings from `#` to `######`, paragraphs and `---`, `***` or `___` dividers. Lines in a paragraph join with a space. End a line with two spaces or a single backslash for a hard break.
 - Lists with `-`, `*`, `+` or `1.` markers. The renderer skips empty items without renumbering later items. Each list reserves a column for its widest visible marker so the text stays aligned. Indent continuations and nested lists to the item text column. One to four columns of whitespace after the marker count toward this indent. Tabs advance to the next four-column stop. Prefix every quoted line with `>`.
+- Task markers `- [ ]`, `- [x]` and `- [X]` display read-only checkboxes. Ordered tasks keep their numbers. `ListBlock.tasks()` maps zero-based item indices to checked states and omits ordinary items.
 - Fence code blocks with at least three backticks or tildes. Only tilde fences allow backticks in the info string. If the opening fence is indented by N spaces, each code line loses up to N leading spaces.
 - For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. If the content starts and ends with a space, one space is removed from each end unless the content consists entirely of spaces. The sequence ` ```code``` ` also works at the start of a line.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.

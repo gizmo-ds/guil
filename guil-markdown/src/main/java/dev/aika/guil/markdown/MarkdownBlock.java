@@ -1,6 +1,7 @@
 package dev.aika.guil.markdown;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** One block of a document. Quotes and list items contain their own blocks. */
@@ -37,9 +38,15 @@ public sealed interface MarkdownBlock {
         public Quote { Objects.requireNonNull(body); }
     }
 
-    /** A null start denotes a bullet list. */
-    record ListBlock(Integer start, List<MarkdownDocument> items) implements MarkdownBlock {
-        public ListBlock { items = List.copyOf(items); }
+    /** A null start denotes a bullet list. Tasks map zero-based item indices to checked states. */
+    record ListBlock(Integer start, List<MarkdownDocument> items, Map<Integer, Boolean> tasks) implements MarkdownBlock {
+        public ListBlock(Integer start, List<MarkdownDocument> items) { this(start, items, Map.of()); }
+
+        public ListBlock {
+            items = List.copyOf(items);
+            tasks = Map.copyOf(tasks);
+            for (int index : tasks.keySet()) Objects.checkIndex(index, items.size());
+        }
     }
 
     /** The info string follows the opening fence. Code uses LF line separators. */

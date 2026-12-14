@@ -91,6 +91,23 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void tasksKeepTheirStateAndUseTheExistingMarkerColumn() {
+        var doc = Markdown.parse("- [ ] first\n  - [x] **done**\n- [X] next\n- [x](url)\n1. [ ]\n2. last");
+        var list = (MarkdownBlock.ListBlock) doc.blocks().get(0);
+        assertEquals(Map.of(0, false, 1, true), list.tasks());
+        assertThrows(UnsupportedOperationException.class, list.tasks()::clear);
+        var nested = (MarkdownBlock.ListBlock) list.items().get(0).blocks().get(1);
+        assertEquals(Map.of(0, true), nested.tasks());
+        var page = Markdown.render(doc);
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.render(this);
+            assertEquals(List.of("☐", "first", "☑", "done", "☑", "next", "•", "x", "1. ☐", "2.", "last"),
+                painted.stream().map(TextSpan::text).toList());
+            assertTrue(span("done").bold());
+        }
+    }
+
+    @Test
     void mixedListsSkipEmptyRowsAndKeepOriginalNumbers() {
         var page = Markdown.render("-\n- visible\n- ![](hidden)\n8. first\n9.\n10. last");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {

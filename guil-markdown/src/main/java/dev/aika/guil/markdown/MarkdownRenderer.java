@@ -85,8 +85,10 @@ public class MarkdownRenderer {
         int count = 0;
         for (int i = 0; i < list.items().size(); i++) {
             UiNode body = render(list.items().get(i));
-            if (body.children().isEmpty()) continue;
-            String marker = list.start() == null ? "•" : (list.start() + i) + ".";
+            Boolean checked = list.tasks().isEmpty() ? null : list.tasks().get(i);
+            if (body.children().isEmpty() && checked == null) continue;
+            String marker = checked == null ? "•" : checked ? "☑" : "☐";
+            if (list.start() != null) marker = (list.start() + i) + "." + (checked == null ? "" : " " + marker);
             cells[count++] = Ui.text(marker).align(TextHorizontalAlign.END);
             cells[count++] = body;
         }

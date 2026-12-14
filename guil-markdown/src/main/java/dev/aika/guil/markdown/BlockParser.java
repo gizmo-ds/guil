@@ -3,7 +3,9 @@ package dev.aika.guil.markdown;
 import dev.aika.guil.markdown.MarkdownBlock.Table.Alignment;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import static dev.aika.guil.markdown.MarkdownBlock.*;
@@ -211,10 +213,21 @@ final class BlockParser {
 
     private ListBlock list(Marker first) {
         List<MarkdownDocument> items = new ArrayList<>();
+        Map<Integer, Boolean> tasks = null;
         Marker current = first;
         while (current != null && (current.number == null) == (first.number == null)) {
             List<String> item = new ArrayList<>();
-            item.add(lines.get(cursor++).substring(current.start));
+            String raw = lines.get(cursor++);
+            int start = current.start;
+            if (raw.startsWith("[", start) && raw.startsWith("]", start + 2) && spaceOrEnd(raw, start + 3)) {
+                char mark = raw.charAt(start + 1);
+                if (mark == ' ' || mark == 'x' || mark == 'X') {
+                    if (tasks == null) tasks = new HashMap<>();
+                    tasks.put(items.size(), mark != ' ');
+                    start = skipSpaces(raw, start + 3);
+                }
+            }
+            item.add(raw.substring(start));
             while (cursor < lines.size()) {
                 String next = lines.get(cursor);
                 String continuation = continuation(next, current.column);
@@ -225,7 +238,7 @@ final class BlockParser {
             items.add(new BlockParser(item, depth + 1).document());
             current = cursor < lines.size() ? marker(lines.get(cursor)) : null;
         }
-        return new ListBlock(first.number, items);
+        return new ListBlock(first.number, items, tasks == null ? Map.of() : tasks);
     }
 
     private static int advance(int column, char space) {
