@@ -92,7 +92,12 @@ public class MarkdownRenderer {
             boolean header = i < width;
             var content = table.rows().get(i / width).get(column).content();
             if (header) content = List.of(new Styled(Style.STRONG, content));
-            cells[i] = renderTableCell(content, table.alignments().get(column)).style(s -> {
+            TextHorizontalAlign alignment = switch (table.alignments().get(column)) {
+                case NONE, LEFT -> TextHorizontalAlign.START;
+                case CENTER -> TextHorizontalAlign.CENTER;
+                case RIGHT -> TextHorizontalAlign.END;
+            };
+            cells[i] = renderTableCell(content, alignment).style(s -> {
                 s.maxWidth(240).padding(3, 5).border(header ? 1 : 0, 1, 1, column == 0 ? 1 : 0)
                     .borderColor(theme.quoteBarColor());
                 if (header) s.backgroundColor(theme.codeBackground());

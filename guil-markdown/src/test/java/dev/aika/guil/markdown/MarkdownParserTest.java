@@ -1,6 +1,6 @@
 package dev.aika.guil.markdown;
 
-import dev.aika.guil.ui.TextHorizontalAlign;
+import dev.aika.guil.markdown.MarkdownBlock.Table.Alignment;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -80,7 +80,7 @@ class MarkdownParserTest {
             """).blocks();
         assertEquals(paragraph("Before"), blocks.get(0));
         var table = (Table) blocks.get(1);
-        assertEquals(List.of(TextHorizontalAlign.START, TextHorizontalAlign.CENTER, TextHorizontalAlign.END), table.alignments());
+        assertEquals(List.of(Alignment.LEFT, Alignment.CENTER, Alignment.RIGHT), table.alignments());
         assertEquals(List.of(paragraph("Name"), paragraph("Value"), paragraph("Link")), table.rows().get(0));
         assertEquals(List.of(paragraph("A|B"), new Paragraph(List.of(new Code("x|y"))),
             new Paragraph(List.of(new Link(List.of(new Styled(Style.STRONG, List.of(new Text("go")))), "page:help")))),
@@ -89,6 +89,12 @@ class MarkdownParserTest {
         assertEquals(List.of(paragraph("a"), paragraph("b"), paragraph("c")), table.rows().get(3));
         assertThrows(UnsupportedOperationException.class, table.rows().get(0)::clear);
         assertEquals(new Heading(1, List.of(new Text("After | table"))), blocks.get(2));
+    }
+
+    @Test
+    void tablePreservesUnspecifiedAndExplicitAlignment() {
+        var table = (Table) Markdown.parse("A | B | C | D\n--- | :--- | :---: | ---:").blocks().get(0);
+        assertEquals(List.of(Alignment.NONE, Alignment.LEFT, Alignment.CENTER, Alignment.RIGHT), table.alignments());
     }
 
     @Test

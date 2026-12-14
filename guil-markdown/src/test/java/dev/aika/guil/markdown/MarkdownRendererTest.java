@@ -167,6 +167,7 @@ class MarkdownRendererTest implements PaintCanvas {
             assertTrue(span("Name").bold());
             assertEquals(TextSpan.of("Overview"), span("Overview"));
             assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("ok").color());
+            assertEquals(TextHorizontalAlign.START, ((TextNode) cells.get(3)).align());
             assertEquals(TextHorizontalAlign.CENTER, ((TextNode) cells.get(4)).align());
             assertEquals(TextHorizontalAlign.END, ((TextNode) last).align());
             assertEquals(cells.get(2).bounds().left(), last.bounds().left());
@@ -208,6 +209,7 @@ class MarkdownRendererTest implements PaintCanvas {
             runtime.render(this);
             var cells = table.children().get(0).children();
             assertEquals(0, table.maxScrollX());
+            assertEquals(TextHorizontalAlign.START, ((TextNode) cells.get(2)).align());
             assertTrue(cells.get(3).bounds().height() > cells.get(5).bounds().height());
             assertEquals(cells.get(3).bounds().bottom(), cells.get(4).bounds().top());
             assertEquals(cells.get(3).bounds().right(), cells.get(5).bounds().right());

@@ -1,6 +1,6 @@
 package dev.aika.guil.markdown;
 
-import dev.aika.guil.ui.TextHorizontalAlign;
+import dev.aika.guil.markdown.MarkdownBlock.Table.Alignment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -123,11 +123,12 @@ final class BlockParser {
         List<String> separators = cells(lines.get(cursor + 1).strip(), Integer.MAX_VALUE);
         if (separators.isEmpty()) return null;
         int width = separators.size();
-        List<TextHorizontalAlign> alignments = new ArrayList<>(width);
+        List<Alignment> alignments = new ArrayList<>(width);
         for (String separator : separators) {
             if (!TABLE_SEPARATOR.matcher(separator).matches()) return null;
-            alignments.add(!separator.endsWith(":") ? TextHorizontalAlign.START
-                : separator.startsWith(":") ? TextHorizontalAlign.CENTER : TextHorizontalAlign.END);
+            boolean left = separator.startsWith(":");
+            if (separator.endsWith(":")) alignments.add(left ? Alignment.CENTER : Alignment.RIGHT);
+            else alignments.add(left ? Alignment.LEFT : Alignment.NONE);
         }
         List<String> header = cells(line.stripTrailing(), width + 1);
         if (header.size() != width) return null;

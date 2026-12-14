@@ -1,7 +1,5 @@
 package dev.aika.guil.markdown;
 
-import dev.aika.guil.ui.TextHorizontalAlign;
-
 import java.util.List;
 import java.util.Objects;
 
@@ -21,7 +19,10 @@ public sealed interface MarkdownBlock {
     record Divider() implements MarkdownBlock { }
 
     /** The first row is the header. All rows share the same column count and alignments. */
-    record Table(List<TextHorizontalAlign> alignments, List<List<Paragraph>> rows) implements MarkdownBlock {
+    record Table(List<Table.Alignment> alignments, List<List<Paragraph>> rows) implements MarkdownBlock {
+        /** Column alignment declared by the separator. NONE means neither end has a colon. */
+        public enum Alignment { NONE, LEFT, CENTER, RIGHT }
+
         public Table {
             alignments = List.copyOf(alignments);
             rows = rows.stream().map(List::copyOf).toList();
