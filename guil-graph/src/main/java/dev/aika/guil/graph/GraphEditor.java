@@ -292,7 +292,7 @@ public final class GraphEditor {
             };
             if (input != null || (button == 1 && menu != null)) {
                 Context ctx = new Context(this, node, x, y);
-                boolean twice = button == 0 && lastClick == this && System.nanoTime() - clickTime <= 350_000_000L
+                boolean twice = button == 0 && lastClick == this && node.nanoTime() - clickTime <= 350_000_000L
                     && Math.hypot(ctx.hostX - clickX, ctx.hostY - clickY) <= 4;
                 lastClick = null;
                 claimed = input != null && (input.onMouseDown(ctx, button) || (twice && input.onDoubleClick(ctx)));
@@ -322,7 +322,7 @@ public final class GraphEditor {
                 if (input.onMouseUp(ctx, button, inside)) claimed = true;
                 if (!claimed && inside && button == 0) {
                     lastClick = this;
-                    clickTime = System.nanoTime();
+                    clickTime = node.nanoTime();
                     clickX = ctx.hostX;
                     clickY = ctx.hostY;
                 }

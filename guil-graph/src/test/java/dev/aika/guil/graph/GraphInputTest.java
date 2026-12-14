@@ -5,7 +5,9 @@ import dev.aika.guil.graph.GraphEditor.Context;
 import dev.aika.guil.graph.GraphEditor.Part;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.KeyModifiers;
+import dev.aika.guil.ui.TextMeasurer;
 import dev.aika.guil.ui.Ui;
+import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiOverlay;
@@ -228,6 +230,35 @@ class GraphInputTest {
             assertTrue(ui.capturesTextInput());
             ui.keyDown(UiKey.C, KeyModifiers.CONTROL);
             assertEquals(List.of("double HEADER", "C 1 2", "wheel HEADER"), actions);
+        }
+    }
+
+    @Test
+    void doubleClickUsesHostClock() {
+        long[] clock = {1_000_000_000L};
+        int[] doubleClicks = {0};
+        UiHost host = new UiHost() {
+            @Override public TextMeasurer textMeasurer() { return t -> new Size(6 * t.length(), 10); }
+            @Override public long nanoTime() { return clock[0]; }
+        };
+        var editor = GraphEditor.builder(graph).onInput(new GraphInput() {
+            @Override public boolean onDoubleClick(Context ctx) {
+                doubleClicks[0]++;
+                return true;
+            }
+        }).build();
+        try (var ui = new UiRuntime(editor, host, 37, 29, 720, 320)) {
+            ui.render(canvas);
+            ui.mouseDown(500, 280, 0);
+            ui.mouseUp(500, 280, 0);
+            clock[0] += 350_000_001L;
+            ui.mouseDown(500, 280, 0);
+            ui.mouseUp(500, 280, 0);
+            assertEquals(0, doubleClicks[0]);
+            clock[0] += 350_000_000L;
+            ui.mouseDown(500, 280, 0);
+            ui.mouseUp(500, 280, 0);
+            assertEquals(1, doubleClicks[0]);
         }
     }
 }
