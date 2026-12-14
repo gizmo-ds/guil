@@ -10,6 +10,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Added
 
+- The optional [`guil-markdown`](docs/markdown.md) module parses basic Markdown and renders it as GUIL nodes.
 - `UiNode.nanoTime()` exposes the bound `UiHost` monotonic clock (falling back to `System.nanoTime()` while detached).
 
 ### Fixed

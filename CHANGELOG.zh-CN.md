@@ -10,6 +10,7 @@
 
 ### 新增
 
+- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 支持解析基础 Markdown 并渲染为 GUIL 节点。
 - `UiNode.nanoTime()` 暴露当前绑定的 `UiHost` 单调时钟（未挂载时回退至 `System.nanoTime()`）。
 
 ### 修复

@@ -7,6 +7,7 @@ Zero-dependency UI and layout library for Java 17, built primarily for Minecraft
 - [`guil-layout`](guil-layout) — Flexbox, CSS Grid, and Block layout engine aligned with [Taffy](https://github.com/DioxusLabs/taffy).
 - [`guil-ui`](guil-ui) — Host-independent UI runtime with reactive state, CSS styling, and built-in controls.
 - [`guil-graph`](guil-graph) — Optional node editor with a zoomable canvas, custom controls and connection policies.
+- [`guil-markdown`](guil-markdown) — Optional Markdown parser and renderer for guides and help pages.
 
 ## Installation
 
@@ -41,6 +42,14 @@ dependencies {
 ```kotlin
 dependencies {
     implementation("dev.aika.guil:guil-graph:<version>")
+}
+```
+
+**Markdown** (unreleased, includes `guil-ui` and `guil-layout`)
+
+```kotlin
+dependencies {
+    implementation(project(":guil-markdown")) // In this checkout
 }
 ```
 
@@ -83,6 +92,7 @@ runtime.render(canvas);
 - [Layout](docs/layout.md) — Size a sidebar, span grid columns, position a badge and remeasure content.
 - [UI runtime](docs/ui.md) — Connect a host, apply themes, mount elements and wrap subtree painting.
 - [Node editor](docs/graph.md) — Declare ports, mount controls and react to graph changes.
+- [Markdown](docs/markdown.md) — Parse a guide once and render it in a scrollable view.
 - [Minecraft integration](docs/minecraft.md) — Use the Fabric 1.20.1 adapter, bind inventory slots and reserve panel space in recipe viewers.
 
 ## Run the examples

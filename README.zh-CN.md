@@ -7,6 +7,7 @@
 - [`guil-layout`](guil-layout) — Flexbox、CSS Grid 与 Block 布局引擎，行为对齐 [Taffy](https://github.com/DioxusLabs/taffy)。
 - [`guil-ui`](guil-ui) — 独立于宿主的 UI 运行时，提供响应式状态、CSS 样式解析与内置控件。
 - [`guil-graph`](guil-graph) — 可选的节点编辑器，提供可缩放画布、自定义参数控件和连接策略。
+- [`guil-markdown`](guil-markdown) — 可选的 Markdown 解析与渲染模块，适合指南和帮助页面。
 
 ## 安装
 
@@ -41,6 +42,14 @@ dependencies {
 ```kotlin
 dependencies {
     implementation("dev.aika.guil:guil-graph:<version>")
+}
+```
+
+**Markdown**（尚未发布，会传递引入 `guil-ui` 和 `guil-layout`）
+
+```kotlin
+dependencies {
+    implementation(project(":guil-markdown")) // 在本仓库中使用
 }
 ```
 
@@ -83,6 +92,7 @@ runtime.render(canvas);
 - [布局](docs/layout.zh-CN.md) — 固定侧栏宽度、跨列布局、定位角标和重新测量内容。
 - [UI 运行时](docs/ui.zh-CN.md) — 接入宿主、应用主题、动态挂载与子树渲染。
 - [节点编辑器](docs/graph.zh-CN.md) — 声明端口、挂载参数控件并处理图变更。
+- [Markdown](docs/markdown.zh-CN.md) — 解析一次指南，反复渲染到滚动视图中。
 - [Minecraft 接入](docs/minecraft.zh-CN.md) — 使用 Fabric 1.20.1 适配器、绑定物品栏槽位、让配方查看器避让面板。
 
 ## 运行示例
