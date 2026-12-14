@@ -92,6 +92,17 @@ class MarkdownParserTest {
     }
 
     @Test
+    void tableLimitsOnlyDataColumnsAndStopsBeforeExceedingItsPaddingBudget() {
+        assertEquals(List.of(paragraph("A | B | C --- | ---")), Markdown.parse("A | B | C\n--- | ---").blocks());
+        String header = "| Name" + " | Value".repeat(64) + "\n" + "| ---".repeat(65) + "\n";
+        var blocks = Markdown.parse(header + "| short\n".repeat(64) + "| next").blocks();
+        var table = (Table) blocks.get(0);
+        assertEquals(65, table.rows().size());
+        assertEquals(new Paragraph(List.of()), table.rows().get(64).get(64));
+        assertEquals(paragraph("| next"), blocks.get(1));
+    }
+
+    @Test
     void tableNeedsMatchingSeparatorAndDoesNotConsumeOrdinaryBlocks() {
         assertEquals(List.of(paragraph("A | B --- | --- | ---"), paragraph("A | B --- | text"),
                 paragraph("A | B"), new Divider(), new CodeBlock("", "A | B\n--- | ---")),

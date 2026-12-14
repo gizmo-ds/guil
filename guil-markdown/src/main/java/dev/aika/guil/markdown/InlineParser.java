@@ -17,6 +17,11 @@ final class InlineParser {
 
         Frame(String opener) { this.opener = opener; }
 
+        boolean closesStyle(String source, int index) {
+            return !opener.isEmpty() && !opener.equals("[") && source.startsWith(opener, index)
+                && !Character.isWhitespace(source.charAt(index - 1)) && (!content.isEmpty() || !text.isEmpty());
+        }
+
         void flush() {
             if (text.isEmpty()) return;
             content.add(new Text(text.toString()));
@@ -39,9 +44,20 @@ final class InlineParser {
     }
 
     static List<MarkdownInline> parse(String source) {
+        if (source.isEmpty()) return List.of();
+        for (int i = 0; i < source.length(); i++) {
+            switch (source.charAt(i)) {
+                case '\\', '`', '[', '*', '~' -> { return parseMarkup(source, i); }
+            }
+        }
+        return List.of(new Text(source));
+    }
+
+    private static List<MarkdownInline> parseMarkup(String source, int start) {
         var parents = new ArrayDeque<Frame>();
         Frame frame = new Frame("");
-        for (int i = 0; i < source.length();) {
+        frame.text.append(source, 0, start);
+        for (int i = start; i < source.length();) {
             char c = source.charAt(i);
             if (c == '\\' && i + 1 < source.length() && isPunctuation(source.charAt(i + 1))) {
                 frame.text.append(source.charAt(i + 1));
@@ -71,8 +87,7 @@ final class InlineParser {
                 frame = parent;
                 continue;
             }
-            if (!frame.opener.isEmpty() && !frame.opener.equals("[") && source.startsWith(frame.opener, i)
-                    && !Character.isWhitespace(source.charAt(i - 1)) && (!frame.content.isEmpty() || !frame.text.isEmpty())) {
+            if (frame.closesStyle(source, i)) {
                 frame.flush();
                 Style style = switch (frame.opener) {
                     case "**" -> Style.STRONG;

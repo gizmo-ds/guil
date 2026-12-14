@@ -22,9 +22,14 @@ import static dev.aika.guil.markdown.MarkdownInline.*;
 /** Builds a fresh node tree on each render. The default nodes show non-interactive link labels and image alt text. */
 public class MarkdownRenderer {
     public static final MarkdownRenderer DEFAULT = new MarkdownRenderer(MarkdownTheme.DEFAULT);
+    private static final TextSpan BODY = TextSpan.of("");
     private final MarkdownTheme theme;
+    private final TextSpan heading;
 
-    public MarkdownRenderer(MarkdownTheme theme) { this.theme = Objects.requireNonNull(theme); }
+    public MarkdownRenderer(MarkdownTheme theme) {
+        this.theme = Objects.requireNonNull(theme);
+        heading = TextSpan.colored("", theme.headingColor()).withBold(true);
+    }
 
     public UiNode render(String source) { return render(Markdown.parse(source)); }
 
@@ -46,6 +51,7 @@ public class MarkdownRenderer {
         if (block instanceof Paragraph p) return renderText(p.content(), 0);
         if (block instanceof Heading h) return renderText(h.content(), h.level());
         if (block instanceof Divider) return Ui.divider();
+        if (block instanceof CodeBlock code) return renderCode(code);
         if (block instanceof Table table) return renderTable(table);
         if (block instanceof Image image) return image.alt().isBlank() ? null : Ui.multilineText(image.alt());
         if (block instanceof Quote quote) {
@@ -53,15 +59,19 @@ public class MarkdownRenderer {
             if (body.children().isEmpty()) return null;
             return body.style(s -> s.border(0, 0, 0, 2).borderColor(theme.quoteBarColor()).paddingLeft(5));
         }
-        if (block instanceof CodeBlock code) {
-            String[] lines = code.code().split("\n", -1);
-            UiNode[] rows = new UiNode[lines.length];
-            for (int i = 0; i < lines.length; i++) rows[i] = Ui.text(lines[i]);
-            UiNode body = Ui.column(rows).style(s -> s.flexShrink(0).padding(5).textColor(theme.codeColor()));
-            return Ui.scrollHorizontal(body).verticalWheelAsHorizontal(false)
-                .style(s -> s.minWidth(0).backgroundColor(theme.codeBackground()));
-        }
-        ListBlock list = (ListBlock) block;
+        return renderList((ListBlock) block);
+    }
+
+    private UiNode renderCode(CodeBlock code) {
+        String[] lines = code.code().split("\n", -1);
+        UiNode[] rows = new UiNode[lines.length];
+        for (int i = 0; i < lines.length; i++) rows[i] = Ui.text(lines[i]);
+        UiNode body = Ui.column(rows).style(s -> s.flexShrink(0).padding(5).textColor(theme.codeColor()));
+        return Ui.scrollHorizontal(body).verticalWheelAsHorizontal(false)
+            .style(s -> s.minWidth(0).backgroundColor(theme.codeBackground()));
+    }
+
+    private UiNode renderList(ListBlock list) {
         UiNode[] cells = new UiNode[list.items().size() * 2];
         for (int i = 0; i < list.items().size(); i++) {
             String marker = list.start() == null ? "•" : (list.start() + i) + ".";
@@ -102,6 +112,9 @@ public class MarkdownRenderer {
 
     /** Heading level zero denotes an ordinary paragraph. */
     protected UiNode renderText(List<MarkdownInline> content, int headingLevel) {
+        if (headingLevel == 0 && content.size() == 1 && content.get(0) instanceof Text plain && !plain.text().isEmpty()) {
+            return Ui.multilineText(plain.text());
+        }
         RichText.Builder text = RichText.builder();
         append((span, target) -> text.append(span), content, baseStyle(headingLevel), null, false);
         return Ui.richText(text.build()).wrap(true).scale(textScale(headingLevel));
@@ -117,8 +130,7 @@ public class MarkdownRenderer {
     }
 
     private TextSpan baseStyle(int headingLevel) {
-        TextSpan base = TextSpan.of("");
-        return headingLevel > 0 ? base.withBold(true).withColor(theme.headingColor()) : base;
+        return headingLevel > 0 ? heading : BODY;
     }
 
     private void append(BiConsumer<TextSpan, String> out, List<MarkdownInline> content, TextSpan style,
