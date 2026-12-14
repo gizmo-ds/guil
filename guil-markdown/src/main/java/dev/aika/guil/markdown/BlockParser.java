@@ -40,7 +40,7 @@ final class BlockParser {
                 cursor++;
                 continue;
             }
-            MarkdownBlock block = indent <= 3 && indent == start ? block(raw, line, indent) : null;
+            MarkdownBlock block = isBlockIndent(indent, start) ? block(raw, line, indent) : null;
             if (block == null) {
                 // Only the inline parser knows which line breaks fall inside code or a target.
                 if (paragraph.isEmpty()) paragraph.append(line);
@@ -119,7 +119,9 @@ final class BlockParser {
         if (cursor + 1 >= lines.size() || !line.contains("|")) return null;
         String delimiter = lines.get(cursor + 1);
         if (!delimiter.contains("|") || !delimiter.contains("-")) return null;
-        List<String> separators = cells(trim(delimiter), Integer.MAX_VALUE);
+        int spaces = run(delimiter, ' ');
+        if (!isBlockIndent(spaces, skipSpaces(delimiter, spaces))) return null;
+        List<String> separators = cells(trimEnd(delimiter.substring(spaces)), Integer.MAX_VALUE);
         if (separators.isEmpty()) return null;
         int width = separators.size();
         List<Alignment> alignments = new ArrayList<>(width);
@@ -137,9 +139,12 @@ final class BlockParser {
         int remaining = MAX_IMPLICIT_CELLS;
         while (cursor < lines.size()) {
             String raw = lines.get(cursor);
-            String next = trim(raw);
-            if (!next.contains("|") || next.startsWith(">") || marker(raw) != null || openingFenceLength(next) > 0
-                || headingLevel(next) > 0 || image(next) != null) break;
+            if (!raw.contains("|")) break;
+            int indent = run(raw, ' ');
+            int start = skipSpaces(raw, indent);
+            String next = trimEnd(raw.substring(start));
+            if (isBlockIndent(indent, start) && (next.startsWith(">") || marker(next) != null
+                || openingFenceLength(next) > 0 || headingLevel(next) > 0 || image(next) != null)) break;
             List<String> row = cells(next, width);
             remaining -= width - row.size();
             if (row.isEmpty() || remaining < 0) break;
@@ -343,6 +348,10 @@ final class BlockParser {
         }
         // An open bracket here means the final target belongs to a later link or image.
         return depth == 0 ? alt.toString() : null;
+    }
+
+    private static boolean isBlockIndent(int spaces, int start) {
+        return spaces <= 3 && spaces == start;
     }
 
     private static boolean spaceOrEnd(String line, int pos) {

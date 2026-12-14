@@ -387,6 +387,32 @@ class MarkdownParserTest {
     }
 
     @Test
+    void tableSeparatorAllowsAtMostThreeSpacesAndNoLeadingTabs() {
+        assertInstanceOf(Table.class, Markdown.parse("A | B\n   --- | ---").blocks().get(0));
+        for (String indent : List.of("    ", "\t", " \t")) {
+            assertEquals(List.of(paragraph("A | B --- | ---")),
+                Markdown.parse("A | B\n" + indent + "--- | ---").blocks());
+        }
+    }
+
+    @Test
+    void onlyMarkersAtBlockIndentationInterruptTableRows() {
+        String header = "A | B\n--- | ---\n";
+        for (String row : List.of("> a | b", "# a | b", "~~~a | b", "![a|b](u)", "- a | b")) {
+            var blocks = Markdown.parse(header + "   " + row).blocks();
+            assertEquals(2, blocks.size(), row);
+            assertEquals(1, assertInstanceOf(Table.class, blocks.get(0)).rows().size(), row);
+            for (String indent : List.of("    ", "\t", " \t")) {
+                var table = assertInstanceOf(Table.class, Markdown.parse(header + indent + row).blocks().get(0));
+                assertEquals(2, table.rows().size(), indent + row);
+                int pipe = row.indexOf('|');
+                assertEquals(List.of(paragraph(row.substring(0, pipe).trim()), paragraph(row.substring(pipe + 1).trim())),
+                    table.rows().get(1), indent + row);
+            }
+        }
+    }
+
+    @Test
     void tableNeedsMatchingSeparatorAndDoesNotConsumeOrdinaryBlocks() {
         assertEquals(List.of(paragraph("A | B --- | --- | ---"), paragraph("A | B --- | text"),
                 paragraph("A | B"), new Divider(), new CodeBlock("", "A | B\n--- | ---")),
