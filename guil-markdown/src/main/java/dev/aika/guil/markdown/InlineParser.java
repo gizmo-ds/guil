@@ -1,6 +1,5 @@
 package dev.aika.guil.markdown;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,12 +10,19 @@ final class InlineParser {
     private static final int MAX_DEPTH = 32;
 
     private static final class Frame {
+        final Frame parent;
+        final int depth;
         final String opener;
         final List<MarkdownInline> content = new ArrayList<>();
         final StringBuilder text = new StringBuilder();
+        // Propagate through styles and literal delimiters so links can never nest.
         boolean containsLink;
 
-        Frame(String opener) { this.opener = opener; }
+        Frame(Frame parent, String opener) {
+            this.parent = parent;
+            this.depth = parent == null ? 0 : parent.depth + 1;
+            this.opener = opener;
+        }
 
         boolean closesStyle(String source, int index) {
             return !opener.isEmpty() && !opener.equals("[") && source.startsWith(opener, index)
@@ -34,13 +40,34 @@ final class InlineParser {
             content.add(inline);
         }
 
-        void appendUnmatched(Frame child) {
-            text.append(child.opener);
-            for (MarkdownInline inline : child.content) {
-                if (inline instanceof Text literal) text.append(literal.text());
-                else add(inline);
+        Frame closeAsText() {
+            parent.containsLink |= containsLink;
+            parent.text.append(opener);
+            for (MarkdownInline inline : content) {
+                if (inline instanceof Text literal) parent.text.append(literal.text());
+                else parent.add(inline);
             }
-            text.append(child.text);
+            parent.text.append(text);
+            return parent;
+        }
+
+        Frame closeStyle() {
+            flush();
+            Style style = switch (opener) {
+                case "**" -> Style.STRONG;
+                case "*" -> Style.EMPHASIS;
+                default -> Style.STRIKETHROUGH;
+            };
+            parent.containsLink |= containsLink;
+            parent.add(new Styled(style, content));
+            return parent;
+        }
+
+        Frame closeLink(String target) {
+            flush();
+            parent.containsLink = true;
+            parent.add(new Link(content, target));
+            return parent;
         }
     }
 
@@ -55,8 +82,7 @@ final class InlineParser {
     }
 
     private static List<MarkdownInline> parseMarkup(String source, int start) {
-        var parents = new ArrayDeque<Frame>();
-        Frame frame = new Frame("");
+        Frame frame = new Frame(null, "");
         frame.text.append(source, 0, start);
         for (int i = start; i < source.length();) {
             char c = source.charAt(i);
@@ -74,39 +100,24 @@ final class InlineParser {
             }
             if (c == ']' && frame.opener.equals("[")) {
                 int end = !frame.containsLink && source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
-                Frame parent = parents.peek();
                 if (end >= 0) {
-                    // An inner link invalidates every enclosing label, even across style frames.
-                    for (Frame ancestor : parents) ancestor.containsLink = true;
-                    frame.flush();
-                    parent.add(new Link(frame.content, source.substring(i + 2, end)));
+                    frame = frame.closeLink(source.substring(i + 2, end));
                     i = end + 1;
                 } else {
-                    parent.appendUnmatched(frame);
-                    parent.text.append(c);
+                    frame = frame.closeAsText();
+                    frame.text.append(c);
                     i++;
                 }
-                frame = parents.pop();
                 continue;
             }
-            if (frame.closesStyle(source, i)) {
+            if ((c == '*' || c == '~') && frame.closesStyle(source, i)) {
                 // Two stars can close the surrounding strong span. Three can close both.
-                if (frame.opener.equals("*") && parents.peek().opener.equals("**")
+                if (frame.opener.equals("*") && frame.parent.opener.equals("**")
                         && source.startsWith("**", i) && !source.startsWith("***", i)) {
-                    Frame strong = parents.pop();
-                    strong.appendUnmatched(frame);
-                    frame = strong;
+                    frame = frame.closeAsText();
                 }
-                frame.flush();
-                Style style = switch (frame.opener) {
-                    case "**" -> Style.STRONG;
-                    case "*" -> Style.EMPHASIS;
-                    default -> Style.STRIKETHROUGH;
-                };
                 i += frame.opener.length();
-                Styled styled = new Styled(style, frame.content);
-                frame = parents.pop();
-                frame.add(styled);
+                frame = frame.closeStyle();
                 continue;
             }
             String opener = switch (c) {
@@ -115,25 +126,19 @@ final class InlineParser {
                 case '~' -> source.startsWith("~~", i) ? "~~" : null;
                 default -> null;
             };
-            if (opener != null) {
-                int next = i + opener.length();
-                if (parents.size() < MAX_DEPTH && next < source.length() && !Character.isWhitespace(source.charAt(next))) {
-                    parents.push(frame);
-                    frame = new Frame(opener);
-                } else {
-                    frame.text.append(opener);
-                }
-                i = next;
-            } else {
+            if (opener == null) {
                 frame.text.append(c);
                 i++;
+                continue;
+            }
+            i += opener.length();
+            if (frame.depth < MAX_DEPTH && i < source.length() && !Character.isWhitespace(source.charAt(i))) {
+                frame = new Frame(frame, opener);
+            } else {
+                frame.text.append(opener);
             }
         }
-        while (!parents.isEmpty()) {
-            Frame parent = parents.pop();
-            parent.appendUnmatched(frame);
-            frame = parent;
-        }
+        while (frame.parent != null) frame = frame.closeAsText();
         frame.flush();
         return frame.content;
     }

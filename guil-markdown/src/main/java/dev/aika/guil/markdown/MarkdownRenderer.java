@@ -11,7 +11,6 @@ import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -35,16 +34,21 @@ public class MarkdownRenderer {
     public UiNode render(String source) { return render(Markdown.parse(source)); }
 
     public UiNode render(MarkdownDocument document) {
-        List<UiNode> children = new ArrayList<>(document.blocks().size());
+        UiNode[] children = new UiNode[document.blocks().size()];
+        int count = 0;
         for (MarkdownBlock block : document.blocks()) {
             UiNode child = renderBlock(block);
             if (child == null) continue;
-            if (!children.isEmpty() && block instanceof Heading h) {
+            if (count > 0 && block instanceof Heading h) {
                 child.style(s -> s.paddingTop(6 - h.level()));
             }
-            children.add(child);
+            children[count++] = child;
         }
-        return Ui.column(children.toArray(UiNode[]::new)).style(s -> s.gap(theme.blockGap()).minWidth(0).fillWidth());
+        return Ui.column(renderedNodes(children, count)).style(s -> s.gap(theme.blockGap()).minWidth(0).fillWidth());
+    }
+
+    private static UiNode[] renderedNodes(UiNode[] nodes, int count) {
+        return count == nodes.length ? nodes : Arrays.copyOf(nodes, count);
     }
 
     /** Override to supply host-specific blocks, including resource images. Return null to omit a block. */
@@ -77,16 +81,17 @@ public class MarkdownRenderer {
     }
 
     private UiNode renderList(ListBlock list) {
-        List<UiNode> cells = new ArrayList<>(list.items().size() * 2);
+        UiNode[] cells = new UiNode[list.items().size() * 2];
+        int count = 0;
         for (int i = 0; i < list.items().size(); i++) {
             UiNode body = render(list.items().get(i));
             if (body.children().isEmpty()) continue;
             String marker = list.start() == null ? "•" : (list.start() + i) + ".";
-            cells.add(Ui.text(marker).align(TextHorizontalAlign.END));
-            cells.add(body);
+            cells[count++] = Ui.text(marker).align(TextHorizontalAlign.END);
+            cells[count++] = body;
         }
-        if (cells.isEmpty()) return null;
-        return Ui.grid(cells.toArray(UiNode[]::new)).style(s -> s
+        if (count == 0) return null;
+        return Ui.grid(renderedNodes(cells, count)).style(s -> s
             .columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1)))
             .gap(4, theme.blockGap() / 2).minWidth(0));
     }
@@ -96,24 +101,29 @@ public class MarkdownRenderer {
         Track[] columns = new Track[width];
         Arrays.fill(columns, Track.maxContent());
         UiNode[] cells = new UiNode[width * table.rows().size()];
-        for (int i = 0; i < cells.length; i++) {
-            int column = i % width;
-            boolean header = i < width;
-            var content = table.rows().get(i / width).get(column).content();
-            if (header) content = List.of(new Styled(Style.STRONG, content));
-            TextHorizontalAlign alignment = switch (table.alignments().get(column)) {
-                case NONE, LEFT -> TextHorizontalAlign.START;
-                case CENTER -> TextHorizontalAlign.CENTER;
-                case RIGHT -> TextHorizontalAlign.END;
-            };
-            cells[i] = renderTableCell(content, alignment).style(s -> {
-                s.maxWidth(theme.tableCellMaxWidth()).padding(3, 5).border(header ? 1 : 0, 1, 1, column == 0 ? 1 : 0)
-                    .borderColor(theme.tableBorderColor());
-                if (header) s.backgroundColor(theme.tableHeaderBackground());
-            });
+        int index = 0;
+        for (var row : table.rows()) {
+            boolean header = index == 0;
+            for (int column = 0; column < width; column++) {
+                cells[index++] = tableCell(row.get(column).content(), table.alignments().get(column), header, column == 0);
+            }
         }
         UiNode grid = Ui.grid(cells).style(s -> s.columnTracks(columns).width(Length.maxContent()).flexShrink(0));
         return horizontalBlock(grid);
+    }
+
+    private UiNode tableCell(List<MarkdownInline> content, Table.Alignment alignment, boolean header, boolean firstColumn) {
+        if (header) content = List.of(new Styled(Style.STRONG, content));
+        TextHorizontalAlign align = switch (alignment) {
+            case NONE, LEFT -> TextHorizontalAlign.START;
+            case CENTER -> TextHorizontalAlign.CENTER;
+            case RIGHT -> TextHorizontalAlign.END;
+        };
+        return renderTableCell(content, align).style(s -> {
+            s.maxWidth(theme.tableCellMaxWidth()).padding(3, 5).border(header ? 1 : 0, 1, 1, firstColumn ? 1 : 0)
+                .borderColor(theme.tableBorderColor());
+            if (header) s.backgroundColor(theme.tableHeaderBackground());
+        });
     }
 
     /** Override to apply column alignment to a custom text node. */

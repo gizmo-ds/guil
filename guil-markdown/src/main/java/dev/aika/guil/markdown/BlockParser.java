@@ -62,7 +62,7 @@ final class BlockParser {
             if (end > 0 && Character.isWhitespace(title.charAt(end - 1))) title = title.substring(0, end);
             return new Heading(level, InlineParser.parse(title.strip()));
         }
-        if (divider(line)) {
+        if (divider(line, 0)) {
             cursor++;
             return new Divider();
         }
@@ -121,7 +121,9 @@ final class BlockParser {
 
     private Table table(String line) {
         if (cursor + 1 >= lines.size() || !line.contains("|")) return null;
-        List<String> separators = cells(lines.get(cursor + 1).strip(), Integer.MAX_VALUE);
+        String delimiter = lines.get(cursor + 1);
+        if (!delimiter.contains("|") || !delimiter.contains("-")) return null;
+        List<String> separators = cells(delimiter.strip(), Integer.MAX_VALUE);
         if (separators.isEmpty()) return null;
         int width = separators.size();
         List<Alignment> alignments = new ArrayList<>(width);
@@ -140,7 +142,7 @@ final class BlockParser {
         while (cursor < lines.size()) {
             String raw = lines.get(cursor);
             String next = raw.strip();
-            if (next.startsWith(">") || marker(raw) != null || openingFenceLength(next) > 0
+            if (!next.contains("|") || next.startsWith(">") || marker(raw) != null || openingFenceLength(next) > 0
                 || headingLevel(next) > 0 || image(next) != null) break;
             List<String> row = cells(next, width);
             remaining -= width - row.size();
@@ -164,7 +166,6 @@ final class BlockParser {
 
     /** A row needs at least one structural pipe. Outer pipes are optional. */
     private static List<String> cells(String line, int limit) {
-        if (!line.contains("|")) return List.of();
         List<String> cells = new ArrayList<>();
         int start = line.startsWith("|") ? 1 : 0;
         for (int i = start; i < line.length(); i++) {
@@ -233,17 +234,18 @@ final class BlockParser {
         if ("-*+".indexOf(raw.charAt(pos)) < 0) {
             while (pos < raw.length() && raw.charAt(pos) >= '0' && raw.charAt(pos) <= '9') pos++;
             if (pos == indent || pos - indent > 9 || !raw.startsWith(".", pos)) return null;
-            number = Integer.parseInt(raw.substring(indent, pos));
+            number = Integer.parseInt(raw, indent, pos, 10);
         }
-        if (!spaceOrEnd(raw, ++pos) || divider(raw.substring(indent))) return null;
+        pos++;
+        if (!spaceOrEnd(raw, pos) || divider(raw, indent)) return null;
         return new Marker(indent, Math.min(pos + 1, raw.length()), number);
     }
 
-    private static boolean divider(String line) {
-        char mark = line.charAt(0);
+    private static boolean divider(String line, int start) {
+        char mark = line.charAt(start);
         if (mark != '-' && mark != '*' && mark != '_') return false;
         int count = 0;
-        for (int i = 0; i < line.length(); i++) {
+        for (int i = start; i < line.length(); i++) {
             if (line.charAt(i) == mark) count++;
             else if (!Character.isWhitespace(line.charAt(i))) return false;
         }
@@ -270,6 +272,7 @@ final class BlockParser {
     }
 
     private static String imageAlt(String line, int end) {
+        if (line.indexOf('[', 2) < 0 && line.indexOf('\\', 2) < 0) return line.substring(2, end);
         StringBuilder alt = new StringBuilder(end - 2);
         int depth = 0;
         for (int i = 2; i < end; i++) {
