@@ -80,6 +80,29 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void emptyListsLeaveNoMarkersOrBlockGaps() {
+        assertTrue(Markdown.render("-").children().isEmpty());
+        var page = Markdown.render("before\n-\n- ![](hidden)\n- -\n> 1.\nafter");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.render(this);
+            assertEquals(List.of("before", "after"), painted.stream().map(TextSpan::text).toList());
+            assertEquals(2 * 9 + MarkdownTheme.DEFAULT.blockGap(), page.bounds().height());
+        }
+    }
+
+    @Test
+    void mixedListsSkipEmptyRowsAndKeepOriginalNumbers() {
+        var page = Markdown.render("-\n- visible\n- ![](hidden)\n8. first\n9.\n10. last");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.render(this);
+            assertEquals(List.of("•", "visible", "8.", "first", "10.", "last"),
+                painted.stream().map(TextSpan::text).toList());
+            assertEquals(9, page.children().get(0).bounds().height());
+            assertEquals(2 * 9 + MarkdownTheme.DEFAULT.blockGap() / 2, page.children().get(1).bounds().height());
+        }
+    }
+
+    @Test
     void orderedListSharesTheWidestMarkerColumnAcrossDigitBoundaries() {
         UiHost proportional = () -> text -> new Size(text.equals("9.") ? 17 : text.length() * 5, 9);
         var page = Markdown.render("8. first\n9. second\n10. third\n11. fourth");

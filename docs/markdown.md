@@ -35,7 +35,7 @@ var runtime = new UiRuntime(page, host, 320, 120);
 ## Supported syntax
 
 - Headings from `#` to `######`, paragraphs and `---`, `***` or `___` dividers. Lines in a paragraph join with a space. End a line with two spaces or a single backslash for a hard break.
-- Lists with `-`, `*`, `+` or `1.` markers. Each list reserves a column for its widest marker so the text stays aligned. Indent continuations and nested lists with spaces up to the item text. Prefix every quoted line with `>`.
+- Lists with `-`, `*`, `+` or `1.` markers. The renderer skips empty items without renumbering later items. Each list reserves a column for its widest visible marker so the text stays aligned. Indent continuations and nested lists with spaces up to the item text. Prefix every quoted line with `>`.
 - Fence code blocks with at least three backticks or tildes. Only tilde fences allow backticks in the info string. If the opening fence is indented by N spaces, each code line loses up to N leading spaces.
 - For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. If the content starts and ends with a space, one space is removed from each end unless the content consists entirely of spaces. The sequence ` ```code``` ` also works at the start of a line.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.

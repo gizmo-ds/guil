@@ -77,13 +77,17 @@ public class MarkdownRenderer {
     }
 
     private UiNode renderList(ListBlock list) {
-        UiNode[] cells = new UiNode[list.items().size() * 2];
+        List<UiNode> cells = new ArrayList<>(list.items().size() * 2);
         for (int i = 0; i < list.items().size(); i++) {
+            UiNode body = render(list.items().get(i));
+            if (body.children().isEmpty()) continue;
             String marker = list.start() == null ? "•" : (list.start() + i) + ".";
-            cells[2 * i] = Ui.text(marker).align(TextHorizontalAlign.END);
-            cells[2 * i + 1] = render(list.items().get(i));
+            cells.add(Ui.text(marker).align(TextHorizontalAlign.END));
+            cells.add(body);
         }
-        return Ui.grid(cells).style(s -> s.columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1)))
+        if (cells.isEmpty()) return null;
+        return Ui.grid(cells.toArray(UiNode[]::new)).style(s -> s
+            .columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1)))
             .gap(4, theme.blockGap() / 2).minWidth(0));
     }
 
