@@ -1,12 +1,18 @@
 package dev.aika.guil.markdown;
 
+import dev.aika.guil.ui.TextHorizontalAlign;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static dev.aika.guil.markdown.MarkdownBlock.*;
 
 final class BlockParser {
     private static final int MAX_DEPTH = 16;
+    private static final Pattern TABLE_SEPARATOR = Pattern.compile(":?-+:?");
+    // Bound expansion when a wide header is followed by many nearly empty rows.
+    private static final int MAX_IMPLICIT_CELLS = 4096;
     private final List<String> lines;
     private final int depth;
     private final List<MarkdownBlock> blocks = new ArrayList<>();
@@ -59,6 +65,12 @@ final class BlockParser {
                 flush();
                 blocks.add(list(marker));
             } else {
+                Table table = table(line);
+                if (table != null) {
+                    flush();
+                    blocks.add(table);
+                    continue;
+                }
                 Image image = image(line.stripTrailing());
                 if (image != null) {
                     flush();
@@ -91,6 +103,68 @@ final class BlockParser {
         if (paragraph.isEmpty()) return;
         blocks.add(new Paragraph(InlineParser.parse(paragraph.toString())));
         paragraph.setLength(0);
+    }
+
+    private Table table(String line) {
+        if (cursor + 1 >= lines.size() || !line.contains("|")) return null;
+        List<String> separators = cells(lines.get(cursor + 1).strip());
+        if (separators.isEmpty()) return null;
+        List<TextHorizontalAlign> alignments = new ArrayList<>();
+        for (String separator : separators) {
+            if (!TABLE_SEPARATOR.matcher(separator).matches()) return null;
+            alignments.add(!separator.endsWith(":") ? TextHorizontalAlign.START
+                : separator.startsWith(":") ? TextHorizontalAlign.CENTER : TextHorizontalAlign.END);
+        }
+        List<String> header = cells(line.stripTrailing());
+        int width = alignments.size();
+        if (header.size() != width) return null;
+        List<List<Paragraph>> rows = new ArrayList<>();
+        rows.add(tableRow(header, width));
+        cursor += 2;
+        int remaining = MAX_IMPLICIT_CELLS;
+        while (cursor < lines.size()) {
+            String raw = lines.get(cursor);
+            String next = raw.strip();
+            int hashes = run(next, '#');
+            if (next.startsWith(">") || marker(raw) != null || run(next, '`') >= 3 || run(next, '~') >= 3
+                    || hashes > 0 && hashes <= 6 && spaceOrEnd(next, hashes)) break;
+            List<String> row = cells(next);
+            remaining -= Math.max(0, width - row.size());
+            if (row.isEmpty() || remaining < 0) break;
+            rows.add(tableRow(row, width));
+            cursor++;
+        }
+        return new Table(alignments, rows);
+    }
+
+    private static List<Paragraph> tableRow(List<String> cells, int width) {
+        List<Paragraph> row = new ArrayList<>(width);
+        for (int i = 0; i < width; i++) {
+            row.add(new Paragraph(i < cells.size() ? InlineParser.parse(cells.get(i)) : List.of()));
+        }
+        return row;
+    }
+
+    /** A row needs at least one structural pipe. Outer pipes are optional. */
+    private static List<String> cells(String line) {
+        if (!line.contains("|")) return List.of();
+        List<String> cells = new ArrayList<>();
+        int start = line.startsWith("|") ? 1 : 0;
+        for (int i = start; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\\') {
+                i++;
+            } else if (c == '`') {
+                int end = line.indexOf('`', i + 1);
+                if (end > i + 1) i = end;
+            } else if (c == '|') {
+                cells.add(line.substring(start, i).strip());
+                start = i + 1;
+            }
+        }
+        if (start == 0) return List.of();
+        if (start < line.length()) cells.add(line.substring(start).strip());
+        return cells;
     }
 
     private CodeBlock code(String opening, int length) {

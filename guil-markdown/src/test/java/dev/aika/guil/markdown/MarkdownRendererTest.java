@@ -59,6 +59,91 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void verticalWheelScrollsTheDocumentOverWideCodeAndTables() {
+        for (String block : List.of("```\n012345678901234567890123456789\n```",
+                "Name | Description\n--- | ---\nItem | A long description")) {
+            var page = Markdown.render(block + "\n\n" + "More text.\n\n".repeat(8));
+            var view = Ui.scroll(page).scrollStep(4).style(s -> s.fill());
+            var inner = (ScrollView) page.children().get(0);
+            try (var runtime = new UiRuntime(scope -> view, host, 80, 64)) {
+                assertTrue(inner.maxScrollX() > 0);
+                assertTrue(runtime.mouseScroll(10, 8, 0, -1));
+                assertEquals(4, view.scrollY(), block);
+                assertEquals(0, inner.scrollX());
+
+                assertTrue(runtime.mouseScroll(10, 8, -1, 0));
+                float offset = inner.scrollX();
+                assertTrue(offset > 0);
+                assertEquals(4, view.scrollY());
+                assertTrue(runtime.mouseScroll(10, 8, 0, 1));
+                assertEquals(0, view.scrollY());
+                assertEquals(offset, inner.scrollX());
+            }
+        }
+    }
+
+    @Test
+    void tableScrollsToEitherEdgeWithoutMovingThePageAndResetsWhenItFits() {
+        var page = Markdown.render("| Name | State | Count |\n| :--- | :---: | ---: |\n"
+            + "| [Overview](page:guide) | `ok` | 3 |\nA paragraph below the table.");
+        var view = Ui.scroll(page).style(s -> s.fill());
+        var table = (ScrollView) page.children().get(0);
+        var cells = table.children().get(0).children();
+        var last = cells.get(5);
+        try (var runtime = new UiRuntime(scope -> view, host, 220, 100)) {
+            runtime.render(this);
+            assertTrue(span("Name").bold());
+            assertTrue(span("Overview").underline());
+            assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("ok").color());
+            assertEquals(TextHorizontalAlign.CENTER, ((TextNode) cells.get(4)).align());
+            assertEquals(TextHorizontalAlign.END, ((TextNode) last).align());
+            assertEquals(cells.get(2).bounds().left(), last.bounds().left());
+            assertEquals(0, table.maxScrollX());
+            runtime.resize(65, 55);
+            runtime.render(this);
+            assertEquals(65, table.bounds().width());
+            assertTrue(last.bounds().left() >= table.bounds().right(), () -> last.bounds().toString());
+            assertTrue(table.maxScrollX() > 0);
+            assertTrue(view.maxScrollY() > 0);
+            assertTrue(runtime.mouseScroll(10, 10, -100, 0));
+            runtime.render(this);
+            assertEquals(table.maxScrollX(), table.scrollX());
+            assertEquals(table.bounds().right(), last.bounds().right());
+            assertEquals(0, view.scrollY());
+            assertEquals(0, page.children().get(1).bounds().left());
+            assertTrue(runtime.mouseScroll(10, 10, 100, 0));
+            runtime.render(this);
+            assertEquals(0, cells.get(0).bounds().left());
+            int trackY = table.bounds().bottom() - 2;
+            assertTrue(runtime.mouseDown(2, trackY, 0));
+            assertTrue(runtime.mouseDrag(60, trackY, 0, 58, 0));
+            runtime.mouseUp(60, trackY, 0);
+            assertEquals(table.maxScrollX(), table.scrollX());
+            assertTrue(runtime.mouseScroll(10, 10, 0, -1));
+            assertTrue(view.scrollY() > 0, "At the table edge the wheel should scroll the page");
+            runtime.resize(220, 100);
+            runtime.render(this);
+            assertEquals(0, table.scrollX());
+            assertEquals(0, table.maxScrollX());
+        }
+    }
+
+    @Test
+    void longCellsWrapWithoutBreakingTheGrid() {
+        var page = Markdown.render("Key | Description\n--- | ---\nA | " + "word ".repeat(30) + "end\nB | short");
+        var table = (ScrollView) page.children().get(0);
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 320, 150)) {
+            runtime.render(this);
+            var cells = table.children().get(0).children();
+            assertEquals(0, table.maxScrollX());
+            assertTrue(cells.get(3).bounds().height() > cells.get(5).bounds().height());
+            assertEquals(cells.get(3).bounds().bottom(), cells.get(4).bounds().top());
+            assertEquals(cells.get(3).bounds().right(), cells.get(5).bounds().right());
+            assertTrue(painted.stream().anyMatch(s -> s.text().endsWith("end")));
+        }
+    }
+
+    @Test
     void customThemeAndResourceRenderingAlsoApplyInsideQuotes() {
         var renderer = new MarkdownRenderer(new MarkdownTheme(2, 2, 1, 2, 3, 4, 5)) {
             @Override protected UiNode renderBlock(MarkdownBlock block) {

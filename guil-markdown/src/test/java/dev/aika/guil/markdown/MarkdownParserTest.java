@@ -1,5 +1,6 @@
 package dev.aika.guil.markdown;
 
+import dev.aika.guil.ui.TextHorizontalAlign;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -64,6 +65,40 @@ class MarkdownParserTest {
         assertEquals(paragraph("outside"), blocks.get(1));
         assertEquals(3, ((ListBlock) blocks.get(2)).items().size());
         assertEquals(new Divider(), blocks.get(3));
+    }
+
+    @Test
+    void tablesKeepInlineMarkupAndDistinguishLiteralPipes() {
+        var blocks = Markdown.parse("""
+            Before
+            | Name | Value | Link |
+            | :--- | :---: | ---: |
+            A\\|B | `x|y` | [**go**](page:help)
+            | short ||
+            | a | b | c | ignored |
+            # After | table
+            """).blocks();
+        assertEquals(paragraph("Before"), blocks.get(0));
+        var table = (Table) blocks.get(1);
+        assertEquals(List.of(TextHorizontalAlign.START, TextHorizontalAlign.CENTER, TextHorizontalAlign.END), table.alignments());
+        assertEquals(List.of(paragraph("Name"), paragraph("Value"), paragraph("Link")), table.rows().get(0));
+        assertEquals(List.of(paragraph("A|B"), new Paragraph(List.of(new Code("x|y"))),
+            new Paragraph(List.of(new Link(List.of(new Styled(Style.STRONG, List.of(new Text("go")))), "page:help")))),
+            table.rows().get(1));
+        assertEquals(List.of(paragraph("short"), new Paragraph(List.of()), new Paragraph(List.of())), table.rows().get(2));
+        assertEquals(List.of(paragraph("a"), paragraph("b"), paragraph("c")), table.rows().get(3));
+        assertThrows(UnsupportedOperationException.class, table.rows().get(0)::clear);
+        assertEquals(new Heading(1, List.of(new Text("After | table"))), blocks.get(2));
+    }
+
+    @Test
+    void tableNeedsMatchingSeparatorAndDoesNotConsumeOrdinaryBlocks() {
+        assertEquals(List.of(paragraph("A | B --- | --- | ---"), paragraph("A | B --- | text"),
+                paragraph("A | B"), new Divider(), new CodeBlock("", "A | B\n--- | ---")),
+            Markdown.parse("A | B\n--- | --- | ---\n\nA | B\n--- | text\n\nA | B\n---\n```\nA | B\n--- | ---\n```").blocks());
+        var quote = (Quote) Markdown.parse("> A | B\n> --- | ---\n> x | y\n> next").blocks().get(0);
+        assertInstanceOf(Table.class, quote.body().blocks().get(0));
+        assertEquals(paragraph("next"), quote.body().blocks().get(1));
     }
 
     @Test

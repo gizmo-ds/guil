@@ -1,10 +1,16 @@
 package dev.aika.guil.markdown;
 
+import dev.aika.guil.Length;
+import dev.aika.guil.Track;
+import dev.aika.guil.ui.HostTextNode;
 import dev.aika.guil.ui.RichText;
+import dev.aika.guil.ui.TextHorizontalAlign;
+import dev.aika.guil.ui.TextNode;
 import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -33,6 +39,7 @@ public class MarkdownRenderer {
             return renderText(h.content(), h.level()).style(s -> s.paddingTop(6 - h.level()));
         }
         if (block instanceof Divider) return Ui.divider();
+        if (block instanceof Table table) return renderTable(table);
         if (block instanceof Image image) return Ui.multilineText(image.alt());
         if (block instanceof Quote quote) {
             return render(quote.body()).style(s -> s.border(0, 0, 0, 2).borderColor(theme.quoteBarColor()).paddingLeft(5));
@@ -42,7 +49,8 @@ public class MarkdownRenderer {
             UiNode[] rows = new UiNode[lines.length];
             for (int i = 0; i < lines.length; i++) rows[i] = Ui.text(lines[i]);
             UiNode body = Ui.column(rows).style(s -> s.flexShrink(0).padding(5).textColor(theme.codeColor()));
-            return Ui.scrollHorizontal(body).style(s -> s.minWidth(0).backgroundColor(theme.codeBackground()));
+            return Ui.scrollHorizontal(body).verticalWheelAsHorizontal(false)
+                .style(s -> s.minWidth(0).backgroundColor(theme.codeBackground()));
         }
         ListBlock list = (ListBlock) block;
         UiNode[] rows = new UiNode[list.items().size()];
@@ -53,6 +61,34 @@ public class MarkdownRenderer {
             rows[i] = Ui.row(label, body).style(s -> s.gap(4).minWidth(0));
         }
         return Ui.column(rows).style(s -> s.gap(theme.blockGap() / 2).minWidth(0));
+    }
+
+    private UiNode renderTable(Table table) {
+        int width = table.alignments().size();
+        Track[] columns = new Track[width];
+        Arrays.fill(columns, Track.maxContent());
+        UiNode[] cells = new UiNode[width * table.rows().size()];
+        for (int i = 0; i < cells.length; i++) {
+            int column = i % width;
+            boolean header = i < width;
+            var content = table.rows().get(i / width).get(column).content();
+            if (header) content = List.of(new Styled(Style.STRONG, content));
+            cells[i] = renderTableCell(content, table.alignments().get(column)).style(s -> {
+                s.maxWidth(240).padding(3, 5).border(header ? 1 : 0, 1, 1, column == 0 ? 1 : 0)
+                    .borderColor(theme.quoteBarColor());
+                if (header) s.backgroundColor(theme.codeBackground());
+            });
+        }
+        UiNode grid = Ui.grid(cells).style(s -> s.columnTracks(columns).width(Length.maxContent()).flexShrink(0));
+        return Ui.scrollHorizontal(grid).verticalWheelAsHorizontal(false).style(s -> s.minWidth(0).paddingBottom(5));
+    }
+
+    /** Override to apply column alignment to a custom text node. */
+    protected UiNode renderTableCell(List<MarkdownInline> content, TextHorizontalAlign alignment) {
+        UiNode node = renderText(content, 0);
+        if (node instanceof TextNode text) text.align(alignment);
+        if (node instanceof HostTextNode text) text.align(alignment);
+        return node;
     }
 
     /** Heading level zero denotes an ordinary paragraph. */

@@ -10,7 +10,7 @@
 
 ### 新增
 
-- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 支持解析基础 Markdown 并渲染为 GUIL 节点。
+- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 支持解析基础 Markdown 并渲染为 GUIL 节点，宽表格可独立横向滚动。
 - `ScrollView.verticalWheelAsHorizontal(false)` 可让外层页面处理横向视图上的垂直滚轮输入。
 - `UiNode.nanoTime()` 暴露当前绑定的 `UiHost` 单调时钟（未挂载时回退至 `System.nanoTime()`）。
 
