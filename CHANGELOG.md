@@ -10,9 +10,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Added
 
-- The optional [`guil-markdown`](docs/markdown.md) module parses basic Markdown and renders it as GUIL nodes. Wide tables scroll horizontally within the page.
-- `ScrollView.verticalWheelAsHorizontal(false)` lets an outer page handle vertical wheel input over a horizontal view.
-- `ScrollView.reserveHorizontalScrollbar(true)` makes room below the content when a horizontal scrollbar appears.
+- Optional [`guil-markdown`](docs/markdown.md) module for parsing and rendering Markdown as GUIL nodes.
+- `ScrollView.verticalWheelAsHorizontal(boolean)` and `ScrollView.reserveHorizontalScrollbar(boolean)` for horizontal views inside vertical pages.
 - `UiNode.nanoTime()` exposes the bound `UiHost` monotonic clock (falling back to `System.nanoTime()` while detached).
 
 ### Fixed

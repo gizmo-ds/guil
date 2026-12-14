@@ -225,8 +225,7 @@ runtime.theme(theme);
 - 用 `new Tabs.Tab("Grid", page, iconPainter)` 添加 `CustomPainter` 图标。`UiMetrics` 上 `tabIconSize` 默认 `12`、`tabIconGap` 默认 `4`（省略图标或将大小设为 `0` 时不占位），`tabGap` 默认 `2`，`tabPadding(垂直, 水平)` 默认 `(6, 10)`，`tabContentGap` 默认 `6`。更改全局或子树的主题尺寸会重新布局，保留选中项和页面状态。
 - `UiMetrics` 上的 `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。
 - `UiMetrics` 上的 `scrollbarThickness` 接受正整数，默认 4 个逻辑像素。两轴重叠处由后绘制的横向滚动条接收点击。隐藏滚动条用 `view.showScrollbar(false)`。
-- `Ui.scrollHorizontal(child)` 默认将垂直滚轮输入转为横向滚动。调用 `.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层页面处理，仍可通过横向输入或拖动滚动条左右滚动。
-- `Ui.scrollHorizontal(child)` 可调用 `.reserveHorizontalScrollbar(true)`，仅在显示滚动条时按当前主题的轨道厚度在内容下方预留空间。启用后会覆盖视图样式中的固定 `scrollbarWidth`。
+- 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层滚动视图处理，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间（覆盖固定的 `scrollbarWidth`）。
 - `ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式设置的颜色，传入 `null` 可清除设置。在 `progressBarPainter` 中，仅当 `fillColor()` 返回 `null` 时回退到 `ctx.theme().accentColor()`。`0` 是显式透明色。
 - `UiStyle` 的各项颜色都可以单独重置。`hoverBackgroundColor(null)` 仅清除悬停背景色，`noBackground()` 一次清除四种状态的背景色。
 - 用 `Ui.custom(painter)` 创建自定义绘制节点，可通过 `CustomNode.painter(...)` 更新或清除绘制回调。

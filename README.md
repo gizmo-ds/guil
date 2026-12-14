@@ -7,51 +7,30 @@ Zero-dependency UI and layout library for Java 17, built primarily for Minecraft
 - [`guil-layout`](guil-layout) — Flexbox, CSS Grid, and Block layout engine aligned with [Taffy](https://github.com/DioxusLabs/taffy).
 - [`guil-ui`](guil-ui) — Host-independent UI runtime with reactive state, CSS styling, and built-in controls.
 - [`guil-graph`](guil-graph) — Optional node editor with a zoomable canvas, custom controls and connection policies.
-- [`guil-markdown`](guil-markdown) — Optional Markdown parser and renderer for guides and help pages.
+- [`guil-markdown`](guil-markdown) — Optional Markdown parser and renderer.
 
 ## Installation
 
-Add the repository to `build.gradle.kts`.
+Add the repository and pick the module you need in `build.gradle.kts` (replace `<version>` with the version shown in the badges below):
 
 ```kotlin
 repositories {
     maven("https://maven.aika.dev/releases")
 }
-```
 
-Then add the module you need, replacing `<version>` with the version shown in its badge.
-
-**Layout only** [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout)
-
-```kotlin
 dependencies {
-    implementation("dev.aika.guil:guil-layout:<version>")
+    // Pick one (higher-level modules include the ones below them):
+    implementation("dev.aika.guil:guil-layout:<version>") // Layout only
+    implementation("dev.aika.guil:guil-ui:<version>")     // UI runtime (+ guil-layout)
+    implementation("dev.aika.guil:guil-graph:<version>")  // Node editor (+ guil-ui, guil-layout)
+    // Unreleased (in this checkout):
+    implementation(project(":guil-markdown"))             // Markdown (+ guil-ui, guil-layout)
 }
 ```
 
-**UI runtime** (includes `guil-layout`) [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui)
-
-```kotlin
-dependencies {
-    implementation("dev.aika.guil:guil-ui:<version>")
-}
-```
-
-**Node editor** (includes `guil-ui` and `guil-layout`) [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph)
-
-```kotlin
-dependencies {
-    implementation("dev.aika.guil:guil-graph:<version>")
-}
-```
-
-**Markdown** (unreleased, includes `guil-ui` and `guil-layout`)
-
-```kotlin
-dependencies {
-    implementation(project(":guil-markdown")) // In this checkout
-}
-```
+[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout)
+[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui)
+[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph)
 
 ## Quick Start
 
@@ -92,7 +71,7 @@ runtime.render(canvas);
 - [Layout](docs/layout.md) — Size a sidebar, span grid columns, position a badge and remeasure content.
 - [UI runtime](docs/ui.md) — Connect a host, apply themes, mount elements and wrap subtree painting.
 - [Node editor](docs/graph.md) — Declare ports, mount controls and react to graph changes.
-- [Markdown](docs/markdown.md) — Parse a guide once and render it in a scrollable view.
+- [Markdown](docs/markdown.md) — Render Markdown documents with custom themes and renderers.
 - [Minecraft integration](docs/minecraft.md) — Use the Fabric 1.20.1 adapter, bind inventory slots and reserve panel space in recipe viewers.
 
 ## Run the examples
