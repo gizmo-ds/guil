@@ -25,6 +25,7 @@ public class ScrollView extends FluentNode<ScrollView> {
     private int contentWidth;
     private int contentHeight;
     private float scrollStep = DEFAULT_SCROLL_STEP;
+    private boolean verticalWheelAsHorizontal = true;
     private boolean showScrollbar = true;
     private int draggingScrollbar;
     private float scrollbarDragOffset;
@@ -75,6 +76,16 @@ public class ScrollView extends FluentNode<ScrollView> {
             throw new IllegalArgumentException("scrollStep must be positive and finite");
         }
         this.scrollStep = pixelsPerWheelUnit;
+        return this;
+    }
+
+    /**
+     * Horizontal-only views map vertical wheel input to horizontal scrolling by default.
+     * Disable this to let an enclosing view handle vertical wheel events.
+     */
+    public ScrollView verticalWheelAsHorizontal(boolean enabled) {
+        checkMutation();
+        verticalWheelAsHorizontal = enabled;
         return this;
     }
 
@@ -270,8 +281,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         float prevY = scrollY;
         float dx = scrollHorizontal ? (float) (-deltaX * scrollStep) : 0f;
         float dy = scrollVertical ? (float) (-deltaY * scrollStep) : 0f;
-        // Support vertical wheel scrolling a horizontal-only scroll view when deltaX == 0
-        if (scrollHorizontal && !scrollVertical && dx == 0f && deltaY != 0.0) {
+        if (verticalWheelAsHorizontal && scrollHorizontal && !scrollVertical && dx == 0f && deltaY != 0.0) {
             dx = (float) (-deltaY * scrollStep);
         }
         scrollBy(dx, dy);

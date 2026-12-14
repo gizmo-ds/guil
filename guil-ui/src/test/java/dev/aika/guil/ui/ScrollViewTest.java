@@ -105,6 +105,21 @@ class ScrollViewTest {
     }
 
     @Test
+    void horizontalViewMapsVerticalWheelByDefaultAndCanOptOut() {
+        ScrollView view = Ui.scrollHorizontal(Ui.text("wide").style(s -> s.size(200, 20).flexShrink(0)))
+            .style(s -> s.size(80, 20)).scrollStep(10);
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 80, 20)) {
+            assertTrue(runtime.mouseScroll(5, 5, 0, -1));
+            assertEquals(10f, view.scrollX());
+            view.verticalWheelAsHorizontal(false);
+            assertFalse(runtime.mouseScroll(5, 5, 0, -1));
+            assertEquals(10f, view.scrollX());
+            assertTrue(runtime.mouseScroll(5, 5, -1, 0));
+            assertEquals(20f, view.scrollX());
+        }
+    }
+
+    @Test
     void oversizedThicknessFitsTinyHorizontalTrackAndFullThumb() {
         ScrollView view = Ui.scrollHorizontal(Ui.text("wide").style(s -> s.size(80, 3).flexShrink(0)))
             .style(s -> s.size(8, 3));
