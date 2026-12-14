@@ -37,9 +37,11 @@ var runtime = new UiRuntime(page, host, 320, 120);
 - Headings from `#` to `######`, paragraphs and `---`, `***` or `___` dividers. Lines in a paragraph join with a space. End a line with two spaces or a single backslash for a hard break.
 - Lists with `-`, `*`, `+` or `1.` markers. Each list reserves a column for its widest marker so the text stays aligned. Indent continuations and nested lists with spaces up to the item text. Prefix every quoted line with `>`.
 - Fence code blocks with at least three backticks or tildes. Only tilde fences allow backticks in the info string. If the opening fence is indented by N spaces, each code line loses up to N leading spaces.
-- For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. The sequence ` ```code``` ` also works at the start of a line.
+- For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. If the content starts and ends with a space, one space is removed from each end unless the content consists entirely of spaces. The sequence ` ```code``` ` also works at the start of a line.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.
 - `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. Default link labels keep the surrounding text style and inline formatting. They are not clickable. The default renderer shows image alt text and skips images with blank alt text. The document retains all targets for custom renderers.
+
+In `Note![guide](page:guide)`, the `!` stays in the text and `guide` is a link. Links cannot contain other links. In `[outer [inner](u1)](u2)`, only `inner` links to `u1`. The outer brackets and `(u2)` remain visible.
 
 Image alt text can contain `](`. For example, `![a](b](asset:icon(2))` has the alt text `a](b` and the target `asset:icon(2)`. Escape literal square brackets with `\[` or `\]` when they are unpaired.
 

@@ -6,7 +6,7 @@ import java.util.List;
 
 import static dev.aika.guil.markdown.MarkdownInline.*;
 
-/** Only the innermost delimiter can close. Unmatched openers become literal text. */
+/** Unmatched openers become literal text. */
 final class InlineParser {
     private static final int MAX_DEPTH = 32;
 
@@ -14,6 +14,7 @@ final class InlineParser {
         final String opener;
         final List<MarkdownInline> content = new ArrayList<>();
         final StringBuilder text = new StringBuilder();
+        boolean containsLink;
 
         Frame(String opener) { this.opener = opener; }
 
@@ -35,9 +36,9 @@ final class InlineParser {
 
         void appendUnmatched(Frame child) {
             text.append(child.opener);
-            if (!child.content.isEmpty()) {
-                flush();
-                content.addAll(child.content);
+            for (MarkdownInline inline : child.content) {
+                if (inline instanceof Text literal) text.append(literal.text());
+                else add(inline);
             }
             text.append(child.text);
         }
@@ -67,14 +68,16 @@ final class InlineParser {
             if (c == '`') {
                 CodeSpan span = codeSpan(source, i);
                 if (span.contentEnd() < 0) frame.text.append(source, i, span.next());
-                else frame.add(new Code(source.substring(span.contentStart(), span.contentEnd())));
+                else frame.add(span.code(source));
                 i = span.next();
                 continue;
             }
             if (c == ']' && frame.opener.equals("[")) {
-                int end = source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
-                Frame parent = parents.pop();
+                int end = !frame.containsLink && source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
+                Frame parent = parents.peek();
                 if (end >= 0) {
+                    // An inner link invalidates every enclosing label, even across style frames.
+                    for (Frame ancestor : parents) ancestor.containsLink = true;
                     frame.flush();
                     parent.add(new Link(frame.content, source.substring(i + 2, end)));
                     i = end + 1;
@@ -83,10 +86,17 @@ final class InlineParser {
                     parent.text.append(c);
                     i++;
                 }
-                frame = parent;
+                frame = parents.pop();
                 continue;
             }
             if (frame.closesStyle(source, i)) {
+                // Two stars can close the surrounding strong span. Three can close both.
+                if (frame.opener.equals("*") && parents.peek().opener.equals("**")
+                        && source.startsWith("**", i) && !source.startsWith("***", i)) {
+                    Frame strong = parents.pop();
+                    strong.appendUnmatched(frame);
+                    frame = strong;
+                }
                 frame.flush();
                 Style style = switch (frame.opener) {
                     case "**" -> Style.STRONG;
@@ -100,7 +110,7 @@ final class InlineParser {
                 continue;
             }
             String opener = switch (c) {
-                case '[' -> i > 0 && source.charAt(i - 1) == '!' ? null : "[";
+                case '[' -> "[";
                 case '*' -> source.startsWith("**", i) ? "**" : "*";
                 case '~' -> source.startsWith("~~", i) ? "~~" : null;
                 default -> null;
@@ -129,7 +139,16 @@ final class InlineParser {
     }
 
     /** An unmatched opener has no content and advances only past its own run. */
-    record CodeSpan(int contentStart, int contentEnd, int next) { }
+    record CodeSpan(int contentStart, int contentEnd, int next) {
+        Code code(String source) {
+            if (source.charAt(contentStart) == ' ' && source.charAt(contentEnd - 1) == ' ') {
+                for (int i = contentStart + 1; i < contentEnd - 1; i++) {
+                    if (source.charAt(i) != ' ') return new Code(source.substring(contentStart + 1, contentEnd - 1));
+                }
+            }
+            return new Code(source.substring(contentStart, contentEnd));
+        }
+    }
 
     static CodeSpan codeSpan(String source, int start) {
         int content = backtickRunEnd(source, start);

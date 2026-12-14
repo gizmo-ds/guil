@@ -37,11 +37,40 @@ class MarkdownParserTest {
     }
 
     @Test
+    void unmatchedEmphasisLeavesBothClosingStarsForStrong() {
+        assertEquals(List.of(new Paragraph(List.of(
+            new Styled(Style.STRONG, List.of(new Text("hello *world"))), new Text("!")))),
+            Markdown.parse("**hello *world**!").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Styled(Style.STRONG, List.of(
+            new Text("hello "), new Styled(Style.EMPHASIS, List.of(new Text("world")))))))),
+            Markdown.parse("**hello *world***").blocks());
+    }
+
+    @Test
     void keyNamesDoNotConsumeSurroundingEmphasisOrLaterLinks() {
         assertEquals(List.of(new Paragraph(List.of(
             new Styled(Style.STRONG, List.of(new Text("[Shift]"))), new Text(" + "),
             new Link(List.of(new Text("[R]")), "page:recipes")))),
             Markdown.parse("**[Shift]** + [[R]](page:recipes)").blocks());
+    }
+
+    @Test
+    void nestedLinksKeepOnlyTheInnerTargetEvenThroughStyles() {
+        var inner = new Link(List.of(new Text("inner")), "u1");
+        assertEquals(List.of(new Paragraph(List.of(new Text("[outer "), inner, new Text("](u2) "),
+            new Link(List.of(new Text("next")), "u3")))),
+            Markdown.parse("[outer [inner](u1)](u2) [next](u3)").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Text("["),
+            new Styled(Style.STRONG, List.of(inner)), new Text("](u2)")))),
+            Markdown.parse("[**[inner](u1)**](u2)").blocks());
+    }
+
+    @Test
+    void exclamationBeforeInlineLinkIsPunctuation() {
+        var link = new Link(List.of(new Text("url")), "u");
+        assertEquals(List.of(new Paragraph(List.of(new Text("注意!"), link, new Text(" / !"), link,
+            new Text(" / !"), link)), new Image("url", "u")),
+            Markdown.parse("注意![url](u) / \\![url](u) / ![url](u)\n![url](u)").blocks());
     }
 
     @Test
@@ -158,6 +187,16 @@ class MarkdownParserTest {
         assertEquals(List.of(new Paragraph(List.of(new Code("a```b|c"))), paragraph("next")), table.rows().get(1));
         assertEquals(List.of(new Paragraph(List.of(new Code("a``|b"))), paragraph("last")), table.rows().get(2));
         assertEquals(List.of(paragraph("``open`"), paragraph("separate")), table.rows().get(3));
+    }
+
+    @Test
+    void multiBacktickCodeKeepsInteriorTicksAndStripsOnePaddingSpacePerSide() {
+        assertEquals(List.of(new Paragraph(List.of(new Code("a`b"), new Text(" / "),
+            new Code("a`b"), new Text(" / "), new Code("`x`")))),
+            Markdown.parse("``a`b`` / `` a`b `` / `` `x` ``").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Code("   "), new Text(" / "),
+            new Code(" a "), new Text(" / "), new Code(" b")))),
+            Markdown.parse("`   ` / `  a  ` / ` b`").blocks());
     }
 
     @Test
