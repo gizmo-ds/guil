@@ -65,12 +65,11 @@ final class InlineParser {
                 continue;
             }
             if (c == '`') {
-                int end = source.indexOf('`', i + 1);
-                if (end > i + 1) {
-                    frame.add(new Code(source.substring(i + 1, end)));
-                    i = end + 1;
-                    continue;
-                }
+                CodeSpan span = codeSpan(source, i);
+                if (span.contentEnd() < 0) frame.text.append(source, i, span.next());
+                else frame.add(new Code(source.substring(span.contentStart(), span.contentEnd())));
+                i = span.next();
+                continue;
             }
             if (c == ']' && frame.opener.equals("[")) {
                 int end = source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
@@ -129,8 +128,29 @@ final class InlineParser {
         return frame.content;
     }
 
+    /** An unmatched opener has no content and advances only past its own run. */
+    record CodeSpan(int contentStart, int contentEnd, int next) { }
+
+    static CodeSpan codeSpan(String source, int start) {
+        int content = backtickRunEnd(source, start);
+        int length = content - start;
+        int pos = source.indexOf('`', content);
+        while (pos >= 0) {
+            int end = backtickRunEnd(source, pos);
+            if (end - pos == length) return new CodeSpan(content, pos, end);
+            pos = source.indexOf('`', end);
+        }
+        return new CodeSpan(content, -1, content);
+    }
+
+    private static int backtickRunEnd(String source, int start) {
+        int end = start + 1;
+        while (end < source.length() && source.charAt(end) == '`') end++;
+        return end;
+    }
+
     /** Accept balanced parentheses in targets, but no whitespace or link titles. */
-    static int targetEnd(String source, int start) {
+    private static int targetEnd(String source, int start) {
         int depth = 0;
         for (int i = start; i < source.length(); i++) {
             char c = source.charAt(i);

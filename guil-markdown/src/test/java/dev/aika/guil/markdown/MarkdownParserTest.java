@@ -22,6 +22,12 @@ class MarkdownParserTest {
     }
 
     @Test
+    void underscoreDividersRequireThreeMatchingMarksOnTheirOwnLine() {
+        assertEquals(List.of(paragraph("before"), new Divider(), new Divider(), paragraph("__ a___b _-_")),
+            Markdown.parse("before\n___\n  _ _ _ _\n__\na___b\n_-_").blocks());
+    }
+
+    @Test
     void nestedStylesLiteralCodeEscapesAndResourceIds() {
         var content = ((Paragraph) Markdown.parse("**获得 *强化* 和 `*物品*`** ~~旧~~ \\* source_files").blocks().get(0)).content();
         assertEquals(List.of(new Styled(Style.STRONG, List.of(new Text("获得 "),
@@ -48,9 +54,56 @@ class MarkdownParserTest {
     }
 
     @Test
+    void imageTargetFollowsTheWholeAltText() {
+        assertEquals(List.of(new Image("a](b", "asset:icon(2)"),
+                new Image("see [guide](page:start)", "asset:icon"),
+                new Image("a](b", "asset:x](v2).png")),
+            Markdown.parse("![a](b](asset:icon(2))\n![see [guide](page:start)](asset:icon)\n"
+                + "![a\\](b](asset:x](v2).png)").blocks());
+    }
+
+    @Test
+    void escapedClosingBracketAndInvalidTargetsStayInText() {
+        assertEquals(List.of(paragraph("![alt](url) ![alt](a b) ![alt](a(b)")),
+            Markdown.parse("![alt\\](url)\n![alt](a b)\n![alt](a(b)").blocks());
+    }
+
+    @Test
+    void adjacentImagesAndLinksStayInTheirOwnTableCells() {
+        var table = assertInstanceOf(Table.class, Markdown.parse("""
+            A | B
+            --- | ---
+            ![one](first) | ![two](second)
+            ![one](first) | [two](second)
+            """).blocks().get(0));
+        assertEquals(List.of(paragraph("![one](first)"), paragraph("![two](second)")), table.rows().get(1));
+        assertEquals(new Paragraph(List.of(new Link(List.of(new Text("two")), "second"))), table.rows().get(2).get(1));
+    }
+
+    @Test
     void fencesPreserveIndentationBlankLinesAndShorterFences() {
         assertEquals(List.of(new CodeBlock("java", "  *foo*  \n\n```\n# title"), new CodeBlock("", "> open")),
             Markdown.parse("````java\n  *foo*  \n\n```\n# title\n````\n~~~\n> open").blocks());
+    }
+
+    @Test
+    void backticksInFenceInfoLeaveTheLineForInlineParsing() {
+        assertEquals(List.of(new Paragraph(List.of(new Code("code"))), new Heading(1, List.of(new Text("Next"))),
+                paragraph("```lang`option"), new CodeBlock("lang`option", "body")),
+            Markdown.parse("```code```\n# Next\n```lang`option\n~~~lang`option\nbody\n~~~").blocks());
+
+        var blocks = Markdown.parse("A | B\n--- | ---\n```x|y``` | value\n```lang|opt\nbody\n```").blocks();
+        var table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(List.of(new Paragraph(List.of(new Code("x|y"))), paragraph("value")), table.rows().get(1));
+        assertEquals(new CodeBlock("lang|opt", "body"), blocks.get(1));
+    }
+
+    @Test
+    void indentedFencesRemoveAtMostTheOpeningIndentFromEachLine() {
+        assertEquals(List.of(new CodeBlock("java", "\nfirst  \n  second\nthird\n\tfourth\n"), paragraph("after")),
+            Markdown.parse("  ```java\n \n  first  \n    second\n third\n\tfourth\n\n ```\nafter").blocks());
+        assertEquals(List.of(new Quote(new MarkdownDocument(List.of(new CodeBlock("", "  body"))))),
+            Markdown.parse(">   ~~~\n>     body\n> ~~~").blocks());
     }
 
     @Test
@@ -89,6 +142,48 @@ class MarkdownParserTest {
         assertEquals(List.of(paragraph("a"), paragraph("b"), paragraph("c")), table.rows().get(3));
         assertThrows(UnsupportedOperationException.class, table.rows().get(0)::clear);
         assertEquals(new Heading(1, List.of(new Text("After | table"))), blocks.get(2));
+    }
+
+    @Test
+    void tablePipesInsideCodeUseMatchingBacktickRuns() {
+        var blocks = Markdown.parse("""
+            | ``a`b|c`` | Header |
+            | --- | --- |
+            | ``a```b|c`` | next |
+            | ```a``|b``` | last |
+            | ``open` | separate |
+            """).blocks();
+        var table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(List.of(new Paragraph(List.of(new Code("a`b|c"))), paragraph("Header")), table.rows().get(0));
+        assertEquals(List.of(new Paragraph(List.of(new Code("a```b|c"))), paragraph("next")), table.rows().get(1));
+        assertEquals(List.of(new Paragraph(List.of(new Code("a``|b"))), paragraph("last")), table.rows().get(2));
+        assertEquals(List.of(paragraph("``open`"), paragraph("separate")), table.rows().get(3));
+    }
+
+    @Test
+    void unmatchedBacktickRunLeavesLaterCodeIntact() {
+        assertEquals(List.of(new Paragraph(List.of(new Text("``open "), new Code("a|b"), new Text(" `")))),
+            Markdown.parse("``open `a|b` \\`").blocks());
+    }
+
+    @Test
+    void standaloneImageWithAPipeEndsTheTableWithoutABlankLine() {
+        var blocks = Markdown.parse("""
+            A | B
+            --- | ---
+            ![icon](assets/icon.png) | label
+            ![left | right](assets/pair.png)
+            """).blocks();
+        var table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(2, table.rows().size());
+        assertEquals(paragraph("label"), table.rows().get(1).get(1));
+        assertEquals(new Image("left | right", "assets/pair.png"), blocks.get(1));
+    }
+
+    @Test
+    void pipeInImageTargetDoesNotTurnTheImageIntoATableHeader() {
+        assertEquals(List.of(new Image("icon", "asset:a|b"), paragraph("--- | ---")),
+            Markdown.parse("![icon](asset:a|b)\n--- | ---").blocks());
     }
 
     @Test

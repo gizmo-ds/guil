@@ -51,8 +51,8 @@ final class BlockParser {
 
     /** Consume one block, leaving the cursor in place for ordinary paragraph lines. */
     private MarkdownBlock block(String raw, String line) {
-        int fence = fenceLength(line);
-        if (fence >= 3) return code(line, fence);
+        int fence = openingFenceLength(line);
+        if (fence > 0) return code(line, fence, run(raw, ' '));
         int level = headingLevel(line);
         if (level > 0) {
             cursor++;
@@ -71,10 +71,9 @@ final class BlockParser {
             Marker marker = marker(raw);
             if (marker != null) return list(marker);
         }
-        Table table = table(line);
-        if (table != null) return table;
         Image image = image(line);
-        if (image != null) cursor++;
+        if (image == null) return table(line);
+        cursor++;
         return image;
     }
 
@@ -83,8 +82,10 @@ final class BlockParser {
         return level > 0 && level <= 6 && spaceOrEnd(line, level) ? level : 0;
     }
 
-    private static int fenceLength(String line) {
-        return Math.max(run(line, '`'), run(line, '~'));
+    private static int openingFenceLength(String line) {
+        if (line.startsWith("~~~")) return run(line, '~');
+        int ticks = run(line, '`');
+        return ticks >= 3 && line.indexOf('`', ticks) < 0 ? ticks : 0;
     }
 
     private Quote quote() {
@@ -139,7 +140,8 @@ final class BlockParser {
         while (cursor < lines.size()) {
             String raw = lines.get(cursor);
             String next = raw.strip();
-            if (next.startsWith(">") || marker(raw) != null || fenceLength(next) >= 3 || headingLevel(next) > 0) break;
+            if (next.startsWith(">") || marker(raw) != null || openingFenceLength(next) > 0
+                || headingLevel(next) > 0 || image(next) != null) break;
             List<String> row = cells(next, width);
             remaining -= width - row.size();
             if (row.isEmpty() || remaining < 0) break;
@@ -168,8 +170,7 @@ final class BlockParser {
             if (c == '\\') {
                 i++;
             } else if (c == '`') {
-                int end = line.indexOf('`', i + 1);
-                if (end > i + 1) i = end;
+                i = InlineParser.codeSpan(line, i).next() - 1;
             } else if (c == '|') {
                 cells.add(line.substring(start, i).strip());
                 if (cells.size() == limit) return cells;
@@ -181,16 +182,20 @@ final class BlockParser {
         return cells;
     }
 
-    private CodeBlock code(String opening, int length) {
+    private CodeBlock code(String opening, int length, int indent) {
+        StringBuilder code = new StringBuilder();
         int start = ++cursor;
         while (cursor < lines.size()) {
-            String line = lines.get(cursor).strip();
+            String raw = lines.get(cursor);
+            String line = raw.strip();
             if (line.length() >= length && run(line, opening.charAt(0)) == line.length()) break;
+            if (cursor > start) code.append('\n');
+            int skip = indent == 0 ? 0 : Math.min(indent, run(raw, ' '));
+            code.append(raw, skip, raw.length());
             cursor++;
         }
-        String code = String.join("\n", lines.subList(start, cursor));
         if (cursor < lines.size()) cursor++;
-        return new CodeBlock(opening.substring(length).strip(), code);
+        return new CodeBlock(opening.substring(length).strip(), code.toString());
     }
 
     private ListBlock list(Marker first) {
@@ -234,7 +239,7 @@ final class BlockParser {
 
     private static boolean divider(String line) {
         char mark = line.charAt(0);
-        if (mark != '-' && mark != '*') return false;
+        if (mark != '-' && mark != '*' && mark != '_') return false;
         int count = 0;
         for (int i = 0; i < line.length(); i++) {
             if (line.charAt(i) == mark) count++;
@@ -247,9 +252,35 @@ final class BlockParser {
         if (!line.startsWith("![")) return null;
         line = line.stripTrailing();
         if (!line.endsWith(")")) return null;
-        int split = line.indexOf("](");
-        if (split < 0 || InlineParser.targetEnd(line, split + 2) != line.length() - 1) return null;
-        return new Image(line.substring(2, split), line.substring(split + 2, line.length() - 1));
+        // Match the final parenthesis backwards: both the alt text and the target can contain ](.
+        int depth = 0;
+        for (int i = line.length() - 2; i >= 3; i--) {
+            char c = line.charAt(i);
+            if (Character.isWhitespace(c) || c == '[') return null;
+            if (c == ')') depth++;
+            if (c == '(' && depth-- == 0) {
+                if (line.charAt(i - 1) != ']') return null;
+                String alt = imageAlt(line, i - 1);
+                return alt == null ? null : new Image(alt, line.substring(i + 1, line.length() - 1));
+            }
+        }
+        return null;
+    }
+
+    private static String imageAlt(String line, int end) {
+        StringBuilder alt = new StringBuilder(end - 2);
+        int depth = 0;
+        for (int i = 2; i < end; i++) {
+            char c = line.charAt(i);
+            if (c == '\\' && "[]\\".indexOf(line.charAt(i + 1)) >= 0) {
+                if (++i == end) return null;
+                c = line.charAt(i);
+            } else if (c == '[') depth++;
+            else if (c == ']' && depth > 0) depth--;
+            alt.append(c);
+        }
+        // An open bracket here means the final target belongs to a later link or image.
+        return depth == 0 ? alt.toString() : null;
     }
 
     private static boolean spaceOrEnd(String line, int pos) {
