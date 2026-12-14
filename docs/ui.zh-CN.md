@@ -2,13 +2,11 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[列表](#输入时筛选列表) · [CSS](#复用-css-样式) · [弹窗](#显示模态窗口) · [输入](#转发快捷键) · [主题](#应用主题) · [挂载](#动态挂载子树) · [缩放](#固定缩放原点) · [绘制](#子树渲染)
+[接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 接入宿主
 
-> 本指南的示例使用当前开发版。使用已发布版本时，请查看对应 Git 标签下的指南。
-
-将 `guil-ui` 和 `guil-layout` 加入类路径，运行 `Settings.java`。第一帧输出 `Volume: 50`，模拟点击勾选静音，下一帧输出 `Muted`。
+将 `guil-ui` 和 `guil-layout` 加入类路径并运行 `Settings.java`。第一帧输出 `Volume: 50`，模拟点击勾选静音后下一帧输出 `Muted`。
 
 ![点击 Mute 后，音量滑块保持在中点，状态从 Volume: 50 变为 Muted。](images/ui-settings.svg)
 
@@ -47,29 +45,12 @@ public class Settings implements PaintCanvas {
 }
 ```
 
-宿主只需实现五参数 `drawText`。调用 `canvas.drawText("OK", x, y, color)` 或 `canvas.drawSpan(span, x, y, color)` 时默认不绘制阴影。需要阴影时，在末尾加上 `true`。
+- **宿主与画布：** 在 [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) 中实现五参数 `drawText`（四参数 `drawText` / `drawSpan` 默认无阴影），窗口宿主需维护裁剪栈（见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)）。[UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) 测量、输入和绘制必须使用一致的字体、缩放与逻辑坐标。
+- **生命周期：** 在 UI 线程复用同一个 `UiRuntime`。尺寸变化时调用 `resize(w, h)` 或 `viewport(x, y, w, h)`，每帧调用 `render(canvas, mouseX, mouseY)`，关闭时调用 `close()`。
 
-控制台示例省略了填色和裁剪。窗口应用需要在 [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) 中维护裁剪栈。[UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) 测量文本时使用与绘制相同的字体和缩放比例。Java2D 实现见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)。
+## 列表与滚动
 
-在 UI 线程复用同一个 `UiRuntime`。窗口大小变化时调用 `runtime.resize(width, height)`，需要同时移动原点时用 `runtime.viewport(x, y, width, height)`。每帧调用 `runtime.render(canvas, mouseX, mouseY)`，界面移除时调用 `runtime.close()`。输入和绘制使用同一套逻辑坐标。
-
-## 复用带样式的标签
-
-按钮、复选框、折叠标题和标签页都接受字符串或 `TextContent`，后者可以是 `RichText` 或宿主提供的 `HostText`。每个控件都有独立的标签节点。
-
-```java
-var title = RichText.of(TextSpan.colored("音频", 0xff55ccff));
-var panel = Ui.collapsible(title, Ui.checkbox("静音"));
-var tabs = Ui.tabs(new Tabs.Tab(title, panel));
-```
-
-用 `label(state, formatter)` 绑定字符串，用 `labelContent(state, formatter)` 绑定富文本或宿主文本。重新绑定只影响对应的标签。标签页的首个参数为页码，从零开始，例如 `tabs.label(0, "声音")`。
-
-用 `Ui.dropdownContent(options, formatter)` 或 `Ui.cycleButtonContent(options, formatter)` 创建带 `TextContent` 选项的控件。每个选项只格式化一次。可按索引更新或绑定，例如 `dropdown.label(0, "自动")` 或 `dropdown.labelContent(0, title, t -> t)`。重载字体后调用 `runtime.invalidateTextMetrics()`，已打开的菜单也会调整尺寸。
-
-## 输入时筛选列表
-
-将上例传入运行时的 `settings` 换成 `search`。输入变化时，`scope.derived` 自动更新结果。
+将上例的 `settings` 换成 `search`。`query` 变化时 `scope.derived` 自动重新计算结果。
 
 ![输入 C 后，列表只显示 Compass 和 Clock。](images/ui-search.svg)
 
@@ -87,16 +68,32 @@ Element search = scope -> {
 };
 ```
 
-列表很长时，把 `Ui.scroll` 那一行换成自带滚动的 `Ui.virtualList`。每行需要稳定且唯一的键。这里用不重复的名称作键，行高为 16 像素。
+- **长列表：** 将 `Ui.scroll(Ui.list(...))` 替换为固定行高的 `Ui.virtualList`，并为每项提供稳定唯一的键：
 
 ```java
 Ui.virtualList(matches, 16, name -> name, Ui::text,
-    (name, row) -> ((TextNode) row).text(name)).style(s -> s.height(60)),
+    (name, row) -> ((TextNode) row).text(name)).style(s -> s.height(60))
 ```
 
-## 复用 CSS 样式
+- **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
+- **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
 
-样式表只需解析一次。为每个节点调用 `styleFor`，显式选择样式。
+## 富文本标签
+
+按钮、复选框、折叠标题和标签页均支持字符串或 `TextContent`（`RichText` / `HostText`）：
+
+```java
+var title = RichText.of(TextSpan.colored("音频", 0xff55ccff));
+var panel = Ui.collapsible(title, Ui.checkbox("静音"));
+var tabs = Ui.tabs(new Tabs.Tab(title, panel));
+```
+
+- 用 `label(state, fn)` 或 `labelContent(state, fn)` 原地更新/绑定标签（`Tabs` 首个参数为从零开始的页码，如 `tabs.label(0, "声音")`）。
+- `Dropdown` / `CycleButton` 可用 `Ui.dropdownContent`、`Ui.cycleButtonContent` 或按索引更新（如 `dropdown.label(0, "自动")`）。字体重载后调用 `runtime.invalidateTextMetrics()`，已打开的菜单会同步调整尺寸。
+
+## CSS 样式
+
+解析一次样式表，再按需通过 `styleFor` 应用到节点：
 
 ```java
 var sheet = new CssParser().parse("""
@@ -109,62 +106,11 @@ var actions = Ui.row(
 ).style(s -> s.gap(6));
 ```
 
-## 显示模态窗口
-
-把这段代码放在点击回调里。点击按钮、按 Esc 或点击面板外部都能关闭弹窗。
-
-```java
-var close = Ui.button("OK");
-var panel = Ui.column(Ui.text("Saved"), close)
-    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830));
-var dialog = runtime.showModal(panel, 24, 16)
-    .backdrop(0x80000000).dismissOnBackdropClick(true);
-close.onClick(dialog::close);
-```
-
-对于可复用的 `AnimatedOverlay`，调用 `overlay.open(true)` 显示，调用 `overlay.open(false)` 关闭。退场动画一开始，`overlay.isOpen()` 就会返回 `false`。
-
-## 转发快捷键
-
-在宿主的按键回调中，若 GUIL 已处理按键、存在模态层或焦点在文本编辑器上，返回 `true` 拦截宿主快捷键。
-
-```java
-boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
-    return runtime.keyDown(key, modifiers)
-        || runtime.capturesKeyboard()
-        || runtime.capturesTextInput();
-}
-```
-
-无修饰键时调用 `runtime.keyDown(key)`。只需判断 Shift 时，可用 `runtime.keyDown(key, shift)` 传入布尔值。多个修饰键用 `|` 组合，例如 `KeyModifiers.CONTROL | KeyModifiers.SHIFT`。
-
-将每个 Unicode 码点以 `int` 传给 `runtime.charTyped(codePoint)`。`TextField` 和 `TextArea` 自动声明文本捕获。可聚焦的自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`，在编辑时返回 `true`。
-
-在宿主中用 `runtime.cursorAt(mouseX, mouseY)` 查询 `CursorShape`，再映射为系统指针。查询遵循模态层和裁剪规则，忽略提示气泡。宿主可为 `DISABLED` 单独设置指针，遇到不支持的形状可回退到 `DEFAULT`。参见 [Java2D 示例](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)。
-
-在已有拖动处理的节点上设置 `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`。开始拖动后，即使指针移出节点，拖动形状也会保持到释放或取消。传 `null` 清除相应覆盖。设置形状本身不会注册点击或拖动处理。
-
-绘制键盘焦点框时读取 `ctx.focusVisible()`，处理编辑状态时读取 `ctx.focused()`。Tab 导航和控件已处理的方向键会显示焦点提示。鼠标聚焦和 `runtime.focus(node)` 默认关闭提示，`runtime.focus(node, true)` 显式开启。
-
-## 滚动到控件
-
-将下面的 `form` 挂载到运行时，再在输入回调中调用 `runtime.focusAndReveal(name)`，即可滚动所有外层视图并聚焦输入框。
-用方向键导航列表时，调用 `runtime.focusAndReveal(row, true)`，滚动后即可显示键盘焦点框。单参数调用会隐藏焦点框。
-
-```java
-var name = Ui.textField().placeholder("Name");
-var form = Ui.scroll(Ui.textField().placeholder("Email"),
-    Ui.textField().placeholder("Phone"), Ui.textField().placeholder("Address"), name)
-    .style(s -> s.height(60));
-```
-
-`form.scrollIntoView(name)` 只滚动到 `form` 这一层，不请求焦点。目标在该视图内至少部分可见时返回 `true`。两种方法都按实际布局从内向外滚动，支持不同高度的行。`focusAndReveal` 只有在聚焦成功后才返回 `true`。它不会切换隐藏的标签页，也不会创建尚未挂载的虚拟列表行。
-
-`runtime.isMounted(node)` 检查节点是否属于当前运行时。隐藏、禁用、被裁剪的节点和仍在退场的浮层内容也算已挂载。
+`UiStyle` 的单项颜色可通过传 `null` 清除（如 `hoverBackgroundColor(null)`），`noBackground()` 一次清除四种状态的背景色。
 
 ## 应用主题
 
-复制当前主题，保留宿主的其他绘制逻辑。下面自定义输入框背景、占满高度的滑块和复选框标记。
+用 `toBuilder()` 复制当前主题以保留宿主的其他绘制器：
 
 ```java
 var theme = runtime.theme().toBuilder()
@@ -176,22 +122,6 @@ var theme = runtime.theme().toBuilder()
         .dropdownMenuInset(1)
         .tabGap(4).tabPadding(5, 8).tabContentGap(8)
         .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
-    .dropdownArrowPainter(ctx -> {
-        var b = ctx.bounds();
-        ctx.canvas().fillRect(b.left(), b.top(), b.left() + 1, b.bottom(), ctx.textColor());
-        int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
-        ctx.canvas().strokePolyline(new double[]{x - 3, y - 2, x, y + 2, x + 3, y - 2},
-            3, 1, ctx.textColor());
-    })
-    .tabArrowPainter((ctx, left) -> {
-        var b = ctx.bounds();
-        int bg = ctx.pressed() ? 0xFF256997 : ctx.hovered() ? 0xFF345578 : 0xFF202830;
-        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), bg);
-        int x = b.left() + b.width() / 2, y = b.top() + b.height() / 2;
-        int dx = left ? -2 : 2;
-        ctx.canvas().strokePolyline(new double[]{x - dx, y - 4, x + dx, y, x - dx, y + 4},
-            3, 2, ctx.disabled() ? 0xFF627080 : 0xFF77CCFF);
-    })
     .textFieldSurfacePainter(ctx -> {
         var b = ctx.bounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
@@ -211,29 +141,63 @@ var theme = runtime.theme().toBuilder()
 runtime.theme(theme);
 ```
 
-`UiMetrics` 保存布局、裁剪和命中检测参数。`metrics(m -> ...)` 只修改指定的参数，也可以用 `metrics(existingMetrics)` 共享已有配置。仅修改颜色或绘制器时，控件复用已有边界。
+- **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`），仅改颜色或绘制器时不触发布局重算。
+- **输入框与进度条：** `textFieldSurfacePainter` 保留文字、选区与光标（整框绘制优先看 `TextField.painter` 与 `textFieldPainter`；`textAreaPainter` 本身仅绘表面）。`inputTextColor` 设置输入框文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
+- **指示符与标签页：** `dropdownArrowPainter` 和 `cycleIndicatorPainter` 替换装饰槽绘制（`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘；按钮表面绘制器可用 `((IndicatorButton) ctx.node()).indicatorBounds()` 避让装饰槽）。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `tabArrowPainter((ctx, left) -> ...)`。
+- **自定义节点：** `Ui.custom(painter)` 创建自绘节点，通过 `CustomNode.painter(...)` 更新或清除回调。
 
-- `textFieldSurfacePainter` 保留占位文字、正文、选区和光标。整框绘制优先，先看 `TextField.painter`，再看 `textFieldPainter`。多行框的 `textAreaPainter` 本身只绘制背景和边框。
-- 两个控件的矩形均未裁剪，与 `PaintContext.bounds()` 使用相同的变换前坐标。
-- `inputTextColor` 设置 `TextField`、`TextArea` 和 `NumberField` 内嵌编辑器的文字与光标颜色。控件或祖先显式设置的文字颜色优先。传 `null` 恢复跟随主题正文色。禁用文字和占位符仍使用各自的颜色。
-- `NumberField.invalidBorderColor` 优先于主题。传 `null` 恢复继承，传 `0` 使用透明色。
-- `dropdownArrowPainter` 和 `cycleIndicatorPainter` 分别替换默认的 `▾` 和 `↻`。`ctx.node()` 是触发按钮，绘制范围限制在装饰区域。`UiMetrics` 上的 `dropdownArrowWidth` 和 `cycleIndicatorWidth` 默认 `-1`，按原符号及前导空格测量；`0` 隐藏装饰，正数指定宽度。自绘箭头时，移除原按钮背景绘制器里重复的箭头。
-- 在触发按钮的背景绘制器中，用 `((IndicatorButton) ctx.node()).indicatorBounds()` 获取装饰槽边界，让焦点框避开装饰槽。返回的矩形与 `ctx.bounds()` 使用同一坐标系，隐藏装饰时为空。
-- `UiMetrics` 上的 `dropdownMenuInset(1)` 在菜单四周各预留一个逻辑像素，供 `dropdownMenuPainter` 绘制边框。滚动时，选项和滚动条始终留在边框内。点击边框会保持菜单打开，不会选中选项。默认值为 `0`。
-- `dropdownHighlightedTextColor` 设置键盘高亮项的文字颜色。高亮项与已选项可以不同。传 `null` 恢复跟随 `controlBackground`，传 `0` 设为透明。
-- `UiMetrics` 上的 `dropdownArrowLayout` 和 `cycleIndicatorLayout` 默认使用 `IndicatorLayout.INLINE`，标签和装饰一起居中。选择 `END` 后，装饰槽贴靠内容区右侧并占满内容区高度，标签在剩余空间居中，过长时在装饰槽前裁剪。配合上面的主题，`dropdown.button().style(s -> s.size(120, 20).padding(3, 0))` 会得到 19 × 14 的装饰槽，起点相对按钮左上角为 (101, 3)。
-- 用 `new Tabs.Tab("Grid", page, iconPainter)` 添加 `CustomPainter` 图标。`UiMetrics` 上 `tabIconSize` 默认 `12`、`tabIconGap` 默认 `4`（省略图标或将大小设为 `0` 时不占位），`tabGap` 默认 `2`，`tabPadding(垂直, 水平)` 默认 `(6, 10)`，`tabContentGap` 默认 `6`。更改全局或子树的主题尺寸会重新布局，保留选中项和页面状态。
-- `UiMetrics` 上的 `tabArrowWidth` 设置 `Tabs` 两侧溢出按钮的宽度，默认 16 个逻辑像素，单侧最多占标签栏宽度的四分之一。`tabArrowPainter` 绘制整个按钮，`left` 为 `true` 表示左侧。滚动到边界或禁用控件时，`ctx.disabled()` 为 `true`。传 `null` 恢复默认绘制。
-- `UiMetrics` 上的 `scrollbarThickness` 接受正整数，默认 4 个逻辑像素。两轴重叠处由后绘制的横向滚动条接收点击。隐藏滚动条用 `view.showScrollbar(false)`。
-- 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层滚动视图处理，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间（覆盖固定的 `scrollbarWidth`）。
-- `ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式设置的颜色，传入 `null` 可清除设置。在 `progressBarPainter` 中，仅当 `fillColor()` 返回 `null` 时回退到 `ctx.theme().accentColor()`。`0` 是显式透明色。
-- `UiStyle` 的各项颜色都可以单独重置。`hoverBackgroundColor(null)` 仅清除悬停背景色，`noBackground()` 一次清除四种状态的背景色。
-- 用 `Ui.custom(painter)` 创建自定义绘制节点，可通过 `CustomNode.painter(...)` 更新或清除绘制回调。
-- 用 `panel.theme(theme)` 只修改当前子树，用 `panel.theme(null)` 恢复继承。菜单、提示和锚定弹层跟随来源节点的主题。
+## 从右向左布局
+
+通过 `direction(Direction.RTL)` 或 CSS `direction: rtl` 设置整个界面或局部子树：
+
+```java
+import dev.aika.guil.Direction;
+import dev.aika.guil.ui.Ui;
+
+var settings = Ui.column(
+    Ui.checkbox("השתק"),
+    Ui.text("v2.1").style(s -> s.direction(Direction.LTR))
+).style(s -> s.direction(Direction.RTL).fillWidth());
+```
+
+- **继承与坐标：** 根节点默认 LTR，子节点和锚定弹层默认继承方向（锚定弹层对齐锚点起始边；`moveTo(x, y)` 仍以视口左上角为原点）。自定义绘制可通过 `ctx.node().direction()` 或 `ctx.node().isRtl()` 查询方向。
+- **对齐与滚动：** `TextHorizontalAlign.START` 在 RTL 下靠右，`END` 靠左。`ScrollView.scrollX()` 表示距右侧起始边的距离，`0` 显示最右侧内容。
+- **宿主文本与编辑：** 字符串按逻辑顺序传入，宿主负责片段内的塑形与双向排版；`HostText.paint` 收到的是物理对齐（`START` 表示左侧）。输入框按每个硬换行行决定书写方向（数字与拉丁文本保持 LTR）；复杂双向混排中光标和选区可能与渲染字形存在偏差。
+
+## 弹窗与浮层
+
+在输入回调中打开模态窗；按 Esc、点击遮罩或调用 `dialog.close()` 均可关闭：
+
+```java
+var close = Ui.button("OK");
+var panel = Ui.column(Ui.text("Saved"), close)
+    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830));
+var dialog = runtime.showModal(panel, 24, 16)
+    .backdrop(0x80000000).dismissOnBackdropClick(true);
+close.onClick(dialog::close);
+```
+
+可复用的 `AnimatedOverlay` 用 `overlay.open(true)` / `overlay.open(false)` 切换显隐（退场动画开始时 `isOpen()` 即变为 `false`）。
+
+## 输入与指针
+
+在宿主按键回调中，当 GUIL 消费按键、存在模态层或文本编辑器聚焦时返回 `true` 拦截宿主快捷键：
+
+```java
+boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
+    return runtime.keyDown(key, modifiers)
+        || runtime.capturesKeyboard()
+        || runtime.capturesTextInput();
+}
+```
+
+- **按键与字符：** 使用 `keyDown(key)`、`keyDown(key, shift)` 或 `KeyModifiers` 位掩码（如 `CONTROL | SHIFT`），并将 Unicode 码点以 `int` 传给 `charTyped(int)`。可聚焦的自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`。
+- **指针形状：** 将 `runtime.cursorAt(mouseX, mouseY)` 映射为系统指针（见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)）。单节点覆盖用 `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`（传 `null` 清除）。
+- **焦点框：** 绘制键盘焦点框看 `ctx.focusVisible()`，编辑态看 `ctx.focused()`。Tab/方向键导航与 `runtime.focus(node, true)` 显示焦点框，鼠标聚焦与 `runtime.focus(node)` 默认隐藏。
 
 ## 动态挂载子树
 
-再添加一个拥有独立状态的设置面板。`mount` 返回实际的子节点，可直接移除。
+`mount` 挂载带独立状态作用域的 `Element` 并返回实际子节点：
 
 ```java
 var parent = runtime.root();
@@ -242,15 +206,13 @@ var remove = Ui.button("Remove").onClick(() -> parent.remove(extra));
 extra.add(remove);
 ```
 
-在测量和绘制之外，对已挂载的容器调用 `mount`。移除子树或关闭运行时会释放绑定、停止动画并执行 `scope.onDispose` 回调。创建或首次绑定失败时，GUIL 会清理本次挂载的节点和作用域，保留回调中的其他修改。
+- 在测量和绘制之外对已挂载容器调用 `mount`。移除子树或关闭运行时会自动释放绑定、停止动画并触发 `scope.onDispose`。
+- `parent.replaceChildren(...)` 替换子节点列表并保持保留项挂载；`runtime.isMounted(node)` 检查节点归属。
+- `scope.animated(initialValue, motion)` 创建随子树释放的动画，用 `animateTo(target)` 或 `snapTo(target)` 驱动（动画类型均位于 `dev.aika.guil.ui`）。
 
-用 `parent.replaceChildren(first, second)` 替换子节点列表。新列表中保留的节点会保持挂载。
+## 缩放原点
 
-调用 `scope.animated(initialValue, motion)` 创建随子树一起释放的 `AnimatedDouble`。用 `value.animateTo(target)` 启动动画，或用 `value.snapTo(target)` 立即跳到目标值。动画类型都从 `dev.aika.guil.ui` 导入。
-
-## 固定缩放原点
-
-缩放标记时，让底边中心保持不动。
+缩放节点时固定底边中心不动：
 
 ```java
 var marker = Ui.column(Ui.text("20 / 20"))
@@ -258,11 +220,11 @@ var marker = Ui.column(Ui.text("20 / 20"))
     .visual(v -> v.scale(0.75));
 ```
 
-`transformOrigin(x, y)` 从布局盒左上角起算，两个参数都在 `[0, 1]` 范围内，默认值为 `(0.5, 0.5)`。节点尺寸变化后，原点按新尺寸计算。平移在缩放后生效。切换原点不会触发重新布局，也不会随过渡动画插值。后端的 `PaintCanvas.supportsTransforms()` 需返回 `true`。
+`transformOrigin(x, y)` 取值 `[0, 1]`（以布局盒左上角为原点，默认 `(0.5, 0.5)`），不触发布局重算、先于平移生效，需要 `PaintCanvas.supportsTransforms()` 返回 `true`。
 
 ## 子树渲染
 
-在 `PaintCanvas` 实现中加入这两个方法，记录根节点直接子树的绘制过程。GUIL 跳过场景根和弹层根，在检查透明度前询问每个子节点。
+在 `PaintCanvas` 中覆写 `interceptsSubtree` 和 `paintSubtree` 包装指定节点的绘制（GUIL 会跳过场景根和弹层根）：
 
 ```java
 @Override
@@ -281,4 +243,4 @@ public void paintSubtree(UiNode node, Runnable paint) {
 }
 ```
 
-此时父节点的裁剪和变换已生效。同步调用一次 `paint.run()`，应用局部变换并绘制子树。在 `finally` 中恢复宿主状态，兼顾[嵌套调用](../guil-ui/src/test/java/dev/aika/guil/ui/SubtreePaintingTest.java)。宿主特效不影响布局和命中测试。
+同步调用一次 `paint.run()` 并在 `finally` 中恢复宿主状态（兼顾[嵌套调用](../guil-ui/src/test/java/dev/aika/guil/ui/SubtreePaintingTest.java)）。宿主特效不影响布局与命中测试。
