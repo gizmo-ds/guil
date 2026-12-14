@@ -1,0 +1,122 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Direction;
+import dev.aika.guil.Size;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RtlEditingTest {
+    private static final UiHost HOST = () -> s -> new Size(s.codePointCount(0, s.length()) * 10, 10);
+
+    @Test
+    void fieldAlignsPlaceholderAndMirrorsSelectionAndClicks() {
+        TextField field = Ui.textField().placeholder("שם").style(s -> s.direction(Direction.RTL));
+        try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 160, 40)) {
+            Canvas canvas = new Canvas();
+            runtime.keyDown(UiKey.TAB, 0);
+            runtime.render(canvas, 0, 0);
+            UiRect box = field.contentBounds();
+            int right = box.right();
+            assertEquals(List.of(right - 20), canvas.origins);
+            assertTrue(canvas.spans.contains(List.of(right - 1, right)));
+            field.text("אבגד");
+            runtime.mouseDown(right - 10, box.top() + 2, 0);
+            assertEquals(1, field.cursor());
+            runtime.keyDown(UiKey.LEFT, KeyModifiers.SHIFT);
+            assertEquals(2, field.cursor());
+            runtime.render(canvas, 0, 0);
+            assertEquals(right - 40, canvas.origins.get(1));
+            assertTrue(canvas.spans.contains(List.of(right - 20, right - 10)));
+            runtime.keyDown(UiKey.RIGHT, 0);
+            assertEquals(1, field.cursor());
+            runtime.keyDown(UiKey.LEFT, KeyModifiers.CONTROL);
+            assertEquals(4, field.cursor());
+        }
+    }
+
+    @Test
+    void latinAndNumericLinesRetainLeftToRightEditing() {
+        for (String value : List.of("abc", "123", "١٢٣")) {
+            TextField field = Ui.textField().text(value).style(s -> s.direction(Direction.RTL));
+            try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 160, 40)) {
+                UiRect box = field.contentBounds();
+                runtime.mouseDown(box.right() - 20, box.top() + 2, 0);
+                assertEquals(1, field.cursor());
+                runtime.keyDown(UiKey.RIGHT, 0);
+                assertEquals(2, field.cursor());
+            }
+        }
+    }
+
+    @Test
+    void areaPreservesVisualColumnAcrossDirectionsAndScrollsFromRight() {
+        TextArea area = new TextArea().text("אבג\n1234\n" + "ש".repeat(40))
+            .style(s -> s.direction(Direction.RTL).size(180, 70));
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 180, 70)) {
+            UiRect box = area.contentBounds();
+            Canvas canvas = new Canvas();
+            runtime.render(canvas, 0, 0);
+            assertEquals(List.of(box.right() - 30, box.right() - 40, box.right() - 400), canvas.origins);
+            runtime.mouseDown(box.right() - 10, box.top() + 2, 0);
+            assertEquals(1, area.cursor());
+            runtime.keyDown(UiKey.DOWN, 0);
+            assertEquals(7, area.cursor());
+            runtime.keyDown(UiKey.DOWN, 0);
+            assertEquals(10, area.cursor());
+            runtime.keyDown(UiKey.END, 0);
+            assertTrue(area.scrollX() > 0);
+            runtime.mouseDown(box.left() + 11, box.top() + 22, 0);
+            assertEquals(area.text().length() - 1, area.cursor());
+            runtime.keyDown(UiKey.HOME, 0);
+            assertEquals(0, area.scrollX());
+        }
+    }
+
+    @Test
+    void oppositeWritingDirectionsStopHorizontalMovementAtTheLineBreak() {
+        for (String value : List.of("مرحبا\nhello", "hello\nمرحبا")) {
+            UiKey forward = value.startsWith("hello") ? UiKey.RIGHT : UiKey.LEFT;
+            TextArea area = new TextArea().text(value).style(s -> s.direction(Direction.RTL));
+            try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 180, 70)) {
+                runtime.keyDown(UiKey.TAB, 0);
+                runtime.keyDown(UiKey.HOME, KeyModifiers.CONTROL);
+                runtime.keyDown(UiKey.END, 0);
+                for (int modifier : List.of(0, 0, KeyModifiers.SHIFT, KeyModifiers.CONTROL)) {
+                    runtime.keyDown(forward, modifier);
+                    assertEquals(5, area.cursor());
+                }
+                runtime.keyDown(UiKey.DOWN, 0);
+                runtime.keyDown(UiKey.HOME, 0);
+                runtime.keyDown(forward, 0);
+                assertEquals(6, area.cursor());
+            }
+        }
+    }
+
+    @Test
+    void sameDirectionArrowsStillCrossLineBreaks() {
+        TextArea area = new TextArea().text("אב\nגד").style(s -> s.direction(Direction.RTL));
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 180, 70)) {
+            runtime.keyDown(UiKey.TAB, 0);
+            runtime.keyDown(UiKey.HOME, KeyModifiers.CONTROL);
+            runtime.keyDown(UiKey.END, 0);
+            runtime.keyDown(UiKey.LEFT, 0);
+            assertEquals(3, area.cursor());
+            runtime.keyDown(UiKey.RIGHT, 0);
+            assertEquals(2, area.cursor());
+        }
+    }
+
+    private static final class Canvas implements PaintCanvas {
+        final List<Integer> origins = new ArrayList<>();
+        final List<List<Integer>> spans = new ArrayList<>();
+        @Override public void drawText(String text, int x, int y, int color, boolean shadow) { origins.add(x); }
+        @Override public void fillRect(int l, int t, int r, int b, int color) { spans.add(List.of(l, r)); }
+        @Override public void pushClip(int l, int t, int r, int b) { }
+        @Override public void popClip() { }
+    }
+}

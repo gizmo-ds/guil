@@ -157,7 +157,7 @@ public final class TextArea extends FluentNode<TextArea> {
     @Override
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) {
         if (disabled || runtime == null) return false;
-        int nextX = scrollTarget(scrollX, deltaX, maxScrollX());
+        int nextX = scrollTarget(scrollX, isRtl() ? -deltaX : deltaX, maxScrollX());
         int nextY = scrollTarget(scrollY, deltaY, maxScrollY());
         if (nextX == scrollX && nextY == scrollY) return false;
         scrollX = nextX;
@@ -179,12 +179,12 @@ public final class TextArea extends FluentNode<TextArea> {
         boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
         boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL)
             || KeyModifiers.has(modifiers, KeyModifiers.META);
+        if (key == UiKey.LEFT || key == UiKey.RIGHT) {
+            desiredCaretX = -1;
+            moveHorizontally(key, shift, command);
+            return true;
+        }
         if (command) {
-            if (key == UiKey.LEFT || key == UiKey.RIGHT) {
-                desiredCaretX = -1;
-                moveCursor(TextEditing.wordBoundary(text, cursor, key == UiKey.LEFT ? -1 : 1), shift);
-                return true;
-            }
             if (key == UiKey.A) { desiredCaretX = -1; anchor = 0; moveCursor(text.length(), true); return true; }
             if (key == UiKey.C || key == UiKey.X) {
                 copySelection(key == UiKey.X);
@@ -210,18 +210,6 @@ public final class TextArea extends FluentNode<TextArea> {
             if (!deleteSelection() && cursor < text.length()) {
                 commitText(text.substring(0, cursor) + text.substring(TextEditing.nextBoundary(text, cursor)), cursor);
             }
-            return true;
-        }
-        if (key == UiKey.LEFT) {
-            desiredCaretX = -1;
-            moveCursor(!shift && cursor != anchor
-                ? Math.min(cursor, anchor) : TextEditing.previousBoundary(text, cursor), shift);
-            return true;
-        }
-        if (key == UiKey.RIGHT) {
-            desiredCaretX = -1;
-            moveCursor(!shift && cursor != anchor
-                ? Math.max(cursor, anchor) : TextEditing.nextBoundary(text, cursor), shift);
             return true;
         }
         if (key == UiKey.UP) { moveVertically(-1, shift); return true; }
@@ -263,6 +251,27 @@ public final class TextArea extends FluentNode<TextArea> {
         ensureCaretVisible();
     }
 
+    private void moveHorizontally(UiKey key, boolean shift, boolean command) {
+        int[] starts = lineStarts();
+        int line = isRtl() ? lineIndex(starts, cursor) : -1;
+        UiKey logical = line < 0 ? key : TextEditing.logicalArrow(key, text, starts[line], lineEnd(starts, line));
+        boolean backward = logical == UiKey.LEFT;
+        if (!command && !shift && cursor != anchor) {
+            moveCursor(backward ? Math.min(cursor, anchor) : Math.max(cursor, anchor), false);
+            return;
+        }
+        int target = command ? TextEditing.wordBoundary(text, cursor, backward ? -1 : 1)
+            : backward ? TextEditing.previousBoundary(text, cursor) : TextEditing.nextBoundary(text, cursor);
+        if (line >= 0 && (target < starts[line] || target > lineEnd(starts, line))) {
+            // Crossing into the opposite direction would send the next identical key straight back.
+            int next = command ? lineIndex(starts, target) : line + (backward ? -1 : 1);
+            if (TextEditing.logicalArrow(key, text, starts[next], lineEnd(starts, next)) != logical) {
+                target = backward ? starts[line] : lineEnd(starts, line);
+            }
+        }
+        moveCursor(target, shift);
+    }
+
     private void moveVertically(int delta, boolean extend) {
         if (runtime == null) return;
         TextMeasurer measurer = runtime.textMeasurer();
@@ -270,7 +279,7 @@ public final class TextArea extends FluentNode<TextArea> {
         int line = lineIndex(starts, cursor);
         int targetLine = clamp(line + delta, 0, starts.length - 1);
         int x = desiredCaretX;
-        if (x < 0) x = caretX(measurer);
+        if (x < 0) x = caretX(measurer, isRtl());
         desiredCaretX = x;
         moveCursor(indexAtLineX(starts, targetLine, x, measurer), extend);
     }
@@ -317,32 +326,19 @@ public final class TextArea extends FluentNode<TextArea> {
         int lineHeight = lineHeight(measurer);
         int line = (int) Math.floor((y - content.top() + scrollY) / lineHeight);
         line = clamp(line, 0, starts.length - 1);
-        double localX = x - content.left() + scrollX;
+        double localX = (isRtl() ? content.right() - x : x - content.left()) + scrollX;
         return indexAtLineX(starts, line, localX, measurer);
     }
 
     private int indexAtLineX(int[] starts, int line, double localX, TextMeasurer measurer) {
         int start = starts[line], end = lineEnd(starts, line);
-        int bestIndex = start;
-        double bestDistance = Math.abs(localX);
-        for (int index = start; index < end;) {
-            index = TextEditing.nextBoundary(text, index);
-            double width = measurer.measure(text.substring(start, index)).width();
-            double distance = Math.abs(localX - width);
-            if (distance <= bestDistance) {
-                bestDistance = distance;
-                bestIndex = index;
-            } else if (width > localX) {
-                break;
-            }
-        }
-        return bestIndex;
+        return new TextEditing.Line(text, start, end, measurer, isRtl()).indexAt(localX);
     }
 
-    private int caretX(TextMeasurer measurer) {
+    private int caretX(TextMeasurer measurer, boolean rtl) {
         int[] starts = lineStarts();
         int line = lineIndex(starts, cursor);
-        return Math.round(measurer.measure(text.substring(starts[line], cursor)).width());
+        return new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl).offset(cursor);
     }
 
     private int caretLine() {
@@ -419,7 +415,7 @@ public final class TextArea extends FluentNode<TextArea> {
         if (content.width() <= 0 || content.height() <= 0) return;
         TextMeasurer measurer = runtime.textMeasurer();
         int lineHeight = lineHeight(measurer);
-        int caretX = caretX(measurer);
+        int caretX = caretX(measurer, isRtl());
         int caretTop = caretLine() * lineHeight;
         int caretBottom = caretTop + lineHeight;
         int nextX = scrollX;
@@ -490,10 +486,12 @@ public final class TextArea extends FluentNode<TextArea> {
         if (context.focused() && !wasFocused) resetBlink();
         wasFocused = context.focused();
 
+        boolean rtl = isRtl();
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
             if (text.isEmpty() && !placeholder.isEmpty()) {
-                canvas.drawText(placeholder, content.left(), content.top(), theme.placeholderColor(), context.textShadow());
+                int x = rtl ? content.right() - Math.round(measurer.measure(placeholder).width()) : content.left();
+                canvas.drawText(placeholder, x, content.top(), theme.placeholderColor(), context.textShadow());
             } else {
                 int selectionStart = Math.min(cursor, anchor), selectionEnd = Math.max(cursor, anchor);
                 int firstLine = clamp((inner.top() - content.top() + scrollY) / lineHeight, 0, starts.length - 1);
@@ -502,19 +500,19 @@ public final class TextArea extends FluentNode<TextArea> {
                 for (int line = firstLine; line <= lastLine; line++) {
                     int lineTop = content.top() + line * lineHeight - scrollY;
                     int start = starts[line], end = lineEnd(starts, line);
+                    TextEditing.Line row = new TextEditing.Line(text, start, end, measurer, rtl);
                     if (selectionStart != selectionEnd) {
                         int selectedStart = Math.max(selectionStart, start);
                         int selectedEnd = Math.min(selectionEnd, end);
                         if (selectedStart < selectedEnd) {
-                            int left = content.left() + Math.round(measurer.measure(
-                                text.substring(start, selectedStart)).width()) - scrollX;
-                            int right = content.left() + Math.round(measurer.measure(
-                                text.substring(start, selectedEnd)).width()) - scrollX;
-                            fillClipped(canvas, inner, left, lineTop, right, lineTop + lineHeight, theme.accentColor());
+                            int x1 = TextEditing.screenX(content, rtl, row.offset(selectedStart), scrollX);
+                            int x2 = TextEditing.screenX(content, rtl, row.offset(selectedEnd), scrollX);
+                            fillClipped(canvas, inner, Math.min(x1, x2), lineTop, Math.max(x1, x2),
+                                lineTop + lineHeight, theme.accentColor());
                         }
                     }
                     if (start < end) {
-                        canvas.drawText(text.substring(start, end), content.left() - scrollX, lineTop,
+                        canvas.drawText(text.substring(start, end), row.left(content, scrollX), lineTop,
                             color, context.textShadow());
                     }
                 }
@@ -522,7 +520,7 @@ public final class TextArea extends FluentNode<TextArea> {
             if (context.focused() && !context.disabled()) {
                 long elapsed = context.nanoTime() - lastEditNanos;
                 if (elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0) {
-                    int caretX = content.left() + caretX(measurer) - scrollX;
+                    int caretX = TextEditing.screenX(content, rtl, caretX(measurer, rtl), scrollX) - (rtl ? 1 : 0);
                     int caretTop = content.top() + caretLine() * lineHeight - scrollY;
                     fillClipped(canvas, inner, caretX, caretTop, caretX + 1, caretTop + lineHeight, color);
                 }

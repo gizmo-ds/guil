@@ -17,6 +17,61 @@ final class TextEditing {
     private TextEditing() {
     }
 
+    // TeaVM has no java.text.Bidi. Use one writing direction per hard line,
+    // keeping digits and Latin text in logical left-to-right order.
+    static boolean writesRtl(String text, int start, int end) {
+        for (int i = start; i < end; i = nextBoundary(text, i)) {
+            int cp = text.codePointAt(i);
+            if (Character.isLetter(cp)) {
+                return (cp >= 0x590 && cp <= 0x8ff) || (cp >= 0xfb1d && cp <= 0xfdff)
+                    || (cp >= 0xfe70 && cp <= 0xfefc) || (cp >= 0x10800 && cp <= 0x10fff)
+                    || (cp >= 0x1e800 && cp <= 0x1eeff);
+            }
+        }
+        return false;
+    }
+
+    static UiKey logicalArrow(UiKey key, String text, int start, int end) {
+        if (!writesRtl(text, start, end)) return key;
+        return key == UiKey.LEFT ? UiKey.RIGHT : UiKey.LEFT;
+    }
+
+    // Scroll and vertical navigation use distances from the layout's leading edge.
+    record Line(String text, int start, int end, TextMeasurer measurer, boolean rtl) {
+        private int width() {
+            return Math.round(measurer.measure(text.substring(start, end)).width());
+        }
+
+        int left(UiRect content, int scroll) {
+            return rtl ? content.right() - width() + scroll : content.left() - scroll;
+        }
+
+        int offset(int index) {
+            int prefix = index == start ? 0 : Math.round(measurer.measure(text.substring(start, index)).width());
+            return rtl && !writesRtl(text, start, end) ? width() - prefix : prefix;
+        }
+
+        int indexAt(double distance) {
+            if (rtl && !writesRtl(text, start, end)) distance = width() - distance;
+            int best = start;
+            double nearest = Math.abs(distance);
+            for (int index = start; index < end;) {
+                index = nextBoundary(text, index);
+                double prefix = measurer.measure(text.substring(start, index)).width();
+                double delta = Math.abs(distance - prefix);
+                if (delta <= nearest) {
+                    nearest = delta;
+                    best = index;
+                } else if (prefix > distance) break;
+            }
+            return best;
+        }
+    }
+
+    static int screenX(UiRect content, boolean rtl, int offset, int scroll) {
+        return rtl ? content.right() - offset + scroll : content.left() + offset - scroll;
+    }
+
     static String limitCodePoints(String value, int limit) {
         return value.codePointCount(0, value.length()) <= limit
             ? value : value.substring(0, value.offsetByCodePoints(0, limit));

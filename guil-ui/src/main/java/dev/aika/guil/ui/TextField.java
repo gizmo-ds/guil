@@ -129,20 +129,9 @@ public final class TextField extends FluentNode<TextField> {
     private int cursorAt(double x) {
         UiRect content = contentBounds();
         TextMeasurer measurer = runtime.textMeasurer();
-        updateScrollOffset(measurer, content.width(), caretOffset(measurer));
-        double localX = x - content.left() + scrollOffset;
-        int bestIndex = 0;
-        double bestDistance = Math.abs(localX);
-        for (int index = 0; index < text.length();) {
-            index = nextBoundary(text, index);
-            double width = measurer.measure(text.substring(0, index)).width();
-            double distance = Math.abs(localX - width);
-            if (distance <= bestDistance) {
-                bestDistance = distance;
-                bestIndex = index;
-            } else if (width > localX) break;
-        }
-        return bestIndex;
+        updateScrollOffset(measurer, content.width(), line(measurer).offset(cursor));
+        double localX = (isRtl() ? content.right() - x : x - content.left()) + scrollOffset;
+        return line(measurer).indexAt(localX);
     }
 
     @Override
@@ -158,6 +147,9 @@ public final class TextField extends FluentNode<TextField> {
     @Override
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
+        if (isRtl() && (key == UiKey.LEFT || key == UiKey.RIGHT)) {
+            key = TextEditing.logicalArrow(key, text, 0, text.length());
+        }
         boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
         if (KeyModifiers.has(modifiers, KeyModifiers.CONTROL) || KeyModifiers.has(modifiers, KeyModifiers.META)) {
             if (key == UiKey.LEFT || key == UiKey.RIGHT) {
@@ -249,8 +241,8 @@ public final class TextField extends FluentNode<TextField> {
         return TextEditing.wordBoundary(text, from, direction);
     }
 
-    private int caretOffset(TextMeasurer measurer) {
-        return cursor == 0 ? 0 : Math.round(measurer.measure(text.substring(0, cursor)).width());
+    private TextEditing.Line line(TextMeasurer measurer) {
+        return new TextEditing.Line(text, 0, text.length(), measurer, isRtl());
     }
 
     private void updateScrollOffset(TextMeasurer measurer, int contentWidth, int caretX) {
@@ -287,7 +279,7 @@ public final class TextField extends FluentNode<TextField> {
         TextMeasurer measurer = runtime.textMeasurer();
         int padTop = Math.round(l.border().top() + l.padding().top());
         int textY = bounds.top() + Math.max(padTop, (bounds.height() - Math.round(measurer.lineHeight())) / 2);
-        int caretOffset = caretOffset(measurer);
+        int caretOffset = line(measurer).offset(cursor);
         updateScrollOffset(measurer, content.width(), caretOffset);
         if (context.focused() && !wasFocused) resetBlink();
         wasFocused = context.focused();
@@ -296,20 +288,20 @@ public final class TextField extends FluentNode<TextField> {
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
             if (text.isEmpty() && !placeholder.isEmpty()) {
-                canvas.drawText(placeholder, content.left(), textY, theme.placeholderColor(), context.textShadow());
+                int x = isRtl() ? content.right() - Math.round(measurer.measure(placeholder).width()) : content.left();
+                canvas.drawText(placeholder, x, textY, theme.placeholderColor(), context.textShadow());
             } else if (!text.isEmpty()) {
                 if (cursor != anchor) {
-                    int s = Math.min(cursor, anchor), e = Math.max(cursor, anchor);
-                    int left = content.left() + Math.round(measurer.measure(text.substring(0, s)).width()) - scrollOffset;
-                    int right = content.left() + Math.round(measurer.measure(text.substring(0, e)).width()) - scrollOffset;
-                    canvas.fillRect(left, inner.top(), right, inner.bottom(), theme.accentColor());
+                    int x1 = TextEditing.screenX(content, isRtl(), caretOffset, scrollOffset);
+                    int x2 = TextEditing.screenX(content, isRtl(), line(measurer).offset(anchor), scrollOffset);
+                    canvas.fillRect(Math.min(x1, x2), inner.top(), Math.max(x1, x2), inner.bottom(), theme.accentColor());
                 }
-                canvas.drawText(text, content.left() - scrollOffset, textY, color, context.textShadow());
+                canvas.drawText(text, line(measurer).left(content, scrollOffset), textY, color, context.textShadow());
             }
             if (context.focused() && !context.disabled()) {
                 long elapsed = context.nanoTime() - lastEditNanos;
                 if (elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0) {
-                    int caretX = content.left() + caretOffset - scrollOffset;
+                    int caretX = TextEditing.screenX(content, isRtl(), caretOffset, scrollOffset) - (isRtl() ? 1 : 0);
                     canvas.fillRect(caretX, inner.top(), caretX + 1, inner.bottom(), color);
                 }
             }
