@@ -131,6 +131,9 @@ public class UiNode {
     public Layout layoutSnapshot() { return layout.layout(); }
     public boolean visible() { return visible; }
 
+    /** Monotonic time from the bound host, or {@link System#nanoTime()} while detached. */
+    public long nanoTime() { return runtime != null ? runtime.nanoTime() : System.nanoTime(); }
+
     // ---- Style & visibility ----
 
     /**

@@ -262,7 +262,7 @@ public final class TextField extends FluentNode<TextField> {
         scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, textWidth - visibleCaretWidth)));
     }
 
-    private void resetBlink() { lastEditNanos = runtime == null ? System.nanoTime() : runtime.nanoTime(); }
+    private void resetBlink() { lastEditNanos = nanoTime(); }
 
     @Override int defaultTextColor(UiTheme theme) { return theme.inputTextColor(); }
 

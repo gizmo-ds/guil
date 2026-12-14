@@ -437,7 +437,7 @@ public final class TextArea extends FluentNode<TextArea> {
     }
 
     private void resetBlink() {
-        lastEditNanos = runtime == null ? System.nanoTime() : runtime.nanoTime();
+        lastEditNanos = nanoTime();
     }
 
     private static int clamp(int value, int min, int max) {
