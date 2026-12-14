@@ -10,8 +10,10 @@ import java.util.List;
 
 /** A shrinkable label followed by a fixed slot painted in the button's interaction state. */
 public abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, CycleButton.Trigger {
-    private final String glyph;
+    private final String ltrGlyph;
+    private final String rtlGlyph;
     private final UiNode slot;
+    private String glyph;
     private Size glyphSize;
     private int appliedWidth;
     private boolean appliedEnd;
@@ -23,7 +25,8 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
 
     private IndicatorButton(String glyph, TextNode label, UiNode slot) {
         super(new Node[]{label.layout, slot.layout}, List.of(label, slot), label, false);
-        this.glyph = glyph;
+        ltrGlyph = " " + glyph;
+        rtlGlyph = glyph + " ";
         this.slot = slot;
     }
 
@@ -49,8 +52,9 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
     @Override void applyMetrics(UiMetrics metrics) {
         int width = indicatorWidth(metrics);
         boolean end = width != 0 && indicatorLayout(metrics) == IndicatorLayout.END;
-        if (glyphSize != null && width == appliedWidth && end == appliedEnd) return;
-        Size size = width == 0 ? Size.ZERO : validateSize(runtime.textMeasurer().measure(glyph), "TextMeasurer");
+        String text = isRtl() ? rtlGlyph : ltrGlyph;
+        if (glyphSize != null && width == appliedWidth && end == appliedEnd && text.equals(glyph)) return;
+        Size size = width == 0 ? Size.ZERO : validateSize(runtime.textMeasurer().measure(text), "TextMeasurer");
         if (end != appliedEnd) {
             UiNode label = children.get(0);
             label.applyStyle(label.style.toBuilder().flexGrow(end ? 1 : 0).build());
@@ -59,6 +63,7 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
             .width(width < 0 ? size.width() : width)
             .height(end ? Length.AUTO : Length.px(size.height()))
             .alignSelf(end ? Align.STRETCH : Align.AUTO).build());
+        glyph = text;
         glyphSize = size;
         appliedWidth = width;
         appliedEnd = end;

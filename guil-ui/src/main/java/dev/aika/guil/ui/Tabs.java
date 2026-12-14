@@ -23,7 +23,7 @@ import java.util.function.Function;
  * <p>Pointer clicks on a tab label select it only when the pointer is released over the same
  * label it pressed. When the labels overflow, the arrows scroll without changing the selection.
  * Selecting a different tab brings its label into view. When the strip has focus,
- * {@link UiKey#LEFT} and {@link UiKey#RIGHT} move the selection with wraparound, while
+ * {@link UiKey#LEFT} and {@link UiKey#RIGHT} move visually left and right with wraparound, while
  * {@link UiKey#HOME} and {@link UiKey#END} jump to the first and last tab. The default selection
  * is the first tab.</p>
  */
@@ -70,9 +70,11 @@ public final class Tabs extends FluentNode<Tabs> {
         private UiRect viewport = UiRect.EMPTY;
         private UiNode active;
         private Layout lastActiveLayout;
+        // Distance from inline start, so an oversized selected tab reveals its leading edge.
         private int scroll;
         private int maxScroll;
         private int contentLeft;
+        private boolean rtl;
 
         HeaderRow(Node[] layouts, UiNode[] headers) {
             super(Node.row(layouts).gap(UiMetrics.DEFAULT.tabGap()).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
@@ -87,11 +89,14 @@ public final class Tabs extends FluentNode<Tabs> {
             int limit = overflow + 2 * inset;
             contentLeft = Math.round(row.scrollableOverflow().left());
             Layout selected = active.layoutSnapshot();
+            boolean rightToLeft = isRtl();
             // Re-evaluate on resize, but don't undo a manual scroll on the next bounds pass.
-            if (width != viewport.width() || limit != maxScroll || !selected.equals(lastActiveLayout)) {
+            if (rtl != rightToLeft || width != viewport.width() || limit != maxScroll || !selected.equals(lastActiveLayout)) {
+                rtl = rightToLeft;
                 int left = Math.round(selected.x()) - contentLeft;
-                int right = left + Math.round(selected.width());
-                scroll = Math.min(left, Math.max(scroll, right - width));
+                int tabWidth = Math.round(selected.width());
+                int start = rtl ? width + limit - left - tabWidth : left;
+                scroll = Math.min(start, Math.max(scroll, start + tabWidth - width));
                 scroll = Math.max(0, Math.min(limit, scroll));
                 lastActiveLayout = selected;
             }
@@ -100,14 +105,19 @@ public final class Tabs extends FluentNode<Tabs> {
         }
 
         @Override
-        int childOriginOffsetX() { return viewport.left() - bounds.left() - contentLeft - scroll; }
+        int childOriginOffsetX() {
+            int offset = rtl ? maxScroll - scroll : scroll;
+            return viewport.left() - bounds.left() - contentLeft - offset;
+        }
 
         @Override
         UiRect clipChildrenTo(UiRect inheritedClip) {
             return maxScroll == 0 ? inheritedClip : inheritedClip.intersect(viewport);
         }
 
-        boolean canScroll(int arrow) { return arrow == SCROLL_LEFT ? scroll > 0 : scroll < maxScroll; }
+        private boolean towardStart(int arrow) { return rtl ? arrow == SCROLL_RIGHT : arrow == SCROLL_LEFT; }
+
+        boolean canScroll(int arrow) { return towardStart(arrow) ? scroll > 0 : scroll < maxScroll; }
 
         void scroll(int arrow) {
             if (!canScroll(arrow)) return;
@@ -118,7 +128,7 @@ public final class Tabs extends FluentNode<Tabs> {
                 int distance = left ? viewport.left() - header.bounds.left() : header.bounds.right() - viewport.right();
                 if (distance > 0) step = Math.min(step, distance);
             }
-            scroll = left ? Math.max(0, scroll - step) : Math.min(maxScroll, scroll + step);
+            scroll = towardStart(arrow) ? Math.max(0, scroll - step) : Math.min(maxScroll, scroll + step);
             runtime.markBoundsDirty();
         }
     }
@@ -325,9 +335,10 @@ public final class Tabs extends FluentNode<Tabs> {
     @Override
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
+        int rightStep = headerRow.isRtl() ? -1 : 1;
         int target = switch (key) {
-            case LEFT -> (selection - 1 + tabs.length) % tabs.length;
-            case RIGHT -> (selection + 1) % tabs.length;
+            case LEFT -> Math.floorMod(selection - rightStep, tabs.length);
+            case RIGHT -> Math.floorMod(selection + rightStep, tabs.length);
             case HOME -> 0;
             case END -> tabs.length - 1;
             default -> NONE;

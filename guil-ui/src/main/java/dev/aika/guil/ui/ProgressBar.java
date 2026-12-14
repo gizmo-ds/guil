@@ -79,8 +79,9 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
         if (delegate != null) { delegate.paint(context); return; }
         super.paintSelf(context);
         UiRect content = contentBounds();
-        int right = content.left() + (int) Math.round(content.width() * progress());
-        fillClipped(context.canvas(), visible, content.left(), content.top(), right, content.bottom(),
+        int width = (int) Math.round(content.width() * progress());
+        int left = isRtl() ? content.right() - width : content.left();
+        fillClipped(context.canvas(), visible, left, content.top(), left + width, content.bottom(),
             fillColor != null ? fillColor : context.theme().accentColor());
     }
 }

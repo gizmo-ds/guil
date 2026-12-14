@@ -100,7 +100,7 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
     }
 
     static final class Trigger extends IndicatorButton {
-        Trigger() { super(" ↻"); }
+        Trigger() { super("↻"); }
 
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.cycleIndicatorWidth(); }
         @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.cycleIndicatorLayout(); }

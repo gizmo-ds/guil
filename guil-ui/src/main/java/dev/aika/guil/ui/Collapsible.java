@@ -14,7 +14,8 @@ import java.util.function.Function;
  * from layout, hit testing and focus traversal, so its state survives toggling. The header is a
  * regular {@link Button}, so it inherits primary-pointer activation, keyboard
  * {@link UiKey#ENTER}/{@link UiKey#SPACE}, focus handling, feedback and themed painting. A textual
- * {@code ▸}/{@code ▾} indicator shows the current state. The default state is collapsed.</p>
+ * indicator points toward the inline end when collapsed and down when expanded. The default state
+ * is collapsed.</p>
  */
 public final class Collapsible extends FluentNode<Collapsible> {
     @Override
@@ -116,9 +117,20 @@ public final class Collapsible extends FluentNode<Collapsible> {
 
     public boolean disabled() { return disabled; }
 
+    private String indicatorText() { return expanded ? "▾" : header.isRtl() ? "◂" : "▸"; }
+
+    @Override void onMount(UiRuntime owner) { indicator.text(indicatorText()); }
+
+    @Override void onAfterLayout() {
+        // An ancestor can change direction while the header remains mounted.
+        if (!indicator.text().equals(indicatorText())) runtime.afterGeometry(this);
+    }
+
+    @Override void onGeometryReady() { indicator.text(indicatorText()); }
+
     private void applyExpanded(boolean value) {
         expanded = value;
-        indicator.text(value ? "▾" : "▸");
+        indicator.text(indicatorText());
         contentArea.visible(value);
     }
 

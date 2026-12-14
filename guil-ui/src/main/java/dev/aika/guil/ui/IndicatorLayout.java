@@ -4,6 +4,6 @@ package dev.aika.guil.ui;
 public enum IndicatorLayout {
     /** Center the label and glyph-height slot together. */
     INLINE,
-    /** Stretch the slot at the end of the content box and center the label in the remaining space. */
+    /** Stretch the slot at the inline end (left in RTL) and center the label in the remaining space. */
     END
 }

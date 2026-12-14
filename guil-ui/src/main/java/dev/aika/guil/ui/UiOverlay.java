@@ -103,7 +103,7 @@ public final class UiOverlay implements AutoCloseable {
         return this;
     }
 
-    /** Moves this layer in viewport coordinates and stops following the anchor's position and theme. */
+    /** Moves this layer in viewport coordinates and stops following the anchor's position, theme and direction. */
     public void moveTo(int x, int y) {
         runtime.checkUserMutation();
         if (closed) throw new IllegalStateException("Overlay is closed");
@@ -122,10 +122,6 @@ public final class UiOverlay implements AutoCloseable {
         int below = viewport.bottom() - anchor.bottom();
         int above = anchor.top() - viewport.top();
         return contentHeight <= below || below >= above;
-    }
-
-    static int positionX(UiRect anchor, int width, UiRect viewport) {
-        return positionX(anchor, width, viewport, false);
     }
 
     static int positionX(UiRect anchor, int width, UiRect viewport, boolean rtl) {

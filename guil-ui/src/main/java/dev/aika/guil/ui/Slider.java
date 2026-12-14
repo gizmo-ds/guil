@@ -43,7 +43,8 @@ public final class Slider extends FluentNode<Slider> {
     public UiRect thumbBounds() {
         if (bounds.isEmpty()) return UiRect.EMPTY;
         double ratio = max > min ? (value - min) / (max - min) : 0.0;
-        int left = bounds.left() + (int) Math.round(ratio * Math.max(0, bounds.width() - THUMB_WIDTH));
+        int offset = (int) Math.round(ratio * Math.max(0, bounds.width() - THUMB_WIDTH));
+        int left = isRtl() ? bounds.right() - THUMB_WIDTH - offset : bounds.left() + offset;
         int top = bounds.top() + 1;
         return new UiRect(left, top, left + THUMB_WIDTH, Math.max(top, bounds.bottom() - 1));
     }
@@ -123,7 +124,8 @@ public final class Slider extends FluentNode<Slider> {
 
     private void updateFromPointer(double x) {
         int usable = Math.max(1, bounds.width() - THUMB_WIDTH);
-        double t = Math.max(0.0, Math.min(1.0, (x - bounds.left() - THUMB_WIDTH / 2.0) / usable));
+        double offset = isRtl() ? bounds.right() - x : x - bounds.left();
+        double t = Math.max(0.0, Math.min(1.0, (offset - THUMB_WIDTH / 2.0) / usable));
         updateFromUser(min + t * (max - min));
     }
 
@@ -164,8 +166,10 @@ public final class Slider extends FluentNode<Slider> {
         if (disabled) return false;
         double delta = step > 0.0 ? step : (max - min) * 0.05;
         double next;
-        if (key == UiKey.LEFT || key == UiKey.DOWN) next = value - delta;
-        else if (key == UiKey.RIGHT || key == UiKey.UP) next = value + delta;
+        if (key == UiKey.LEFT) next = isRtl() ? value + delta : value - delta;
+        else if (key == UiKey.RIGHT) next = isRtl() ? value - delta : value + delta;
+        else if (key == UiKey.DOWN) next = value - delta;
+        else if (key == UiKey.UP) next = value + delta;
         else if (key == UiKey.HOME) next = min;
         else if (key == UiKey.END) next = max;
         else return false;
@@ -190,7 +194,9 @@ public final class Slider extends FluentNode<Slider> {
         int trackBottom = trackTop + trackHeight;
         fillClipped(canvas, visible, bounds.left(), trackTop, bounds.right(), trackBottom, theme.controlBackground());
         UiRect thumb = thumbBounds();
-        fillClipped(canvas, visible, bounds.left(), trackTop, thumb.left() + thumb.width() / 2, trackBottom,
+        int center = thumb.left() + thumb.width() / 2;
+        boolean rtl = isRtl();
+        fillClipped(canvas, visible, rtl ? center : bounds.left(), trackTop, rtl ? bounds.right() : center, trackBottom,
             context.disabled() ? theme.disabledTextColor() : theme.accentColor());
         int thumbColor = context.disabled() ? theme.buttonDisabledBackground()
             : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();

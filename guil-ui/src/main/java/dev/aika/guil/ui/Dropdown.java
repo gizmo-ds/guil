@@ -171,7 +171,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         boolean placeBelow = UiOverlay.placeBelow(anchor, desired, viewport);
         int minimum = Math.min(viewport.height(), menu.rowHeight + frame);
         int height = Math.min(desired, Math.max(placeBelow ? below : above, minimum));
-        int x = UiOverlay.positionX(anchor, width, viewport);
+        int x = UiOverlay.positionX(anchor, width, viewport, button.isRtl());
         int y = UiOverlay.positionY(anchor, height, viewport, placeBelow);
         if (width != menu.width || height != menu.height || inset != menu.inset) {
             if (inset != menu.inset && menu.highlighted >= 0) menu.revealHighlight = true;
@@ -195,7 +195,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     private void close() { if (popup != null) popup.close(); }
 
     static final class Trigger extends IndicatorButton {
-        Trigger() { super(" ▾"); }
+        Trigger() { super("▾"); }
 
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.dropdownArrowWidth(); }
         @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.dropdownArrowLayout(); }
