@@ -36,4 +36,11 @@ val graphTest = testing.suites.register("graphTest", JvmTestSuite::class.java) {
     }
 }
 
-tasks.check { dependsOn(graphTest) }
+val markdownTest = testing.suites.register("markdownTest", JvmTestSuite::class.java) {
+    useJUnitJupiter("5.13.4")
+    dependencies {
+        implementation("dev.aika.guil:guil-markdown:$libraryVersion")
+    }
+}
+
+tasks.check { dependsOn(graphTest, markdownTest) }

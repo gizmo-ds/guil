@@ -1,0 +1,91 @@
+package dev.aika.guil.markdown;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static dev.aika.guil.markdown.MarkdownBlock.*;
+import static dev.aika.guil.markdown.MarkdownInline.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class MarkdownParserTest {
+    @Test
+    void headingsParagraphBreaksAndRules() {
+        assertEquals(List.of(
+            new Heading(1, List.of(new Text("合成 #1"))),
+            paragraph("first second\nthird\nlast"), new Divider(),
+            new Heading(6, List.of(new Text("C#"))), new Divider(), paragraph("#tag")
+        ), Markdown.parse("# 合成 #1 ##\r\nfirst\r\nsecond  \r\nthird\\\nlast\n---\n###### C#\n* * *\n#tag").blocks());
+        assertTrue(Markdown.parse("\n \t").blocks().isEmpty());
+    }
+
+    @Test
+    void nestedStylesLiteralCodeEscapesAndResourceIds() {
+        var content = ((Paragraph) Markdown.parse("**获得 *强化* 和 `*物品*`** ~~旧~~ \\* source_files").blocks().get(0)).content();
+        assertEquals(List.of(new Styled(Style.STRONG, List.of(new Text("获得 "),
+                new Styled(Style.EMPHASIS, List.of(new Text("强化"))), new Text(" 和 "), new Code("*物品*"))),
+            new Text(" "), new Styled(Style.STRIKETHROUGH, List.of(new Text("旧"))),
+            new Text(" * source_files")), content);
+    }
+
+    @Test
+    void keyNamesDoNotConsumeSurroundingEmphasisOrLaterLinks() {
+        assertEquals(List.of(new Paragraph(List.of(
+            new Styled(Style.STRONG, List.of(new Text("[Shift]"))), new Text(" + "),
+            new Link(List.of(new Text("[R]")), "page:recipes")))),
+            Markdown.parse("**[Shift]** + [[R]](page:recipes)").blocks());
+    }
+
+    @Test
+    void linksAndStandaloneImagesKeepTheirTargets() {
+        assertEquals(List.of(new Paragraph(List.of(new Link(List.of(new Styled(Style.STRONG,
+            List.of(new Text("A")))), "page:guide(a)"), new Text(" / "),
+            new Link(List.of(new Text("B")), "file:src/main_file"))),
+            new Image("配方", "assets/main_file.png")),
+            Markdown.parse("[**A**](page:guide(a)) / [B](file:src/main_file)\n![配方](assets/main_file.png)").blocks());
+    }
+
+    @Test
+    void fencesPreserveIndentationBlankLinesAndShorterFences() {
+        assertEquals(List.of(new CodeBlock("java", "  *foo*  \n\n```\n# title"), new CodeBlock("", "> open")),
+            Markdown.parse("````java\n  *foo*  \n\n```\n# title\n````\n~~~\n> open").blocks());
+    }
+
+    @Test
+    void quoteAndListRequireExplicitContinuation() {
+        var blocks = Markdown.parse("> 3. first\n>    next\n>    - sub\n> 4. second\noutside\n+ a\n* b\n- c\n- - -").blocks();
+        var quote = (Quote) blocks.get(0);
+        var ordered = (ListBlock) quote.body().blocks().get(0);
+        assertEquals(3, ordered.start());
+        assertEquals(2, ordered.items().size());
+        assertEquals(List.of(paragraph("first next"), new ListBlock(null, List.of(Markdown.parse("sub")))),
+            ordered.items().get(0).blocks());
+        assertEquals(paragraph("outside"), blocks.get(1));
+        assertEquals(3, ((ListBlock) blocks.get(2)).items().size());
+        assertEquals(new Divider(), blocks.get(3));
+    }
+
+    @Test
+    void unsupportedAndMalformedSyntaxStaysReadable() {
+        String literal = "<b>text</b> [id]: page:guide [broken](url **open `tick";
+        assertEquals(List.of(paragraph("Title ==="), paragraph("plain"), paragraph(literal)),
+            Markdown.parse("Title\n===\n\n    plain\n\n" + literal).blocks());
+        String deep = ">".repeat(10000) + "[".repeat(10000) + "end";
+        assertDoesNotThrow(() -> Markdown.render(deep));
+    }
+
+    @Test
+    void documentAndInlineListsAreSnapshots() {
+        var inlines = new ArrayList<MarkdownInline>(List.of(new Text("original")));
+        var blocks = new ArrayList<MarkdownBlock>(List.of(new Paragraph(inlines)));
+        var doc = new MarkdownDocument(blocks);
+        inlines.clear();
+        blocks.clear();
+        assertEquals(Markdown.parse("original"), doc);
+        assertThrows(UnsupportedOperationException.class, doc.blocks()::clear);
+        assertThrows(UnsupportedOperationException.class, ((Paragraph) doc.blocks().get(0)).content()::clear);
+    }
+
+    private static Paragraph paragraph(String text) { return new Paragraph(List.of(new Text(text))); }
+}

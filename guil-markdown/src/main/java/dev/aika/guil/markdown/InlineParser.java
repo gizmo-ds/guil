@@ -1,0 +1,132 @@
+package dev.aika.guil.markdown;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+import static dev.aika.guil.markdown.MarkdownInline.*;
+
+/** Only the innermost delimiter can close. Unmatched openers become literal text. */
+final class InlineParser {
+    private static final int MAX_DEPTH = 32;
+
+    private static final class Frame {
+        final String opener;
+        final List<MarkdownInline> content = new ArrayList<>();
+        final StringBuilder text = new StringBuilder();
+
+        Frame(String opener) { this.opener = opener; }
+
+        void flush() {
+            if (text.isEmpty()) return;
+            content.add(new Text(text.toString()));
+            text.setLength(0);
+        }
+
+        void add(MarkdownInline inline) {
+            flush();
+            content.add(inline);
+        }
+
+        void appendUnmatched(Frame child) {
+            text.append(child.opener);
+            if (!child.content.isEmpty()) {
+                flush();
+                content.addAll(child.content);
+            }
+            text.append(child.text);
+        }
+    }
+
+    static List<MarkdownInline> parse(String source) {
+        var parents = new ArrayDeque<Frame>();
+        Frame frame = new Frame("");
+        for (int i = 0; i < source.length();) {
+            char c = source.charAt(i);
+            if (c == '\\' && i + 1 < source.length() && isPunctuation(source.charAt(i + 1))) {
+                frame.text.append(source.charAt(i + 1));
+                i += 2;
+                continue;
+            }
+            if (c == '`') {
+                int end = source.indexOf('`', i + 1);
+                if (end > i + 1) {
+                    frame.add(new Code(source.substring(i + 1, end)));
+                    i = end + 1;
+                    continue;
+                }
+            }
+            if (c == ']' && frame.opener.equals("[")) {
+                int end = source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
+                Frame parent = parents.pop();
+                if (end >= 0) {
+                    frame.flush();
+                    parent.add(new Link(frame.content, source.substring(i + 2, end)));
+                    i = end + 1;
+                } else {
+                    parent.appendUnmatched(frame);
+                    parent.text.append(c);
+                    i++;
+                }
+                frame = parent;
+                continue;
+            }
+            if (!frame.opener.isEmpty() && !frame.opener.equals("[") && source.startsWith(frame.opener, i)
+                    && !Character.isWhitespace(source.charAt(i - 1)) && (!frame.content.isEmpty() || !frame.text.isEmpty())) {
+                frame.flush();
+                Style style = switch (frame.opener) {
+                    case "**" -> Style.STRONG;
+                    case "*" -> Style.EMPHASIS;
+                    default -> Style.STRIKETHROUGH;
+                };
+                i += frame.opener.length();
+                Styled styled = new Styled(style, frame.content);
+                frame = parents.pop();
+                frame.add(styled);
+                continue;
+            }
+            String opener = switch (c) {
+                case '[' -> i > 0 && source.charAt(i - 1) == '!' ? null : "[";
+                case '*' -> source.startsWith("**", i) ? "**" : "*";
+                case '~' -> source.startsWith("~~", i) ? "~~" : null;
+                default -> null;
+            };
+            if (opener != null) {
+                int next = i + opener.length();
+                if (parents.size() < MAX_DEPTH && next < source.length() && !Character.isWhitespace(source.charAt(next))) {
+                    parents.push(frame);
+                    frame = new Frame(opener);
+                } else {
+                    frame.text.append(opener);
+                }
+                i = next;
+            } else {
+                frame.text.append(c);
+                i++;
+            }
+        }
+        while (!parents.isEmpty()) {
+            Frame parent = parents.pop();
+            parent.appendUnmatched(frame);
+            frame = parent;
+        }
+        frame.flush();
+        return frame.content;
+    }
+
+    /** Accept balanced parentheses in targets, but no whitespace or link titles. */
+    static int targetEnd(String source, int start) {
+        int depth = 0;
+        for (int i = start; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (Character.isWhitespace(c) || c == '[') return -1;
+            if (c == '(') depth++;
+            if (c == ')' && depth-- == 0) return i;
+        }
+        return -1;
+    }
+
+    private static boolean isPunctuation(char c) {
+        return c >= '!' && c <= '~' && !Character.isLetterOrDigit(c);
+    }
+}
