@@ -40,7 +40,7 @@ Block markers and closing fences allow up to three leading spaces. Deeper indent
 - Lists with `-`, `*`, `+` or `1.` markers. The renderer skips empty items without renumbering later items. Each list reserves a column for its widest visible marker so the text stays aligned. Indent continuations and nested lists to the item text column. One to four columns of whitespace after the marker count toward this indent. Tabs advance to the next four-column stop. Prefix every quoted line with `>`.
 - Task markers `- [ ]`, `- [x]` and `- [X]` display read-only checkboxes. Ordered tasks keep their numbers. `ListBlock.tasks()` maps zero-based item indices to checked states and omits ordinary items.
 - Fence code blocks with at least three backticks or tildes. Only tilde fences allow backticks in the info string. If the opening fence is indented by N spaces, each code line loses up to N leading spaces.
-- For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. If the content starts and ends with a space, one space is removed from each end unless the content consists entirely of spaces. The sequence ` ```code``` ` also works at the start of a line.
+- For inline code, use matching runs of backticks. For example, ``a`b|c`` contains a literal backtick and a pipe. Each line break inside code becomes one space. Adjacent spaces and backslashes are preserved. If the content starts and ends with a space, one space is removed from each end unless the content consists entirely of spaces. The sequence ` ```code``` ` also works at the start of a line.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.
 - Links and images accept padding around the target, as in `[label]( page:guide )`. Spaces inside the label are preserved. Use balanced parentheses or backslash escapes for punctuation in a target. Enclose a target containing spaces in angle brackets, as in `![alt](<assets/my icon.png>)`. The host receives the unescaped target without the brackets or URL encoding. Link titles are unsupported.
 - Default link labels keep the surrounding text style and inline formatting. They are not clickable. The default renderer shows image alt text and skips standalone images with blank alt text. The document retains all targets for custom renderers.
@@ -66,7 +66,7 @@ The parser skips raw HTML processing, Setext headings, indented code blocks, ref
 
 ![The same narrow viewport scrolled to the left and right edges of a table](images/markdown-table.svg)
 
-The header and separator must have the same number of columns. Each row needs at least one delimiting `|`. Outer pipes are optional in multi-column tables. Cells support inline styles and links. Write `\|` for a literal pipe in text. Pipes inside inline code need no escaping.
+The header and separator must have the same number of columns. Each row needs at least one delimiting `|`. Outer pipes are optional in multi-column tables. Cells support inline styles and links. Write `\|` for a literal pipe in text. In table cells, inline code displays both `a\|b` and `a|b` as `a|b`. Outside tables, inline code preserves the backslash.
 
 `MarkdownBlock.Table.Alignment` preserves the distinction between `---` (unspecified, `NONE`) and `:---` (`LEFT`). The default renderer maps both to `START`. Use `:---:` for `CENTER` and `---:` for `RIGHT`.
 

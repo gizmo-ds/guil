@@ -282,6 +282,16 @@ class MarkdownParserTest {
     }
 
     @Test
+    void onlyTableCodeConsumesEscapesBeforePipes() {
+        var blocks = Markdown.parse("`a\\|b` | B\n--- | ---\n``a`\\|b|c\\*`` | `\\|`\n\n`a\\|b`").blocks();
+        var table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(new Paragraph(List.of(new Code("a|b"))), table.rows().get(0).get(0));
+        assertEquals(List.of(new Paragraph(List.of(new Code("a`|b|c\\*"))),
+            new Paragraph(List.of(new Code("|")))), table.rows().get(1));
+        assertEquals(new Paragraph(List.of(new Code("a\\|b"))), blocks.get(1));
+    }
+
+    @Test
     void tablePipesInsideCodeUseMatchingBacktickRuns() {
         var blocks = Markdown.parse("""
             | ``a`b|c`` | Header |
@@ -295,6 +305,24 @@ class MarkdownParserTest {
         assertEquals(List.of(new Paragraph(List.of(new Code("a```b|c"))), paragraph("next")), table.rows().get(1));
         assertEquals(List.of(new Paragraph(List.of(new Code("a``|b"))), paragraph("last")), table.rows().get(2));
         assertEquals(List.of(paragraph("``open`"), paragraph("separate")), table.rows().get(3));
+    }
+
+    @Test
+    void codeSpansKeepWhitespaceAndBackslashesAcrossSourceLines() {
+        assertEquals(List.of(new Paragraph(List.of(new Code("a   b"), new Text(" / "), new Code("a\\ b"),
+                new Text(" / "), new Code("a    b"), new Text("\nnext")))),
+            Markdown.parse("`a  \nb` / `a\\\nb` / `` a \r\n  b ``  \n  next").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Code("x"), new Text(" "), new Code("   ")))),
+            Markdown.parse("`\nx\n` `  \n`").blocks());
+        assertEquals(List.of(paragraph("`open\na\\ b\nc d")),
+            Markdown.parse("`open\\\n  a\\\\\nb  \n\tc \n d").blocks());
+    }
+
+    @Test
+    void aLineBreakCanPadButCannotSplitAnAngleDestination() {
+        assertEquals(List.of(new Paragraph(List.of(new Text("[a](<two lines>) "),
+                new Link(List.of(new Text("b")), "two words")))),
+            Markdown.parse("[a](<two\nlines>) [b](\n  <two words>\n)").blocks());
     }
 
     @Test

@@ -42,7 +42,9 @@ final class BlockParser {
             }
             MarkdownBlock block = indent <= 3 && indent == start ? block(raw, line, indent) : null;
             if (block == null) {
-                appendLine(line);
+                // Only the inline parser knows which line breaks fall inside code or a target.
+                if (paragraph.isEmpty()) paragraph.append(line);
+                else paragraph.append('\n').append(raw);
                 cursor++;
             } else {
                 flush();
@@ -106,22 +108,9 @@ final class BlockParser {
         return new Quote(new BlockParser(body, depth + 1).document());
     }
 
-    private void appendLine(String line) {
-        if (!paragraph.isEmpty()) {
-            String previous = lines.get(cursor - 1);
-            int slash = previous.length();
-            while (slash > 0 && previous.charAt(slash - 1) == '\\') slash--;
-            if ((previous.length() - slash) % 2 == 1) {
-                paragraph.setCharAt(paragraph.length() - 1, '\n');
-            } else {
-                paragraph.append(previous.endsWith("  ") ? '\n' : ' ');
-            }
-        }
-        paragraph.append(trimEnd(line));
-    }
-
     private void flush() {
         if (paragraph.isEmpty()) return;
+        while (space(paragraph.charAt(paragraph.length() - 1))) paragraph.setLength(paragraph.length() - 1);
         blocks.add(new Paragraph(InlineParser.parse(paragraph.toString())));
         paragraph.setLength(0);
     }
@@ -163,7 +152,7 @@ final class BlockParser {
     private static List<Paragraph> tableRow(List<String> cells, int width) {
         List<Paragraph> row = new ArrayList<>(width);
         for (String cell : cells) {
-            row.add(cell.isEmpty() ? EMPTY_CELL : new Paragraph(InlineParser.parse(cell)));
+            row.add(cell.isEmpty() ? EMPTY_CELL : new Paragraph(InlineParser.parse(cell, true)));
         }
         while (row.size() < width) row.add(EMPTY_CELL);
         return row;

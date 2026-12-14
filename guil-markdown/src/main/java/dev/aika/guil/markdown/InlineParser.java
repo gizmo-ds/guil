@@ -95,21 +95,39 @@ final class InlineParser {
     }
 
     static List<MarkdownInline> parse(String source) {
+        return parse(source, false);
+    }
+
+    static List<MarkdownInline> parse(String source, boolean tableCell) {
         if (source.isEmpty()) return List.of();
         for (int i = 0; i < source.length(); i++) {
             switch (source.charAt(i)) {
-                case '[' -> { return parseMarkup(source, i > 0 && source.charAt(i - 1) == '!' ? i - 1 : i); }
-                case '\\', '`', '*', '~' -> { return parseMarkup(source, i); }
+                case '[', '\\', '`', '*', '~', '\n' -> {
+                    int start = i > 0 && source.startsWith("![", i - 1) ? i - 1 : i;
+                    return parseMarkup(source, start, tableCell);
+                }
             }
         }
         return List.of(new Text(source));
     }
 
-    private static List<MarkdownInline> parseMarkup(String source, int start) {
+    private static List<MarkdownInline> parseMarkup(String source, int start, boolean tableCell) {
         Frame frame = new Frame(null, "");
         frame.text.append(source, 0, start);
         for (int i = start; i < source.length();) {
             char c = source.charAt(i);
+            if (c == '\n' || (c == '\\' && source.startsWith("\\\n", i))) {
+                boolean hard = c == '\\' || (i >= 2 && source.startsWith("  ", i - 2));
+                if (c == '\\') i++;
+                else {
+                    int end = frame.text.length();
+                    while (end > 0 && horizontalSpace(frame.text.charAt(end - 1))) end--;
+                    frame.text.setLength(end);
+                }
+                frame.text.append(hard ? '\n' : ' ');
+                i = skipPadding(source, i + 1);
+                continue;
+            }
             if (c == '\\' && i + 1 < source.length() && isPunctuation(source.charAt(i + 1))) {
                 frame.text.append(source.charAt(i + 1));
                 i += 2;
@@ -118,7 +136,7 @@ final class InlineParser {
             if (c == '`') {
                 CodeSpan span = codeSpan(source, i);
                 if (span.contentEnd() < 0) frame.text.append(source, i, span.next());
-                else frame.add(span.code(source));
+                else frame.add(span.code(source, tableCell));
                 i = span.next();
                 continue;
             }
@@ -173,13 +191,15 @@ final class InlineParser {
 
     /** An unmatched opener has no content and advances only past its own run. */
     record CodeSpan(int contentStart, int contentEnd, int next) {
-        Code code(String source) {
-            if (source.charAt(contentStart) == ' ' && source.charAt(contentEnd - 1) == ' ') {
-                for (int i = contentStart + 1; i < contentEnd - 1; i++) {
-                    if (source.charAt(i) != ' ') return new Code(source.substring(contentStart + 1, contentEnd - 1));
+        Code code(String source, boolean tableCell) {
+            String text = source.substring(contentStart, contentEnd);
+            text = tableCell ? text.replace("\\|", "|") : text.replace('\n', ' ');
+            if (text.startsWith(" ") && text.endsWith(" ")) {
+                for (int i = 1; i < text.length() - 1; i++) {
+                    if (text.charAt(i) != ' ') return new Code(text.substring(1, text.length() - 1));
                 }
             }
-            return new Code(source.substring(contentStart, contentEnd));
+            return new Code(text);
         }
     }
 
@@ -236,8 +256,10 @@ final class InlineParser {
         return null;
     }
 
+    private static boolean horizontalSpace(char c) { return c == ' ' || c == '\t'; }
+
     private static int skipPadding(String source, int pos) {
-        while (pos < source.length() && (source.charAt(pos) == ' ' || source.charAt(pos) == '\t')) pos++;
+        while (pos < source.length() && (horizontalSpace(source.charAt(pos)) || source.charAt(pos) == '\n')) pos++;
         return pos;
     }
 
