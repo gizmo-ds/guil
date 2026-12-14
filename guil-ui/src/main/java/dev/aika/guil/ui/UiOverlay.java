@@ -89,7 +89,7 @@ public final class UiOverlay implements AutoCloseable {
     /**
      * Anchors this layer to a node, replacing fixed viewport placement until {@link #moveTo(int, int)} is called.
      * Placement follows the anchor's visible (transformed and clipped) bounds and closes when it leaves the tree
-     * or becomes invisible. The layer also inherits the anchor's theme.
+     * or becomes invisible. The layer also inherits the anchor's theme and inline direction.
      */
     public UiOverlay anchorTo(UiNode anchor) {
         runtime.checkUserMutation();
@@ -99,6 +99,7 @@ public final class UiOverlay implements AutoCloseable {
         runtime.validateAnchorLayerOrder(this, anchor);
         this.anchor = anchor;
         runtime.themeChanged();
+        runtime.markLayoutDirty();
         return this;
     }
 
@@ -111,8 +112,10 @@ public final class UiOverlay implements AutoCloseable {
         if (!anchored && this.x == x && this.y == y) return;
         this.x = x;
         this.y = y;
-        if (anchored) runtime.themeChanged();
-        else runtime.markBoundsDirty();
+        if (anchored) {
+            runtime.themeChanged();
+            runtime.markLayoutDirty();
+        } else runtime.markBoundsDirty();
     }
 
     static boolean placeBelow(UiRect anchor, int contentHeight, UiRect viewport) {
@@ -122,7 +125,11 @@ public final class UiOverlay implements AutoCloseable {
     }
 
     static int positionX(UiRect anchor, int width, UiRect viewport) {
-        int x = anchor.left() - viewport.left();
+        return positionX(anchor, width, viewport, false);
+    }
+
+    static int positionX(UiRect anchor, int width, UiRect viewport, boolean rtl) {
+        int x = (rtl ? anchor.right() - width : anchor.left()) - viewport.left();
         return Math.max(0, Math.min(x, viewport.width() - width));
     }
 

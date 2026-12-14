@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Layout;
 
 import java.util.ArrayList;
@@ -184,6 +185,7 @@ public final class UiRuntime implements AutoCloseable {
         overlay.themeOwner = null;
         themeChanged();
         Throwable failure = overlay.exiting ? null : cleanup(null, () -> releaseOverlayInput(overlay, restoreFocus));
+        overlay.root.layout.direction(overlay.root.style.layoutStyle().direction());
         failure = cleanup(failure, overlay.root::unbind);
         rethrow(cleanup(failure, overlay::notifyClosed));
     }
@@ -245,6 +247,29 @@ public final class UiRuntime implements AutoCloseable {
         return owner != null && owner.runtime == this ? owner : null;
     }
 
+    private UiNode overlayOwner(UiNode layerRoot) {
+        for (UiOverlay overlay : overlays) {
+            if (overlay.root == layerRoot) return themeOwner(overlay);
+        }
+        return null;
+    }
+
+    Direction inheritedDirection(UiNode layerRoot) {
+        // Bound the walk in case an anchor was reparented into a dependent overlay.
+        for (int remaining = overlays.size(); layerRoot != root && remaining > 0; remaining--) {
+            UiNode owner = overlayOwner(layerRoot);
+            if (owner == null) break;
+            for (UiNode node = owner; node != null; node = node.parent) {
+                Direction direction = node.style.layoutStyle().direction();
+                if (direction != Direction.INHERIT) return direction;
+                layerRoot = node;
+            }
+        }
+        if (root == null) return Direction.LTR;
+        Direction direction = root.style.layoutStyle().direction();
+        return direction == Direction.INHERIT ? Direction.LTR : direction;
+    }
+
     UiTheme themeFor(UiNode node) {
         // Reparenting an anchor can create a cycle between overlay trees.
         int remainingLayers = overlays.size();
@@ -254,14 +279,7 @@ public final class UiRuntime implements AutoCloseable {
                 node = node.parent;
             } else {
                 if (node == root || remainingLayers-- == 0) break;
-                UiNode layerRoot = node;
-                node = null;
-                for (UiOverlay overlay : overlays) {
-                    if (overlay.root == layerRoot) {
-                        node = themeOwner(overlay);
-                        break;
-                    }
-                }
+                node = overlayOwner(node);
             }
         }
         return theme;
@@ -891,7 +909,12 @@ public final class UiRuntime implements AutoCloseable {
                 boolean relayout = dirty;
                 if (relayout) {
                     root.layout.computeLayout(width, height);
-                    for (UiOverlay overlay : overlays) overlay.root.layout.computeLayout(width, height);
+                    for (UiOverlay overlay : overlays) {
+                        // Each overlay is a separate layout tree. Preserve the authored INHERIT style.
+                        UiNode content = overlay.root;
+                        content.layout.direction(content.direction());
+                        content.layout.computeLayout(width, height);
+                    }
                 }
                 needsViewportClip = false;
                 updateBounds(root, viewport.left(), viewport.top(), viewport, VisualGeometry.IDENTITY, relayout);
@@ -915,7 +938,7 @@ public final class UiRuntime implements AutoCloseable {
                             int contentWidth = Math.round(layout.width());
                             int contentHeight = Math.round(layout.height());
                             boolean below = UiOverlay.placeBelow(anchorBounds, contentHeight, viewport);
-                            x = UiOverlay.positionX(anchorBounds, contentWidth, viewport);
+                            x = UiOverlay.positionX(anchorBounds, contentWidth, viewport, anchor.isRtl());
                             y = UiOverlay.positionY(anchorBounds, contentHeight, viewport, below);
                             overlay.x = x;
                             overlay.y = y;
@@ -931,6 +954,8 @@ public final class UiRuntime implements AutoCloseable {
                             y = Math.max(0, y - 2 * TOOLTIP_CURSOR_OFFSET_Y - Math.round(layout.height()));
                         }
                     }
+                    // Overlay x is physical. Cancel the layout engine's right alignment of RTL roots.
+                    if (overlay.root.isRtl()) x -= Math.round(overlay.root.layout.layout().x());
                     updateBounds(overlay.root, viewport.left() + x, viewport.top() + y, viewport, VisualGeometry.IDENTITY, relayout);
                 }
                 dirty = false;

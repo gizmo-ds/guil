@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutStyle;
@@ -101,6 +102,19 @@ public class UiNode {
     public UiNode parent() { return parent; }
     public List<UiNode> children() { return List.copyOf(children); }
     public UiStyle style() { return style; }
+
+    /** Effective inline direction, inherited from ancestors and defaulting to LTR. */
+    public Direction direction() {
+        UiNode node = this;
+        while (true) {
+            Direction direction = node.style.layoutStyle().direction();
+            if (direction != Direction.INHERIT) return direction;
+            if (node.parent == null) return runtime == null ? Direction.LTR : runtime.inheritedDirection(node);
+            node = node.parent;
+        }
+    }
+
+    public boolean isRtl() { return direction() == Direction.RTL; }
 
     /** Last computed unclipped layout bounds, before visual transforms. */
     public UiRect bounds() { return bounds; }
