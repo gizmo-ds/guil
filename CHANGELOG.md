@@ -8,6 +8,15 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ## [Unreleased]
 
+### Added
+
+- `UiNode.nanoTime()` exposes the bound `UiHost` monotonic clock (falling back to `System.nanoTime()` while detached).
+
+### Fixed
+
+- `UiRuntime.advanceAnimations()` no longer throws `IndexOutOfBoundsException` when an exiting `AnimatedOverlay` closes another overlay in its callback.
+- `GraphEditor` double-click timing now uses the host clock via `UiNode.nanoTime()`, and preview wires guard against missing sockets and `TITLE_ONLY` collapsed cards.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

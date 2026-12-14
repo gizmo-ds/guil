@@ -8,6 +8,15 @@
 
 ## [未发布]
 
+### 新增
+
+- `UiNode.nanoTime()` 暴露当前绑定的 `UiHost` 单调时钟（未挂载时回退至 `System.nanoTime()`）。
+
+### 修复
+
+- 修复离场中的 `AnimatedOverlay` 在回调里关闭其他 overlay 时，`UiRuntime.advanceAnimations()` 可能抛出 `IndexOutOfBoundsException` 的问题。
+- 修复 `GraphEditor` 双击计时未走宿主时钟（改用 `UiNode.nanoTime()`），以及预览连线在端口缺失或卡片折叠为 `TITLE_ONLY` 时可能空指针或锚点错位的问题。
+
 ## [0.4.0] - 2026-12-14
 
 ### 新增
