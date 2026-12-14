@@ -162,4 +162,37 @@ class VirtualListTest {
             .style(style -> style.size(40, 20).gapY(10_000)),
             () -> text -> new Size(8, 10), 40, 20));
     }
+
+    @Test
+    void updaterFailureStillCommitsListStateAndRetriesOnNextUpdate() {
+        record Item(int id, String label) { }
+        AtomicReference<State<List<Item>>> state = new AtomicReference<>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<List<Item>> items = scope.state(List.of(new Item(1, "a1"), new Item(2, "b1"), new Item(3, "c1")));
+            state.set(items);
+            return Ui.virtualList(items, 10, Item::id, item -> Ui.text(item.label()), (item, node) -> {
+                if ("bad".equals(item.label())) throw new IllegalStateException("bad item");
+                ((TextNode) node).text(item.label());
+            }).style(style -> style.size(80, 40));
+        }, () -> text -> new Size(8 * text.length(), 10), 80, 40)) {
+            ScrollView list = (ScrollView) runtime.root();
+            assertThrows(IllegalStateException.class, () -> state.get().set(
+                List.of(new Item(1, "a2"), new Item(2, "bad"), new Item(3, "c2"), new Item(4, "d2"))));
+            runtime.layout();
+
+            assertEquals(40, list.contentHeight());
+            assertEquals("a2", ((TextNode) list.children().get(1).children().get(0)).text());
+            assertEquals("b1", ((TextNode) list.children().get(2).children().get(0)).text());
+            assertEquals("c1", ((TextNode) list.children().get(3).children().get(0)).text());
+            assertEquals("d2", ((TextNode) list.children().get(4).children().get(0)).text());
+
+            state.get().set(List.of(new Item(1, "a2"), new Item(2, "b2"), new Item(3, "c2"), new Item(4, "d2")));
+            runtime.layout();
+
+            assertEquals("a2", ((TextNode) list.children().get(1).children().get(0)).text());
+            assertEquals("b2", ((TextNode) list.children().get(2).children().get(0)).text());
+            assertEquals("c2", ((TextNode) list.children().get(3).children().get(0)).text());
+            assertEquals("d2", ((TextNode) list.children().get(4).children().get(0)).text());
+        }
+    }
 }

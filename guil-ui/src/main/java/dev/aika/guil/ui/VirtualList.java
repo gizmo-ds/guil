@@ -69,22 +69,29 @@ final class VirtualList<T, K> extends ScrollView {
         }
         itemExtent(size, rowPitch());
         Map<K, Object[]> kept = new HashMap<>();
-        for (int i = 0; i < size; i++) {
-            K itemKey = nextKeys.get(i);
-            Object[] row = retained.get(itemKey);
-            if (row == null) continue;
-            T item = nextValues.get(i);
-            if (!Objects.equals(row[0], item)) {
-                updater.accept(item, ((UiNode) row[1]).children.get(0));
-                row[0] = item;
+        if (!retained.isEmpty()) {
+            for (int i = 0; i < size; i++) {
+                K itemKey = nextKeys.get(i);
+                Object[] row = retained.get(itemKey);
+                if (row != null) kept.put(itemKey, row);
             }
-            kept.put(itemKey, row);
         }
         retained = kept;
         itemValues = nextValues;
         itemKeys = nextKeys;
         first = end = -1;
         markDirty();
+        if (!kept.isEmpty()) {
+            for (int i = 0; i < size; i++) {
+                Object[] row = kept.get(nextKeys.get(i));
+                if (row == null) continue;
+                T item = nextValues.get(i);
+                if (!Objects.equals(row[0], item)) {
+                    updater.accept(item, ((UiNode) row[1]).children.get(0));
+                    row[0] = item;
+                }
+            }
+        }
     }
 
     @Override
@@ -155,7 +162,7 @@ final class VirtualList<T, K> extends ScrollView {
                     .margin(0, 0, rowMargin, 0).build());
                 existing = new Object[]{item, wrapper};
             } else {
-                existing[0] = item;
+                if (Objects.equals(existing[0], item)) existing[0] = item;
                 wrapper = (UiNode) existing[1];
                 Length desiredMargin = Length.px(rowMargin);
                 if (!wrapper.style.layoutStyle().marginBottom().equals(desiredMargin)) {
