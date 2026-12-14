@@ -53,7 +53,37 @@ Links cannot contain other links. In `[outer [inner](u1)](u2)`, only `inner` lin
 
 Image alt text can contain `](`. For example, `![a](b](asset:icon(2))` has the alt text `a](b` and the target `asset:icon(2)`. Escape literal square brackets with `\[` or `\]` when they are unpaired.
 
-The parser skips raw HTML processing, Setext headings, indented code blocks, reference definitions and complex lazy continuations. Nesting is limited to 16 block containers and 32 inline delimiters.
+## Differences from CommonMark and GFM
+
+GUIL supports a subset of [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) and selected [GitHub Flavored Markdown (GFM)](https://github.github.com/gfm/) extensions. These differences matter when importing existing Markdown guides.
+
+### CommonMark syntax
+
+| Syntax | GUIL behavior | Writing tips |
+| --- | --- | --- |
+| Headings and code blocks | Setext headings are unsupported. A line of `---` below text creates a divider. Four spaces of indentation do not start a code block. | Use `## Heading` and fenced code blocks. |
+| Quote and list continuations | Omitting `>` or the required indentation ends the quote or list item, even within a paragraph. | Repeat `>` on each line and indent list continuations to the item text column. |
+| Ordered lists | `1)` stays literal. `2. Item` can interrupt a paragraph, where CommonMark requires an ordered list to start at `1`. | Leave a blank line before the list and use a period after the number. |
+| List grouping | Switching between `-`, `+` and `*` keeps the same list. GUIL does not distinguish tight and loose lists. An empty marker can take indented text after a blank line as its content. | Use the same bullet throughout and put content on the first line of each item. |
+| Emphasis | `_italic_` and `__bold__` stay literal. Simplified punctuation and bracket rules italicize the period in `a*.*b` and leave `**[abc**` unstyled. | Use `*` and `**`. Escape literal markers with a backslash. |
+| Nested emphasis | `*例**粗体**说明*` is all italic with no bold text. `***a** b*` leaves visible stars. Mismatched markers favor a matching outer style. | Close each styled run separately, as in `***a*** *b*`. |
+| Links and images | Reference links and definitions, optional titles and autolinks such as `<https://example.org>` are unsupported. An unescaped `[` invalidates a bare destination. | Use `[label](target)`. Wrap destinations containing brackets as in `[query](<page:foo?x[]=1>)`. |
+| Standalone images | CommonMark treats images as inline content. GUIL gives an image on its own line a separate block even without surrounding blank lines. The alt text in `![**ore**](asset:ore)` keeps the stars. | Use plain alt text and leave blank lines around standalone images. |
+| HTML and characters | GUIL does not interpret raw HTML or decode entities such as `&amp;` and `&#42;`. It preserves `U+0000` and backslash escapes in fence info strings. | Enter characters directly and escape Markdown punctuation where needed. |
+
+### GFM extensions
+
+- **Table boundaries.** GFM can treat plain text immediately after a table as its next row's first cell. GUIL requires a delimiting `|` on every row, including a single-column header. A line without one or a standalone image ends the table. Leave a blank line after tables.
+- **Code in table cells.** GUIL accepts `a|b` inside a code span. GFM splits cells first, so write `a\|b` for portability.
+- **Strikethrough.** GFM accepts one or two tildes on each side. GUIL recognizes `~~text~~` only. Single tildes stay literal and runs of three can leave extra tildes visible.
+- **Task lists.** GUIL recognizes `[ ]`, `[x]` and `[X]` on the list marker line. An unchecked box requires one ordinary space between the brackets. GFM also accepts other whitespace characters.
+- **Autolinks.** Bare URLs and email addresses stay plain text. Write `[site](https://example.org)` or `[email](mailto:user@example.org)` to create a link.
+
+### Implementation limits and default display
+
+Nesting is limited to 16 block containers and 32 inline delimiters. Each table can add up to 4,096 implicit empty cells. An empty fenced block and one containing a single blank line both produce an empty code string.
+
+The default renderer skips empty quotes and list items while preserving later item numbers. Soft line breaks become a space, even between Chinese characters. Links display only their labels, images display only alt text and task checkboxes are read-only. Heading sizes, syntax highlighting, resource loading and link activation depend on the theme or host. See [Hosts and themes](#hosts-and-themes).
 
 ## Tables
 
