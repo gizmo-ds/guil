@@ -24,9 +24,11 @@ final class InlineParser {
             this.opener = opener;
         }
 
+        boolean isLabel() { return opener.equals("[") || opener.equals("!["); }
+
         Frame openLabel() {
             for (Frame f = this; f != null; f = f.parent) {
-                if (f.opener.equals("[")) return f;
+                if (f.isLabel()) return f;
             }
             return null;
         }
@@ -38,7 +40,7 @@ final class InlineParser {
             // Prefer a strong opener for exactly two stars. Three can close both styles inside out.
             boolean pair = source.startsWith("**", index) && !source.startsWith("***", index);
             Frame emphasis = null;
-            for (Frame f = this; f.parent != null && !f.opener.equals("["); f = f.parent) {
+            for (Frame f = this; f.parent != null && !f.isLabel(); f = f.parent) {
                 if (!source.startsWith(f.opener, index)) continue;
                 if (!pair || !f.opener.equals("*")) return f;
                 if (emphasis == null) emphasis = f;
@@ -80,10 +82,14 @@ final class InlineParser {
             return parent;
         }
 
-        Frame closeLink(String target) {
+        Frame closeLabel(String target) {
             flush();
-            parent.containsLink = true;
-            parent.add(new Link(content, target));
+            if (opener.equals("![")) {
+                parent.add(new InlineImage(content, target));
+            } else {
+                parent.containsLink = true;
+                parent.add(new Link(content, target));
+            }
             return parent;
         }
     }
@@ -92,7 +98,8 @@ final class InlineParser {
         if (source.isEmpty()) return List.of();
         for (int i = 0; i < source.length(); i++) {
             switch (source.charAt(i)) {
-                case '\\', '`', '[', '*', '~' -> { return parseMarkup(source, i); }
+                case '[' -> { return parseMarkup(source, i > 0 && source.charAt(i - 1) == '!' ? i - 1 : i); }
+                case '\\', '`', '*', '~' -> { return parseMarkup(source, i); }
             }
         }
         return List.of(new Text(source));
@@ -127,9 +134,10 @@ final class InlineParser {
                     frame = frame.closeStyle();
                     continue;
                 }
-                int end = !frame.containsLink && source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
+                boolean canLink = !frame.containsLink || frame.opener.equals("![");
+                int end = canLink && source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
                 if (end >= 0) {
-                    frame = frame.closeLink(source.substring(i + 2, end));
+                    frame = frame.closeLabel(source.substring(i + 2, end));
                     i = end + 1;
                 } else {
                     frame = frame.closeAsText();
@@ -139,6 +147,7 @@ final class InlineParser {
                 continue;
             }
             String opener = switch (c) {
+                case '!' -> source.startsWith("![", i) ? "![" : null;
                 case '[' -> "[";
                 case '*' -> source.startsWith("**", i) ? "**" : "*";
                 case '~' -> source.startsWith("~~", i) ? "~~" : null;

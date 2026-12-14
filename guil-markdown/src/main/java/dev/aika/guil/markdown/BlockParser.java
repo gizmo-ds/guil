@@ -163,9 +163,7 @@ final class BlockParser {
     private static List<Paragraph> tableRow(List<String> cells, int width) {
         List<Paragraph> row = new ArrayList<>(width);
         for (String cell : cells) {
-            if (cell.isEmpty()) row.add(EMPTY_CELL);
-            else if (image(cell) != null) row.add(new Paragraph(List.of(new MarkdownInline.Text(cell))));
-            else row.add(new Paragraph(InlineParser.parse(cell)));
+            row.add(cell.isEmpty() ? EMPTY_CELL : new Paragraph(InlineParser.parse(cell)));
         }
         while (row.size() < width) row.add(EMPTY_CELL);
         return row;

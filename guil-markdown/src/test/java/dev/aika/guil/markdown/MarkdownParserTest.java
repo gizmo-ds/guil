@@ -129,11 +129,16 @@ class MarkdownParserTest {
     }
 
     @Test
-    void exclamationBeforeInlineLinkIsPunctuation() {
+    void inlineImagesDifferFromEscapedExclamationsAndStandaloneBlocks() {
         var link = new Link(List.of(new Text("url")), "u");
-        assertEquals(List.of(new Paragraph(List.of(new Text("注意!"), link, new Text(" / !"), link,
-            new Text(" / !"), link)), new Image("url", "u")),
+        var image = new InlineImage(link.label(), "u");
+        assertEquals(List.of(new Paragraph(List.of(new Text("注意"), image, new Text(" / !"), link,
+            new Text(" / "), image)), new Image("url", "u")),
             Markdown.parse("注意![url](u) / \\![url](u) / ![url](u)\n![url](u)").blocks());
+        assertEquals(List.of(new Paragraph(List.of(image, new Text(" "), new InlineImage(List.of(), "v")))),
+            Markdown.parse("![url](u) ![](v)").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Link(List.of(image), "page:guide")))),
+            Markdown.parse("[![url](u)](page:guide)").blocks());
     }
 
     @Test
@@ -166,9 +171,12 @@ class MarkdownParserTest {
             A | B
             --- | ---
             ![one](first) | ![two](second)
-            ![one](first) | [two](second)
+            See ![one](first) | [two](second)
             """).blocks().get(0));
-        assertEquals(List.of(paragraph("![one](first)"), paragraph("![two](second)")), table.rows().get(1));
+        var first = new InlineImage(List.of(new Text("one")), "first");
+        var second = new InlineImage(List.of(new Text("two")), "second");
+        assertEquals(List.of(new Paragraph(List.of(first)), new Paragraph(List.of(second))), table.rows().get(1));
+        assertEquals(new Paragraph(List.of(new Text("See "), first)), table.rows().get(2).get(0));
         assertEquals(new Paragraph(List.of(new Link(List.of(new Text("two")), "second"))), table.rows().get(2).get(1));
     }
 

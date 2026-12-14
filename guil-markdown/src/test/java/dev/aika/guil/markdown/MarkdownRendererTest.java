@@ -80,6 +80,21 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void imageFallbacksOnlyInheritTheEnclosingLinkTarget() {
+        var doc = Markdown.parse("See ![ore](asset:a) [![**map** [alt](inside)](asset:b)](page:map)");
+        var text = (TextNode) Markdown.render(doc).children().get(0);
+        assertEquals("See ore map alt", text.text());
+        var targets = new HashMap<String, String>();
+        var paragraph = (MarkdownBlock.Paragraph) doc.blocks().get(0);
+        MarkdownRenderer.DEFAULT.forEachSpan(paragraph.content(), 0, (span, target) -> targets.put(span.text(), target));
+        assertNull(targets.get("ore"));
+        assertEquals("page:map", targets.get("map"));
+        assertEquals("page:map", targets.get("alt"));
+        assertFalse(targets.containsValue("asset:a"));
+        assertFalse(targets.containsValue("asset:b"));
+    }
+
+    @Test
     void emptyListsLeaveNoMarkersOrBlockGaps() {
         assertTrue(Markdown.render("-").children().isEmpty());
         var page = Markdown.render("before\n\n-\n- ![](hidden)\n- -\n> 1.\nafter");

@@ -28,4 +28,12 @@ public sealed interface MarkdownInline {
             Objects.requireNonNull(target);
         }
     }
+
+    /** A resource embedded in text. Its target is independent of any enclosing link. */
+    record InlineImage(List<MarkdownInline> alt, String target) implements MarkdownInline {
+        public InlineImage {
+            alt = List.copyOf(alt);
+            Objects.requireNonNull(target);
+        }
+    }
 }

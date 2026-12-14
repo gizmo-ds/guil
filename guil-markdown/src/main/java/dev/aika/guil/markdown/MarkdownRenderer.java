@@ -170,7 +170,10 @@ public class MarkdownRenderer {
                 }, target, styleLinks);
             } else if (inline instanceof Link link) {
                 TextSpan label = styleLinks ? style.withUnderline(true).withColor(theme.linkColor()) : style;
-                append(out, link.label(), label, link.target(), styleLinks);
+                append(out, link.label(), label, styleLinks ? link.target() : target, styleLinks);
+            } else if (inline instanceof InlineImage image) {
+                // Only an enclosing link is interactive, never a resource or a link inside its alt text.
+                append(out, image.alt(), style, target, false);
             } else {
                 String value = inline instanceof Code code ? code.text() : ((Text) inline).text();
                 Integer color = inline instanceof Code ? Integer.valueOf(theme.codeColor()) : style.color();

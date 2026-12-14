@@ -46,7 +46,9 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 链接文字或外层样式中未闭合的样式标记原样显示。例如，`[file*.txt](url)` 的链接文字为 `file*.txt`，`**hello ~~world**` 会将 `hello ~~world` 整段加粗。链接文字内的标记不能闭合外层样式。
 
-在 `注意![指南](page:guide)` 中，`!` 属于正文，`指南` 是链接。链接不能嵌套。`[外层 [内层](u1)](u2)` 中只有 `内层` 指向 `u1`，外层方括号和 `(u2)` 原样显示。
+独占一行的图片使用 `MarkdownBlock.Image`。段落、标题和表格单元格里的图片使用 `MarkdownInline.InlineImage`，默认显示替代文字。对于 `[![地图](asset:map)](page:guide)`，图片资源为 `asset:map`，`forEachSpan` 给宿主的跳转目标为 `page:guide`。要在普通链接前显示感叹号，写成 `\![指南](page:guide)`。
+
+链接不能嵌套。`[外层 [内层](u1)](u2)` 中只有 `内层` 指向 `u1`，外层方括号和 `(u2)` 原样显示。
 
 图片替代文本可包含 `](`。例如，`![a](b](asset:icon(2))` 的替代文本为 `a](b`，目标为 `asset:icon(2)`。单独出现的方括号可以用 `\[` 或 `\]` 转义。
 

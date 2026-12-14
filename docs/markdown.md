@@ -46,7 +46,9 @@ Block markers and closing fences allow up to three leading spaces. Deeper indent
 
 Unmatched style markers stay visible inside a link label or a surrounding style. For example, `[file*.txt](url)` links the full label `file*.txt`, and `**hello ~~world**` renders `hello ~~world` in bold. Markers inside a label cannot close a style outside it.
 
-In `Note![guide](page:guide)`, the `!` stays in the text and `guide` is a link. Links cannot contain other links. In `[outer [inner](u1)](u2)`, only `inner` links to `u1`. The outer brackets and `(u2)` remain visible.
+Standalone images use `MarkdownBlock.Image`. Images in paragraphs, headings and table cells use `MarkdownInline.InlineImage` and display their alt text by default. In `[![map](asset:map)](page:guide)`, the resource is `asset:map` and `forEachSpan` reports `page:guide` as the link target. Write `\![guide](page:guide)` for a literal exclamation mark followed by a link.
+
+Links cannot contain other links. In `[outer [inner](u1)](u2)`, only `inner` links to `u1`. The outer brackets and `(u2)` remain visible.
 
 Image alt text can contain `](`. For example, `![a](b](asset:icon(2))` has the alt text `a](b` and the target `asset:icon(2)`. Escape literal square brackets with `\[` or `\]` when they are unpaired.
 
