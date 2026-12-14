@@ -92,9 +92,10 @@ public final class HostTextNode extends FluentNode<HostTextNode> {
         if (context.visibleBounds().isEmpty()) return;
         UiRect content = contentBounds();
         if (content.isEmpty()) return;
+        TextHorizontalAlign physicalAlign = align.physical(isRtl());
         float s = scale;
         if (s == 1.0f) {
-            text.paint(context, content, wrap, align);
+            text.paint(context, content, wrap, physicalAlign);
             return;
         }
         PaintCanvas canvas = context.canvas();
@@ -118,7 +119,7 @@ public final class HostTextNode extends FluentNode<HostTextNode> {
                 UiRect area = new UiRect(content.left(), content.top(),
                     (int) (content.left() + Math.max(1, wrap ? Math.floor(width) : Math.ceil(width))),
                     (int) (content.top() + Math.ceil(content.height() / (double) s)));
-                text.paint(scaledContext, area, wrap, align);
+                text.paint(scaledContext, area, wrap, physicalAlign);
             } finally {
                 backend.popTransform();
             }

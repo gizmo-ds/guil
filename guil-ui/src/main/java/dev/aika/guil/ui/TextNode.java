@@ -22,6 +22,7 @@ public final class TextNode extends FluentNode<TextNode> {
     private float preparedMaxWidth;
     private List<List<TextSpan>> preparedLines;
     private int[][] preparedSpanWidths;
+    private int[][] preparedRtlOffsets;
     private int[] preparedLineWidths;
     private Size preparedSize;
     private Size unboundedSize;
@@ -144,6 +145,7 @@ public final class TextNode extends FluentNode<TextNode> {
             preparedMaxWidth = maxWidth;
             preparedLines = List.of();
             preparedSpanWidths = new int[0][];
+            preparedRtlOffsets = null;
             preparedLineWidths = new int[0];
             preparedSize = s;
             preparedLineHeight = s.height();
@@ -187,6 +189,7 @@ public final class TextNode extends FluentNode<TextNode> {
         preparedMaxWidth = maxWidth;
         preparedLines = wrapped;
         preparedSpanWidths = spanWidths;
+        preparedRtlOffsets = null;
         preparedLineWidths = lineWidths;
         preparedSize = size;
         preparedLineHeight = lineH;
@@ -208,12 +211,13 @@ public final class TextNode extends FluentNode<TextNode> {
         float maxW = wrap ? (contentWidth > 0 ? available : Float.POSITIVE_INFINITY) : Float.NaN;
         prepare(maxW, true);
 
+        boolean rtl = isRtl();
         int lineCount = preparedLines.size();
         int paintedLeft = lineCount == 0 ? 0 : Integer.MAX_VALUE;
         int paintedRight = lineCount == 0 ? 0 : Integer.MIN_VALUE;
         for (int li = 0; li < lineCount; li++) {
             int lw = preparedLineWidths[li];
-            int offset = alignmentOffset(lw, textWidth);
+            int offset = align.offset(textWidth - lw, rtl);
             paintedLeft = Math.min(paintedLeft, offset);
             paintedRight = Math.max(paintedRight, offset + lw);
         }
@@ -235,7 +239,7 @@ public final class TextNode extends FluentNode<TextNode> {
                 int fallbackColor = context.textColor();
                 boolean shadow = context.textShadow();
                 if (!wrap && richText.spans().size() == 1 && richText.spans().get(0).isPlain()) {
-                    int x = startX + alignmentOffset(preparedLineWidths[0], textWidth);
+                    int x = startX + align.offset(textWidth - preparedLineWidths[0], rtl);
                     canvas.drawText(richText.plainText(), x, startY, fallbackColor, shadow);
                     return;
                 }
@@ -244,10 +248,13 @@ public final class TextNode extends FluentNode<TextNode> {
                 for (int li = 0; li < lineCount; li++) {
                     List<TextSpan> lineSpans = preparedLines.get(li);
                     int[] widths = preparedSpanWidths[li];
-                    int x = startX + alignmentOffset(preparedLineWidths[li], textWidth);
+                    int left = startX + align.offset(textWidth - preparedLineWidths[li], rtl);
+                    int[] offsets = rtl && lineSpans.size() > 1 ? rtlOffsets(li) : null;
+                    int x = left;
                     for (int i = 0; i < lineSpans.size(); i++) {
                         TextSpan span = lineSpans.get(i);
                         if (span.text().isEmpty()) continue;
+                        if (offsets != null) x = left + offsets[i];
                         canvas.drawSpan(span, x, y, fallbackColor, shadow);
                         x += widths[i];
                     }
@@ -261,9 +268,48 @@ public final class TextNode extends FluentNode<TextNode> {
         }
     }
 
-    private int alignmentOffset(int lineWidth, int contentWidth) {
-        int spare = Math.max(0, contentWidth - lineWidth);
-        return align == TextHorizontalAlign.START ? 0 : align == TextHorizontalAlign.CENTER ? spare / 2 : spare;
+    // Keep each span intact for host shaping. Place spans from the right, then lay out adjacent
+    // Latin/number spans (including intervening punctuation) as one left-to-right run.
+    private int[] rtlOffsets(int line) {
+        if (preparedRtlOffsets == null) preparedRtlOffsets = new int[preparedLines.size()][];
+        if (preparedRtlOffsets[line] != null) return preparedRtlOffsets[line];
+        List<TextSpan> spans = preparedLines.get(line);
+        int[] widths = preparedSpanWidths[line];
+        int[] offsets = new int[widths.length];
+        int right = preparedLineWidths[line];
+        int firstLtr = -1, lastLtr = -1;
+        for (int i = 0; i <= widths.length; i++) {
+            if (i < widths.length) {
+                right -= widths[i];
+                offsets[i] = right;
+                String text = spans.get(i).text();
+                if (!TextEditing.writesRtl(text, 0, text.length())) {
+                    if (hasLetterOrDigit(text)) {
+                        if (firstLtr < 0) firstLtr = i;
+                        lastLtr = i;
+                    }
+                    continue;
+                }
+            }
+            if (firstLtr >= 0) {
+                int left = offsets[lastLtr];
+                for (int j = firstLtr; j <= lastLtr; j++) {
+                    offsets[j] = left;
+                    left += widths[j];
+                }
+                firstLtr = -1;
+            }
+        }
+        return preparedRtlOffsets[line] = offsets;
+    }
+
+    private static boolean hasLetterOrDigit(String text) {
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            if (Character.isLetterOrDigit(cp)) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
     }
 
     static int lastWhitespace(String text, int start, int end) {

@@ -7,6 +7,10 @@ public non-sealed interface HostText extends TextContent {
     /** Measures this text. The width is infinite when wrapping is disabled or unconstrained. */
     Size measure(float maxWidth, boolean wrap);
 
-    /** Paints this text within the content bounds using the requested wrapping and alignment. */
+    /**
+     * Paints this text within the content bounds. Alignment is already resolved to physical
+     * edges ({@code START} means left and {@code END} means right). For native text layout,
+     * the resolved direction is available via {@code context.node().direction()}.
+     */
     void paint(PaintContext context, UiRect contentBounds, boolean wrap, TextHorizontalAlign align);
 }
