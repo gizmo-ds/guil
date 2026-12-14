@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.Size;
 import dev.aika.guil.Track;
@@ -12,6 +13,38 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ScrollViewTest {
+    @Test
+    void rtlScrollOriginRevealAndThumbDragUseTheRightEdge() {
+        UiNode first = Ui.row().style(s -> s.size(100, 60).flexShrink(0));
+        UiNode last = Ui.row().style(s -> s.size(100, 60).flexShrink(0));
+        ScrollView view = Ui.scrollHorizontal(first, last).style(s -> s.size(100, 60));
+        UiNode root = Ui.row(view).style(s -> s.direction(Direction.RTL).size(100, 60));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, () -> text -> Size.ZERO, 100, 60)) {
+            assertEquals(100, first.bounds().right());
+            assertEquals(0, last.bounds().right());
+            assertTrue(view.scrollIntoView(last));
+            runtime.layout();
+            assertEquals(100, view.scrollX());
+            assertEquals(0, last.bounds().left());
+            assertTrue(runtime.mouseDown(25, 58, 0));
+            assertTrue(runtime.mouseDrag(75, 58, 0, 50, 0));
+            assertTrue(runtime.mouseUp(75, 58, 0));
+            assertEquals(0, view.scrollX());
+            runtime.layout();
+            assertEquals(100, first.bounds().right());
+        }
+    }
+
+    @Test
+    void rtlVerticalTrackInterceptsTheLeftEdge() {
+        ScrollView view = Ui.scroll(Ui.row().style(s -> s.size(100, 180).flexShrink(0)))
+            .style(s -> s.size(100, 60).direction(Direction.RTL));
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> Size.ZERO, 100, 60)) {
+            assertTrue(runtime.mouseDown(2, 55, 0));
+            assertTrue(view.scrollY() > 0);
+        }
+    }
+
     @Test
     void scrollRequestedBeforeFirstGeometryIsAppliedAfterLayout() {
         ScrollView view = Ui.scroll(Ui.text("tall").style(style -> style.size(50, 100)))

@@ -60,6 +60,7 @@ public class ScrollView extends FluentNode<ScrollView> {
             );
     }
 
+    /** Distance from the inline start edge (right in RTL). */
     public float scrollX() { return scrollX; }
     public float scrollY() { return scrollY; }
     public int contentWidth() { return contentWidth; }
@@ -170,7 +171,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         UiRect clip = parent.clipChildrenTo(reachableClip(parent, boundary));
         if (clip.isEmpty()) return UiRect.EMPTY;
         if (parent instanceof ScrollView outer) {
-            clip = clip.translate(-Math.round(outer.scrollX), -Math.round(outer.scrollY));
+            clip = clip.translate(-Math.round(outer.physicalScrollX()), -Math.round(outer.scrollY));
             clip = new UiRect(clip.left(), clip.top(), clip.right() + Math.round(outer.maxScrollX()),
                 clip.bottom() + Math.round(outer.maxScrollY()));
         }
@@ -181,7 +182,9 @@ public class ScrollView extends FluentNode<ScrollView> {
         UiRect target = childBounds(descendant);
         UiRect window = clipChildrenTo(reachableClip(this, boundary));
         if (target.isEmpty() || window.isEmpty()) return false;
-        int dx = revealDelta(target.left(), target.right(), window.left(), window.right());
+        int dx = isRtl()
+            ? revealDelta(-target.right(), -target.left(), -window.right(), -window.left())
+            : revealDelta(target.left(), target.right(), window.left(), window.right());
         int dy = revealDelta(target.top(), target.bottom(), window.top(), window.bottom());
         scrollBy(dx, dy);
         return true;
@@ -309,7 +312,7 @@ public class ScrollView extends FluentNode<ScrollView> {
     @Override
     int childOriginOffsetX() {
         int innerX = contentLayout.hasLayout() ? Math.round(contentLayout.layout().x()) : 0;
-        return innerX - Math.round(scrollX);
+        return innerX + (isRtl() ? Math.round(scrollX) : -Math.round(scrollX));
     }
 
     @Override
@@ -323,7 +326,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         if (!isEnabled()) return false;
         float prevX = scrollX;
         float prevY = scrollY;
-        float dx = scrollHorizontal ? (float) (-deltaX * scrollStep) : 0f;
+        float dx = scrollHorizontal ? (float) ((isRtl() ? deltaX : -deltaX) * scrollStep) : 0f;
         float dy = scrollVertical ? (float) (-deltaY * scrollStep) : 0f;
         if (verticalWheelAsHorizontal && scrollHorizontal && !scrollVertical && dx == 0f && deltaY != 0.0) {
             dx = (float) (-deltaY * scrollStep);
@@ -389,7 +392,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         float offset = Math.max(0f, Math.min(travel, (float) ((vertical ? y : x) - sb[8] - scrollbarDragOffset)));
         float scroll = maxScroll * offset / travel;
         if (vertical) scrollTo(scrollX, scroll);
-        else scrollTo(scroll, scrollY);
+        else scrollTo(isRtl() ? maxScroll - scroll : scroll, scrollY);
     }
 
     @Override
@@ -425,6 +428,10 @@ public class ScrollView extends FluentNode<ScrollView> {
         return theme.metrics().scrollbarThickness();
     }
 
+    private float physicalScrollX() {
+        return isRtl() ? maxScrollX() - scrollX : scrollX;
+    }
+
     private float fillScrollbar(boolean vertical, int[] out, int thickness) {
         float maxScroll = vertical ? maxScrollY() : maxScrollX();
         if (!showScrollbar || !(vertical ? scrollVertical : scrollHorizontal) || maxScroll <= 0f) return 0f;
@@ -443,10 +450,10 @@ public class ScrollView extends FluentNode<ScrollView> {
         int thumb = Math.min(length, Math.max(Math.min(12, length), Math.round(length * (float) length / Math.max(1, content))));
         thickness = Math.min(thickness, vertical ? iw : ih);
         int trackStart = vertical ? it : il;
-        int start = trackStart + Math.round((vertical ? scrollY : scrollX) / maxScroll * (length - thumb));
+        int start = trackStart + Math.round((vertical ? scrollY : physicalScrollX()) / maxScroll * (length - thumb));
         if (vertical) {
-            out[0] = ir - thickness; out[1] = it; out[2] = ir; out[3] = ib;
-            out[4] = out[0]; out[5] = start; out[6] = ir; out[7] = start + thumb;
+            out[0] = isRtl() ? il : ir - thickness; out[1] = it; out[2] = out[0] + thickness; out[3] = ib;
+            out[4] = out[0]; out[5] = start; out[6] = out[2]; out[7] = start + thumb;
         } else {
             out[0] = il; out[1] = ib - thickness; out[2] = ir; out[3] = ib;
             out[4] = start; out[5] = out[1]; out[6] = start + thumb; out[7] = ib;
