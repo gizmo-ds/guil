@@ -222,6 +222,27 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void tableUsesItsOwnColorsAndWrapsAtTheConfiguredWidth() {
+        var doc = Markdown.parse("| Label |\n| --- |\n| " + "word ".repeat(12) + "end |");
+        var theme = MarkdownTheme.builder().tableBorderColor(0xFFEEDDCC).tableHeaderBackground(0xFF112233).build();
+        for (int width : new int[]{180, 360}) {
+            var page = new MarkdownRenderer(theme.toBuilder().tableCellMaxWidth(width).build()).render(doc);
+            var table = (ScrollView) page.children().get(0);
+            var cells = table.children().get(0).children();
+            try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, width, 120)) {
+                fills.clear();
+                runtime.render(this);
+                assertTrue(fills.contains(theme.tableBorderColor()));
+                assertTrue(fills.contains(theme.tableHeaderBackground()));
+                assertFalse(fills.contains(theme.quoteBarColor()));
+                assertFalse(fills.contains(theme.codeBackground()));
+                assertEquals(0, table.maxScrollX());
+                assertEquals(width == 180, cells.get(1).bounds().height() > cells.get(0).bounds().height());
+            }
+        }
+    }
+
+    @Test
     void longCellsWrapWithoutBreakingTheGrid() {
         var page = Markdown.render("Key | Description\n--- | ---\nA | " + "word ".repeat(30) + "end\nB | short");
         var table = (ScrollView) page.children().get(0);

@@ -7,6 +7,8 @@ public final class MarkdownTheme {
     private final float blockGap;
     private final float[] headingScales;
     private final int headingColor, linkColor, codeColor, codeBackground, quoteBarColor;
+    private final int tableBorderColor, tableHeaderBackground;
+    private final float tableCellMaxWidth;
 
     private MarkdownTheme(Builder b) {
         blockGap = b.blockGap;
@@ -20,6 +22,12 @@ public final class MarkdownTheme {
         codeColor = b.codeColor;
         codeBackground = b.codeBackground;
         quoteBarColor = b.quoteBarColor;
+        tableBorderColor = b.tableBorderColor;
+        tableHeaderBackground = b.tableHeaderBackground;
+        tableCellMaxWidth = b.tableCellMaxWidth;
+        if (!Float.isFinite(tableCellMaxWidth) || tableCellMaxWidth <= 0) {
+            throw new IllegalArgumentException("Table cell maximum width must be positive and finite");
+        }
     }
 
     public static Builder builder() { return new Builder(); }
@@ -35,6 +43,9 @@ public final class MarkdownTheme {
     public int codeColor() { return codeColor; }
     public int codeBackground() { return codeBackground; }
     public int quoteBarColor() { return quoteBarColor; }
+    public int tableBorderColor() { return tableBorderColor; }
+    public int tableHeaderBackground() { return tableHeaderBackground; }
+    public float tableCellMaxWidth() { return tableCellMaxWidth; }
 
     private static int headingIndex(int level) {
         if (level < 1 || level > 6) throw new IllegalArgumentException("Heading level must be 1 to 6");
@@ -46,6 +57,8 @@ public final class MarkdownTheme {
         private final float[] headingScales;
         private int headingColor = 0xFFFFD780, linkColor = 0xFF80CFFF, codeColor = 0xFFA8E6B0;
         private int codeBackground = 0x66000000, quoteBarColor = 0xFF8794A8;
+        private int tableBorderColor = 0xFF8794A8, tableHeaderBackground = 0x66000000;
+        private float tableCellMaxWidth = 240;
 
         private Builder() { headingScales = new float[]{1, 1, 1, 1, 1, 1}; }
 
@@ -57,6 +70,9 @@ public final class MarkdownTheme {
             codeColor = theme.codeColor;
             codeBackground = theme.codeBackground;
             quoteBarColor = theme.quoteBarColor;
+            tableBorderColor = theme.tableBorderColor;
+            tableHeaderBackground = theme.tableHeaderBackground;
+            tableCellMaxWidth = theme.tableCellMaxWidth;
         }
 
         /** Non-negative spacing between blocks, in logical pixels. */
@@ -79,6 +95,10 @@ public final class MarkdownTheme {
         public Builder codeColor(int argb) { codeColor = argb; return this; }
         public Builder codeBackground(int argb) { codeBackground = argb; return this; }
         public Builder quoteBarColor(int argb) { quoteBarColor = argb; return this; }
+        public Builder tableBorderColor(int argb) { tableBorderColor = argb; return this; }
+        public Builder tableHeaderBackground(int argb) { tableHeaderBackground = argb; return this; }
+        /** Positive, finite width in logical pixels, including cell padding and borders. Defaults to 240. */
+        public Builder tableCellMaxWidth(float width) { tableCellMaxWidth = width; return this; }
         public MarkdownTheme build() { return new MarkdownTheme(this); }
     }
 }

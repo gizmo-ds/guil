@@ -103,9 +103,9 @@ public class MarkdownRenderer {
                 case RIGHT -> TextHorizontalAlign.END;
             };
             cells[i] = renderTableCell(content, alignment).style(s -> {
-                s.maxWidth(240).padding(3, 5).border(header ? 1 : 0, 1, 1, column == 0 ? 1 : 0)
-                    .borderColor(theme.quoteBarColor());
-                if (header) s.backgroundColor(theme.codeBackground());
+                s.maxWidth(theme.tableCellMaxWidth()).padding(3, 5).border(header ? 1 : 0, 1, 1, column == 0 ? 1 : 0)
+                    .borderColor(theme.tableBorderColor());
+                if (header) s.backgroundColor(theme.tableHeaderBackground());
             });
         }
         UiNode grid = Ui.grid(cells).style(s -> s.columnTracks(columns).width(Length.maxContent()).flexShrink(0));

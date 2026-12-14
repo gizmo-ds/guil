@@ -59,7 +59,17 @@ The header and separator must have the same number of columns. Each row needs at
 
 Write each data row on one source line. Missing cells are filled with blanks and extra cells are ignored. If a row would bring the table above 4,096 automatically inserted cells, normal block parsing resumes at that row.
 
-Columns size to their contents. Cells wrap at a maximum width of 240 logical pixels. Wide tables scroll horizontally without moving the surrounding text. Override `MarkdownRenderer.renderTableCell` to align custom text nodes.
+Columns size to their contents and long text wraps. `tableCellMaxWidth` caps each cell's width including padding and borders. It defaults to 240 logical pixels and must be positive and finite. Tables still scroll horizontally when the combined column widths exceed the available space. Override `MarkdownRenderer.renderTableCell` to align custom text nodes.
+
+For a sidebar with 180 logical pixels available, set the cell limit to 180. Use `tableBorderColor` and `tableHeaderBackground` to style grid lines and header backgrounds independently of quote bars and code blocks.
+
+```java
+var sidebarTheme = MarkdownTheme.builder()
+    .tableCellMaxWidth(180)
+    .tableBorderColor(0xFF52647A)
+    .tableHeaderBackground(0xFF263649)
+    .build();
+```
 
 ## Hosts and themes
 

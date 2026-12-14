@@ -8,7 +8,8 @@ class MarkdownThemeTest {
     @Test
     void derivedThemeChangesOnlyTheRequestedStyle() {
         var original = MarkdownTheme.builder().blockGap(0).headingScale(1.5f).headingColor(0xFFABCDEF)
-            .linkColor(0xFF112233).codeColor(0xFF445566).codeBackground(0xFF778899).quoteBarColor(0xFFAABBCC).build();
+            .linkColor(0xFF112233).codeColor(0xFF445566).codeBackground(0xFF778899).quoteBarColor(0xFFAABBCC)
+            .tableBorderColor(0xFF123456).tableHeaderBackground(0xFF654321).tableCellMaxWidth(180).build();
         var builder = original.toBuilder();
         var copy = builder.linkColor(0xFF00AAFF).build();
         builder.linkColor(0);
@@ -21,6 +22,20 @@ class MarkdownThemeTest {
         assertEquals(original.codeColor(), copy.codeColor());
         assertEquals(original.codeBackground(), copy.codeBackground());
         assertEquals(original.quoteBarColor(), copy.quoteBarColor());
+        assertEquals(original.tableBorderColor(), copy.tableBorderColor());
+        assertEquals(original.tableHeaderBackground(), copy.tableHeaderBackground());
+        assertEquals(original.tableCellMaxWidth(), copy.tableCellMaxWidth());
+    }
+
+    @Test
+    void tableDefaultsAreIndependentOfQuoteAndCodeStyles() {
+        var theme = MarkdownTheme.builder().quoteBarColor(0xFFFF0000).codeBackground(0xFF0000FF).build();
+        assertEquals(0xFF8794A8, theme.tableBorderColor());
+        assertEquals(0x66000000, theme.tableHeaderBackground());
+        assertEquals(240, theme.tableCellMaxWidth());
+        for (float width : new float[]{0, -1, Float.NaN, Float.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> theme.toBuilder().tableCellMaxWidth(width).build());
+        }
     }
 
     @Test

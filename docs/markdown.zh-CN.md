@@ -59,7 +59,17 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 每个数据行占一行源码。缺少的单元格补空，多余的忽略。每张表最多自动补 4096 个空单元格，超过时从该行起恢复普通块解析。
 
-列宽按内容确定，单元格宽度上限为 240 个逻辑像素，长文本自动换行。宽表格横向滚动时，正文保持原位。自定义文本节点可覆写 `MarkdownRenderer.renderTableCell` 处理列对齐。
+列宽按内容确定，长文本自动换行。`tableCellMaxWidth` 设置单元格宽度上限，包含内边距和边框，默认 240 个逻辑像素，须为有限正数。这个上限按列生效，多列总宽超出容器时仍可横向滚动。自定义文本节点可覆写 `MarkdownRenderer.renderTableCell` 处理列对齐。
+
+例如，给可用宽度为 180 个逻辑像素的侧栏设置单元格上限。`tableBorderColor` 和 `tableHeaderBackground` 可独立设置网格线和表头背景，调整引用竖线或代码块背景不会影响表格。
+
+```java
+var sidebarTheme = MarkdownTheme.builder()
+    .tableCellMaxWidth(180)
+    .tableBorderColor(0xFF52647A)
+    .tableHeaderBackground(0xFF263649)
+    .build();
+```
 
 ## 宿主与主题
 
