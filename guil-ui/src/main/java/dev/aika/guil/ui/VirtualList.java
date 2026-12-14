@@ -82,15 +82,22 @@ final class VirtualList<T, K> extends ScrollView {
         first = end = -1;
         markDirty();
         if (!kept.isEmpty()) {
+            Throwable failure = null;
             for (int i = 0; i < size; i++) {
                 Object[] row = kept.get(nextKeys.get(i));
                 if (row == null) continue;
                 T item = nextValues.get(i);
                 if (!Objects.equals(row[0], item)) {
-                    updater.accept(item, ((UiNode) row[1]).children.get(0));
-                    row[0] = item;
+                    try {
+                        updater.accept(item, ((UiNode) row[1]).children.get(0));
+                        row[0] = item;
+                    } catch (RuntimeException | Error ex) {
+                        if (failure == null) failure = ex;
+                        else if (failure != ex) failure.addSuppressed(ex);
+                    }
                 }
             }
+            UiRuntime.rethrow(failure);
         }
     }
 

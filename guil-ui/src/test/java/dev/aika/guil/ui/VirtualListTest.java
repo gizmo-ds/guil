@@ -164,35 +164,42 @@ class VirtualListTest {
     }
 
     @Test
-    void updaterFailureStillCommitsListStateAndRetriesOnNextUpdate() {
+    void updaterFailureStillCommitsListStateAndUpdatesRemainingRows() {
         record Item(int id, String label) { }
         AtomicReference<State<List<Item>>> state = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {
-            State<List<Item>> items = scope.state(List.of(new Item(1, "a1"), new Item(2, "b1"), new Item(3, "c1")));
+            State<List<Item>> items = scope.state(List.of(
+                new Item(1, "a1"), new Item(2, "b1"), new Item(3, "c1"), new Item(4, "d1")));
             state.set(items);
             return Ui.virtualList(items, 10, Item::id, item -> Ui.text(item.label()), (item, node) -> {
-                if ("bad".equals(item.label())) throw new IllegalStateException("bad item");
+                if (item.label().startsWith("bad")) throw new IllegalStateException(item.label());
                 ((TextNode) node).text(item.label());
-            }).style(style -> style.size(80, 40));
-        }, () -> text -> new Size(8 * text.length(), 10), 80, 40)) {
+            }).style(style -> style.size(80, 50));
+        }, () -> text -> new Size(8 * text.length(), 10), 80, 50)) {
             ScrollView list = (ScrollView) runtime.root();
-            assertThrows(IllegalStateException.class, () -> state.get().set(
-                List.of(new Item(1, "a2"), new Item(2, "bad"), new Item(3, "c2"), new Item(4, "d2"))));
+            IllegalStateException failure = assertThrows(IllegalStateException.class, () -> state.get().set(List.of(
+                new Item(1, "a2"), new Item(2, "bad1"), new Item(3, "c2"), new Item(4, "bad2"), new Item(5, "e2"))));
+            assertEquals("bad1", failure.getMessage());
+            assertEquals(1, failure.getSuppressed().length);
+            assertEquals("bad2", failure.getSuppressed()[0].getMessage());
             runtime.layout();
 
-            assertEquals(40, list.contentHeight());
+            assertEquals(50, list.contentHeight());
             assertEquals("a2", ((TextNode) list.children().get(1).children().get(0)).text());
             assertEquals("b1", ((TextNode) list.children().get(2).children().get(0)).text());
-            assertEquals("c1", ((TextNode) list.children().get(3).children().get(0)).text());
-            assertEquals("d2", ((TextNode) list.children().get(4).children().get(0)).text());
+            assertEquals("c2", ((TextNode) list.children().get(3).children().get(0)).text());
+            assertEquals("d1", ((TextNode) list.children().get(4).children().get(0)).text());
+            assertEquals("e2", ((TextNode) list.children().get(5).children().get(0)).text());
 
-            state.get().set(List.of(new Item(1, "a2"), new Item(2, "b2"), new Item(3, "c2"), new Item(4, "d2")));
+            state.get().set(List.of(
+                new Item(1, "a2"), new Item(2, "b2"), new Item(3, "c2"), new Item(4, "d2"), new Item(5, "e2")));
             runtime.layout();
 
             assertEquals("a2", ((TextNode) list.children().get(1).children().get(0)).text());
             assertEquals("b2", ((TextNode) list.children().get(2).children().get(0)).text());
             assertEquals("c2", ((TextNode) list.children().get(3).children().get(0)).text());
             assertEquals("d2", ((TextNode) list.children().get(4).children().get(0)).text());
+            assertEquals("e2", ((TextNode) list.children().get(5).children().get(0)).text());
         }
     }
 }
