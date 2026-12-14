@@ -44,6 +44,8 @@ Block markers and closing fences allow up to three leading spaces. Deeper indent
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.
 - `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. Default link labels keep the surrounding text style and inline formatting. They are not clickable. The default renderer shows image alt text and skips images with blank alt text. The document retains all targets for custom renderers.
 
+Unmatched style markers stay visible inside a link label or a surrounding style. For example, `[file*.txt](url)` links the full label `file*.txt`, and `**hello ~~world**` renders `hello ~~world` in bold. Markers inside a label cannot close a style outside it.
+
 In `Note![guide](page:guide)`, the `!` stays in the text and `guide` is a link. Links cannot contain other links. In `[outer [inner](u1)](u2)`, only `inner` links to `u1`. The outer brackets and `(u2)` remain visible.
 
 Image alt text can contain `](`. For example, `![a](b](asset:icon(2))` has the alt text `a](b` and the target `asset:icon(2)`. Escape literal square brackets with `\[` or `\]` when they are unpaired.

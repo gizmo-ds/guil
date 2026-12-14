@@ -71,6 +71,45 @@ class MarkdownParserTest {
     }
 
     @Test
+    void unclosedStylesInLinkLabelsBecomeLiteralText() {
+        assertEquals(List.of(new Paragraph(List.of(
+            new Link(List.of(new Text("file*.txt")), "https://example.com"), new Text(" "),
+            new Link(List.of(new Text("a~~b")), "url")))),
+            Markdown.parse("[file*.txt](https://example.com) [a~~b](url)").blocks());
+    }
+
+    @Test
+    void outerStyleClosesAcrossOneOrMoreUnmatchedDelimiters() {
+        assertEquals(List.of(new Paragraph(List.of(
+            new Styled(Style.STRONG, List.of(new Text("hello ~~world"))), new Text(" "),
+            new Styled(Style.STRIKETHROUGH, List.of(new Text("hello *world"))), new Text(" "),
+            new Styled(Style.EMPHASIS, List.of(new Text("hello **world"))), new Text(" "),
+            new Styled(Style.STRONG, List.of(new Text("a *b *c")))))),
+            Markdown.parse("**hello ~~world** ~~hello *world~~ *hello **world* **a *b *c**").blocks());
+    }
+
+    @Test
+    void styleRecoveryStopsAtTheNearestLabelAndPreservesCompletedChildren() {
+        var link = new Link(List.of(new Text("a** *b "), new Code("c")), "url");
+        assertEquals(List.of(new Paragraph(List.of(new Styled(Style.STRONG,
+            List.of(new Text("see "), link, new Text(" now")))))),
+            Markdown.parse("**see [a** *b `c`](url) now**").blocks());
+        assertEquals(List.of(new Paragraph(List.of(new Link(List.of(new Text("use [a*b] now")), "url")))),
+            Markdown.parse("[use [a*b] now](url)").blocks());
+    }
+
+    @Test
+    void tripleStarsOpenAndCloseInsideEmphasis() {
+        assertEquals(List.of(new Paragraph(List.of(new Styled(Style.EMPHASIS, List.of(
+            new Text("hello "), new Styled(Style.STRONG, List.of(new Text("world")))))))),
+            Markdown.parse("*hello **world***").blocks());
+        var both = new Styled(Style.STRONG, List.of(new Styled(Style.EMPHASIS, List.of(new Text("both")))));
+        assertEquals(List.of(new Paragraph(List.of(new Styled(Style.EMPHASIS,
+            List.of(new Text("before "), both, new Text(" after")))))),
+            Markdown.parse("*before ***both*** after*").blocks());
+    }
+
+    @Test
     void keyNamesDoNotConsumeSurroundingEmphasisOrLaterLinks() {
         assertEquals(List.of(new Paragraph(List.of(
             new Styled(Style.STRONG, List.of(new Text("[Shift]"))), new Text(" + "),

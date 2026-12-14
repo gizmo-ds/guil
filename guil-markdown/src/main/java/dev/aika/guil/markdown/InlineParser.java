@@ -24,9 +24,26 @@ final class InlineParser {
             this.opener = opener;
         }
 
-        boolean closesStyle(String source, int index) {
-            return !opener.isEmpty() && !opener.equals("[") && source.startsWith(opener, index)
-                && !Character.isWhitespace(source.charAt(index - 1)) && (!content.isEmpty() || !text.isEmpty());
+        Frame openLabel() {
+            for (Frame f = this; f != null; f = f.parent) {
+                if (f.opener.equals("[")) return f;
+            }
+            return null;
+        }
+
+        Frame matchingStyle(String source, int index) {
+            if (parent == null || Character.isWhitespace(source.charAt(index - 1))) return null;
+            // The last star of an opening *** run must not close an earlier emphasis.
+            if (content.isEmpty() && text.isEmpty() && opener.charAt(0) == source.charAt(index)) return null;
+            // Prefer a strong opener for exactly two stars. Three can close both styles inside out.
+            boolean pair = source.startsWith("**", index) && !source.startsWith("***", index);
+            Frame emphasis = null;
+            for (Frame f = this; f.parent != null && !f.opener.equals("["); f = f.parent) {
+                if (!source.startsWith(f.opener, index)) continue;
+                if (!pair || !f.opener.equals("*")) return f;
+                if (emphasis == null) emphasis = f;
+            }
+            return emphasis;
         }
 
         void flush() {
@@ -98,7 +115,18 @@ final class InlineParser {
                 i = span.next();
                 continue;
             }
-            if (c == ']' && frame.opener.equals("[")) {
+            Frame match = switch (c) {
+                case ']' -> frame.openLabel();
+                case '*', '~' -> frame.matchingStyle(source, i);
+                default -> null;
+            };
+            if (match != null) {
+                while (frame != match) frame = frame.closeAsText();
+                if (c != ']') {
+                    i += frame.opener.length();
+                    frame = frame.closeStyle();
+                    continue;
+                }
                 int end = !frame.containsLink && source.startsWith("](", i) ? targetEnd(source, i + 2) : -1;
                 if (end >= 0) {
                     frame = frame.closeLink(source.substring(i + 2, end));
@@ -108,16 +136,6 @@ final class InlineParser {
                     frame.text.append(c);
                     i++;
                 }
-                continue;
-            }
-            if ((c == '*' || c == '~') && frame.closesStyle(source, i)) {
-                // Two stars can close the surrounding strong span. Three can close both.
-                if (frame.opener.equals("*") && frame.parent.opener.equals("**")
-                        && source.startsWith("**", i) && !source.startsWith("***", i)) {
-                    frame = frame.closeAsText();
-                }
-                i += frame.opener.length();
-                frame = frame.closeStyle();
                 continue;
             }
             String opener = switch (c) {
