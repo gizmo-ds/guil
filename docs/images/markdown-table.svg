@@ -77,7 +77,7 @@
   <text x="85" y="40" fill="#ffffff">24</text>
   <rect x="103" y="46" width="53" height="1" fill="#8794a8"/>
   <rect x="155" y="28" width="1" height="19" fill="#8794a8"/>
-  <text x="108" y="40" fill="#80cfff" text-decoration="underline">Syntax</text>
+  <text x="108" y="40" fill="#ffffff">Syntax</text>
   <rect x="8" y="65" width="7" height="1" fill="#8794a8"/>
   <rect x="14" y="47" width="1" height="19" fill="#8794a8"/>
   <text x="-39" y="59" fill="#a8e6b0">renderer</text>
@@ -89,7 +89,7 @@
   <text x="91" y="59" fill="#ffffff">8</text>
   <rect x="103" y="65" width="53" height="1" fill="#8794a8"/>
   <rect x="155" y="47" width="1" height="19" fill="#8794a8"/>
-  <text x="108" y="59" fill="#80cfff" text-decoration="underline">Layout</text>
+  <text x="108" y="59" fill="#ffffff">Layout</text>
   <rect x="8" y="67" width="148" height="4" fill="#1a2029"/>
   <rect x="47" y="67" width="109" height="4" fill="#6a7a8e"/>
   </g></g>

@@ -74,6 +74,7 @@ public final class MarkdownTheme {
             return this;
         }
         public Builder headingColor(int argb) { headingColor = argb; return this; }
+        /** Link color for hosts that use {@link MarkdownRenderer#forEachSpan} to render interactive links. */
         public Builder linkColor(int argb) { linkColor = argb; return this; }
         public Builder codeColor(int argb) { codeColor = argb; return this; }
         public Builder codeBackground(int argb) { codeBackground = argb; return this; }

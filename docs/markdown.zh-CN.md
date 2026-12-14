@@ -38,7 +38,7 @@ var runtime = new UiRuntime(page, host, 320, 120);
 - `-`、`*`、`+` 和 `1.` 列表。续行和子列表用空格缩进到条目正文位置。引用的每行都要加 `>`。
 - 三个或更多反引号或波浪号围成代码块。单反引号包裹行内代码。
 - `**粗体**`、`*斜体*`、`~~删除线~~` 和反斜杠转义。下划线原样保留，方便书写标识符。
-- `[文字](page:guide)` 和独占一行的 `![说明](assets/icon.png)`。目标可以包含配对的括号，不能带空白。默认只显示链接文字和图片替代文本，目标保留在解析结果中。
+- `[文字](page:guide)` 和独占一行的 `![说明](assets/icon.png)`。目标可以包含配对的括号，不能带空白。默认渲染的链接文字沿用上下文样式，保留行内格式，不可点击。图片显示替代文本。两者的目标都保留在解析结果中。
 
 不解析原始 HTML、Setext 标题、四空格缩进代码块、引用式链接定义或复杂懒续行。块和行内标记的嵌套上限分别为 16 层和 32 层。
 
@@ -68,7 +68,7 @@ import dev.aika.guil.markdown.MarkdownRenderer;
 import dev.aika.guil.markdown.MarkdownTheme;
 
 var theme = MarkdownTheme.builder().blockGap(8).build();
-var variant = theme.toBuilder().linkColor(0xFF55AAFF).build();
+var variant = theme.toBuilder().headingColor(0xFF55AAFF).build();
 var content = new MarkdownRenderer(variant).render(guide);
 ```
 
@@ -85,4 +85,4 @@ var pixelTheme = MarkdownTheme.builder()
 
 单参数 `headingScale(倍率)` 会重设全部六级标题，从一级的指定倍率到六级的 `1` 线性插值，中间可能出现小数。要单独调整某一级，在它之后调用双参数方法。用 `theme.headingScale(级别)` 查询指定级别的倍率。`build()` 要求 `blockGap` 和所有倍率均为有限值，间距不能小于 `0`，倍率不能小于 `1`。大于 `1` 的倍率需要画布支持变换。
 
-字形样式取决于宿主的 `TextMeasurer` 和 `PaintCanvas.drawSpan`。覆写 `renderText` 时，用 `forEachSpan` 取得每段文字的样式和链接目标（链接外为 `null`）。覆写 `renderBlock` 可以将 `MarkdownBlock.Image` 替换为资源节点。
+字形样式取决于宿主的 `TextMeasurer` 和 `PaintCanvas.drawSpan`。要实现可点击的链接，可覆写 `renderText`，用 `forEachSpan` 取得每段文字的样式和链接目标（链接外为 `null`）。该方法为链接应用 `linkColor` 和下划线，宿主负责命中检测和点击处理。覆写 `renderBlock` 可以将 `MarkdownBlock.Image` 替换为资源节点。

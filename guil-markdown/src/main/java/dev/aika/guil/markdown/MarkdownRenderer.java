@@ -18,7 +18,7 @@ import java.util.function.BiConsumer;
 import static dev.aika.guil.markdown.MarkdownBlock.*;
 import static dev.aika.guil.markdown.MarkdownInline.*;
 
-/** Builds a fresh node tree on each render. Links are styled and images display their alt text. */
+/** Builds a fresh node tree on each render. The default nodes show non-interactive link labels and image alt text. */
 public class MarkdownRenderer {
     public static final MarkdownRenderer DEFAULT = new MarkdownRenderer(MarkdownTheme.DEFAULT);
     private final MarkdownTheme theme;
@@ -99,7 +99,7 @@ public class MarkdownRenderer {
     /** Heading level zero denotes an ordinary paragraph. */
     protected UiNode renderText(List<MarkdownInline> content, int headingLevel) {
         RichText.Builder text = RichText.builder();
-        forEachSpan(content, headingLevel, (span, target) -> text.append(span));
+        append((span, target) -> text.append(span), content, baseStyle(headingLevel), null, false);
         return Ui.richText(text.build()).wrap(true).scale(textScale(headingLevel));
     }
 
@@ -107,23 +107,28 @@ public class MarkdownRenderer {
         return headingLevel == 0 ? 1 : theme.headingScale(headingLevel);
     }
 
-    /** Visits styled runs in reading order. The target is null outside a link. */
+    /** Visits runs with link styling and targets for interactive hosts. The target is null outside a link. */
     protected final void forEachSpan(List<MarkdownInline> content, int headingLevel, BiConsumer<TextSpan, String> out) {
-        TextSpan base = TextSpan.of("");
-        if (headingLevel > 0) base = base.withBold(true).withColor(theme.headingColor());
-        append(out, content, base, null);
+        append(out, content, baseStyle(headingLevel), null, true);
     }
 
-    private void append(BiConsumer<TextSpan, String> out, List<MarkdownInline> content, TextSpan style, String target) {
+    private TextSpan baseStyle(int headingLevel) {
+        TextSpan base = TextSpan.of("");
+        return headingLevel > 0 ? base.withBold(true).withColor(theme.headingColor()) : base;
+    }
+
+    private void append(BiConsumer<TextSpan, String> out, List<MarkdownInline> content, TextSpan style,
+                        String target, boolean styleLinks) {
         for (MarkdownInline inline : content) {
             if (inline instanceof Styled styled) {
                 append(out, styled.content(), switch (styled.style()) {
                     case STRONG -> style.withBold(true);
                     case EMPHASIS -> style.withItalic(true);
                     case STRIKETHROUGH -> style.withStrikethrough(true);
-                }, target);
+                }, target, styleLinks);
             } else if (inline instanceof Link link) {
-                append(out, link.label(), style.withUnderline(true).withColor(theme.linkColor()), link.target());
+                TextSpan label = styleLinks ? style.withUnderline(true).withColor(theme.linkColor()) : style;
+                append(out, link.label(), label, link.target(), styleLinks);
             } else {
                 String value = inline instanceof Code code ? code.text() : ((Text) inline).text();
                 Integer color = inline instanceof Code ? Integer.valueOf(theme.codeColor()) : style.color();

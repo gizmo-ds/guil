@@ -38,7 +38,7 @@ var runtime = new UiRuntime(page, host, 320, 120);
 - Lists with `-`, `*`, `+` or `1.` markers. Indent continuations and nested lists with spaces up to the item text. Prefix every quoted line with `>`.
 - Fence code blocks with at least three backticks or tildes. Use single backticks for inline code.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.
-- `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. The default renderer displays link labels and image alt text. The document retains both targets.
+- `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. Default link labels keep the surrounding text style and inline formatting. They are not clickable. Images show their alt text. The document retains both targets.
 
 The parser skips raw HTML processing, Setext headings, indented code blocks, reference definitions and complex lazy continuations. Nesting is limited to 16 block containers and 32 inline delimiters.
 
@@ -68,7 +68,7 @@ import dev.aika.guil.markdown.MarkdownRenderer;
 import dev.aika.guil.markdown.MarkdownTheme;
 
 var theme = MarkdownTheme.builder().blockGap(8).build();
-var variant = theme.toBuilder().linkColor(0xFF55AAFF).build();
+var variant = theme.toBuilder().headingColor(0xFF55AAFF).build();
 var content = new MarkdownRenderer(variant).render(guide);
 ```
 
@@ -85,4 +85,4 @@ var pixelTheme = MarkdownTheme.builder()
 
 The single-argument `headingScale(scale)` resets all six levels by interpolating linearly from the given H1 scale to `1` at H6. Intermediate scales can be fractional. Apply individual overrides after this call. Read a level's scale with `theme.headingScale(level)`. `build()` requires a finite, non-negative `blockGap` and finite scales of at least `1`. Values above `1` require canvas transforms.
 
-Font styles depend on the host's `TextMeasurer` and `PaintCanvas.drawSpan`. Override `renderText` and use `forEachSpan` to receive each styled run and its link target (`null` outside a link). Override `renderBlock` to replace a `MarkdownBlock.Image` with a resource node.
+Font styles depend on the host's `TextMeasurer` and `PaintCanvas.drawSpan`. For interactive links, override `renderText` and use `forEachSpan` to receive styled runs and their targets (`null` outside a link). This helper applies `linkColor` and underlining. The host handles hit testing and activation. Override `renderBlock` to replace a `MarkdownBlock.Image` with a resource node.

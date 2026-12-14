@@ -12,7 +12,7 @@
   <text x="30" y="50" fill="#a8e6b0">test_files</text>
   <rect x="8" y="59" width="2" height="12" fill="#8794a8"/>
   <text x="15" y="68" fill="#ffffff">See </text>
-  <text x="39" y="68" fill="#80cfff" text-decoration="underline">Overview</text>
+  <text x="39" y="68" fill="#ffffff">Overview</text>
   <text x="87" y="68" fill="#ffffff"> for details.</text>
   <rect x="8" y="77" width="304" height="22" fill="#000000" fill-opacity="0.4"/>
   <text x="13" y="91" fill="#a8e6b0">./gradlew test</text>

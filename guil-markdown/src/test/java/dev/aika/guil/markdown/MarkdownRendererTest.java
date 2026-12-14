@@ -25,8 +25,7 @@ class MarkdownRendererTest implements PaintCanvas {
             assertTrue(span("Guide").bold());
             assertTrue(span("b").bold() && span("b").italic());
             assertTrue(span("c").strikethrough());
-            assertTrue(span("d").underline());
-            assertEquals(MarkdownTheme.DEFAULT.linkColor(), span("d").color());
+            assertEquals(TextSpan.of("d"), span("d"));
             assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("e").color());
             assertTrue(fills.contains(MarkdownTheme.DEFAULT.quoteBarColor()));
             assertTrue(fills.contains(UiTheme.DEFAULT.controlBorder()));
@@ -52,6 +51,29 @@ class MarkdownRendererTest implements PaintCanvas {
                     body.get(1).bounds().bottom() - body.get(0).bounds().bottom());
             }
         }
+    }
+
+    @Test
+    void defaultLabelsPreserveFormattingAndHostsReceiveStyledTargets() {
+        var theme = MarkdownTheme.builder().linkColor(0xFF55AAFF).build();
+        var renderer = new MarkdownRenderer(theme);
+        var doc = Markdown.parse("# [*Guide* `id`](page:guide) today");
+        var title = (TextNode) renderer.render(doc).children().get(0);
+        var spans = title.richText().spans();
+        assertEquals(TextSpan.colored("Guide", theme.headingColor()).withBold(true).withItalic(true), spans.get(0));
+        assertEquals(TextSpan.colored("id", theme.codeColor()).withBold(true), spans.get(2));
+
+        var heading = (MarkdownBlock.Heading) doc.blocks().get(0);
+        var targets = new ArrayList<String>();
+        var styled = new ArrayList<TextSpan>();
+        renderer.forEachSpan(heading.content(), heading.level(), (span, target) -> {
+            styled.add(span);
+            targets.add(target);
+        });
+        assertArrayEquals(new String[]{"page:guide", "page:guide", "page:guide", null}, targets.toArray());
+        assertEquals(spans.get(0).withColor(theme.linkColor()).withUnderline(true), styled.get(0));
+        assertEquals(spans.get(2).withUnderline(true), styled.get(2));
+        assertEquals(spans.get(3), styled.get(3));
     }
 
     @Test
@@ -113,7 +135,7 @@ class MarkdownRendererTest implements PaintCanvas {
         try (var runtime = new UiRuntime(scope -> view, host, 220, 100)) {
             runtime.render(this);
             assertTrue(span("Name").bold());
-            assertTrue(span("Overview").underline());
+            assertEquals(TextSpan.of("Overview"), span("Overview"));
             assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("ok").color());
             assertEquals(TextHorizontalAlign.CENTER, ((TextNode) cells.get(4)).align());
             assertEquals(TextHorizontalAlign.END, ((TextNode) last).align());
