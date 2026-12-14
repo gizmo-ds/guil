@@ -15,6 +15,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 ### Fixed
 
 - `UiRuntime.advanceAnimations()` no longer throws `IndexOutOfBoundsException` when an exiting `AnimatedOverlay` closes another overlay in its callback.
+- `VirtualList` commits updated list state before running row updaters and aggregates updater exceptions, so a failing row neither desynchronizes list state nor blocks remaining rows from updating.
 - `GraphEditor` double-click timing now uses the host clock via `UiNode.nanoTime()`, and preview wires guard against missing sockets and `TITLE_ONLY` collapsed cards.
 
 ## [0.4.0] - 2026-12-14

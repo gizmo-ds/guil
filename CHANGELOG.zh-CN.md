@@ -15,6 +15,7 @@
 ### 修复
 
 - 修复离场中的 `AnimatedOverlay` 在回调里关闭其他 overlay 时，`UiRuntime.advanceAnimations()` 可能抛出 `IndexOutOfBoundsException` 的问题。
+- 修复 `VirtualList` 在行更新回调抛异常时可能遗留半更新状态的问题：先提交列表状态再逐行更新并聚合异常，确保其余正常行当帧完成更新。
 - 修复 `GraphEditor` 双击计时未走宿主时钟（改用 `UiNode.nanoTime()`），以及预览连线在端口缺失或卡片折叠为 `TITLE_ONLY` 时可能空指针或锚点错位的问题。
 
 ## [0.4.0] - 2026-12-14
