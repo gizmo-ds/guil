@@ -301,20 +301,31 @@ final class BlockParser {
     private static int imageBoundary(String line) {
         int end = line.length() - 2;
         while (end > 1 && space(line.charAt(end))) end--;
-        boolean angled = line.charAt(end) == '>';
+        // A trailing '>' can be literal. Keep the bare opening until we find a matching ](<.
+        boolean angled = false;
+        int bareOpen = -1;
         int depth = 0;
         for (int i = end; i >= 3; i--) {
             char c = line.charAt(i);
             int before = i;
             while (before > 0 && line.charAt(before - 1) == '\\') before--;
             if (((i - before) & 1) != 0) { i = before; continue; }
-            if (angled) {
-                if (c == '<') angled = false;
-            } else if (c == ')') depth++;
-            else if (c == '(' && depth-- == 0) return line.charAt(i - 1) == ']' ? i - 1 : -1;
+            if (c == '>') angled = i == end;
+            if (angled && c == '<') {
+                if (before == i) {
+                    while (before > 2 && space(line.charAt(before - 1))) before--;
+                    if (line.startsWith("](", before - 2)) return before - 2;
+                }
+                angled = false;
+            }
+            if (bareOpen < 0) {
+                if (c == ')') depth++;
+                else if (c == '(' && depth-- == 0) bareOpen = i;
+            }
+            if (bareOpen >= 0 && !angled) break;
             i = before;
         }
-        return -1;
+        return bareOpen >= 0 && line.charAt(bareOpen - 1) == ']' ? bareOpen - 1 : -1;
     }
 
     private static String imageAlt(String line, int end) {

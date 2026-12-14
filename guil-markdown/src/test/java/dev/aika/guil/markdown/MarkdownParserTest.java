@@ -183,6 +183,14 @@ class MarkdownParserTest {
     }
 
     @Test
+    void trailingGreaterThanDoesNotForceAnAngleDelimitedImageTarget() {
+        assertEquals(List.of(new Image("a](b", "asset:foo>"), new Image("a](b", "a>"),
+                new Image("a](b", "icon(2)>"), new Image("a](b", "x](y>")),
+            Markdown.parse("![a](b](asset:foo>)\n![a](b](a\\>)\n"
+                + "![a](b](icon(2)> )\n![a](b]( <x](y\\>> )").blocks());
+    }
+
+    @Test
     void escapedClosingBracketAndInvalidTargetsStayInText() {
         assertEquals(List.of(paragraph("![alt](url) ![alt](a b) ![alt](a(b)")),
             Markdown.parse("![alt\\](url)\n![alt](a b)\n![alt](a(b)").blocks());
