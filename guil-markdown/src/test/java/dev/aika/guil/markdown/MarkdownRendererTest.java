@@ -5,12 +5,15 @@ import dev.aika.guil.ui.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class MarkdownRendererTest implements PaintCanvas {
     private final List<TextSpan> painted = new ArrayList<>();
+    private final Map<String, Integer> textX = new HashMap<>();
     private final List<Integer> fills = new ArrayList<>();
     private final UiHost host = () -> text -> new Size(text.codePointCount(0, text.length()) * 5, 9);
 
@@ -44,8 +47,8 @@ class MarkdownRendererTest implements PaintCanvas {
             int lineHeight = 9;
             assertEquals(lineHeight, blocks.get(0).bounds().height());
             assertEquals(lineHeight, quote.get(0).bounds().height());
-            assertEquals(lineHeight, items.get(0).bounds().height());
             assertEquals(lineHeight, items.get(1).bounds().height());
+            assertEquals(lineHeight, items.get(3).bounds().height());
             for (var body : List.of(blocks, quote)) {
                 assertEquals(lineHeight + MarkdownTheme.DEFAULT.blockGap() + 4,
                     body.get(1).bounds().bottom() - body.get(0).bounds().bottom());
@@ -74,6 +77,33 @@ class MarkdownRendererTest implements PaintCanvas {
         assertEquals(spans.get(0).withColor(theme.linkColor()).withUnderline(true), styled.get(0));
         assertEquals(spans.get(2).withUnderline(true), styled.get(2));
         assertEquals(spans.get(3), styled.get(3));
+    }
+
+    @Test
+    void orderedListSharesTheWidestMarkerColumnAcrossDigitBoundaries() {
+        UiHost proportional = () -> text -> new Size(text.equals("9.") ? 17 : text.length() * 5, 9);
+        var page = Markdown.render("8. first\n9. second\n10. third\n11. fourth");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), proportional, 120, 160)) {
+            for (int width : new int[]{120, 55}) {
+                runtime.resize(width, 160);
+                textX.clear();
+                runtime.render(this);
+                for (String body : List.of("first", "second", "third", "fourth")) {
+                    assertEquals(21, textX.get(body), body);
+                }
+                assertEquals(0, textX.get("9."));
+                assertEquals(2, textX.get("10."));
+            }
+        }
+    }
+
+    @Test
+    void emptyImageFallbackAddsNoLineOrGapAndDoesNotDisplaceFirstHeading() {
+        var page = Markdown.render("![](top)\n# Title\n![   ](middle)\n> ![](quoted)\nText\n![](end)");
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
+            runtime.layout();
+            assertEquals(2 * 9 + MarkdownTheme.DEFAULT.blockGap(), page.bounds().height());
+        }
     }
 
     @Test
@@ -210,7 +240,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 return super.renderBlock(block);
             }
         };
-        var nodes = renderer.render("> # title\n> ![alt](recipe:mod:test)").children().get(0).children();
+        var nodes = renderer.render("> # title\n> ![](recipe:mod:test)").children().get(0).children();
         var title = (TextNode) nodes.get(0);
         assertEquals(2, title.scale());
         assertEquals(0xFFABCDEF, title.richText().spans().get(0).color());
@@ -223,8 +253,13 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Override public void fillRect(int l, int t, int r, int b, int color) { fills.add(color); }
-    @Override public void drawText(String text, int x, int y, int color, boolean shadow) { painted.add(TextSpan.of(text)); }
-    @Override public void drawSpan(TextSpan span, int x, int y, int color, boolean shadow) { painted.add(span); }
+    @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
+        drawSpan(TextSpan.of(text), x, y, color, shadow);
+    }
+    @Override public void drawSpan(TextSpan span, int x, int y, int color, boolean shadow) {
+        painted.add(span);
+        textX.put(span.text(), x);
+    }
     @Override public void pushClip(int l, int t, int r, int b) { }
     @Override public void popClip() { }
 }

@@ -10,6 +10,7 @@ import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -28,26 +29,29 @@ public class MarkdownRenderer {
     public UiNode render(String source) { return render(Markdown.parse(source)); }
 
     public UiNode render(MarkdownDocument document) {
-        UiNode[] children = new UiNode[document.blocks().size()];
-        for (int i = 0; i < children.length; i++) {
-            MarkdownBlock block = document.blocks().get(i);
-            children[i] = renderBlock(block);
-            if (i > 0 && block instanceof Heading h) {
-                children[i].style(s -> s.paddingTop(6 - h.level()));
+        List<UiNode> children = new ArrayList<>(document.blocks().size());
+        for (MarkdownBlock block : document.blocks()) {
+            UiNode child = renderBlock(block);
+            if (child == null) continue;
+            if (!children.isEmpty() && block instanceof Heading h) {
+                child.style(s -> s.paddingTop(6 - h.level()));
             }
+            children.add(child);
         }
-        return Ui.column(children).style(s -> s.gap(theme.blockGap()).minWidth(0).fillWidth());
+        return Ui.column(children.toArray(UiNode[]::new)).style(s -> s.gap(theme.blockGap()).minWidth(0).fillWidth());
     }
 
-    /** Override to supply host-specific blocks, including resource images. */
+    /** Override to supply host-specific blocks, including resource images. Return null to omit a block. */
     protected UiNode renderBlock(MarkdownBlock block) {
         if (block instanceof Paragraph p) return renderText(p.content(), 0);
         if (block instanceof Heading h) return renderText(h.content(), h.level());
         if (block instanceof Divider) return Ui.divider();
         if (block instanceof Table table) return renderTable(table);
-        if (block instanceof Image image) return Ui.multilineText(image.alt());
+        if (block instanceof Image image) return image.alt().isBlank() ? null : Ui.multilineText(image.alt());
         if (block instanceof Quote quote) {
-            return render(quote.body()).style(s -> s.border(0, 0, 0, 2).borderColor(theme.quoteBarColor()).paddingLeft(5));
+            UiNode body = render(quote.body());
+            if (body.children().isEmpty()) return null;
+            return body.style(s -> s.border(0, 0, 0, 2).borderColor(theme.quoteBarColor()).paddingLeft(5));
         }
         if (block instanceof CodeBlock code) {
             String[] lines = code.code().split("\n", -1);
@@ -58,14 +62,14 @@ public class MarkdownRenderer {
                 .style(s -> s.minWidth(0).backgroundColor(theme.codeBackground()));
         }
         ListBlock list = (ListBlock) block;
-        UiNode[] rows = new UiNode[list.items().size()];
-        for (int i = 0; i < rows.length; i++) {
+        UiNode[] cells = new UiNode[list.items().size() * 2];
+        for (int i = 0; i < list.items().size(); i++) {
             String marker = list.start() == null ? "•" : (list.start() + i) + ".";
-            UiNode label = Ui.text(marker).style(s -> s.flexShrink(0));
-            UiNode body = render(list.items().get(i)).style(s -> s.flexGrow(1).flexBasis(0));
-            rows[i] = Ui.row(label, body).style(s -> s.gap(4).minWidth(0));
+            cells[2 * i] = Ui.text(marker).align(TextHorizontalAlign.END);
+            cells[2 * i + 1] = render(list.items().get(i));
         }
-        return Ui.column(rows).style(s -> s.gap(theme.blockGap() / 2).minWidth(0));
+        return Ui.grid(cells).style(s -> s.columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1)))
+            .gap(4, theme.blockGap() / 2).minWidth(0));
     }
 
     private UiNode renderTable(Table table) {

@@ -35,10 +35,10 @@ var runtime = new UiRuntime(page, host, 320, 120);
 ## Supported syntax
 
 - Headings from `#` to `######`, paragraphs and `---` or `***` dividers. Lines in a paragraph join with a space. End a line with two spaces or a single backslash for a hard break.
-- Lists with `-`, `*`, `+` or `1.` markers. Indent continuations and nested lists with spaces up to the item text. Prefix every quoted line with `>`.
+- Lists with `-`, `*`, `+` or `1.` markers. Each list reserves a column for its widest marker so the text stays aligned. Indent continuations and nested lists with spaces up to the item text. Prefix every quoted line with `>`.
 - Fence code blocks with at least three backticks or tildes. Use single backticks for inline code.
 - `**bold**`, `*italic*`, `~~strikethrough~~` and backslash escapes. Underscores in identifiers stay literal.
-- `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. Default link labels keep the surrounding text style and inline formatting. They are not clickable. Images show their alt text. The document retains both targets.
+- `[label](page:guide)` and standalone `![alt](assets/icon.png)` lines. Targets allow balanced parentheses and exclude whitespace. Default link labels keep the surrounding text style and inline formatting. They are not clickable. The default renderer shows image alt text and skips images with blank alt text. The document retains all targets for custom renderers.
 
 The parser skips raw HTML processing, Setext headings, indented code blocks, reference definitions and complex lazy continuations. Nesting is limited to 16 block containers and 32 inline delimiters.
 
