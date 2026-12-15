@@ -106,4 +106,36 @@ class TextFieldTest {
             assertTrue(cursorAfterPaint < fieldRef.get().text().length(), "the clipped right edge maps within the visible overflow portion");
         }
     }
+
+    @Test
+    void textSetterFiltersLineBreaksAndControlsAndRejectsSurrogatesOnCharTyped() {
+        TextField field = Ui.textField().text("a\r\nb\u0001c");
+        assertEquals("abc", field.text());
+        assertFalse(field.onCharTyped(Character.MIN_SURROGATE));
+        assertEquals("abc", field.text());
+    }
+
+    @Test
+    void placeholderAndMaxLengthRejectMutationsDuringPaint() {
+        TextField field = Ui.textField();
+        TextArea area = Ui.textArea();
+        field.painter(ctx -> {
+            assertThrows(IllegalStateException.class, () -> field.placeholder("x"));
+            assertThrows(IllegalStateException.class, () -> field.maxLength(4));
+        });
+        area.painter(ctx -> {
+            assertThrows(IllegalStateException.class, () -> area.placeholder("x"));
+            assertThrows(IllegalStateException.class, () -> area.maxLength(4));
+        });
+        PaintCanvas canvas = new PaintCanvas() {
+            @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
+            @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }
+            @Override public void pushClip(int left, int top, int right, int bottom) { }
+            @Override public void popClip() { }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(field, area),
+            () -> s -> new Size(s.length() * 6, 10), 200, 120)) {
+            runtime.render(canvas, 0, 0);
+        }
+    }
 }

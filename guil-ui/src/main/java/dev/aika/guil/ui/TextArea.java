@@ -88,12 +88,15 @@ public final class TextArea extends FluentNode<TextArea> {
     }
 
     public TextArea placeholder(String placeholder) {
-        this.placeholder = Objects.requireNonNull(placeholder, "placeholder must not be null");
+        Objects.requireNonNull(placeholder, "placeholder must not be null");
+        checkMutation();
+        this.placeholder = placeholder;
         return this;
     }
 
     public TextArea maxLength(int maxLength) {
         if (maxLength < 0) throw new IllegalArgumentException("maxLength must be non-negative");
+        checkMutation();
         this.maxLength = maxLength;
         String limited = TextEditing.limitCodePoints(text, maxLength);
         if (!limited.equals(text)) {
@@ -173,7 +176,7 @@ public final class TextArea extends FluentNode<TextArea> {
 
     @Override
     boolean onCharTyped(int codePoint) {
-        if (disabled || Character.isISOControl(codePoint) || TextEditing.isSurrogateCodePoint(codePoint)) return false;
+        if (disabled || !TextEditing.isPrintableCodePoint(codePoint)) return false;
         desiredCaretX = -1;
         replaceSelection(new String(Character.toChars(codePoint)));
         return true;
