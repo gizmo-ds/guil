@@ -99,9 +99,10 @@ public final class TextField extends FluentNode<TextField> {
         return this;
     }
 
-    private void commitText(String next, int nextCursor) {
+    private void commitText(String next, int nextCursor, TextAffinity affinity) {
         text = next;
-        caret = new TextCaret(floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor))));
+        int offset = floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
+        caret = new TextCaret(offset, offset == 0 ? TextAffinity.DOWNSTREAM : affinity);
         anchor = caret;
         resetBlink();
         if (boundState != null) boundState.set(next);
@@ -175,22 +176,23 @@ public final class TextField extends FluentNode<TextField> {
                 if (cursor() != anchor.index()) {
                     runtime.clipboardText(text.substring(Math.min(cursor(), anchor.index()), Math.max(cursor(), anchor.index())));
                     resetBlink();
-                    if (key == UiKey.X) deleteSelection();
+                    if (key == UiKey.X) deleteSelection(TextAffinity.DOWNSTREAM);
                 }
                 return true;
             }
             if (key == UiKey.V) { paste(runtime.clipboardText()); return true; }
         }
         if (key == UiKey.BACKSPACE) {
-            if (!deleteSelection() && cursor() > 0) {
+            if (!deleteSelection(TextAffinity.UPSTREAM) && cursor() > 0) {
                 int prev = previousBoundary(text, cursor());
-                commitText(text.substring(0, prev) + text.substring(cursor()), prev);
+                commitText(text.substring(0, prev) + text.substring(cursor()), prev, TextAffinity.UPSTREAM);
             }
             return true;
         }
         if (key == UiKey.DELETE) {
-            if (!deleteSelection() && cursor() < text.length()) {
-                commitText(text.substring(0, cursor()) + text.substring(nextBoundary(text, cursor())), cursor());
+            if (!deleteSelection(TextAffinity.DOWNSTREAM) && cursor() < text.length()) {
+                commitText(text.substring(0, cursor()) + text.substring(nextBoundary(text, cursor())),
+                    cursor(), TextAffinity.DOWNSTREAM);
             }
             return true;
         }
@@ -234,10 +236,10 @@ public final class TextField extends FluentNode<TextField> {
         resetBlink();
     }
 
-    private boolean deleteSelection() {
+    private boolean deleteSelection(TextAffinity affinity) {
         if (cursor() == anchor.index()) return false;
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        commitText(text.substring(0, start) + text.substring(end), start);
+        commitText(text.substring(0, start) + text.substring(end), start, affinity);
         return true;
     }
 
@@ -246,7 +248,8 @@ public final class TextField extends FluentNode<TextField> {
         int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
         String accepted = limitCodePoints(insertion, Math.max(0, available));
         if (accepted.isEmpty()) return;
-        commitText(text.substring(0, start) + accepted + text.substring(end), start + accepted.length());
+        commitText(text.substring(0, start) + accepted + text.substring(end),
+            start + accepted.length(), TextAffinity.UPSTREAM);
     }
 
     private void paste(String value) {

@@ -111,6 +111,27 @@ class VisualTextLineLayoutTest {
         assertThrows(NullPointerException.class, () -> new TextCaret(0, null));
     }
 
+    @Test void typingAndDeletingPreserveExpectedCaretAffinity() {
+        for (boolean multiline : List.of(false, true)) {
+            try (Editor editor = new Editor(multiline, MIXED, Direction.LTR)) {
+                editor.click(10);
+                editor.expect(BEFORE_RUN);
+                editor.runtime.charTyped('x');
+                editor.expect(new TextCaret(2, UPSTREAM));
+                editor.runtime.keyDown(UiKey.BACKSPACE, 0);
+                editor.expect(BEFORE_RUN);
+                editor.runtime.keyDown(UiKey.DELETE, 0);
+                editor.expect(new TextCaret(1, DOWNSTREAM));
+                editor.runtime.keyDown(UiKey.BACKSPACE, 0);
+                editor.expect(new TextCaret(0, DOWNSTREAM));
+                if (multiline) {
+                    editor.runtime.keyDown(UiKey.ENTER, 0);
+                    editor.expect(new TextCaret(1, DOWNSTREAM));
+                }
+            }
+        }
+    }
+
     @Test void clicksAtTheSameLogicalOffsetKeepDistinctAffinities() {
         for (boolean multiline : List.of(false, true)) {
             try (Editor editor = new Editor(multiline, MIXED, Direction.LTR)) {
@@ -121,6 +142,46 @@ class VisualTextLineLayoutTest {
                 editor.click(10);
                 editor.expect(BEFORE_RUN);
             }
+        }
+    }
+
+    @Test void verticalNavigationAtDocumentEdgesSkipsSameLineHitTest() {
+        TextCaret otherSide = new TextCaret(3, UPSTREAM);
+        TextMeasurer measurer = new TextMeasurer() {
+            @Override public Size measure(String text) { return new Size(text.length() * 10, 10); }
+            @Override public TextLineLayout layoutLine(String text, Direction direction) {
+                return new VisualTextLineLayout() {
+                    @Override public float width() { return text.length() * 10; }
+                    @Override public float caretX(TextCaret caret) {
+                        return caret.equals(BEFORE_RUN) || caret.equals(otherSide) ? 10 : caret.index() * 10;
+                    }
+                    @Override public TextCaret hitTest(float x) {
+                        return Math.round(x / 10) == 1 ? otherSide : new TextCaret(Math.max(0, Math.min(text.length(), Math.round(x / 10))));
+                    }
+                    @Override public TextCaret moveLeft(TextCaret caret) { return caret.index() == 0 ? null : new TextCaret(0); }
+                    @Override public TextCaret moveRight(TextCaret caret) { return caret.index() == 0 ? BEFORE_RUN : null; }
+                    @Override public List<TextSelectionRange> selectionRanges(int start, int end) {
+                        return start == end ? List.of() : List.of(new TextSelectionRange(0, 10));
+                    }
+                };
+            }
+        };
+        TextArea area = new TextArea().text(MIXED).style(s -> s.size(200, 80));
+        try (UiRuntime runtime = new UiRuntime(scope -> area, () -> measurer, 200, 80)) {
+            runtime.layout();
+            runtime.focus(area);
+            runtime.keyDown(UiKey.RIGHT, 0);
+            assertEquals(BEFORE_RUN, area.caret());
+            runtime.keyDown(UiKey.UP, 0);
+            assertEquals(BEFORE_RUN, area.caret());
+            runtime.keyDown(UiKey.DOWN, KeyModifiers.SHIFT);
+            assertEquals(BEFORE_RUN, area.caret());
+            // Collapse selection on the edge line without re-hit-testing onto the opposite bidi side.
+            runtime.keyDown(UiKey.HOME, 0);
+            runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+            assertEquals(BEFORE_RUN, area.caret());
+            runtime.keyDown(UiKey.UP, 0);
+            assertEquals(BEFORE_RUN, area.caret());
         }
     }
 

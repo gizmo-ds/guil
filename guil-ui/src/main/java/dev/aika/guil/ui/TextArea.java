@@ -205,15 +205,16 @@ public final class TextArea extends FluentNode<TextArea> {
         }
         if (key == UiKey.ENTER) { replaceSelection("\n"); return true; }
         if (key == UiKey.BACKSPACE) {
-            if (!deleteSelection() && cursor() > 0) {
+            if (!deleteSelection(TextAffinity.UPSTREAM) && cursor() > 0) {
                 int previous = TextEditing.previousBoundary(text, cursor());
-                commitText(text.substring(0, previous) + text.substring(cursor()), previous);
+                commitText(text.substring(0, previous) + text.substring(cursor()), previous, TextAffinity.UPSTREAM);
             }
             return true;
         }
         if (key == UiKey.DELETE) {
-            if (!deleteSelection() && cursor() < text.length()) {
-                commitText(text.substring(0, cursor()) + text.substring(TextEditing.nextBoundary(text, cursor())), cursor());
+            if (!deleteSelection(TextAffinity.DOWNSTREAM) && cursor() < text.length()) {
+                commitText(text.substring(0, cursor()) + text.substring(TextEditing.nextBoundary(text, cursor())),
+                    cursor(), TextAffinity.DOWNSTREAM);
             }
             return true;
         }
@@ -237,10 +238,12 @@ public final class TextArea extends FluentNode<TextArea> {
         return false;
     }
 
-    private void commitText(String next, int nextCursor) {
+    private void commitText(String next, int nextCursor, TextAffinity affinity) {
         text = next;
         rebuildLineStarts();
-        caret = new TextCaret(TextEditing.floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor))));
+        int offset = TextEditing.floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
+        TextAffinity resolved = offset == 0 || next.charAt(offset - 1) == '\n' ? TextAffinity.DOWNSTREAM : affinity;
+        caret = new TextCaret(offset, resolved);
         anchor = caret;
         desiredCaretX = -1;
         resetBlink();
@@ -310,6 +313,10 @@ public final class TextArea extends FluentNode<TextArea> {
         int[] starts = lineStarts();
         int line = lineIndex(starts, cursor());
         int targetLine = clamp(line + delta, 0, starts.length - 1);
+        if (targetLine == line) {
+            if (!extend && cursor() != anchor.index()) moveCursor(caret, false);
+            return;
+        }
         int x = desiredCaretX;
         if (x < 0) x = caretX(measurer, isRtl());
         desiredCaretX = x;
@@ -322,10 +329,10 @@ public final class TextArea extends FluentNode<TextArea> {
         return Math.max(1, height / lineHeight(runtime.textMeasurer()));
     }
 
-    private boolean deleteSelection() {
+    private boolean deleteSelection(TextAffinity affinity) {
         if (cursor() == anchor.index()) return false;
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        commitText(text.substring(0, start) + text.substring(end), start);
+        commitText(text.substring(0, start) + text.substring(end), start, affinity);
         return true;
     }
 
@@ -334,7 +341,8 @@ public final class TextArea extends FluentNode<TextArea> {
         int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
         String accepted = TextEditing.limitCodePoints(insertion, Math.max(0, available));
         if (accepted.isEmpty()) return;
-        commitText(text.substring(0, start) + accepted + text.substring(end), start + accepted.length());
+        commitText(text.substring(0, start) + accepted + text.substring(end),
+            start + accepted.length(), TextAffinity.UPSTREAM);
     }
 
     private void copySelection(boolean cut) {
@@ -342,7 +350,7 @@ public final class TextArea extends FluentNode<TextArea> {
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
         runtime.clipboardText(text.substring(start, end));
         resetBlink();
-        if (cut) deleteSelection();
+        if (cut) deleteSelection(TextAffinity.DOWNSTREAM);
     }
 
     private void paste(String value) {
