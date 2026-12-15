@@ -30,6 +30,7 @@ public final class TextArea extends FluentNode<TextArea> {
     private int maxLength = Integer.MAX_VALUE;
     private int desiredCaretX = -1;
     private int[] lineStarts = {0};
+    private int[] lineWidths;
     private final HashMap<Integer, TextEditing.Line> visibleRows = new HashMap<>();
     private String measuredText;
     private TextMeasurer measuredWith;
@@ -206,15 +207,13 @@ public final class TextArea extends FluentNode<TextArea> {
         if (key == UiKey.ENTER) { replaceSelection("\n"); return true; }
         if (key == UiKey.BACKSPACE) {
             if (!deleteSelection(TextAffinity.UPSTREAM) && cursor() > 0) {
-                int previous = TextEditing.previousBoundary(text, cursor());
-                commitText(text.substring(0, previous) + text.substring(cursor()), previous, TextAffinity.UPSTREAM);
+                commitEdit(TextEditing.previousBoundary(text, cursor()), cursor(), "", TextAffinity.UPSTREAM);
             }
             return true;
         }
         if (key == UiKey.DELETE) {
             if (!deleteSelection(TextAffinity.DOWNSTREAM) && cursor() < text.length()) {
-                commitText(text.substring(0, cursor()) + text.substring(TextEditing.nextBoundary(text, cursor())),
-                    cursor(), TextAffinity.DOWNSTREAM);
+                commitEdit(cursor(), TextEditing.nextBoundary(text, cursor()), "", TextAffinity.DOWNSTREAM);
             }
             return true;
         }
@@ -238,9 +237,17 @@ public final class TextArea extends FluentNode<TextArea> {
         return false;
     }
 
-    private void commitText(String next, int nextCursor, TextAffinity affinity) {
+    private void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
+        String prev = text;
+        String next = prev.substring(0, start) + replacement + prev.substring(end);
+        int nextCursor = start + replacement.length();
+        boolean singleLine = !containsNewline(prev, start, end) && replacement.indexOf('\n') < 0;
         text = next;
-        rebuildLineStarts();
+        if (singleLine) {
+            updateSingleLine(prev, start, replacement.length() - (end - start));
+        } else {
+            rebuildLineStarts();
+        }
         int offset = TextEditing.floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
         TextAffinity resolved = offset == 0 || next.charAt(offset - 1) == '\n' ? TextAffinity.DOWNSTREAM : affinity;
         caret = new TextCaret(offset, resolved);
@@ -250,6 +257,55 @@ public final class TextArea extends FluentNode<TextArea> {
         ensureCaretVisible();
         if (boundState != null) boundState.set(next);
         if (onChange != null) onChange.accept(next);
+    }
+
+    private void updateSingleLine(String prev, int start, int delta) {
+        int editedLine = lineIndex(lineStarts, start);
+        if (delta != 0) {
+            for (int i = editedLine + 1; i < lineStarts.length; i++) {
+                lineStarts[i] += delta;
+            }
+        }
+        visibleRows.remove(editedLine);
+        if (delta != 0) {
+            for (var entry : visibleRows.entrySet()) {
+                if (entry.getKey() > editedLine) {
+                    entry.getValue().rebase(lineStarts[entry.getKey()]);
+                }
+            }
+        }
+        if (runtime != null && lineWidths != null && measuredText == prev) {
+            TextMeasurer measurer = runtime.textMeasurer();
+            boolean rtl = isRtl();
+            if (measuredWith == measurer && measuredRtl == rtl) {
+                TextEditing.Line updated = new TextEditing.Line(
+                    text, lineStarts[editedLine], lineEnd(lineStarts, editedLine), measurer, rtl);
+                visibleRows.put(editedLine, updated);
+                int oldWidth = lineWidths[editedLine];
+                int newWidth = updated.width();
+                lineWidths[editedLine] = newWidth;
+                if (newWidth >= widestLineWidth) {
+                    widestLineWidth = newWidth;
+                } else if (oldWidth == widestLineWidth) {
+                    int widest = 0;
+                    for (int w : lineWidths) {
+                        if (w > widest) widest = w;
+                    }
+                    widestLineWidth = widest;
+                }
+                measuredText = text;
+                return;
+            }
+        }
+        measuredText = null;
+        lineWidths = null;
+    }
+
+    private static boolean containsNewline(String value, int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (value.charAt(i) == '\n') return true;
+        }
+        return false;
     }
 
     private void moveCursor(int target, boolean extend) {
@@ -332,7 +388,7 @@ public final class TextArea extends FluentNode<TextArea> {
     private boolean deleteSelection(TextAffinity affinity) {
         if (cursor() == anchor.index()) return false;
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        commitText(text.substring(0, start) + text.substring(end), start, affinity);
+        commitEdit(start, end, "", affinity);
         return true;
     }
 
@@ -341,8 +397,7 @@ public final class TextArea extends FluentNode<TextArea> {
         int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
         String accepted = TextEditing.limitCodePoints(insertion, Math.max(0, available));
         if (accepted.isEmpty()) return;
-        commitText(text.substring(0, start) + accepted + text.substring(end),
-            start + accepted.length(), TextAffinity.UPSTREAM);
+        commitEdit(start, end, accepted, TextAffinity.UPSTREAM);
     }
 
     private void copySelection(boolean cut) {
@@ -383,7 +438,9 @@ public final class TextArea extends FluentNode<TextArea> {
     private int caretX(TextMeasurer measurer, boolean rtl) {
         int[] starts = lineStarts();
         int line = lineIndex(starts, cursor());
-        return row(starts, line, measurer, rtl).offset(caret);
+        TextEditing.Line row = row(starts, line, measurer, rtl);
+        visibleRows.put(line, row);
+        return row.offset(caret);
     }
 
     private int caretLine() {
@@ -405,6 +462,7 @@ public final class TextArea extends FluentNode<TextArea> {
             if (text.charAt(i) == '\n') starts[line++] = i + 1;
         }
         lineStarts = starts;
+        lineWidths = null;
         visibleRows.clear();
         measuredText = null;
     }
@@ -436,12 +494,15 @@ public final class TextArea extends FluentNode<TextArea> {
         if (measuredText != text || measuredWith != measurer || measuredRtl != rtl) {
             if (measuredRtl != rtl || measuredWith != measurer) desiredCaretX = -1;
             measuredRtl = rtl;
-            int widest = 0;
             int[] starts = lineStarts();
+            int[] widths = new int[starts.length];
+            int widest = 0;
             for (int line = 0; line < starts.length; line++) {
-                int width = new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl).width();
+                int width = row(starts, line, measurer, rtl).width();
+                widths[line] = width;
                 if (width > widest) widest = width;
             }
+            lineWidths = widths;
             widestLineWidth = widest;
             measuredText = text;
             measuredWith = measurer;
@@ -502,6 +563,7 @@ public final class TextArea extends FluentNode<TextArea> {
     @Override
     void onInvalidateTextMetrics() {
         visibleRows.clear();
+        lineWidths = null;
         measuredText = null;
         measuredWith = null;
         desiredCaretX = -1;

@@ -341,4 +341,30 @@ class VisualTextLineLayoutTest {
             }
         }
     }
+
+    @Test void singleLineTextAreaEditRemeasuresOnlyEditedLineAndRebasesCachedRows() {
+        try (Editor editor = new Editor(true, "one\ntwo\nthree\nfour\nfive", Direction.LTR)) {
+            TextArea area = (TextArea) editor.node;
+            Highlights canvas = new Highlights(editor);
+            editor.runtime.render(canvas, 0, 0);
+            editor.click(10);
+            int callsBeforeEdit = editor.metrics.calls;
+            editor.runtime.charTyped('X');
+            editor.runtime.render(canvas, 0, 0);
+            assertEquals(callsBeforeEdit + 1, editor.metrics.calls);
+            assertEquals("oXne\ntwo\nthree\nfour\nfive", area.text());
+            // Line 2 ("three") shifted by +1 in document offsets; clicking it reuses its rebased row.
+            int line2Y = area.contentBounds().top() + 22;
+            assertTrue(editor.runtime.mouseDown(area.contentBounds().left() + 20, line2Y, 0));
+            editor.runtime.mouseUp(area.contentBounds().left() + 20, line2Y, 0);
+            assertEquals(11, area.cursor());
+            assertEquals(callsBeforeEdit + 1, editor.metrics.calls);
+            // Deleting from the widest line recomputes maxScrollX from cached widths without relayouting other lines.
+            editor.click(20);
+            int beforeBackspace = editor.metrics.calls;
+            editor.runtime.keyDown(UiKey.BACKSPACE, 0);
+            editor.runtime.render(canvas, 0, 0);
+            assertEquals(beforeBackspace + 1, editor.metrics.calls);
+        }
+    }
 }

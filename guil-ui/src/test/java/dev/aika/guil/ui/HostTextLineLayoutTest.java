@@ -116,9 +116,10 @@ class HostTextLineLayoutTest {
             runtime.keyDown(UiKey.A, KeyModifiers.CONTROL);
             metrics.calls = 0;
             runtime.render(CANVAS, 0, 0);
-            assertEquals(2, metrics.calls);
+            // Ctrl+A already cached the caret line; rendering only lays out the remaining visible line.
+            assertEquals(1, metrics.calls);
             runtime.render(CANVAS, 0, 0);
-            assertEquals(2, metrics.calls);
+            assertEquals(1, metrics.calls);
             runtime.invalidateTextMetrics();
             runtime.layout();
             metrics.calls = 0;

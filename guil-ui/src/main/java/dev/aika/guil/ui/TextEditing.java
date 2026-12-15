@@ -43,7 +43,7 @@ final class TextEditing {
     // Scroll and vertical navigation use distances from the layout's leading edge.
     static final class Line {
         private final String text;
-        private final int start;
+        private int start;
         private final TextMeasurer measurer;
         private final boolean rtl;
         private final TextLineLayout layout;
@@ -61,6 +61,16 @@ final class TextEditing {
         String text() { return text; }
         boolean matches(TextMeasurer measurer, boolean rtl) { return this.measurer == measurer && this.rtl == rtl; }
         boolean visual() { return layout instanceof VisualTextLineLayout; }
+
+        void rebase(int newStart) {
+            int delta = newStart - start;
+            if (delta == 0) return;
+            start = newStart;
+            if (ranges != null) {
+                selectionStart += delta;
+                selectionEnd += delta;
+            }
+        }
 
         private List<TextSelectionRange> ranges(int from, int to) {
             if (ranges == null || selectionStart != from || selectionEnd != to) {
