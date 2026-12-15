@@ -3,9 +3,6 @@ package dev.aika.guil.ui;
 import dev.aika.guil.Node;
 
 import java.util.HashMap;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * A focusable multiline text input with hard line breaks, selection, clipboard support,
@@ -14,20 +11,14 @@ import java.util.function.Consumer;
  * <p>Plain Enter inserts a newline. Submission is bound to Ctrl/Cmd+Enter so that Enter
  * remains available for editing.</p>
  */
-public final class TextArea extends FluentNode<TextArea> {
+public final class TextArea extends TextEditor<TextArea> {
     @Override
     TextArea self() { return this; }
 
-    private static final long CARET_BLINK_NANOS = 500_000_000L;
     private static final float WHEEL_STEP = 20.0f;
 
-    private String text = "";
-    private String placeholder = "";
-    private TextCaret caret = new TextCaret(0);
-    private TextCaret anchor = caret;
     private int scrollX;
     private int scrollY;
-    private int maxLength = Integer.MAX_VALUE;
     private int desiredCaretX = -1;
     private int[] lineStarts = {0};
     private int[] lineWidths;
@@ -36,24 +27,11 @@ public final class TextArea extends FluentNode<TextArea> {
     private TextMeasurer measuredWith;
     private boolean measuredRtl;
     private int widestLineWidth;
-    private State<String> boundState;
-    private Consumer<String> onChange;
-    private Consumer<String> onSubmit;
-    private CustomPainter painter;
-    private long lastEditNanos;
-    private boolean wasFocused;
 
     TextArea() {
-        super(Node.leaf().minWidth(160).height(60).padding(4, 6), List.of(), false);
+        super(Node.leaf().minWidth(160).height(60).padding(4, 6));
     }
 
-    public String text() { return text; }
-    public String placeholder() { return placeholder; }
-    public int cursor() { return caret.index(); }
-    /** Current caret in document UTF-16 offsets, including its visual attachment. */
-    public TextCaret caret() { return caret; }
-    /** Maximum input length in Unicode code points. */
-    public int maxLength() { return maxLength; }
     /** Current horizontal scroll offset in logical pixels. */
     public int scrollX() { return scrollX; }
     /** Current vertical scroll offset in logical pixels. */
@@ -61,86 +39,15 @@ public final class TextArea extends FluentNode<TextArea> {
     /** Number of hard lines, including a trailing empty line after a final newline. */
     public int lineCount() { return lineStarts().length; }
 
-    public TextArea text(String value) {
-        Objects.requireNonNull(value, "text must not be null");
-        checkMutation();
-        String normalized = TextEditing.normalizeLineEndings(value);
-        String trimmed = TextEditing.limitCodePoints(normalized, maxLength);
-        if (this.text.equals(trimmed)) {
-            ensureCaretVisible();
-            return this;
-        }
-        this.text = trimmed;
-        rebuildLineStarts();
-        caret = new TextCaret(TextEditing.floorBoundary(this.text, Math.min(cursor(), this.text.length())));
-        anchor = caret;
-        this.desiredCaretX = -1;
-        ensureCaretVisible();
-        return this;
-    }
-
-    /** Two-way reactive binding to a string {@link State}. */
-    public TextArea text(State<String> state) {
-        Objects.requireNonNull(state, "state must not be null");
-        bindReplacing("text", state, v -> text(v == null ? "" : v));
-        this.boundState = state;
-        return this;
-    }
-
-    public TextArea placeholder(String placeholder) {
-        Objects.requireNonNull(placeholder, "placeholder must not be null");
-        checkMutation();
-        this.placeholder = placeholder;
-        return this;
-    }
-
-    public TextArea maxLength(int maxLength) {
-        if (maxLength < 0) throw new IllegalArgumentException("maxLength must be non-negative");
-        checkMutation();
-        this.maxLength = maxLength;
-        String limited = TextEditing.limitCodePoints(text, maxLength);
-        if (!limited.equals(text)) {
-            text = limited;
-            rebuildLineStarts();
-            caret = new TextCaret(TextEditing.floorBoundary(text, Math.min(cursor(), text.length())));
-            anchor = caret;
-            desiredCaretX = -1;
-            ensureCaretVisible();
-        }
-        return this;
-    }
-
-    public TextArea onChange(Consumer<String> listener) {
-        Objects.requireNonNull(listener, "listener must not be null");
-        checkMutation();
-        this.onChange = listener;
-        return this;
-    }
-
-    public TextArea onSubmit(Consumer<String> listener) {
-        Objects.requireNonNull(listener, "listener must not be null");
-        checkMutation();
-        this.onSubmit = listener;
-        return this;
-    }
-
-    public TextArea disabled(boolean disabled) { setDisabled(disabled); return this; }
-    public TextArea disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
-    public boolean disabled() { return disabled; }
-
-    /** Replaces all editor painting. Pass null to restore the editor and its themed surface. */
-    public TextArea painter(CustomPainter painter) {
-        checkMutation();
-        this.painter = painter;
-        return this;
-    }
-
-    @Override CursorShape defaultCursor(double x, double y) {
-        return CursorShape.TEXT;
-    }
-
-    @Override boolean isFocusableNode() { return true; }
-    @Override boolean capturesTextInput() { return true; }
+    @Override String sanitizeText(String value) { return TextEditing.normalizeLineEndings(value); }
+    @Override String sanitizePaste(String value) { return TextEditing.normalizeMultiline(value); }
+    @Override void onTextUnchanged() { ensureCaretVisible(); }
+    @Override void onFullTextChanged() { rebuildLineStarts(); desiredCaretX = -1; }
+    @Override void onAfterTextReset() { ensureCaretVisible(); }
+    @Override void onAfterCommit() { desiredCaretX = -1; ensureCaretVisible(); }
+    @Override void onAfterCursorMove() { ensureCaretVisible(); }
+    @Override void onBeforeCharTyped() { desiredCaretX = -1; }
+    @Override void onBeforeSelectAll() { desiredCaretX = -1; }
 
     @Override boolean isScrollable() { return true; }
 
@@ -161,9 +68,6 @@ public final class TextArea extends FluentNode<TextArea> {
     }
 
     @Override
-    boolean onMouseUp(double x, double y, int button, boolean inside) { return button == 0; }
-
-    @Override
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) {
         if (disabled || runtime == null) return false;
         int nextX = scrollTarget(scrollX, isRtl() ? -deltaX : deltaX, maxScrollX());
@@ -171,14 +75,6 @@ public final class TextArea extends FluentNode<TextArea> {
         if (nextX == scrollX && nextY == scrollY) return false;
         scrollX = nextX;
         scrollY = nextY;
-        return true;
-    }
-
-    @Override
-    boolean onCharTyped(int codePoint) {
-        if (disabled || !TextEditing.isPrintableCodePoint(codePoint)) return false;
-        desiredCaretX = -1;
-        replaceSelection(new String(Character.toChars(codePoint)));
         return true;
     }
 
@@ -194,12 +90,6 @@ public final class TextArea extends FluentNode<TextArea> {
             return true;
         }
         if (command) {
-            if (key == UiKey.A) { desiredCaretX = -1; anchor = new TextCaret(0); moveCursor(text.length(), true); return true; }
-            if (key == UiKey.C || key == UiKey.X) {
-                copySelection(key == UiKey.X);
-                return true;
-            }
-            if (key == UiKey.V) { paste(runtime.clipboardText()); return true; }
             if (key == UiKey.HOME) { desiredCaretX = -1; moveCursor(0, shift); return true; }
             if (key == UiKey.END) { desiredCaretX = -1; moveCursor(text.length(), shift); return true; }
             if (key == UiKey.ENTER) {
@@ -207,19 +97,8 @@ public final class TextArea extends FluentNode<TextArea> {
                 return true;
             }
         }
+        if (handleCommonEditKey(key, command)) return true;
         if (key == UiKey.ENTER) { replaceSelection("\n"); return true; }
-        if (key == UiKey.BACKSPACE) {
-            if (!deleteSelection(TextAffinity.UPSTREAM) && cursor() > 0) {
-                commitEdit(TextEditing.previousBoundary(text, cursor()), cursor(), "", TextAffinity.UPSTREAM);
-            }
-            return true;
-        }
-        if (key == UiKey.DELETE) {
-            if (!deleteSelection(TextAffinity.DOWNSTREAM) && cursor() < text.length()) {
-                commitEdit(cursor(), TextEditing.nextBoundary(text, cursor()), "", TextAffinity.DOWNSTREAM);
-            }
-            return true;
-        }
         if (key == UiKey.UP) { moveVertically(-1, shift); return true; }
         if (key == UiKey.DOWN) { moveVertically(1, shift); return true; }
         if (key == UiKey.PAGE_UP) { moveVertically(-pageLines(), shift); return true; }
@@ -240,10 +119,10 @@ public final class TextArea extends FluentNode<TextArea> {
         return false;
     }
 
-    private void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
+    @Override
+    void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
         String prev = text;
         String next = prev.substring(0, start) + replacement + prev.substring(end);
-        int nextCursor = start + replacement.length();
         boolean singleLine = !containsNewline(prev, start, end) && replacement.indexOf('\n') < 0;
         text = next;
         if (singleLine) {
@@ -251,15 +130,7 @@ public final class TextArea extends FluentNode<TextArea> {
         } else {
             rebuildLineStarts();
         }
-        int offset = TextEditing.floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
-        TextAffinity resolved = offset == 0 || next.charAt(offset - 1) == '\n' ? TextAffinity.DOWNSTREAM : affinity;
-        caret = new TextCaret(offset, resolved);
-        anchor = caret;
-        desiredCaretX = -1;
-        resetBlink();
-        ensureCaretVisible();
-        if (boundState != null) boundState.set(next);
-        if (onChange != null) onChange.accept(next);
+        finishCommit(next, start + replacement.length(), affinity);
     }
 
     private void updateSingleLine(String prev, int start, int delta) {
@@ -309,17 +180,6 @@ public final class TextArea extends FluentNode<TextArea> {
             if (value.charAt(i) == '\n') return true;
         }
         return false;
-    }
-
-    private void moveCursor(int target, boolean extend) {
-        moveCursor(new TextCaret(TextEditing.floorBoundary(text, Math.max(0, Math.min(text.length(), target)))), extend);
-    }
-
-    private void moveCursor(TextCaret target, boolean extend) {
-        caret = target;
-        if (!extend) anchor = caret;
-        resetBlink();
-        ensureCaretVisible();
     }
 
     private void moveHorizontally(UiKey key, boolean shift, boolean command) {
@@ -386,35 +246,6 @@ public final class TextArea extends FluentNode<TextArea> {
         if (runtime == null) return 1;
         int height = contentBounds().height();
         return Math.max(1, height / lineHeight(runtime.textMeasurer()));
-    }
-
-    private boolean deleteSelection(TextAffinity affinity) {
-        if (cursor() == anchor.index()) return false;
-        int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        commitEdit(start, end, "", affinity);
-        return true;
-    }
-
-    private void replaceSelection(String insertion) {
-        int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
-        String accepted = TextEditing.limitCodePoints(insertion, Math.max(0, available));
-        if (accepted.isEmpty()) return;
-        commitEdit(start, end, accepted, TextAffinity.UPSTREAM);
-    }
-
-    private void copySelection(boolean cut) {
-        if (cursor() == anchor.index()) return;
-        int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        runtime.clipboardText(text.substring(start, end));
-        resetBlink();
-        if (cut) deleteSelection(TextAffinity.DOWNSTREAM);
-    }
-
-    private void paste(String value) {
-        if (value == null || value.isEmpty()) return;
-        String normalized = TextEditing.normalizeMultiline(value);
-        if (!normalized.isEmpty()) replaceSelection(normalized);
     }
 
     private TextCaret cursorAt(double x, double y) {
@@ -545,10 +376,6 @@ public final class TextArea extends FluentNode<TextArea> {
         }
     }
 
-    private void resetBlink() {
-        lastEditNanos = nanoTime();
-    }
-
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
     }
@@ -559,9 +386,6 @@ public final class TextArea extends FluentNode<TextArea> {
         if (target >= max) return max;
         return (int) Math.round(target);
     }
-
-    @Override
-    void onUnmount() { onInvalidateTextMetrics(); }
 
     @Override
     void onInvalidateTextMetrics() {
@@ -580,31 +404,23 @@ public final class TextArea extends FluentNode<TextArea> {
         scrollY = clamp(scrollY, 0, maxScrollY());
     }
 
-    @Override int defaultTextColor(UiTheme theme) { return theme.inputTextColor(); }
-
     @Override
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
         UiTheme theme = context.theme();
-        CustomPainter delegate = painter != null ? painter : theme.textAreaPainter();
-        if (delegate != null) { delegate.paint(context); return; }
-
-        PaintCanvas canvas = context.canvas();
-        CustomPainter surface = theme.textAreaSurfacePainter();
-        if (surface != null) surface.paint(context);
-        else TextEditing.paintSurface(context, style);
+        if (!paintEditorSurface(context, theme.textAreaPainter(), theme.textAreaSurfacePainter())) return;
 
         UiRect content = contentBounds();
         UiRect inner = content.intersect(visible);
         if (inner.isEmpty()) return;
 
+        PaintCanvas canvas = context.canvas();
         TextMeasurer measurer = runtime.textMeasurer();
         int lineHeight = lineHeight(measurer);
         int[] starts = lineStarts();
         int color = context.disabled() ? theme.disabledTextColor() : context.textColor();
-        if (context.focused() && !wasFocused) resetBlink();
-        wasFocused = context.focused();
+        syncFocusBlink(context);
 
         boolean rtl = isRtl();
         int cursorLine = caretLine();
@@ -640,15 +456,12 @@ public final class TextArea extends FluentNode<TextArea> {
                     }
                 }
             }
-            if (context.focused() && !context.disabled()) {
-                long elapsed = context.nanoTime() - lastEditNanos;
-                if (elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0) {
-                    if (cursorRow == null && !text.isEmpty()) return;
-                    int offset = cursorRow == null ? 0 : cursorRow.offset(caret);
-                    int caretX = TextEditing.screenX(content, rtl, offset, scrollX) - (rtl ? 1 : 0);
-                    int caretTop = content.top() + cursorLine * lineHeight - scrollY;
-                    fillClipped(canvas, inner, caretX, caretTop, caretX + 1, caretTop + lineHeight, color);
-                }
+            if (caretBlinkVisible(context)) {
+                if (cursorRow == null && !text.isEmpty()) return;
+                int offset = cursorRow == null ? 0 : cursorRow.offset(caret);
+                int caretX = TextEditing.screenX(content, rtl, offset, scrollX) - (rtl ? 1 : 0);
+                int caretTop = content.top() + cursorLine * lineHeight - scrollY;
+                fillClipped(canvas, inner, caretX, caretTop, caretX + 1, caretTop + lineHeight, color);
             }
         } finally {
             canvas.popClip();
