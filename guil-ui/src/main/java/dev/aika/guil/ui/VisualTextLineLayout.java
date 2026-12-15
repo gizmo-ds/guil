@@ -8,6 +8,12 @@ public interface VisualTextLineLayout extends TextLineLayout {
     /** Nearest caret, preserving the clicked side of a bidirectional boundary. */
     TextCaret hitTest(float x);
 
+    /** Next caret to the physical left, or {@code null} at the left edge. */
+    TextCaret moveLeft(TextCaret caret);
+
+    /** Next caret to the physical right, or {@code null} at the right edge. */
+    TextCaret moveRight(TextCaret caret);
+
     @Override
     default float caretX(int index) { return caretX(new TextCaret(index)); }
 

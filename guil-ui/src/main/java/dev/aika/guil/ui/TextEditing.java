@@ -67,6 +67,18 @@ final class TextEditing {
             return new TextCaret(start + floorBoundary(text, index), caret.affinity());
         }
 
+        // Both endpoints must belong to this line when collapsing a selection.
+        TextCaret moveVisual(UiKey key, TextCaret caret, TextCaret anchor, boolean extend) {
+            VisualTextLineLayout visual = (VisualTextLineLayout) layout;
+            boolean left = key == UiKey.LEFT;
+            if (!extend && caret.index() != anchor.index()) {
+                float delta = visual.caretX(local(caret)) - visual.caretX(local(anchor));
+                return (left ? delta < 0 : delta > 0) ? caret : anchor;
+            }
+            TextCaret next = left ? visual.moveLeft(local(caret)) : visual.moveRight(local(caret));
+            return next == null ? null : document(next);
+        }
+
         TextCaret hitTest(double distance) {
             if (layout instanceof VisualTextLineLayout visual) {
                 return document(visual.hitTest((float) (rtl ? width() - distance : distance)));

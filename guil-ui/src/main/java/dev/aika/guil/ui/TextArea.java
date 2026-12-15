@@ -262,7 +262,30 @@ public final class TextArea extends FluentNode<TextArea> {
 
     private void moveHorizontally(UiKey key, boolean shift, boolean command) {
         int[] starts = lineStarts();
-        int line = isRtl() ? lineIndex(starts, cursor()) : -1;
+        int current = lineIndex(starts, cursor());
+        boolean rtl = isRtl();
+        if (!command && runtime != null) {
+            TextMeasurer measurer = runtime.textMeasurer();
+            TextEditing.Line row = row(starts, current, measurer, rtl);
+            if (row.layout() instanceof VisualTextLineLayout) {
+                boolean forward = (key == UiKey.RIGHT) != rtl;
+                if (!shift && lineIndex(starts, anchor.index()) != current) {
+                    moveCursor((cursor() > anchor.index()) == forward ? caret : anchor, false);
+                    return;
+                }
+                TextCaret next = row.moveVisual(key, caret, anchor, shift);
+                if (next == null) {
+                    // Enter the adjacent line at the opposite physical edge, even for a mixed run.
+                    int adjacent = current + (forward ? 1 : -1);
+                    if (adjacent < 0 || adjacent >= starts.length) return;
+                    TextEditing.Line target = row(starts, adjacent, measurer, rtl);
+                    next = target.hitTest(forward ? 0 : target.width());
+                }
+                moveCursor(next, shift);
+                return;
+            }
+        }
+        int line = rtl ? current : -1;
         UiKey logical = line < 0 ? key : TextEditing.logicalArrow(key, text, starts[line], lineEnd(starts, line));
         boolean backward = logical == UiKey.LEFT;
         if (!command && !shift && cursor() != anchor.index()) {

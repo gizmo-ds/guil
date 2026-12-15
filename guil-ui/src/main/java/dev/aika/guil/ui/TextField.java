@@ -151,11 +151,21 @@ public final class TextField extends FluentNode<TextField> {
     @Override
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
-        if (isRtl() && (key == UiKey.LEFT || key == UiKey.RIGHT)) {
-            key = TextEditing.logicalArrow(key, text, 0, text.length());
-        }
         boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
-        if (KeyModifiers.has(modifiers, KeyModifiers.CONTROL) || KeyModifiers.has(modifiers, KeyModifiers.META)) {
+        boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL)
+            || KeyModifiers.has(modifiers, KeyModifiers.META);
+        if (key == UiKey.LEFT || key == UiKey.RIGHT) {
+            if (!command && runtime != null) {
+                TextEditing.Line row = line(runtime.textMeasurer());
+                if (row.layout() instanceof VisualTextLineLayout) {
+                    TextCaret next = row.moveVisual(key, caret, anchor, shift);
+                    if (next != null) moveCursor(next, shift);
+                    return true;
+                }
+            }
+            if (isRtl()) key = TextEditing.logicalArrow(key, text, 0, text.length());
+        }
+        if (command) {
             if (key == UiKey.LEFT || key == UiKey.RIGHT) {
                 moveCursor(wordBoundary(cursor(), key == UiKey.LEFT ? -1 : 1), shift);
                 return true;
