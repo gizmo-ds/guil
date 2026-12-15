@@ -42,7 +42,7 @@ class MarkdownRendererTest implements PaintCanvas {
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
             runtime.render(this);
             var blocks = page.children();
-            var quote = blocks.get(2).children();
+            var quote = blocks.get(2).children().get(1).children();
             var items = blocks.get(3).children();
             int lineHeight = 9;
             assertEquals(lineHeight, blocks.get(0).bounds().height());
@@ -369,6 +369,42 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void quoteRespectsCustomDocumentWidth() {
+        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
+            @Override public UiNode render(MarkdownDocument document) {
+                var node = super.render(document);
+                if (document.blocks().get(0) instanceof MarkdownBlock.Paragraph) {
+                    node.style(s -> s.width(32).flexGrow(0));
+                }
+                return node;
+            }
+        };
+        var page = renderer.render("> text");
+        try (var runtime = new UiRuntime(scope -> page, host, 120, 80)) {
+            runtime.render(this);
+            var body = page.children().get(0).children().get(1);
+            assertEquals(32, body.bounds().width());
+            assertEquals(7, textX.get("text"));
+        }
+    }
+
+    @Test
+    void quotesAndListsKeepCustomLeafDocuments() {
+        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
+            @Override public UiNode render(MarkdownDocument document) {
+                if (document.blocks().get(0) instanceof MarkdownBlock.Paragraph) return Ui.text("leaf");
+                return super.render(document);
+            }
+        };
+        var page = renderer.render("> quoted\n\n- item");
+        try (var runtime = new UiRuntime(scope -> page, host, 120, 80)) {
+            runtime.render(this);
+            assertEquals(List.of("leaf", "•", "leaf"), painted.stream().map(TextSpan::text).toList());
+            assertTrue(fills.contains(MarkdownTheme.DEFAULT.quoteBarColor()));
+        }
+    }
+
+    @Test
     void customThemeAndResourceRenderingAlsoApplyInsideQuotes() {
         var theme = MarkdownTheme.builder().headingScale(2).headingColor(0xFFABCDEF).build();
         var renderer = new MarkdownRenderer(theme) {
@@ -377,7 +413,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 return super.renderBlock(block);
             }
         };
-        var nodes = renderer.render("> # title\n> ![](recipe:mod:test)").children().get(0).children();
+        var nodes = renderer.render("> # title\n> ![](recipe:mod:test)").children().get(0).children().get(1).children();
         var title = (TextNode) nodes.get(0);
         assertEquals(2, title.scale());
         assertEquals(0xFFABCDEF, title.richText().spans().get(0).color());

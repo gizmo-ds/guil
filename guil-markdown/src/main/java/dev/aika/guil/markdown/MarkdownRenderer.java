@@ -1,5 +1,6 @@
 package dev.aika.guil.markdown;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Length;
 import dev.aika.guil.Track;
 import dev.aika.guil.ui.HostTextNode;
@@ -23,6 +24,7 @@ import static dev.aika.guil.markdown.MarkdownInline.*;
 public class MarkdownRenderer {
     public static final MarkdownRenderer DEFAULT = new MarkdownRenderer(MarkdownTheme.DEFAULT);
     private static final TextSpan BODY = TextSpan.of("");
+    private static final String EMPTY_DOCUMENT = "guil.markdown.emptyDocument";
     private final MarkdownTheme theme;
     private final TextSpan heading;
 
@@ -44,7 +46,16 @@ public class MarkdownRenderer {
             }
             children[count++] = child;
         }
-        return Ui.column(renderedNodes(children, count)).style(s -> s.gap(theme.blockGap()).minWidth(0).fillWidth());
+        UiNode[] blocks = renderedNodes(children, count);
+        return Ui.column(blocks).style(s -> {
+            s.gap(theme.blockGap()).minWidth(0).fillWidth();
+            if (blocks.length == 0) s.property(EMPTY_DOCUMENT, true);
+        });
+    }
+
+    private static boolean isEmptyDocument(UiNode body) {
+        // A custom renderer may return a leaf that paints the entire document.
+        return Boolean.TRUE.equals(body.style().property(EMPTY_DOCUMENT, Object.class)) && body.children().isEmpty();
     }
 
     private static UiNode[] renderedNodes(UiNode[] nodes, int count) {
@@ -59,12 +70,15 @@ public class MarkdownRenderer {
         if (block instanceof CodeBlock code) return renderCode(code);
         if (block instanceof Table table) return renderTable(table);
         if (block instanceof Image image) return image.alt().isBlank() ? null : Ui.multilineText(image.alt());
-        if (block instanceof Quote quote) {
-            UiNode body = render(quote.body());
-            if (body.children().isEmpty()) return null;
-            return body.style(s -> s.border(0, 0, 0, 2).borderColor(theme.quoteBarColor()).paddingLeft(5));
-        }
+        if (block instanceof Quote quote) return renderQuote(quote);
         return renderList((ListBlock) block);
+    }
+
+    private UiNode renderQuote(Quote quote) {
+        UiNode body = render(quote.body());
+        if (isEmptyDocument(body)) return null;
+        UiNode bar = Ui.column().style(s -> s.width(2).flexShrink(0).backgroundColor(theme.quoteBarColor()));
+        return Ui.row(bar, body).style(s -> s.gapX(5).minWidth(0).fillWidth());
     }
 
     private UiNode renderCode(CodeBlock code) {
@@ -72,7 +86,7 @@ public class MarkdownRenderer {
         UiNode[] rows = new UiNode[lines.length];
         for (int i = 0; i < lines.length; i++) rows[i] = Ui.text(lines[i]);
         UiNode body = Ui.column(rows).style(s -> s.flexShrink(0).padding(5).textColor(theme.codeColor()));
-        return horizontalBlock(body).style(s -> s.backgroundColor(theme.codeBackground()));
+        return horizontalBlock(body).style(s -> s.direction(Direction.LTR).backgroundColor(theme.codeBackground()));
     }
 
     private static ScrollView horizontalBlock(UiNode content) {
@@ -85,7 +99,7 @@ public class MarkdownRenderer {
         int count = 0;
         for (int i = 0; i < list.items().size(); i++) {
             UiNode body = render(list.items().get(i));
-            if (body.children().isEmpty() && !list.tasks().containsKey(i)) continue;
+            if (isEmptyDocument(body) && !list.tasks().containsKey(i)) continue;
             cells[count++] = Objects.requireNonNull(renderListMarker(list, i), "renderListMarker returned null");
             cells[count++] = body;
         }
