@@ -787,10 +787,10 @@ class ThemePaintersTest {
     }
 
     @Test
-    void textAreaThemePainterReplacesOnlyTheSurface() {
+    void textAreaSurfacePainterReplacesOnlyTheSurface() {
         TextArea editor = Ui.textArea().text("First\nSecond");
         List<UiNode> surfaces = new ArrayList<>();
-        UiTheme theme = UiTheme.builder().inputTextColor(0xFFCCEEFF).textAreaPainter(context -> surfaces.add(context.node()))
+        UiTheme theme = UiTheme.builder().inputTextColor(0xFFCCEEFF).textAreaSurfacePainter(context -> surfaces.add(context.node()))
             .build().toBuilder().build();
 
         try (UiRuntime runtime = new UiRuntime(scope -> editor, host(theme), 150, 100)) {
@@ -810,6 +810,24 @@ class ThemePaintersTest {
             runtime.render(canvas);
             assertTrue(surfaces.isEmpty());
             assertTrue(canvas.labels.isEmpty());
+        }
+    }
+
+    @Test
+    void fullAreaPaintersTakePrecedenceOverSurfaceAndEditorContent() {
+        TextArea editor = Ui.textArea().text("First\nSecond");
+        List<String> calls = new ArrayList<>();
+        UiTheme theme = UiTheme.builder().textAreaSurfacePainter(ctx -> calls.add("surface"))
+            .textAreaPainter(ctx -> calls.add("theme")).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> editor, host(theme), 150, 100)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            editor.painter(ctx -> calls.add("area"));
+            runtime.render(canvas);
+            editor.painter(null);
+            runtime.render(canvas);
+            assertEquals(List.of("area", "theme"), calls);
+            assertTrue(canvas.labels.isEmpty());
+            assertTrue(canvas.fills.isEmpty());
         }
     }
 

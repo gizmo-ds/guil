@@ -21,6 +21,10 @@
 - 修复 `VirtualList` 行更新回调抛异常导致的列表状态不一致。
 - 修复 `GraphEditor` 双击计时未用宿主时钟，以及端口缺失或 `TITLE_ONLY` 折叠卡片上的预览连线问题。
 
+### 破坏性变更
+
+- `UiTheme.textAreaPainter()` 改为整框替换（与 `textFieldPainter()` 对齐）；仅替换背景与边框请改用 `textAreaSurfacePainter()`。
+
 ## [0.4.0] - 2026-12-14
 
 ### 新增

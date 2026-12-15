@@ -21,6 +21,10 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - `VirtualList` state consistency when a row updater throws.
 - `GraphEditor` double-click timing (now uses the host clock) and preview wires on missing or `TITLE_ONLY` collapsed sockets.
 
+### Breaking changes
+
+- `UiTheme.textAreaPainter()` now replaces full `TextArea` rendering like `textFieldPainter()`; use `textAreaSurfacePainter()` to paint only the background and border.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

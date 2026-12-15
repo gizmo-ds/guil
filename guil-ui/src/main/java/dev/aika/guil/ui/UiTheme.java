@@ -32,6 +32,7 @@ public final class UiTheme {
     private final CustomPainter textFieldPainter;
     private final CustomPainter textFieldSurfacePainter;
     private final CustomPainter textAreaPainter;
+    private final CustomPainter textAreaSurfacePainter;
     private final CustomPainter progressBarPainter;
     private final CustomPainter dropdownButtonPainter;
     private final CustomPainter dropdownMenuPainter;
@@ -69,6 +70,7 @@ public final class UiTheme {
         this.textFieldPainter = b.textFieldPainter;
         this.textFieldSurfacePainter = b.textFieldSurfacePainter;
         this.textAreaPainter = b.textAreaPainter;
+        this.textAreaSurfacePainter = b.textAreaSurfacePainter;
         this.progressBarPainter = b.progressBarPainter;
         this.dropdownButtonPainter = b.dropdownButtonPainter;
         this.dropdownMenuPainter = b.dropdownMenuPainter;
@@ -113,8 +115,10 @@ public final class UiTheme {
     public CustomPainter textFieldPainter() { return textFieldPainter; }
     /** Optional background and border painter beneath the built-in {@link TextField} content. */
     public CustomPainter textFieldSurfacePainter() { return textFieldSurfacePainter; }
-    /** Optional background and border painter for {@link TextArea}, drawn beneath the editor content. */
+    /** Optional full replacement for {@link TextArea} rendering, including editor content. */
     public CustomPainter textAreaPainter() { return textAreaPainter; }
+    /** Optional background and border painter beneath the built-in {@link TextArea} content. */
+    public CustomPainter textAreaSurfacePainter() { return textAreaSurfacePainter; }
     /** Optional track and fill painter for {@link ProgressBar}. */
     public CustomPainter progressBarPainter() { return progressBarPainter; }
     /** Optional surface painter for a {@link Dropdown} trigger. Defaults to {@link #buttonPainter()}. */
@@ -160,6 +164,7 @@ public final class UiTheme {
         private CustomPainter textFieldPainter;
         private CustomPainter textFieldSurfacePainter;
         private CustomPainter textAreaPainter;
+        private CustomPainter textAreaSurfacePainter;
         private CustomPainter progressBarPainter;
         private CustomPainter dropdownButtonPainter;
         private CustomPainter dropdownMenuPainter;
@@ -199,6 +204,7 @@ public final class UiTheme {
             this.textFieldPainter = t.textFieldPainter;
             this.textFieldSurfacePainter = t.textFieldSurfacePainter;
             this.textAreaPainter = t.textAreaPainter;
+            this.textAreaSurfacePainter = t.textAreaSurfacePainter;
             this.progressBarPainter = t.progressBarPainter;
             this.dropdownButtonPainter = t.dropdownButtonPainter;
             this.dropdownMenuPainter = t.dropdownMenuPainter;
@@ -254,6 +260,8 @@ public final class UiTheme {
         /** Replaces the field background and border when neither the field nor the theme supplies a full painter. */
         public Builder textFieldSurfacePainter(CustomPainter painter) { this.textFieldSurfacePainter = painter; return this; }
         public Builder textAreaPainter(CustomPainter painter) { this.textAreaPainter = painter; return this; }
+        /** Replaces the area background and border when neither the editor nor the theme supplies a full painter. */
+        public Builder textAreaSurfacePainter(CustomPainter painter) { this.textAreaSurfacePainter = painter; return this; }
         public Builder progressBarPainter(CustomPainter painter) { this.progressBarPainter = painter; return this; }
         public Builder dropdownButtonPainter(CustomPainter painter) { this.dropdownButtonPainter = painter; return this; }
         public Builder dropdownMenuPainter(CustomPainter painter) { this.dropdownMenuPainter = painter; return this; }

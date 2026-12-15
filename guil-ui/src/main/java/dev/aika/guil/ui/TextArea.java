@@ -586,11 +586,12 @@ public final class TextArea extends FluentNode<TextArea> {
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
-        if (painter != null) { painter.paint(context); return; }
-
         UiTheme theme = context.theme();
+        CustomPainter delegate = painter != null ? painter : theme.textAreaPainter();
+        if (delegate != null) { delegate.paint(context); return; }
+
         PaintCanvas canvas = context.canvas();
-        CustomPainter surface = theme.textAreaPainter();
+        CustomPainter surface = theme.textAreaSurfacePainter();
         if (surface != null) surface.paint(context);
         else TextEditing.paintSurface(context, style);
 

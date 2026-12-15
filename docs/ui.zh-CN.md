@@ -142,7 +142,7 @@ runtime.theme(theme);
 ```
 
 - **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`），仅改颜色或绘制器时不触发布局重算。
-- **输入框与进度条：** `textFieldSurfacePainter` 保留文字、选区与光标（整框绘制优先看 `TextField.painter` 与 `textFieldPainter`；`textAreaPainter` 本身仅绘表面）。`inputTextColor` 设置输入框文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
+- **输入框与进度条：** `textFieldSurfacePainter` 和 `textAreaSurfacePainter` 保留文字、选区与光标（控件自身的 `painter(...)` 以及主题的 `textFieldPainter` / `textAreaPainter` 为整框替换）。`inputTextColor` 设置输入框文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
 - **指示符与标签页：** `dropdownArrowPainter` 和 `cycleIndicatorPainter` 替换装饰槽绘制（`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘；按钮表面绘制器可用 `((IndicatorButton) ctx.node()).indicatorBounds()` 避让装饰槽）。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `tabArrowPainter((ctx, left) -> ...)`。
 - **自定义节点：** `Ui.custom(painter)` 创建自绘节点，通过 `CustomNode.painter(...)` 更新或清除回调。
 
