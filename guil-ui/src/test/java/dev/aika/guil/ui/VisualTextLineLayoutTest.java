@@ -105,6 +105,12 @@ class VisualTextLineLayoutTest {
         @Override public void close() { runtime.close(); }
     }
 
+    @Test void caretRejectsNegativeIndexAndNullAffinity() {
+        assertThrows(IllegalArgumentException.class, () -> new TextCaret(-1));
+        assertThrows(IllegalArgumentException.class, () -> new TextCaret(-1, UPSTREAM));
+        assertThrows(NullPointerException.class, () -> new TextCaret(0, null));
+    }
+
     @Test void clicksAtTheSameLogicalOffsetKeepDistinctAffinities() {
         for (boolean multiline : List.of(false, true)) {
             try (Editor editor = new Editor(multiline, MIXED, Direction.LTR)) {
