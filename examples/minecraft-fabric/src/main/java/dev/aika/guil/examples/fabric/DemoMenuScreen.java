@@ -37,6 +37,7 @@ final class DemoMenuScreen extends Screen {
             new Entry("UI", screen -> new DemoMenuScreen(screen, "UI", List.of(
                 page("State", UiDemos::state),
                 page("Controls", UiDemos::controls),
+                page("Bidirectional text", UiDemos::bidirectionalText),
                 page("Containers", UiDemos::containers),
                 page("Node Graph", GraphDemo::create),
                 page("Themed Graph", GraphDemo::themed),

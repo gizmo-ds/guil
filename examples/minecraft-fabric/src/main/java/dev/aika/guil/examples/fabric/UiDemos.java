@@ -100,6 +100,12 @@ final class UiDemos {
                 Ui.textArea(notes).style(style -> style.width(186).height(48))));
     }
 
+    static UiNode bidirectionalText(UiScope scope) {
+        return page("Bidirectional text", "Click between A and B, then press Backspace. Use Shift + arrows to select.",
+            section("Hebrew and Latin", Ui.textField().text("אבג ABC 123").style(s -> s.width(186))),
+            section("Mixed lines", Ui.textArea().text("AאבB\nسلام ABC 123\nאבג ABC 123").style(s -> s.width(186))));
+    }
+
     static UiNode containers(UiScope scope) {
         return page("Containers", "Tabs switch panes and collapsible panels fold away. Arrow keys move between focused tabs.",
             section("Tabs",

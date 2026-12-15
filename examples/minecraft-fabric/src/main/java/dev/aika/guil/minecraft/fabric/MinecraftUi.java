@@ -45,6 +45,7 @@ public final class MinecraftUi implements AutoCloseable {
             codePointInput.clear();
         } else {
             runtime.resize(width, height);
+            runtime.invalidateDirection();
             runtime.invalidateTextMetrics();
         }
     }

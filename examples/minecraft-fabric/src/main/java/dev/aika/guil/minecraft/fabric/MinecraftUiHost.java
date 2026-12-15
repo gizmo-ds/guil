@@ -1,6 +1,8 @@
 package dev.aika.guil.minecraft.fabric;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Size;
+import dev.aika.guil.ui.TextLineLayout;
 import dev.aika.guil.ui.TextMeasurer;
 import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiNode;
@@ -26,8 +28,25 @@ public record MinecraftUiHost(Minecraft minecraft, UiTheme theme) implements UiH
     }
 
     @Override
+    public Direction defaultDirection() {
+        return minecraft.font.isBidirectional() ? Direction.RTL : Direction.LTR;
+    }
+
+    @Override
     public TextMeasurer textMeasurer() {
-        return text -> new Size(minecraft.font.width(text), minecraft.font.lineHeight);
+        return new TextMeasurer() {
+            @Override public Size measure(String text) {
+                var font = minecraft.font;
+                String drawn = MinecraftTextLine.needsShaping(text, font.isBidirectional())
+                    ? font.bidirectionalShaping(text) : text;
+                return new Size(font.width(drawn), font.lineHeight);
+            }
+
+            @Override public TextLineLayout layoutLine(String text, Direction direction) {
+                var font = minecraft.font;
+                return new MinecraftTextLine(text, font.isBidirectional(), font.getSplitter()::stringWidth);
+            }
+        };
     }
 
     @Override

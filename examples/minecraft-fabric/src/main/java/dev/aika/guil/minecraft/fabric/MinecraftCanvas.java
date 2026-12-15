@@ -51,7 +51,12 @@ public final class MinecraftCanvas implements PaintCanvas {
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
         int color = textColor(argb);
-        if ((color >>> 24) >= 4) graphics.drawString(font, text, x, y, color, shadow);
+        if ((color >>> 24) < 4) return;
+        // Vanilla shapes String draws automatically only when the game language is RTL.
+        if (!font.isBidirectional() && MinecraftTextLine.needsShaping(text, false)) {
+            text = font.bidirectionalShaping(text);
+        }
+        graphics.drawString(font, text, x, y, color, shadow);
     }
 
     /** Draws a pre-ordered vanilla text run, preserving its styles. */
