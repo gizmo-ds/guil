@@ -13,7 +13,7 @@ repositories {
     mavenCentral()
 }
 
-val libraryVersion = providers.gradleProperty("releaseVersion").getOrElse("0.4.0-SNAPSHOT")
+val libraryVersion = providers.gradleProperty("releaseVersion").getOrElse("0.5.0-SNAPSHOT")
 
 dependencies {
     implementation("dev.aika.guil:guil-layout:$libraryVersion")
