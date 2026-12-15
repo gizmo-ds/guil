@@ -7,6 +7,61 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DirectionTest {
+    private static final class Host implements UiHost {
+        Direction direction = Direction.RTL;
+        public Direction defaultDirection() { return direction; }
+        public TextMeasurer textMeasurer() { return t -> Size.ZERO; }
+    }
+
+    @Test
+    void hostDirectionChangesReflowMountedTreesWithoutEditingStyles() {
+        Host host = new Host();
+        TextField field = Ui.textField().text("abc").style(s -> s.size(50, 20));
+        UiNode root = Ui.row(field).style(s -> s.size(120, 80));
+        UiNode item = Ui.row().style(s -> s.size(10, 10));
+        UiNode menu = Ui.row(item).style(s -> s.size(30, 10));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 120, 80)) {
+            assertTrue(runtime.focus(field));
+            int cursor = field.cursor();
+            runtime.showOverlay(menu, 0, 0).anchorTo(field);
+            runtime.layout();
+            assertEquals(120, field.bounds().right());
+            assertEquals(120, item.bounds().right());
+            assertEquals(Direction.INHERIT, root.style().layoutStyle().direction());
+            host.direction = Direction.LTR;
+            assertTrue(item.isRtl());
+            runtime.invalidateDirection();
+            runtime.layout();
+            assertFalse(item.isRtl());
+            assertEquals(0, field.bounds().left());
+            assertEquals(0, item.bounds().left());
+            assertSame(field, runtime.focused());
+            assertEquals("abc", field.text());
+            assertEquals(cursor, field.cursor());
+        }
+        assertEquals(Direction.INHERIT, root.layout.style().direction());
+    }
+
+    @Test
+    void explicitRootOverridesHostUntilInheritanceIsRestored() {
+        Host host = new Host();
+        UiNode root = Ui.row().style(s -> s.direction(Direction.LTR));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 80)) {
+            assertFalse(root.isRtl());
+            root.style(s -> s.direction(Direction.RTL));
+            host.direction = Direction.LTR;
+            runtime.invalidateDirection();
+            runtime.layout();
+            assertTrue(root.isRtl());
+            root.style(s -> s.direction(Direction.INHERIT));
+            runtime.layout();
+            assertFalse(root.isRtl());
+            host.direction = Direction.INHERIT;
+            assertThrows(IllegalArgumentException.class, runtime::invalidateDirection);
+            assertFalse(root.isRtl());
+        }
+    }
+
     @Test
     void inheritedDirectionTracksStyleAndReparenting() {
         UiNode child = Ui.row();

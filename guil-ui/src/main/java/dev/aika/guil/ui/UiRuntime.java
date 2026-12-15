@@ -27,6 +27,7 @@ public final class UiRuntime implements AutoCloseable {
     private boolean themeDirty;
     private final Set<UiNode> visualNodes = new LinkedHashSet<>();
     private final List<UiNode> geometryUpdates = new ArrayList<>();
+    private Direction defaultDirection;
     private UiTheme theme;
     private UiRect viewport;
     private boolean dirty = true;
@@ -65,6 +66,7 @@ public final class UiRuntime implements AutoCloseable {
         Objects.requireNonNull(host, "host must not be null");
         viewport = viewportRect(x, y, width, height);
         this.host = host;
+        defaultDirection = readDefaultDirection();
         textMeasurer = Objects.requireNonNull(host.textMeasurer(), "UiHost.textMeasurer() must not return null");
         theme = Objects.requireNonNull(host.theme(), "UiHost.theme() must not return null");
         scope = new RuntimeScope(this);
@@ -265,9 +267,9 @@ public final class UiRuntime implements AutoCloseable {
                 layerRoot = node;
             }
         }
-        if (root == null) return Direction.LTR;
+        if (root == null) return defaultDirection;
         Direction direction = root.style.layoutStyle().direction();
-        return direction == Direction.INHERIT ? Direction.LTR : direction;
+        return direction == Direction.INHERIT ? defaultDirection : direction;
     }
 
     UiTheme themeFor(UiNode node) {
@@ -432,6 +434,23 @@ public final class UiRuntime implements AutoCloseable {
         if (closed || focused == null) return false;
         if (phase == PHASE_IDLE) ensureGeometryReady();
         return focused != null && canFocus(focused) && focused.capturesTextInput();
+    }
+
+    private Direction readDefaultDirection() {
+        Direction direction = host.defaultDirection();
+        if (direction != Direction.LTR && direction != Direction.RTL) {
+            throw new IllegalArgumentException("UiHost.defaultDirection() must return LTR or RTL");
+        }
+        return direction;
+    }
+
+    /** Refreshes the host direction and schedules layout without remounting the tree if it changed. */
+    public void invalidateDirection() {
+        checkOverlayMutation();
+        Direction next = readDefaultDirection();
+        if (next == defaultDirection) return;
+        defaultDirection = next;
+        invalidateTextMetrics();
     }
 
     /** Invalidates all retained text measurements after a host font or scale change. */
@@ -808,7 +827,10 @@ public final class UiRuntime implements AutoCloseable {
             UiOverlay overlay = overlays.get(overlays.size() - 1);
             failure = cleanup(failure, () -> removeOverlay(overlay));
         }
-        if (root != null) failure = cleanup(failure, root::unbind);
+        if (root != null) {
+            failure = cleanup(failure, () -> root.layout.direction(root.style.layoutStyle().direction()));
+            failure = cleanup(failure, root::unbind);
+        }
         failure = cleanup(failure, scope::dispose);
         visualNodes.clear();
         rethrow(failure);
@@ -908,6 +930,7 @@ public final class UiRuntime implements AutoCloseable {
                 }
                 boolean relayout = dirty;
                 if (relayout) {
+                    root.layout.direction(root.direction());
                     root.layout.computeLayout(width, height);
                     for (UiOverlay overlay : overlays) {
                         // Each overlay is a separate layout tree. Preserve the authored INHERIT style.

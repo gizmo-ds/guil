@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
+
 /** Host services required by the portable UI runtime. */
 @FunctionalInterface
 public interface UiHost {
@@ -11,6 +13,9 @@ public interface UiHost {
     }
 
     TextMeasurer textMeasurer();
+
+    /** Default for an inheriting root. Return LTR or RTL and call {@link UiRuntime#invalidateDirection()} on change. */
+    default Direction defaultDirection() { return Direction.LTR; }
 
     /** Receives semantic interaction feedback events from built-in controls. */
     default void onFeedback(Feedback feedback, UiNode node) { }
