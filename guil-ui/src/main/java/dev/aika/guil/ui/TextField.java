@@ -15,8 +15,8 @@ public final class TextField extends FluentNode<TextField> {
     private static final long CARET_BLINK_NANOS = 500_000_000L;
     private String text = "";
     private String placeholder = "";
-    private int cursor;
-    private int anchor;
+    private TextCaret caret = new TextCaret(0);
+    private TextCaret anchor = caret;
     private int scrollOffset;
     private TextEditing.Line cachedLine;
     private int maxLength = Integer.MAX_VALUE;
@@ -33,7 +33,9 @@ public final class TextField extends FluentNode<TextField> {
 
     public String text() { return text; }
     public String placeholder() { return placeholder; }
-    public int cursor() { return cursor; }
+    public int cursor() { return caret.index(); }
+    /** Current caret in document UTF-16 offsets, including its visual attachment. */
+    public TextCaret caret() { return caret; }
     /** Maximum input length in Unicode code points. */
     public int maxLength() { return maxLength; }
 
@@ -43,8 +45,8 @@ public final class TextField extends FluentNode<TextField> {
         String trimmed = limitCodePoints(value, maxLength);
         if (this.text.equals(trimmed)) return this;
         this.text = trimmed;
-        this.cursor = floorBoundary(this.text, Math.min(this.cursor, this.text.length()));
-        this.anchor = cursor;
+        caret = new TextCaret(floorBoundary(this.text, Math.min(cursor(), this.text.length())));
+        anchor = caret;
         return this;
     }
 
@@ -67,8 +69,8 @@ public final class TextField extends FluentNode<TextField> {
         String limited = limitCodePoints(text, maxLength);
         if (!limited.equals(text)) {
             text = limited;
-            cursor = floorBoundary(text, Math.min(cursor, text.length()));
-            anchor = cursor;
+            caret = new TextCaret(floorBoundary(text, Math.min(cursor(), text.length())));
+            anchor = caret;
         }
         return this;
     }
@@ -99,8 +101,8 @@ public final class TextField extends FluentNode<TextField> {
 
     private void commitText(String next, int nextCursor) {
         text = next;
-        cursor = floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
-        anchor = cursor;
+        caret = new TextCaret(floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor))));
+        anchor = caret;
         resetBlink();
         if (boundState != null) boundState.set(next);
         if (onChange != null) onChange.accept(next);
@@ -127,13 +129,13 @@ public final class TextField extends FluentNode<TextField> {
         return true;
     }
 
-    private int cursorAt(double x) {
+    private TextCaret cursorAt(double x) {
         UiRect content = contentBounds();
         TextMeasurer measurer = runtime.textMeasurer();
         TextEditing.Line row = line(measurer);
-        updateScrollOffset(row, content.width(), row.offset(cursor));
+        updateScrollOffset(row, content.width(), row.offset(caret));
         double localX = (isRtl() ? content.right() - x : x - content.left()) + scrollOffset;
-        return row.indexAt(localX);
+        return row.hitTest(localX);
     }
 
     @Override
@@ -155,13 +157,13 @@ public final class TextField extends FluentNode<TextField> {
         boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
         if (KeyModifiers.has(modifiers, KeyModifiers.CONTROL) || KeyModifiers.has(modifiers, KeyModifiers.META)) {
             if (key == UiKey.LEFT || key == UiKey.RIGHT) {
-                moveCursor(wordBoundary(cursor, key == UiKey.LEFT ? -1 : 1), shift);
+                moveCursor(wordBoundary(cursor(), key == UiKey.LEFT ? -1 : 1), shift);
                 return true;
             }
-            if (key == UiKey.A) { anchor = 0; moveCursor(text.length(), true); return true; }
+            if (key == UiKey.A) { anchor = new TextCaret(0); moveCursor(text.length(), true); return true; }
             if (key == UiKey.C || key == UiKey.X) {
-                if (cursor != anchor) {
-                    runtime.clipboardText(text.substring(Math.min(cursor, anchor), Math.max(cursor, anchor)));
+                if (cursor() != anchor.index()) {
+                    runtime.clipboardText(text.substring(Math.min(cursor(), anchor.index()), Math.max(cursor(), anchor.index())));
                     resetBlink();
                     if (key == UiKey.X) deleteSelection();
                 }
@@ -170,24 +172,24 @@ public final class TextField extends FluentNode<TextField> {
             if (key == UiKey.V) { paste(runtime.clipboardText()); return true; }
         }
         if (key == UiKey.BACKSPACE) {
-            if (!deleteSelection() && cursor > 0) {
-                int prev = previousBoundary(text, cursor);
-                commitText(text.substring(0, prev) + text.substring(cursor), prev);
+            if (!deleteSelection() && cursor() > 0) {
+                int prev = previousBoundary(text, cursor());
+                commitText(text.substring(0, prev) + text.substring(cursor()), prev);
             }
             return true;
         }
         if (key == UiKey.DELETE) {
-            if (!deleteSelection() && cursor < text.length()) {
-                commitText(text.substring(0, cursor) + text.substring(nextBoundary(text, cursor)), cursor);
+            if (!deleteSelection() && cursor() < text.length()) {
+                commitText(text.substring(0, cursor()) + text.substring(nextBoundary(text, cursor())), cursor());
             }
             return true;
         }
         if (key == UiKey.LEFT) {
-            moveCursor(!shift && cursor != anchor ? Math.min(cursor, anchor) : previousBoundary(text, cursor), shift);
+            moveCursor(!shift && cursor() != anchor.index() ? Math.min(cursor(), anchor.index()) : previousBoundary(text, cursor()), shift);
             return true;
         }
         if (key == UiKey.RIGHT) {
-            moveCursor(!shift && cursor != anchor ? Math.max(cursor, anchor) : nextBoundary(text, cursor), shift);
+            moveCursor(!shift && cursor() != anchor.index() ? Math.max(cursor(), anchor.index()) : nextBoundary(text, cursor()), shift);
             return true;
         }
         if (key == UiKey.HOME) { moveCursor(0, shift); return true; }
@@ -213,20 +215,24 @@ public final class TextField extends FluentNode<TextField> {
     }
 
     private void moveCursor(int target, boolean extend) {
-        cursor = floorBoundary(text, Math.max(0, Math.min(text.length(), target)));
-        if (!extend) anchor = cursor;
+        moveCursor(new TextCaret(TextEditing.floorBoundary(text, Math.max(0, Math.min(text.length(), target)))), extend);
+    }
+
+    private void moveCursor(TextCaret target, boolean extend) {
+        caret = target;
+        if (!extend) anchor = caret;
         resetBlink();
     }
 
     private boolean deleteSelection() {
-        if (cursor == anchor) return false;
-        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
+        if (cursor() == anchor.index()) return false;
+        int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
         commitText(text.substring(0, start) + text.substring(end), start);
         return true;
     }
 
     private void replaceSelection(String insertion) {
-        int start = Math.min(cursor, anchor), end = Math.max(cursor, anchor);
+        int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
         int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
         String accepted = limitCodePoints(insertion, Math.max(0, available));
         if (accepted.isEmpty()) return;
@@ -295,7 +301,7 @@ public final class TextField extends FluentNode<TextField> {
         int padTop = Math.round(l.border().top() + l.padding().top());
         int textY = bounds.top() + Math.max(padTop, (bounds.height() - Math.round(measurer.lineHeight())) / 2);
         TextEditing.Line row = line(measurer);
-        int caretOffset = row.offset(cursor);
+        int caretOffset = row.offset(caret);
         updateScrollOffset(row, content.width(), caretOffset);
         if (context.focused() && !wasFocused) resetBlink();
         wasFocused = context.focused();
@@ -307,7 +313,7 @@ public final class TextField extends FluentNode<TextField> {
                 int x = isRtl() ? content.right() - Math.round(measurer.measure(placeholder).width()) : content.left();
                 canvas.drawText(placeholder, x, textY, theme.placeholderColor(), context.textShadow());
             } else if (!text.isEmpty()) {
-                if (cursor != anchor) {
+                if (cursor() != anchor.index()) {
                     int x1 = TextEditing.screenX(content, isRtl(), caretOffset, scrollOffset);
                     int x2 = TextEditing.screenX(content, isRtl(), row.offset(anchor), scrollOffset);
                     canvas.fillRect(Math.min(x1, x2), inner.top(), Math.max(x1, x2), inner.bottom(), theme.accentColor());

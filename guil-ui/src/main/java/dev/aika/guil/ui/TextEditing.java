@@ -58,6 +58,30 @@ final class TextEditing {
             return rtl ? content.right() - width() + scroll : content.left() - scroll;
         }
 
+        private TextCaret local(TextCaret caret) {
+            return new TextCaret(caret.index() - start, caret.affinity());
+        }
+
+        private TextCaret document(TextCaret caret) {
+            int index = Math.max(0, Math.min(text.length(), caret.index()));
+            return new TextCaret(start + floorBoundary(text, index), caret.affinity());
+        }
+
+        TextCaret hitTest(double distance) {
+            if (layout instanceof VisualTextLineLayout visual) {
+                return document(visual.hitTest((float) (rtl ? width() - distance : distance)));
+            }
+            return new TextCaret(indexAt(distance));
+        }
+
+        int offset(TextCaret caret) {
+            if (layout instanceof VisualTextLineLayout visual) {
+                int x = Math.round(visual.caretX(local(caret)));
+                return rtl ? width() - x : x;
+            }
+            return offset(caret.index());
+        }
+
         int offset(int index) {
             if (layout != null) {
                 int x = Math.round(layout.caretX(index - start));
