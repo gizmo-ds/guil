@@ -67,7 +67,7 @@ runtime.render(canvas);
 ## 运行示例
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`，在标题界面点击 **GUIL Example**。
-- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`。
+- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`（可用 `JAVA_TOOL_OPTIONS=-Duser.language=ar` 预览 RTL）。
 - [Web](examples/web) — `./gradlew :examples:web:webSite`（TeaVM WebAssembly 输出位于 `examples/web/build/site`）。
 
 ## 兼容性与基准测试

@@ -163,7 +163,7 @@ var settings = Ui.column(
 - **默认值与继承：** 根节点的 `Direction.INHERIT` 使用 `UiHost.defaultDirection()`（默认 `LTR`）；切换语言后调用 `runtime.invalidateDirection()`（若字体或缩放一并变化，同时调用 `invalidateTextMetrics()`）。子节点与锚定弹层默认继承方向（锚定弹层对齐起始边；`moveTo(x, y)` 仍以视口左上角为原点）。自定义绘制可通过 `ctx.node().direction()` 或 `ctx.node().isRtl()` 查询方向。
 - **对齐与滚动：** `TextHorizontalAlign.START` 在 RTL 下靠右，`END` 靠左。`ScrollView.scrollX()` 表示距右侧起始边的距离，`0` 显示最右侧内容。
 - **宿主文本：** 字符串按逻辑顺序传入，宿主负责片段内的塑形与双向排版；`HostText.paint` 收到的是物理对齐（`START` 表示左侧）。
-- **混排文本编辑：** `TextField` 和 `TextArea` 默认按每个硬换行行决定单一方向。若宿主绘制会重排字形，可在 `TextMeasurer.layoutLine(text, direction)` 返回稳定的 `TextLineLayout`（行内 UTF-16 索引与距物理左边缘坐标；返回 `null` 回退默认算法）。返回 `VisualTextLineLayout`（含空行）可进一步支持光标亲和性（`hitTest`、`caretX(TextCaret)`、`editor.caret()`）、按视觉方向左右移动（`moveLeft` / `moveRight`；`Home`/`End`/`Ctrl+方向键` 保持逻辑导航）与多段选区（`selectionRanges` 按从左到右排列）。塑形规则变化时调用 `runtime.invalidateTextMetrics()`。
+- **混排文本编辑：** `TextField` 和 `TextArea` 默认按每个硬换行行决定单一方向。若宿主绘制会重排字形，可在 `TextMeasurer.layoutLine(text, direction)` 返回稳定的 `TextLineLayout`（行内 UTF-16 索引与距物理左边缘坐标；返回 `null` 回退默认算法）。返回 `VisualTextLineLayout`（含空行）可进一步支持光标亲和性（`hitTest`、`caretX(TextCaret)`、`editor.caret()`）、按视觉方向左右移动（`moveLeft` / `moveRight`；`Home`/`End`/`Ctrl+方向键` 保持逻辑导航）与多段选区（`selectionRanges` 按从左到右排列）。塑形规则变化时调用 `runtime.invalidateTextMetrics()`。宿主参考实现见 [Java2dText](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/Java2dText.java) 与 [MinecraftTextLine](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftTextLine.java)。
 
 ## 弹窗与浮层
 

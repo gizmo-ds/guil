@@ -67,7 +67,7 @@ runtime.render(canvas);
 ## Run the examples
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`, then choose **GUIL Example** on the title screen.
-- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`.
+- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run` (use `JAVA_TOOL_OPTIONS=-Duser.language=ar` to preview RTL).
 - [Web](examples/web) — `./gradlew :examples:web:webSite` (builds TeaVM WebAssembly output to `examples/web/build/site`).
 
 ## Compatibility and benchmarks
