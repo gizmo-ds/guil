@@ -10,15 +10,16 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Added
 
-- Optional [`guil-markdown`](docs/markdown.md) module for parsing and rendering Markdown as GUIL nodes.
-- `ScrollView.verticalWheelAsHorizontal(boolean)` and `ScrollView.reserveHorizontalScrollbar(boolean)` for horizontal views inside vertical pages.
-- `UiNode.nanoTime()` exposes the bound `UiHost` monotonic clock (falling back to `System.nanoTime()` while detached).
+- Optional [`guil-markdown`](docs/markdown.md) module to parse and render Markdown as GUIL nodes.
+- Right-to-left (RTL) layout and UI support across controls, scrolling, text editing, and anchored overlays (`Direction.RTL`, `UiNode.direction()`, `UiNode.isRtl()`).
+- Horizontal `ScrollView` options: `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
+- `UiNode.nanoTime()` to read the bound host clock.
 
 ### Fixed
 
-- `UiRuntime.advanceAnimations()` no longer throws `IndexOutOfBoundsException` when an exiting `AnimatedOverlay` closes another overlay in its callback.
-- `VirtualList` commits updated list state before running row updaters and aggregates updater exceptions, so a failing row neither desynchronizes list state nor blocks remaining rows from updating.
-- `GraphEditor` double-click timing now uses the host clock via `UiNode.nanoTime()`, and preview wires guard against missing sockets and `TITLE_ONLY` collapsed cards.
+- `UiRuntime.advanceAnimations()` crash when an exiting overlay closes another overlay.
+- `VirtualList` state consistency when a row updater throws.
+- `GraphEditor` double-click timing (now uses the host clock) and preview wires on missing or `TITLE_ONLY` collapsed sockets.
 
 ## [0.4.0] - 2026-12-14
 

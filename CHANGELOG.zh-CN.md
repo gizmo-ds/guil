@@ -10,15 +10,16 @@
 
 ### 新增
 
-- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md)，用于解析并渲染 Markdown 为 GUIL 节点。
-- `ScrollView.verticalWheelAsHorizontal(boolean)` 与 `ScrollView.reserveHorizontalScrollbar(boolean)`，用于控制横向滚动视图的滚轮转发与滚动条占位。
-- `UiNode.nanoTime()` 暴露当前绑定的 `UiHost` 单调时钟（未挂载时回退至 `System.nanoTime()`）。
+- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md)，将 Markdown 解析并渲染为 GUIL 节点。
+- RTL（从右向左）布局与界面支持，涵盖内置控件、滚动、文本编辑与锚定弹层（`Direction.RTL`、`UiNode.direction()`、`UiNode.isRtl()`）。
+- 横向 `ScrollView` 新增 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
+- `UiNode.nanoTime()` 用于读取宿主单调时钟。
 
 ### 修复
 
-- 修复离场中的 `AnimatedOverlay` 在回调里关闭其他 overlay 时，`UiRuntime.advanceAnimations()` 可能抛出 `IndexOutOfBoundsException` 的问题。
-- 修复 `VirtualList` 在行更新回调抛异常时可能遗留半更新状态的问题：先提交列表状态再逐行更新并聚合异常，确保其余正常行当帧完成更新。
-- 修复 `GraphEditor` 双击计时未走宿主时钟（改用 `UiNode.nanoTime()`），以及预览连线在端口缺失或卡片折叠为 `TITLE_ONLY` 时可能空指针或锚点错位的问题。
+- 修复离场弹层在回调中关闭其他弹层时 `UiRuntime.advanceAnimations()` 崩溃的问题。
+- 修复 `VirtualList` 行更新回调抛异常导致的列表状态不一致。
+- 修复 `GraphEditor` 双击计时未用宿主时钟，以及端口缺失或 `TITLE_ONLY` 折叠卡片上的预览连线问题。
 
 ## [0.4.0] - 2026-12-14
 
