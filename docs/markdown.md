@@ -2,11 +2,13 @@
 
 [Back to README](../README.md) · English | [简体中文](markdown.zh-CN.md) · [UI runtime](ui.md)
 
-`guil-markdown` parses a subset of Markdown into an immutable `MarkdownDocument` and renders it as GUIL nodes. In this checkout, add `implementation(project(":guil-markdown"))` (includes `guil-ui` and `guil-layout`).
+[Quick start](#quick-start) · [Syntax](#syntax) · [Tables](#tables) · [Themes](#themes) · [Custom renderers](#custom-renderers)
+
+`guil-markdown` parses a Markdown subset into an immutable `MarkdownDocument` and renders it as GUIL nodes. In this checkout, add `implementation(project(":guil-markdown"))`.
 
 ## Quick start
 
-Call `Markdown.render(source)` for one-off text, or cache `Markdown.parse(source)` and re-render fresh nodes on each mount. Supply a [UI host](ui.md#connect-a-host) for `host` and call `runtime.close()` when the page closes.
+Use `Markdown.render(source)` for one-off text, or cache `Markdown.parse(source)` and re-render on each mount. Supply a [UI host](ui.md#connect-a-host) for `host`.
 
 ````java
 import dev.aika.guil.markdown.Markdown;
@@ -31,23 +33,20 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ![Monospaced layout of the project summary with file counts, a link and a command](images/markdown.svg)
 
-Paragraphs wrap to the viewport width. Wide code blocks and tables scroll horizontally on their own while letting the vertical mouse wheel scroll the outer page.
+Wide code blocks and tables scroll horizontally without blocking vertical page scrolling.
 
-## Supported syntax
+## Syntax
 
 - **Blocks:** Headings (`#`–`######`), paragraphs, hard breaks (two trailing spaces or `\`), dividers (`---`, `***`, `___`), blockquotes (`>` on each line), fenced code blocks (`` ``` `` or `~~~`), and pipe tables.
-- **Lists & tasks:** Unordered (`-`, `*`, `+`) and ordered (`1.`) lists, plus `- [ ]`, `- [x]`, and `- [X]` read-only task checkboxes (`ListBlock.tasks()` maps zero-based item indices to checked states). Indent continuations and nested lists to the item text column.
-- **Inline:** `**bold**`, `*italic*`, `~~strikethrough~~`, `` `code` ``, backslash escapes, `[label](target)`, and `![alt](target)`. Wrap targets containing spaces in angle brackets (`<...>`).
+- **Lists:** Unordered (`-`, `*`, `+`), ordered (`1.`), and read-only task items (`- [ ]`, `- [x]`, `- [X]`). Indent continuations and nested lists to the item text column.
+- **Inline:** `**bold**`, `*italic*`, `~~strikethrough~~`, `` `code` ``, backslash escapes, `[label](target)`, and `![alt](target)` (wrap targets with spaces in `<...>`).
 
-By default, links render as non-clickable text and images display their alt text (standalone images with blank alt text are omitted). All parsed targets remain in the document for [custom renderers](#custom-renderers).
+Key limits compared to CommonMark / GFM:
 
-### Notable differences from CommonMark / GFM
-
-- **Unsupported:** Setext headings, 4-space indented code blocks, reference links, link titles, autolinks (`<https://...>` or bare URLs), raw HTML, and HTML entities.
-- **Inline emphasis:** Only `*` and `**` are parsed (`_` stays literal for identifiers); strikethrough requires `~~`.
-- **No lazy continuations:** Repeat `>` on every quoted line, and indent list continuations to the text column.
-- **Tables & standalone images:** Every table row requires at least one `|`. An image on its own line parses as a standalone `MarkdownBlock.Image` (and ends any preceding table); inline images parse as `MarkdownInline.InlineImage`.
-- **Line breaks:** Soft line breaks inside a paragraph join with a single space.
+- No raw HTML, HTML entities, autolinks, reference links, link titles, setext headings, or 4-space indented code blocks.
+- Emphasis uses `*` / `**` only (`_` stays literal for identifiers), and strikethrough requires `~~`.
+- No lazy continuations in quotes or lists; every table row requires at least one `|`.
+- Default renderer shows links as plain text and images as alt text (standalone images with blank alt text are omitted). Targets remain in the AST for [custom renderers](#custom-renderers).
 
 ## Tables
 
@@ -60,11 +59,11 @@ By default, links render as non-clickable text and images display their alt text
 
 ![The same narrow viewport scrolled to the left and right edges of a table](images/markdown-table.svg)
 
-Columns size to their contents and wrap up to `tableCellMaxWidth` (default `240` logical pixels, including padding and borders). Tables exceeding the available width scroll horizontally. `MarkdownBlock.Table.Alignment` distinguishes `NONE` (`---`), `LEFT` (`:---`), `CENTER` (`:---:`), and `RIGHT` (`---:`).
+Columns auto-size and wrap up to `tableCellMaxWidth` (default `240` logical pixels, including padding and borders), scrolling horizontally when wider than the container.
 
 ## Themes
 
-Use `MarkdownTheme.builder()` to customize spacing, colors, heading scales, list markers, and table appearance, or `theme.toBuilder()` to derive a variant.
+Customize appearance with `MarkdownTheme.builder()` or derive from an existing theme via `theme.toBuilder()`.
 
 ```java
 import dev.aika.guil.markdown.MarkdownRenderer;
@@ -83,17 +82,17 @@ var theme = MarkdownTheme.builder()
 var content = new MarkdownRenderer(theme).render(guide);
 ```
 
-- `headingScale(level, scale)` sets one heading level (`1`–`6`); single-argument `headingScale(scale)` linearly interpolates all six levels from H1 down to `1` at H6. Scales above `1` require canvas transform support.
-- `bulletMarker` and `taskMarkers(unchecked, checked)` default to `•`, `☐`, and `☑`. Ordered tasks keep their number before the checkbox.
+- `headingScale(level, scale)` sets one level (`1`–`6`); `headingScale(scale)` interpolates from H1 down to `1` at H6. Scales above `1` require `PaintCanvas.supportsTransforms()`.
+- `bulletMarker` and `taskMarkers(unchecked, checked)` default to `•`, `☐`, and `☑`.
 
 ## Custom renderers
 
 Subclass `MarkdownRenderer` to add interactivity or host-specific nodes:
 
-- **Interactive links:** Override `renderText(content, headingLevel)` and call `forEachSpan(content, headingLevel, (span, target) -> ...)`. `forEachSpan` applies `linkColor` and underlining and passes the link target (`null` outside links); the host handles hit-testing and activation.
-- **Custom blocks / images:** Override `renderBlock(block)` to replace `MarkdownBlock.Image` (or any other block) with a custom node, or return `null` to omit it.
-- **Custom table cells:** Override `renderTableCell(content, alignment)` if `renderText` returns custom nodes that need column alignment.
-- **Custom list markers:** Override `renderListMarker(list, index)` to return a node for the marker cell (`index` is the original zero-based item index):
+- **Clickable links:** Override `renderText(content, headingLevel)` and call `forEachSpan(content, headingLevel, (span, target) -> ...)`; `target` is `null` outside links.
+- **Images / custom blocks:** Override `renderBlock(block)` to replace `MarkdownBlock.Image` (or any block), or return `null` to omit it.
+- **Custom table cells:** Override `renderTableCell(content, alignment)` when `renderText` returns custom nodes that need alignment.
+- **Custom list markers:** Override `renderListMarker(list, index)` (`index` is the zero-based item index; `list.tasks().get(index)` gives task state):
 
 ```java
 import dev.aika.guil.Align;
