@@ -129,7 +129,7 @@ public final class HostTextNode extends FluentNode<HostTextNode> {
     }
 
     private Size measureContent(MeasureInput input) {
-        float width = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) / scale : Float.POSITIVE_INFINITY;
+        float width = wrap ? TextScale.wrapWidth(input, scale) : Float.POSITIVE_INFINITY;
         if (width == Float.POSITIVE_INFINITY) {
             if (unboundedSize == null) unboundedSize = measureText(width);
             return unboundedSize;

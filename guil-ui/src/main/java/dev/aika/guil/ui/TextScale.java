@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Size;
 
 final class TextScale {
@@ -11,6 +12,11 @@ final class TextScale {
             throw new IllegalArgumentException("Text scale must be positive, finite, and representable as a float");
         }
         return value;
+    }
+
+    static float wrapWidth(MeasureInput input, float scale) {
+        // knownWidth includes padding and borders. Only availableWidth describes the content box.
+        return Math.max(0, input.availableWidth().orElse(Float.POSITIVE_INFINITY)) / scale;
     }
 
     static Size size(Size size, float scale) {

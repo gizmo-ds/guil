@@ -18,6 +18,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Fixed
 
+- `TextNode` and `HostTextNode` measure wrapped lines using the content width so padding and borders no longer cause clipped text in Markdown tables and other layouts.
 - `TextNode` now uses consistent multiline heights for layout, painting and span hit testing with custom or fractional line heights.
 - `UiRuntime.advanceAnimations()` crash when an exiting overlay closes another overlay.
 - `VirtualList` state consistency when a row updater throws.

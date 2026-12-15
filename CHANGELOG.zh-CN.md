@@ -18,6 +18,7 @@
 
 ### 修复
 
+- `TextNode` 和 `HostTextNode` 按内容宽度测量换行，修复 Markdown 表格等布局中内边距和边框导致末行被裁剪的问题。
 - 修复自定义行高或小数行高下 `TextNode` 多行文本的布局、绘制与片段命中范围不一致的问题。
 - 修复离场弹层在回调中关闭其他弹层时 `UiRuntime.advanceAnimations()` 崩溃的问题。
 - 修复 `VirtualList` 行更新回调抛异常导致的列表状态不一致。

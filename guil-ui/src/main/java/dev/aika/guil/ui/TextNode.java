@@ -169,7 +169,7 @@ public final class TextNode extends FluentNode<TextNode> {
 
     private Size measureContent(MeasureInput input) {
         if (runtime == null) throw new IllegalStateException("Text node has not been mounted");
-        float width = wrap ? input.resolvedWidthOr(Float.POSITIVE_INFINITY) / scale : Float.NaN;
+        float width = wrap ? TextScale.wrapWidth(input, scale) : Float.NaN;
         // Intrinsic probes alternate with finite widths. Keep the wrapped lines ready for paint.
         if (width == Float.POSITIVE_INFINITY) {
             if (unboundedSize == null) unboundedSize = TextScale.size(prepare(width, false), scale);

@@ -92,6 +92,25 @@ class HostTextNodeTest {
     }
 
     @Test
+    void wrappedHostTextHeightExcludesPaddingAndBorderFromTheLineWidth() {
+        HostText content = new HostText() {
+            @Override public Size measure(float width, boolean wrap) {
+                return width < 30 ? new Size(15, 20) : new Size(30, 10);
+            }
+            @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) { }
+        };
+        var node = Ui.hostText(content).wrap(true).style(s -> s.padding(0, 4).border(1));
+        try (var runtime = new UiRuntime(scope -> Ui.column(node).style(s -> s.fill()),
+                () -> text -> new Size(5, 10), 39, 80)) {
+            runtime.layout();
+            assertEquals(22, node.bounds().height());
+            runtime.resize(40, 80);
+            runtime.layout();
+            assertEquals(12, node.bounds().height());
+        }
+    }
+
+    @Test
     void hostTextReceivesWrappingAlignmentAndBounds() {
         AtomicReference<Float> maxWidth = new AtomicReference<>();
         AtomicReference<Boolean> measuredWrap = new AtomicReference<>();
