@@ -1,17 +1,21 @@
 # Gizmo's UI Library
 
-English | [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Guides](#guides) · [Examples](#run-the-examples) · [Benchmarks](#compatibility-and-benchmarks) · [Changelog](CHANGELOG.md)
+English | [简体中文](README.zh-CN.md) · [Installation](#installation) · [Quick start](#quick-start) · [Examples](#run-the-examples) · [Benchmarks](#compatibility-and-benchmarks) · [Changelog](CHANGELOG.md)
 
 Zero-dependency UI and layout library for Java 17, built primarily for Minecraft mods.
 
-- [`guil-layout`](guil-layout) — Flexbox, CSS Grid, and Block layout engine aligned with [Taffy](https://github.com/DioxusLabs/taffy).
-- [`guil-ui`](guil-ui) — Host-independent UI runtime with reactive state, CSS styling, and built-in controls.
-- [`guil-graph`](guil-graph) — Optional node editor with a zoomable canvas, custom controls and connection policies.
-- [`guil-markdown`](guil-markdown) — Optional Markdown parser and renderer.
+| Module | What it provides | Guide | Release |
+| --- | --- | --- | --- |
+| [`guil-layout`](guil-layout) | Flexbox, CSS Grid, and Block layout aligned with [Taffy](https://github.com/DioxusLabs/taffy) | [Layout](docs/layout.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
+| [`guil-ui`](guil-ui) | Host-independent UI runtime, reactive state, CSS styling, and controls | [UI runtime](docs/ui.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
+| [`guil-graph`](guil-graph) | Optional node editor with zoomable canvas and connection policies | [Node editor](docs/graph.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph) |
+| [`guil-markdown`](guil-markdown) | Optional Markdown parser and renderer | [Markdown](docs/markdown.md) | Unreleased |
+
+Using GUIL in Minecraft? See the [Minecraft integration guide](docs/minecraft.md) (Fabric 1.20.1 adapter, inventory slots, and EMI/JEI/REI exclusions).
 
 ## Installation
 
-Add the repository and pick the module you need in `build.gradle.kts` (replace `<version>` with the version shown in the badges below):
+Add the repository and pick the highest module you need in `build.gradle.kts` (higher-level modules include their dependencies; replace `<version>` with the badge version above):
 
 ```kotlin
 repositories {
@@ -19,20 +23,14 @@ repositories {
 }
 
 dependencies {
-    // Pick one (higher-level modules include the ones below them):
-    implementation("dev.aika.guil:guil-layout:<version>") // Layout only
-    implementation("dev.aika.guil:guil-ui:<version>")     // UI runtime (+ guil-layout)
-    implementation("dev.aika.guil:guil-graph:<version>")  // Node editor (+ guil-ui, guil-layout)
-    // Unreleased (in this checkout):
-    implementation(project(":guil-markdown"))             // Markdown (+ guil-ui, guil-layout)
+    implementation("dev.aika.guil:guil-layout:<version>")
+    // implementation("dev.aika.guil:guil-ui:<version>")     // includes guil-layout
+    // implementation("dev.aika.guil:guil-graph:<version>")  // includes guil-ui
+    // implementation(project(":guil-markdown"))             // unreleased; includes guil-ui
 }
 ```
 
-[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout)
-[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui)
-[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph)
-
-## Quick Start
+## Quick start
 
 ### Layout
 
@@ -47,7 +45,7 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
-Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing. See [Connecting a host](docs/ui.md#connect-a-host) for a working example.
+Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing — see [Connect a host](docs/ui.md#connect-a-host).
 
 ```java
 import dev.aika.guil.ui.Element;
@@ -66,19 +64,11 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
-## Guides
-
-- [Layout](docs/layout.md) — Size a sidebar, span grid columns, position a badge and remeasure content.
-- [UI runtime](docs/ui.md) — Connect a host, apply themes, mount elements and wrap subtree painting.
-- [Node editor](docs/graph.md) — Declare ports, mount controls and react to graph changes.
-- [Markdown](docs/markdown.md) — Render Markdown documents with custom themes and renderers.
-- [Minecraft integration](docs/minecraft.md) — Use the Fabric 1.20.1 adapter, bind inventory slots and reserve panel space in recipe viewers.
-
 ## Run the examples
 
-- [Fabric](examples/minecraft-fabric) — Run `./gradlew :examples:minecraft-fabric:runClient` and choose **GUIL Example** on the title screen.
-- [Java2D](examples/java2d) — Run `./gradlew :examples:java2d:run`.
-- [Web](examples/web) — Run `./gradlew :examples:web:webSite` to build the TeaVM WebAssembly site in `examples/web/build/site`.
+- [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`, then choose **GUIL Example** on the title screen.
+- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`.
+- [Web](examples/web) — `./gradlew :examples:web:webSite` (builds TeaVM WebAssembly output to `examples/web/build/site`).
 
 ## Compatibility and benchmarks
 

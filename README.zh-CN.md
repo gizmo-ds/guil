@@ -1,17 +1,21 @@
 # Gizmo's UI Library
 
-[English](README.md) | 简体中文 · [快速上手](#快速上手) · [使用指南](#使用指南) · [运行示例](#运行示例) · [基准测试](#兼容性与基准测试) · [更新日志](CHANGELOG.zh-CN.md)
+[English](README.md) | 简体中文 · [安装](#安装) · [快速上手](#快速上手) · [运行示例](#运行示例) · [基准测试](#兼容性与基准测试) · [更新日志](CHANGELOG.zh-CN.md)
 
 面向 Java 17 的零依赖 UI 与布局库，主要用于 Minecraft 模组开发。
 
-- [`guil-layout`](guil-layout) — Flexbox、CSS Grid 与 Block 布局引擎，行为对齐 [Taffy](https://github.com/DioxusLabs/taffy)。
-- [`guil-ui`](guil-ui) — 独立于宿主的 UI 运行时，提供响应式状态、CSS 样式解析与内置控件。
-- [`guil-graph`](guil-graph) — 可选的节点编辑器，提供可缩放画布、自定义参数控件和连接策略。
-- [`guil-markdown`](guil-markdown) — 可选的 Markdown 解析与渲染模块。
+| 模块 | 说明 | 指南 | 版本 |
+| --- | --- | --- | --- |
+| [`guil-layout`](guil-layout) | Flexbox、CSS Grid 与 Block 布局引擎，行为对齐 [Taffy](https://github.com/DioxusLabs/taffy) | [布局](docs/layout.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
+| [`guil-ui`](guil-ui) | 独立于宿主的 UI 运行时，提供响应式状态、CSS 样式与内置控件 | [UI 运行时](docs/ui.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
+| [`guil-graph`](guil-graph) | 可选的节点编辑器，支持可缩放画布与自定义连接策略 | [节点编辑器](docs/graph.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph) |
+| [`guil-markdown`](guil-markdown) | 可选的 Markdown 解析与渲染模块 | [Markdown](docs/markdown.zh-CN.md) | 未发布 |
+
+Minecraft 模组接入见 [Minecraft 接入指南](docs/minecraft.zh-CN.md)（Fabric 1.20.1 适配器、物品栏槽位绑定及 EMI/JEI/REI 避让）。
 
 ## 安装
 
-在 `build.gradle.kts` 中添加仓库并按需引入模块（将 `<version>` 替换为下方徽章中的版本号）：
+在 `build.gradle.kts` 中添加仓库并按需引入最高层模块（上层模块会自动传递引入下层依赖，`<version>` 替换为上表徽章中的版本号）：
 
 ```kotlin
 repositories {
@@ -19,18 +23,12 @@ repositories {
 }
 
 dependencies {
-    // 按需选择（上层模块会自动传递引入下层模块）：
-    implementation("dev.aika.guil:guil-layout:<version>") // 仅布局
-    implementation("dev.aika.guil:guil-ui:<version>")     // UI 运行时（含 guil-layout）
-    implementation("dev.aika.guil:guil-graph:<version>")  // 节点编辑器（含 guil-ui、guil-layout）
-    // 尚未发布（仅限本仓库）：
-    implementation(project(":guil-markdown"))             // Markdown（含 guil-ui、guil-layout）
+    implementation("dev.aika.guil:guil-layout:<version>")
+    // implementation("dev.aika.guil:guil-ui:<version>")     // 含 guil-layout
+    // implementation("dev.aika.guil:guil-graph:<version>")  // 含 guil-ui
+    // implementation(project(":guil-markdown"))             // 未发布，含 guil-ui
 }
 ```
-
-[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout)
-[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui)
-[![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph)
 
 ## 快速上手
 
@@ -47,7 +45,7 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
-下例用 `UiHost`（`host`）测量文本，用 `PaintCanvas`（`canvas`）绘制界面。具体实现见[接入宿主](docs/ui.zh-CN.md#接入宿主)。
+`host`（`UiHost`）负责文本测量，`canvas`（`PaintCanvas`）负责绘制，详见[接入宿主](docs/ui.zh-CN.md#接入宿主)。
 
 ```java
 import dev.aika.guil.ui.Element;
@@ -66,19 +64,11 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
-## 使用指南
-
-- [布局](docs/layout.zh-CN.md) — 固定侧栏宽度、跨列布局、定位角标和重新测量内容。
-- [UI 运行时](docs/ui.zh-CN.md) — 接入宿主、应用主题、动态挂载与子树渲染。
-- [节点编辑器](docs/graph.zh-CN.md) — 声明端口、挂载参数控件并处理图变更。
-- [Markdown](docs/markdown.zh-CN.md) — 解析并渲染 Markdown 文档，自定义主题与渲染器。
-- [Minecraft 接入](docs/minecraft.zh-CN.md) — 使用 Fabric 1.20.1 适配器、绑定物品栏槽位、让配方查看器避让面板。
-
 ## 运行示例
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`，在标题界面点击 **GUIL Example**。
 - [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`。
-- [Web](examples/web) — `./gradlew :examples:web:webSite`，生成的 TeaVM WebAssembly 站点位于 `examples/web/build/site`。
+- [Web](examples/web) — `./gradlew :examples:web:webSite`（TeaVM WebAssembly 输出位于 `examples/web/build/site`）。
 
 ## 兼容性与基准测试
 
