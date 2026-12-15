@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Size;
 
 import java.util.ArrayList;
@@ -12,6 +13,16 @@ import java.util.function.ToDoubleFunction;
 public interface TextMeasurer {
     /** Measures a single unwrapped line of plain text. */
     Size measure(String text);
+
+    /**
+     * Returns geometry matching the host's drawing of this unwrapped line, or
+     * {@code null} to use prefix measurements. Direction is resolved (LTR or RTL).
+     * Editors may cache the result across frames. Hosts must keep its geometry
+     * stable until {@link UiRuntime#invalidateTextMetrics()} is called.
+     */
+    default TextLineLayout layoutLine(String text, Direction direction) {
+        return null;
+    }
 
     /** Measures a single unwrapped line using the supplied span styling. */
     default Size measure(TextSpan span) {

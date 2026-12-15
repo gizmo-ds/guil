@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
+
 /** Shared code-point aware text editing helpers used by text controls. */
 final class TextEditing {
     static void paintSurface(PaintContext context, UiStyle style) {
@@ -37,9 +39,19 @@ final class TextEditing {
     }
 
     // Scroll and vertical navigation use distances from the layout's leading edge.
-    record Line(String text, int start, int end, TextMeasurer measurer, boolean rtl) {
-        private int width() {
-            return Math.round(measurer.measure(text.substring(start, end)).width());
+    record Line(String text, int start, TextMeasurer measurer, boolean rtl,
+                TextLineLayout layout) {
+        Line(String text, int start, int end, TextMeasurer measurer, boolean rtl) {
+            this(text.substring(start, end), start, measurer, rtl);
+        }
+
+        private Line(String line, int start, TextMeasurer measurer, boolean rtl) {
+            this(line, start, measurer, rtl, measurer.layoutLine(line, rtl ? Direction.RTL : Direction.LTR));
+        }
+
+        int width() {
+            if (layout != null) return Math.round(layout.width());
+            return Math.round(measurer.measure(text).width());
         }
 
         int left(UiRect content, int scroll) {
@@ -47,24 +59,32 @@ final class TextEditing {
         }
 
         int offset(int index) {
-            int prefix = index == start ? 0 : Math.round(measurer.measure(text.substring(start, index)).width());
-            return rtl && !writesRtl(text, start, end) ? width() - prefix : prefix;
+            if (layout != null) {
+                int x = Math.round(layout.caretX(index - start));
+                return rtl ? width() - x : x;
+            }
+            int prefix = index == start ? 0 : Math.round(measurer.measure(text.substring(0, index - start)).width());
+            return rtl && !writesRtl(text, 0, text.length()) ? width() - prefix : prefix;
         }
 
         int indexAt(double distance) {
-            if (rtl && !writesRtl(text, start, end)) distance = width() - distance;
-            int best = start;
+            if (layout != null) {
+                int index = layout.indexAt((float) (rtl ? width() - distance : distance));
+                return start + floorBoundary(text, Math.max(0, Math.min(text.length(), index)));
+            }
+            if (rtl && !writesRtl(text, 0, text.length())) distance = width() - distance;
+            int best = 0;
             double nearest = Math.abs(distance);
-            for (int index = start; index < end;) {
+            for (int index = 0; index < text.length();) {
                 index = nextBoundary(text, index);
-                double prefix = measurer.measure(text.substring(start, index)).width();
+                double prefix = measurer.measure(text.substring(0, index)).width();
                 double delta = Math.abs(distance - prefix);
                 if (delta <= nearest) {
                     nearest = delta;
                     best = index;
                 } else if (prefix > distance) break;
             }
-            return best;
+            return start + best;
         }
     }
 

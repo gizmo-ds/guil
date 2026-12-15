@@ -22,6 +22,7 @@ class DirectionTest {
         UiNode menu = Ui.row(item).style(s -> s.size(30, 10));
         try (UiRuntime runtime = new UiRuntime(scope -> root, host, 120, 80)) {
             assertTrue(runtime.focus(field));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT));
             int cursor = field.cursor();
             runtime.showOverlay(menu, 0, 0).anchorTo(field);
             runtime.layout();
@@ -38,6 +39,8 @@ class DirectionTest {
             assertSame(field, runtime.focused());
             assertEquals("abc", field.text());
             assertEquals(cursor, field.cursor());
+            assertTrue(runtime.charTyped('X'));
+            assertEquals("Xbc", field.text());
         }
         assertEquals(Direction.INHERIT, root.layout.style().direction());
     }

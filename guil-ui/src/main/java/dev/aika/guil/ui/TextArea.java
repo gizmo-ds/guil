@@ -2,6 +2,7 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Node;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -29,8 +30,10 @@ public final class TextArea extends FluentNode<TextArea> {
     private int maxLength = Integer.MAX_VALUE;
     private int desiredCaretX = -1;
     private int[] lineStarts = {0};
+    private final HashMap<Integer, TextEditing.Line> visibleRows = new HashMap<>();
     private String measuredText;
     private TextMeasurer measuredWith;
+    private boolean measuredRtl;
     private int widestLineWidth;
     private State<String> boundState;
     private Consumer<String> onChange;
@@ -331,14 +334,19 @@ public final class TextArea extends FluentNode<TextArea> {
     }
 
     private int indexAtLineX(int[] starts, int line, double localX, TextMeasurer measurer) {
-        int start = starts[line], end = lineEnd(starts, line);
-        return new TextEditing.Line(text, start, end, measurer, isRtl()).indexAt(localX);
+        return row(starts, line, measurer, isRtl()).indexAt(localX);
+    }
+
+    private TextEditing.Line row(int[] starts, int line, TextMeasurer measurer, boolean rtl) {
+        TextEditing.Line cached = visibleRows.get(line);
+        if (cached != null && cached.measurer() == measurer && cached.rtl() == rtl) return cached;
+        return new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl);
     }
 
     private int caretX(TextMeasurer measurer, boolean rtl) {
         int[] starts = lineStarts();
         int line = lineIndex(starts, cursor);
-        return new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl).offset(cursor);
+        return row(starts, line, measurer, rtl).offset(cursor);
     }
 
     private int caretLine() {
@@ -360,6 +368,7 @@ public final class TextArea extends FluentNode<TextArea> {
             if (text.charAt(i) == '\n') starts[line++] = i + 1;
         }
         lineStarts = starts;
+        visibleRows.clear();
         measuredText = null;
     }
 
@@ -386,11 +395,14 @@ public final class TextArea extends FluentNode<TextArea> {
         int contentWidth = contentBounds().width();
         if (contentWidth <= 0) return 0;
         TextMeasurer measurer = runtime.textMeasurer();
-        if (measuredText != text || measuredWith != measurer) {
+        boolean rtl = isRtl();
+        if (measuredText != text || measuredWith != measurer || measuredRtl != rtl) {
+            if (measuredRtl != rtl || measuredWith != measurer) desiredCaretX = -1;
+            measuredRtl = rtl;
             int widest = 0;
             int[] starts = lineStarts();
             for (int line = 0; line < starts.length; line++) {
-                int width = Math.round(measurer.measure(text.substring(starts[line], lineEnd(starts, line))).width());
+                int width = new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl).width();
                 if (width > widest) widest = width;
             }
             widestLineWidth = widest;
@@ -448,9 +460,14 @@ public final class TextArea extends FluentNode<TextArea> {
     }
 
     @Override
+    void onUnmount() { onInvalidateTextMetrics(); }
+
+    @Override
     void onInvalidateTextMetrics() {
+        visibleRows.clear();
         measuredText = null;
         measuredWith = null;
+        desiredCaretX = -1;
         widestLineWidth = 0;
     }
 
@@ -487,6 +504,8 @@ public final class TextArea extends FluentNode<TextArea> {
         wasFocused = context.focused();
 
         boolean rtl = isRtl();
+        int cursorLine = caretLine();
+        TextEditing.Line cursorRow = null;
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
             if (text.isEmpty() && !placeholder.isEmpty()) {
@@ -497,10 +516,13 @@ public final class TextArea extends FluentNode<TextArea> {
                 int firstLine = clamp((inner.top() - content.top() + scrollY) / lineHeight, 0, starts.length - 1);
                 int lastLine = clamp((inner.bottom() - 1 - content.top() + scrollY) / lineHeight,
                     firstLine, starts.length - 1);
+                visibleRows.keySet().removeIf(i -> i < firstLine || i > lastLine);
                 for (int line = firstLine; line <= lastLine; line++) {
                     int lineTop = content.top() + line * lineHeight - scrollY;
                     int start = starts[line], end = lineEnd(starts, line);
-                    TextEditing.Line row = new TextEditing.Line(text, start, end, measurer, rtl);
+                    TextEditing.Line row = row(starts, line, measurer, rtl);
+                    visibleRows.put(line, row);
+                    if (line == cursorLine) cursorRow = row;
                     if (selectionStart != selectionEnd) {
                         int selectedStart = Math.max(selectionStart, start);
                         int selectedEnd = Math.min(selectionEnd, end);
@@ -512,7 +534,7 @@ public final class TextArea extends FluentNode<TextArea> {
                         }
                     }
                     if (start < end) {
-                        canvas.drawText(text.substring(start, end), row.left(content, scrollX), lineTop,
+                        canvas.drawText(row.text(), row.left(content, scrollX), lineTop,
                             color, context.textShadow());
                     }
                 }
@@ -520,8 +542,10 @@ public final class TextArea extends FluentNode<TextArea> {
             if (context.focused() && !context.disabled()) {
                 long elapsed = context.nanoTime() - lastEditNanos;
                 if (elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0) {
-                    int caretX = TextEditing.screenX(content, rtl, caretX(measurer, rtl), scrollX) - (rtl ? 1 : 0);
-                    int caretTop = content.top() + caretLine() * lineHeight - scrollY;
+                    if (cursorRow == null && !text.isEmpty()) return;
+                    int offset = cursorRow == null ? 0 : cursorRow.offset(cursor);
+                    int caretX = TextEditing.screenX(content, rtl, offset, scrollX) - (rtl ? 1 : 0);
+                    int caretTop = content.top() + cursorLine * lineHeight - scrollY;
                     fillClipped(canvas, inner, caretX, caretTop, caretX + 1, caretTop + lineHeight, color);
                 }
             }
