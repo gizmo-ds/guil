@@ -267,7 +267,7 @@ public final class TextArea extends FluentNode<TextArea> {
         if (!command && runtime != null) {
             TextMeasurer measurer = runtime.textMeasurer();
             TextEditing.Line row = row(starts, current, measurer, rtl);
-            if (row.layout() instanceof VisualTextLineLayout) {
+            if (row.visual()) {
                 boolean forward = (key == UiKey.RIGHT) != rtl;
                 if (!shift && lineIndex(starts, anchor.index()) != current) {
                     moveCursor((cursor() > anchor.index()) == forward ? caret : anchor, false);
@@ -368,7 +368,7 @@ public final class TextArea extends FluentNode<TextArea> {
 
     private TextEditing.Line row(int[] starts, int line, TextMeasurer measurer, boolean rtl) {
         TextEditing.Line cached = visibleRows.get(line);
-        if (cached != null && cached.measurer() == measurer && cached.rtl() == rtl) return cached;
+        if (cached != null && cached.matches(measurer, rtl)) return cached;
         return new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl);
     }
 
@@ -556,10 +556,8 @@ public final class TextArea extends FluentNode<TextArea> {
                         int selectedStart = Math.max(selectionStart, start);
                         int selectedEnd = Math.min(selectionEnd, end);
                         if (selectedStart < selectedEnd) {
-                            int x1 = TextEditing.screenX(content, rtl, row.offset(selectedStart), scrollX);
-                            int x2 = TextEditing.screenX(content, rtl, row.offset(selectedEnd), scrollX);
-                            fillClipped(canvas, inner, Math.min(x1, x2), lineTop, Math.max(x1, x2),
-                                lineTop + lineHeight, theme.accentColor());
+                            row.paintSelection(canvas, content, inner, scrollX, lineTop, lineTop + lineHeight,
+                                selectedStart, selectedEnd, theme.accentColor());
                         }
                     }
                     if (start < end) {

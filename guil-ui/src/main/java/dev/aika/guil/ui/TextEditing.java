@@ -2,6 +2,8 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Direction;
 
+import java.util.List;
+
 /** Shared code-point aware text editing helpers used by text controls. */
 final class TextEditing {
     static void paintSurface(PaintContext context, UiStyle style) {
@@ -39,14 +41,49 @@ final class TextEditing {
     }
 
     // Scroll and vertical navigation use distances from the layout's leading edge.
-    record Line(String text, int start, TextMeasurer measurer, boolean rtl,
-                TextLineLayout layout) {
+    static final class Line {
+        private final String text;
+        private final int start;
+        private final TextMeasurer measurer;
+        private final boolean rtl;
+        private final TextLineLayout layout;
+        private int selectionStart, selectionEnd;
+        private List<TextSelectionRange> ranges;
+
         Line(String text, int start, int end, TextMeasurer measurer, boolean rtl) {
-            this(text.substring(start, end), start, measurer, rtl);
+            this.text = text.substring(start, end);
+            this.start = start;
+            this.measurer = measurer;
+            this.rtl = rtl;
+            layout = measurer.layoutLine(this.text, rtl ? Direction.RTL : Direction.LTR);
         }
 
-        private Line(String line, int start, TextMeasurer measurer, boolean rtl) {
-            this(line, start, measurer, rtl, measurer.layoutLine(line, rtl ? Direction.RTL : Direction.LTR));
+        String text() { return text; }
+        boolean matches(TextMeasurer measurer, boolean rtl) { return this.measurer == measurer && this.rtl == rtl; }
+        boolean visual() { return layout instanceof VisualTextLineLayout; }
+
+        private List<TextSelectionRange> ranges(int from, int to) {
+            if (ranges == null || selectionStart != from || selectionEnd != to) {
+                ranges = ((VisualTextLineLayout) layout).selectionRanges(from - start, to - start);
+                selectionStart = from;
+                selectionEnd = to;
+            }
+            return ranges;
+        }
+
+        void paintSelection(PaintCanvas canvas, UiRect content, UiRect clip, int scroll, int top, int bottom,
+                            int from, int to, int color) {
+            if (visual()) {
+                int origin = left(content, scroll);
+                for (TextSelectionRange range : ranges(from, to)) {
+                    UiNode.fillClipped(canvas, clip, origin + Math.round(range.left()), top,
+                        origin + Math.round(range.right()), bottom, color);
+                }
+            } else {
+                int x1 = screenX(content, rtl, offset(from), scroll);
+                int x2 = screenX(content, rtl, offset(to), scroll);
+                UiNode.fillClipped(canvas, clip, Math.min(x1, x2), top, Math.max(x1, x2), bottom, color);
+            }
         }
 
         int width() {
@@ -72,8 +109,16 @@ final class TextEditing {
             VisualTextLineLayout visual = (VisualTextLineLayout) layout;
             boolean left = key == UiKey.LEFT;
             if (!extend && caret.index() != anchor.index()) {
-                float delta = visual.caretX(local(caret)) - visual.caretX(local(anchor));
-                return (left ? delta < 0 : delta > 0) ? caret : anchor;
+                List<TextSelectionRange> selected = ranges(Math.min(caret.index(), anchor.index()),
+                    Math.max(caret.index(), anchor.index()));
+                float x = visual.caretX(local(caret)), other = visual.caretX(local(anchor));
+                if (!selected.isEmpty()) {
+                    float edge = left ? selected.get(0).left() : selected.get(selected.size() - 1).right();
+                    if (x == edge) return caret;
+                    if (other == edge) return anchor;
+                    return document(visual.hitTest(edge));
+                }
+                return (left ? x < other : x > other) ? caret : anchor;
             }
             TextCaret next = left ? visual.moveLeft(local(caret)) : visual.moveRight(local(caret));
             return next == null ? null : document(next);

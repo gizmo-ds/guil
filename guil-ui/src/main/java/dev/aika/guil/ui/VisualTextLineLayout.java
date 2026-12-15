@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import java.util.List;
+
 /** Optional visual editing geometry. All carets use line-local logical UTF-16 offsets. */
 public interface VisualTextLineLayout extends TextLineLayout {
     /** Physical X from the left edge. Use the available side at a line endpoint. */
@@ -13,6 +15,12 @@ public interface VisualTextLineLayout extends TextLineLayout {
 
     /** Next caret to the physical right, or {@code null} at the right edge. */
     TextCaret moveRight(TextCaret caret);
+
+    /**
+     * Stable, non-overlapping visual intervals in physical left-to-right order for
+     * logical UTF-16 offsets [start, end). Return an empty list for an empty selection.
+     */
+    List<TextSelectionRange> selectionRanges(int start, int end);
 
     @Override
     default float caretX(int index) { return caretX(new TextCaret(index)); }

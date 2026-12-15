@@ -157,7 +157,7 @@ public final class TextField extends FluentNode<TextField> {
         if (key == UiKey.LEFT || key == UiKey.RIGHT) {
             if (!command && runtime != null) {
                 TextEditing.Line row = line(runtime.textMeasurer());
-                if (row.layout() instanceof VisualTextLineLayout) {
+                if (row.visual()) {
                     TextCaret next = row.moveVisual(key, caret, anchor, shift);
                     if (next != null) moveCursor(next, shift);
                     return true;
@@ -261,8 +261,7 @@ public final class TextField extends FluentNode<TextField> {
 
     private TextEditing.Line line(TextMeasurer measurer) {
         boolean rtl = isRtl();
-        if (cachedLine == null || cachedLine.text() != text || cachedLine.measurer() != measurer
-                || cachedLine.rtl() != rtl) {
+        if (cachedLine == null || cachedLine.text() != text || !cachedLine.matches(measurer, rtl)) {
             cachedLine = new TextEditing.Line(text, 0, text.length(), measurer, rtl);
         }
         return cachedLine;
@@ -324,9 +323,8 @@ public final class TextField extends FluentNode<TextField> {
                 canvas.drawText(placeholder, x, textY, theme.placeholderColor(), context.textShadow());
             } else if (!text.isEmpty()) {
                 if (cursor() != anchor.index()) {
-                    int x1 = TextEditing.screenX(content, isRtl(), caretOffset, scrollOffset);
-                    int x2 = TextEditing.screenX(content, isRtl(), row.offset(anchor), scrollOffset);
-                    canvas.fillRect(Math.min(x1, x2), inner.top(), Math.max(x1, x2), inner.bottom(), theme.accentColor());
+                    row.paintSelection(canvas, content, inner, scrollOffset, inner.top(), inner.bottom(),
+                        Math.min(cursor(), anchor.index()), Math.max(cursor(), anchor.index()), theme.accentColor());
                 }
                 canvas.drawText(text, row.left(content, scrollOffset), textY, color, context.textShadow());
             }

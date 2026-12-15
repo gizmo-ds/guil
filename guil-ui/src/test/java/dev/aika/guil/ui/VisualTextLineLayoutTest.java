@@ -4,6 +4,7 @@ import dev.aika.guil.Direction;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.aika.guil.ui.TextAffinity.*;
@@ -11,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VisualTextLineLayoutTest {
     private static final String MIXED = "AאבB";
+    private static final int[] VISUAL_ORDER = {0, 2, 1, 3};
     private static final TextCaret BEFORE_RUN = new TextCaret(1, UPSTREAM);
     private static final TextCaret INSIDE_RUN = new TextCaret(1, DOWNSTREAM);
     // Physical left to right. The two sides of logical offset 1 are 20 pixels apart.
@@ -19,6 +21,7 @@ class VisualTextLineLayoutTest {
 
     private static final class Metrics implements TextMeasurer {
         int calls;
+        int selectionCalls;
 
         @Override public Size measure(String text) { return new Size(text.length() * 10, 10); }
 
@@ -33,6 +36,25 @@ class VisualTextLineLayoutTest {
                         if (caret.index() == 3) return caret.affinity() == UPSTREAM ? 10 : 30;
                     }
                     return caret.index() * 10;
+                }
+
+                @Override public List<TextSelectionRange> selectionRanges(int start, int end) {
+                    selectionCalls++;
+                    if (start == end) return List.of();
+                    if (!text.equals(MIXED)) return List.of(new TextSelectionRange(start * 10, end * 10));
+                    List<TextSelectionRange> ranges = new ArrayList<>();
+                    int first = -1;
+                    for (int i = 0; i < VISUAL_ORDER.length; i++) {
+                        int index = VISUAL_ORDER[i];
+                        if (start <= index && index < end) {
+                            if (first < 0) first = i;
+                        } else if (first >= 0) {
+                            ranges.add(new TextSelectionRange(first * 10, i * 10));
+                            first = -1;
+                        }
+                    }
+                    if (first >= 0) ranges.add(new TextSelectionRange(first * 10, width()));
+                    return ranges;
                 }
 
                 @Override public TextCaret moveLeft(TextCaret caret) { return adjacent(caret, -1); }
@@ -168,6 +190,87 @@ class VisualTextLineLayoutTest {
                 editor.expect(rtl ? new TextCaret(9, UPSTREAM) : new TextCaret(5, DOWNSTREAM));
                 editor.runtime.keyDown(rtl ? UiKey.RIGHT : UiKey.LEFT, 0);
                 editor.expect(STOPS.get(rtl ? 0 : 4));
+            }
+        }
+    }
+
+    private static final class Highlights implements PaintCanvas {
+        final List<TextSelectionRange> ranges = new ArrayList<>();
+        final int origin;
+        final int accent;
+
+        Highlights(Editor editor) {
+            origin = editor.node.contentBounds().left();
+            accent = editor.runtime.theme().accentColor();
+        }
+
+        @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
+            if (argb == accent && right - left > 1) {
+                ranges.add(new TextSelectionRange(left - origin, right - origin));
+            }
+        }
+
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }
+        @Override public void pushClip(int left, int top, int right, int bottom) { }
+        @Override public void popClip() { }
+    }
+
+    @Test void rightArrowCollapsesDisjointSelectionToRightmostHighlightEdge() {
+        for (boolean multiline : List.of(false, true)) {
+            try (Editor editor = new Editor(multiline, MIXED, Direction.LTR)) {
+                editor.click(0);
+                editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+                editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+                editor.expect(STOPS.get(2));
+                editor.runtime.keyDown(UiKey.RIGHT, 0);
+                editor.expect(INSIDE_RUN);
+                editor.runtime.keyDown(UiKey.RIGHT, 0);
+                editor.expect(STOPS.get(4));
+            }
+        }
+    }
+
+    @Test void disjointHighlightsCopyAndCutOneLogicalSubstring() {
+        for (boolean multiline : List.of(false, true)) {
+            try (Editor editor = new Editor(multiline, MIXED, Direction.LTR)) {
+                editor.click(0);
+                editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+                editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+                editor.expect(STOPS.get(2));
+                Highlights canvas = new Highlights(editor);
+                editor.runtime.render(canvas, 0, 0);
+                assertEquals(List.of(new TextSelectionRange(0, 10), new TextSelectionRange(20, 30)),
+                    canvas.ranges);
+                editor.runtime.keyDown(UiKey.C, KeyModifiers.CONTROL);
+                assertEquals("Aא", editor.runtime.clipboardText());
+                editor.runtime.clipboardText("");
+                editor.runtime.keyDown(UiKey.X, KeyModifiers.CONTROL);
+                assertEquals("Aא", editor.runtime.clipboardText());
+                assertEquals("בB", editor.node instanceof TextArea area ? area.text() : ((TextField) editor.node).text());
+            }
+        }
+    }
+
+    @Test void hitsArrowsAndSelectionPaintingReuseVisualLayoutUntilMetricsChange() {
+        for (boolean multiline : List.of(false, true)) {
+            try (Editor editor = new Editor(multiline, MIXED, Direction.LTR)) {
+                Highlights canvas = new Highlights(editor);
+                editor.runtime.render(canvas, 0, 0);
+                int initial = editor.metrics.calls;
+                assertTrue(initial > 0);
+                editor.click(30);
+                editor.click(0);
+                editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+                editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+                editor.runtime.render(canvas, 0, 0);
+                assertEquals(1, editor.metrics.selectionCalls);
+                editor.runtime.render(canvas, 0, 0);
+                assertEquals(1, editor.metrics.selectionCalls);
+                assertEquals(initial, editor.metrics.calls);
+                editor.runtime.invalidateTextMetrics();
+                editor.runtime.render(canvas, 0, 0);
+                assertEquals(2, editor.metrics.selectionCalls);
+                assertTrue(editor.metrics.calls > initial);
             }
         }
     }
