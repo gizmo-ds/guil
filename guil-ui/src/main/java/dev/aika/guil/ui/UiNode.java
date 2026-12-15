@@ -35,6 +35,7 @@ public class UiNode {
     private DragHandler dragHandler;
     private int dragButton;
     CursorShape cursor;
+    CursorResolver cursorResolver;
     CursorShape dragCursor;
     private final boolean acceptsChildren;
     private final List<StateBinding<?>> bindings = new ArrayList<>();
@@ -215,6 +216,23 @@ public class UiNode {
         checkMutation();
         cursor = shape;
         return this;
+    }
+
+    /**
+     * Resolves the hover cursor dynamically from untransformed layout coordinates inside this node
+     * without adding a pointer action. Returning {@code null} falls back to {@link #cursor(CursorShape)},
+     * the control default, or an ancestor's cursor. Pass {@code null} to clear it.
+     */
+    public UiNode cursorResolver(CursorResolver resolver) {
+        checkMutation();
+        cursorResolver = resolver;
+        return this;
+    }
+
+    @FunctionalInterface
+    public interface CursorResolver {
+        /** Receives a layout coordinate inside this node (same space as {@link #bounds()}); return {@code null} to fall back. */
+        CursorShape resolve(double x, double y);
     }
 
     /** Overrides the cursor during a captured drag, including outside this node. Null clears it. */

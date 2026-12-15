@@ -404,11 +404,8 @@ public final class UiRuntime implements AutoCloseable {
         if (closed || !isFinite(x, y)) return CursorShape.DEFAULT;
         if (phase == PHASE_IDLE) ensureGeometryReady();
         if (dragging && capture != null && capture.dragCursor != null) return capture.dragCursor;
-        UiNode target = hitInteractive(pointerRoot(x, y), x, y, true);
-        if (target == null) return CursorShape.DEFAULT;
-        if (!target.isEnabled()) return CursorShape.DISABLED;
-        if (target.cursor != null) return target.cursor;
-        return target.defaultCursor(target.localX(x), target.localY(y));
+        CursorShape shape = resolveCursor(pointerRoot(x, y), x, y);
+        return shape != null ? shape : CursorShape.DEFAULT;
     }
 
     /** Reports whether an interactive control or layer blocks pointer input at this position. */
@@ -1108,22 +1105,51 @@ public final class UiRuntime implements AutoCloseable {
             && node.interceptsPointer(node.geometry.localX(x), node.geometry.localY(y));
     }
 
-    private UiNode hitInteractive(UiNode node, double x, double y) {
-        return hitInteractive(node, x, y, false);
+    private CursorShape resolveCursor(UiNode node, double x, double y) {
+        if (!node.isEffectivelyVisible() || !node.inputEnabled()) return null;
+        if (interceptsHit(node, x, y)) {
+            CursorShape shape = nodeCursor(node, x, y, true);
+            return shape != null ? shape : CursorShape.DEFAULT;
+        }
+        if (node.childClip.contains(x, y)) {
+            List<UiNode> children = orderedChildren(node);
+            for (int i = children.size() - 1; i >= 0; i--) {
+                CursorShape child = resolveCursor(children.get(i), x, y);
+                if (child != null) return child;
+            }
+        }
+        if (!node.containsPointer(x, y)) return null;
+        boolean interactive = node.isInteractiveHit() || node.hasPointerAction();
+        if (!interactive && node.cursor == null && node.cursorResolver == null) return null;
+        if (!node.isEnabled()) {
+            if (interactive || node.cursor != null) return CursorShape.DISABLED;
+            return nodeCursor(node, x, y, false) == null ? null : CursorShape.DISABLED;
+        }
+        CursorShape shape = nodeCursor(node, x, y, interactive);
+        return shape != null ? shape : (interactive ? CursorShape.DEFAULT : null);
     }
 
-    private UiNode hitInteractive(UiNode node, double x, double y, boolean forCursor) {
+    private static CursorShape nodeCursor(UiNode node, double x, double y, boolean interactive) {
+        if (node.cursorResolver != null) {
+            CursorShape dynamic = node.cursorResolver.resolve(node.localX(x), node.localY(y));
+            if (dynamic != null) return dynamic;
+        }
+        if (node.cursor != null) return node.cursor;
+        return interactive ? node.defaultCursor(node.localX(x), node.localY(y)) : null;
+    }
+
+    private UiNode hitInteractive(UiNode node, double x, double y) {
         if (!node.isEffectivelyVisible() || !node.inputEnabled()) return null;
         if (interceptsHit(node, x, y)) return node;
         if (node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
-                UiNode childHit = hitInteractive(children.get(i), x, y, forCursor);
+                UiNode childHit = hitInteractive(children.get(i), x, y);
                 if (childHit != null) return childHit;
             }
         }
-        boolean candidate = node.isInteractiveHit() || node.hasPointerAction() || (forCursor && node.cursor != null);
-        return candidate && (forCursor || node.isEnabled()) && node.containsPointer(x, y) ? node : null;
+        boolean candidate = node.isInteractiveHit() || node.hasPointerAction();
+        return candidate && node.isEnabled() && node.containsPointer(x, y) ? node : null;
     }
 
     private UiNode hitDeepest(UiNode node, double x, double y) {

@@ -118,4 +118,68 @@ class CursorTest {
             assertEquals(DEFAULT, runtime.cursorAt(40, 2));
         }
     }
+
+    @Test
+    void cursorResolverIsPassiveAndFallsBackToNodeAndAncestorCursors() {
+        UiNode child = Ui.row().style(s -> s.size(40, 20))
+            .cursorResolver((x, y) -> x < 15 ? POINTER : null);
+        UiNode parent = Ui.row(child).style(s -> s.size(60, 20)).cursor(GRAB);
+        try (UiRuntime runtime = new UiRuntime(scope -> parent, HOST, 80, 50)) {
+            assertEquals(POINTER, runtime.cursorAt(5, 5));
+            assertEquals(GRAB, runtime.cursorAt(25, 5));
+            assertFalse(runtime.capturesPointerAt(5, 5));
+            assertFalse(runtime.mouseDown(5, 5, 0));
+
+            child.cursor(TEXT);
+            assertEquals(POINTER, runtime.cursorAt(5, 5));
+            assertEquals(TEXT, runtime.cursorAt(25, 5));
+
+            child.cursorResolver(null);
+            assertEquals(TEXT, runtime.cursorAt(5, 5));
+            child.cursor(null);
+            assertEquals(GRAB, runtime.cursorAt(5, 5));
+        }
+    }
+
+    @Test
+    void disabledPassiveNodeOnlyShowsDisabledWhereItsCursorApplies() {
+        UiNode child = Ui.custom().disabled(true).style(s -> s.size(40, 20))
+            .cursorResolver((x, y) -> x < 15 ? POINTER : null);
+        UiNode parent = Ui.row(child).cursor(GRAB);
+        try (UiRuntime runtime = new UiRuntime(scope -> parent, HOST, 80, 50)) {
+            assertEquals(DISABLED, runtime.cursorAt(5, 5));
+            assertEquals(GRAB, runtime.cursorAt(25, 5));
+
+            parent.cursor(null);
+            assertEquals(DEFAULT, runtime.cursorAt(25, 5));
+            child.cursor(TEXT);
+            assertEquals(DISABLED, runtime.cursorAt(25, 5));
+        }
+    }
+
+    @Test
+    void cursorResolverReceivesUntransformedCoordinatesAndRespectsDisabledAndControlDefaults() {
+        Button button = Ui.button("Go").style(s -> s.size(40, 20))
+            .transformOrigin(0, 0).visual(v -> v.scale(0.5))
+            .cursorResolver((x, y) -> x >= 20 ? RESIZE_EW : null);
+        try (UiRuntime runtime = new UiRuntime(scope -> button, HOST, 100, 60)) {
+            runtime.render(new PaintCanvas() {
+                @Override public boolean supportsTransforms() { return true; }
+                @Override public void pushTransform(double x, double y, double scale, double alpha) {}
+                @Override public void fillRect(int l, int t, int r, int b, int argb) {}
+                @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}
+                @Override public void pushClip(int l, int t, int r, int b) {}
+                @Override public void popClip() {}
+            });
+            // Screen x=5 maps to layout x=10 (<20 -> null -> Button default POINTER).
+            assertEquals(POINTER, runtime.cursorAt(5, 5));
+            // Screen x=15 maps to layout x=30 (>=20 -> RESIZE_EW).
+            assertEquals(RESIZE_EW, runtime.cursorAt(15, 5));
+            assertEquals(DEFAULT, runtime.cursorAt(25, 5));
+
+            button.disabled(true);
+            assertEquals(DISABLED, runtime.cursorAt(5, 5));
+            assertEquals(DISABLED, runtime.cursorAt(15, 5));
+        }
+    }
 }

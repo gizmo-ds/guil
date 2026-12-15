@@ -65,6 +65,12 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     }
 
     @Override
+    public S cursorResolver(CursorResolver resolver) {
+        super.cursorResolver(resolver);
+        return self();
+    }
+
+    @Override
     public S dragCursor(CursorShape shape) {
         super.dragCursor(shape);
         return self();
