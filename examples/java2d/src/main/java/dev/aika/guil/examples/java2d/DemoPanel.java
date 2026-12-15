@@ -1,14 +1,12 @@
 package dev.aika.guil.examples.java2d;
 
 import dev.aika.guil.Align;
-import dev.aika.guil.Size;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
-import dev.aika.guil.ui.TextMeasurer;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiRect;
@@ -18,8 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -40,7 +36,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     private static final int SURFACE = 0xFF161D27;
     private static final int ACCENT = 0xFF5B9BD5;
 
-    private final Font baseFont = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+    private final Java2dText host = new Java2dText();
     private final List<Shape> clipStack = new ArrayList<>();
     private final ComponentAdapter resizeListener;
     private final UiRuntime runtime;
@@ -54,9 +50,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
 
-        FontMetrics metrics = getFontMetrics(baseFont);
-        TextMeasurer textMeasurer = text -> new Size(metrics.stringWidth(text), metrics.getHeight());
-        runtime = new UiRuntime(buildRoot(), () -> textMeasurer, 800, 500);
+        runtime = new UiRuntime(buildRoot(), host, 800, 500);
 
         resizeListener = new ComponentAdapter() {
             @Override
@@ -89,6 +83,14 @@ final class DemoPanel extends JPanel implements PaintCanvas {
             public void mouseMoved(MouseEvent event) {
                 updatePointer(event);
                 runtime.mouseMove(event.getX(), event.getY());
+                repaint();
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent event) {
+                if (!SwingUtilities.isLeftMouseButton(event)) return;
+                runtime.mouseDrag(event.getX(), event.getY(), 0, event.getX() - mouseX, event.getY() - mouseY);
+                updatePointer(event);
                 repaint();
             }
 
@@ -160,7 +162,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                     Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
                     Ui.text(count, value -> "Count: " + value)
                 ).style(style -> style.gap(10).alignItems(Align.CENTER)),
-                Ui.textField().placeholder("Type here to test text input")
+                Ui.textField(scope.state("Hello שלום 123 world")).placeholder("Type here to test text input")
                     .style(style -> style.height(28)),
                 Ui.custom(CustomPainter.clipped(context -> paintShape(context, count)))
                     .style(style -> style.grow(1).fillHeight().backgroundColor(SURFACE))
@@ -225,14 +227,15 @@ final class DemoPanel extends JPanel implements PaintCanvas {
 
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
-        graphics.setFont(baseFont);
-        int baseline = y + graphics.getFontMetrics().getAscent();
+        if (text.isEmpty()) return;
+        var layout = host.layoutLine(text, host.defaultDirection()).layout();
+        float baseline = y + layout.getAscent();
         if (shadow) {
             graphics.setColor(new Color(argb & 0xFF000000, true));
-            graphics.drawString(text, x + 1, baseline + 1);
+            layout.draw(graphics, x + 1, baseline + 1);
         }
         graphics.setColor(new Color(argb, true));
-        graphics.drawString(text, x, baseline);
+        layout.draw(graphics, x, baseline);
     }
 
     @Override
