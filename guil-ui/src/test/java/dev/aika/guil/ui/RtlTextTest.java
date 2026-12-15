@@ -97,6 +97,28 @@ class RtlTextTest {
             node.align(TextHorizontalAlign.CENTER);
             runtime.render(new Canvas());
             assertEquals(TextHorizontalAlign.CENTER, label.align);
+            node.align(TextHorizontalAlign.LEFT);
+            runtime.render(new Canvas());
+            assertEquals(TextHorizontalAlign.START, label.align);
+            node.align(TextHorizontalAlign.RIGHT);
+            runtime.render(new Canvas());
+            assertEquals(TextHorizontalAlign.END, label.align);
+        }
+    }
+
+    @Test
+    void physicalAlignmentsStayPinnedAcrossDirectionChangesAndOverflow() {
+        TextNode left = Ui.text("אבג").align(TextHorizontalAlign.LEFT).style(s -> s.size(20, 8));
+        TextNode right = Ui.text("אבג").align(TextHorizontalAlign.RIGHT).style(s -> s.size(20, 8));
+        TextNode overflowRight = Ui.text("אבגד").align(TextHorizontalAlign.RIGHT).style(s -> s.size(6, 8));
+        TextNode overflowLeft = Ui.text("אבגד").align(TextHorizontalAlign.LEFT).style(s -> s.size(6, 8));
+        UiNode root = Ui.column(left, right, overflowRight, overflowLeft).style(s -> s.size(20, 32).direction(Direction.RTL));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 20, 32)) {
+            assertEquals(List.of(at("אבג", 0, 0), at("אבג", 14, 8), at("אבגד", 12, 16), at("אבגד", 14, 24)),
+                paint(runtime));
+            root.style(s -> s.direction(Direction.LTR));
+            assertEquals(List.of(at("אבג", 0, 0), at("אבג", 14, 8), at("אבגד", 0, 16), at("אבגד", 0, 24)),
+                paint(runtime));
         }
     }
 

@@ -11,7 +11,7 @@
 ### 新增
 
 - 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md)，将 Markdown 解析并渲染为 GUIL 节点。
-- RTL（从右向左）布局与界面支持，涵盖内置控件、滚动、文本编辑与锚定弹层，支持宿主默认方向（`UiHost.defaultDirection()`）和混排文本几何/视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
+- RTL（从右向左）布局与界面支持，涵盖内置控件、滚动、文本编辑与锚定弹层，支持宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本几何/视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
 - 横向 `ScrollView` 新增 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
 - `UiNode.nanoTime()` 用于读取宿主单调时钟。
 
@@ -23,6 +23,7 @@
 
 ### 破坏性变更
 
+- `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`。仅覆盖原有三个值的 `switch` 表达式需在重新编译前补齐两个新值或添加 `default` 分支。`HostTextNode` 调用 `HostText.paint` 时仍只传入 `START`（左对齐）、`CENTER`（居中）或 `END`（右对齐）。
 - `UiTheme.textAreaPainter()` 改为整框替换（与 `textFieldPainter()` 对齐）；仅替换背景与边框请改用 `textAreaSurfacePainter()`。
 
 ## [0.4.0] - 2026-12-14

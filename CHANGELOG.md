@@ -11,7 +11,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 ### Added
 
 - Optional [`guil-markdown`](docs/markdown.md) module to parse and render Markdown as GUIL nodes.
-- Right-to-left (RTL) layout and UI support across controls, scrolling, text editing, and anchored overlays, including host default direction (`UiHost.defaultDirection()`) and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
+- Right-to-left (RTL) layout and UI support across controls, scrolling, text editing, and anchored overlays, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`), and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
 - Horizontal `ScrollView` options: `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
 - `UiNode.nanoTime()` to read the bound host clock.
 
@@ -23,6 +23,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Breaking changes
 
+- `TextHorizontalAlign` adds `LEFT` and `RIGHT`. Before recompiling, update `switch` expressions that cover only the original three values to handle both new constants or add a `default` branch. `HostTextNode` still passes only `START` (left), `CENTER`, or `END` (right) to `HostText.paint`.
 - `UiTheme.textAreaPainter()` now replaces full `TextArea` rendering like `textFieldPainter()`; use `textAreaSurfacePainter()` to paint only the background and border.
 
 ## [0.4.0] - 2026-12-14

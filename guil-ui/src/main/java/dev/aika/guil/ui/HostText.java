@@ -8,9 +8,10 @@ public non-sealed interface HostText extends TextContent {
     Size measure(float maxWidth, boolean wrap);
 
     /**
-     * Paints this text within the content bounds. Alignment is already resolved to physical
-     * edges ({@code START} means left and {@code END} means right). For native text layout,
-     * the resolved direction is available via {@code context.node().direction()}.
+     * Paints this text within the content bounds. {@link HostTextNode} resolves alignment
+     * before calling this method and passes only {@code START} (left), {@code CENTER},
+     * or {@code END} (right), even in RTL layouts. For native text layout, the resolved
+     * direction is available via {@code context.node().direction()}.
      */
     void paint(PaintContext context, UiRect contentBounds, boolean wrap, TextHorizontalAlign align);
 }

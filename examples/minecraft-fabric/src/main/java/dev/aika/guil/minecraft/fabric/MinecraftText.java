@@ -46,9 +46,9 @@ public record MinecraftText(Font font, Component component) implements HostText 
                 if (y >= content.bottom()) break;
                 int extraWidth = content.width() - font.width(line);
                 int x = content.left() + switch (align) {
-                    case START -> 0;
+                    case START, LEFT -> 0;
                     case CENTER -> extraWidth / 2;
-                    case END -> extraWidth;
+                    case END, RIGHT -> extraWidth;
                 };
                 canvas.drawText(line, x, y, context.textColor(), context.textShadow());
                 y += font.lineHeight;
