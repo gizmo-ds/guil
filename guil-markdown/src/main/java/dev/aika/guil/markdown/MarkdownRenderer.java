@@ -1,9 +1,12 @@
 package dev.aika.guil.markdown;
 
 import dev.aika.guil.Direction;
+import dev.aika.guil.Display;
 import dev.aika.guil.Length;
 import dev.aika.guil.Track;
 import dev.aika.guil.ui.HostTextNode;
+import dev.aika.guil.ui.PaintCanvas;
+import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.RichText;
 import dev.aika.guil.ui.ScrollView;
 import dev.aika.guil.ui.TextHorizontalAlign;
@@ -11,6 +14,7 @@ import dev.aika.guil.ui.TextNode;
 import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
+import dev.aika.guil.ui.UiRect;
 
 import java.util.Arrays;
 import java.util.List;
@@ -25,6 +29,8 @@ public class MarkdownRenderer {
     public static final MarkdownRenderer DEFAULT = new MarkdownRenderer(MarkdownTheme.DEFAULT);
     private static final TextSpan BODY = TextSpan.of("");
     private static final String EMPTY_DOCUMENT = "guil.markdown.emptyDocument";
+    private static final int TABLE_LINE_WIDTH = 1;
+    private static final int CELL_PADDING_X = 5;
     private final MarkdownTheme theme;
     private final TextSpan heading;
 
@@ -122,30 +128,66 @@ public class MarkdownRenderer {
 
     private UiNode renderTable(Table table) {
         int width = table.alignments().size();
+        int rowCount = table.rows().size();
         Track[] columns = new Track[width];
         Arrays.fill(columns, Track.maxContent());
-        UiNode[] cells = new UiNode[width * table.rows().size()];
+        UiNode[] cells = new UiNode[width * rowCount];
         int index = 0;
         for (var row : table.rows()) {
             boolean header = index == 0;
             for (int column = 0; column < width; column++) {
-                cells[index++] = tableCell(row.get(column).content(), table.alignments().get(column), header, column == 0);
+                cells[index++] = tableCell(row.get(column).content(), table.alignments().get(column), header);
             }
         }
-        UiNode grid = Ui.grid(cells).style(s -> s.columnTracks(columns).width(Length.maxContent()).flexShrink(0));
+        UiNode grid = Ui.custom(context -> paintTableLines(context, width, rowCount, cells))
+            .add(cells)
+            .style(s -> s.display(Display.GRID).columnTracks(columns).gap(TABLE_LINE_WIDTH)
+                .border(TABLE_LINE_WIDTH).borderColor(theme.tableBorderColor())
+                .width(Length.maxContent()).flexShrink(0));
         return horizontalBlock(grid);
     }
 
-    private UiNode tableCell(List<MarkdownInline> content, Table.Alignment alignment, boolean header, boolean firstColumn) {
+    private void paintTableLines(PaintContext context, int columns, int rows, UiNode[] cells) {
+        if (columns <= 1 && rows <= 1) return;
+        UiRect area = context.bounds();
+        int left = area.left() + TABLE_LINE_WIDTH, right = area.right() - TABLE_LINE_WIDTH;
+        int top = area.top() + TABLE_LINE_WIDTH, bottom = area.bottom() - TABLE_LINE_WIDTH;
+        if (left >= right || top >= bottom) return;
+        UiRect visible = context.visibleBounds();
+        int color = theme.tableBorderColor();
+        PaintCanvas canvas = context.canvas();
+        for (int row = 0; row < rows - 1; row++) {
+            int y = cells[row * columns].bounds().bottom();
+            fillClipped(canvas, visible, left, y, right, y + TABLE_LINE_WIDTH, color);
+        }
+        boolean rtl = context.node().isRtl();
+        for (int col = 0; col < columns - 1; col++) {
+            UiRect cell = cells[col].bounds();
+            int x = rtl ? cell.left() - TABLE_LINE_WIDTH : cell.right();
+            fillClipped(canvas, visible, x, top, x + TABLE_LINE_WIDTH, bottom, color);
+        }
+    }
+
+    private static void fillClipped(PaintCanvas canvas, UiRect clip, int left, int top, int right, int bottom, int color) {
+        left = Math.max(left, clip.left());
+        top = Math.max(top, clip.top());
+        right = Math.min(right, clip.right());
+        bottom = Math.min(bottom, clip.bottom());
+        if (left < right && top < bottom) canvas.fillRect(left, top, right, bottom, color);
+    }
+
+    private UiNode tableCell(List<MarkdownInline> content, Table.Alignment alignment, boolean header) {
         if (header) content = List.of(new Styled(Style.STRONG, content));
         TextHorizontalAlign align = switch (alignment) {
-            case NONE, LEFT -> TextHorizontalAlign.START;
+            case NONE -> TextHorizontalAlign.START;
+            case LEFT -> TextHorizontalAlign.LEFT;
             case CENTER -> TextHorizontalAlign.CENTER;
-            case RIGHT -> TextHorizontalAlign.END;
+            case RIGHT -> TextHorizontalAlign.RIGHT;
         };
         return renderTableCell(content, align).style(s -> {
-            s.maxWidth(theme.tableCellMaxWidth()).padding(3, 5).border(header ? 1 : 0, 1, 1, firstColumn ? 1 : 0)
-                .borderColor(theme.tableBorderColor());
+            // The grid owns both borders. Leave at least one content pixel after padding.
+            float maxWidth = theme.tableCellMaxWidth() - 2 * TABLE_LINE_WIDTH;
+            s.maxWidth(Math.max(2 * CELL_PADDING_X + 1, maxWidth)).padding(3, CELL_PADDING_X);
             if (header) s.backgroundColor(theme.tableHeaderBackground());
         });
     }

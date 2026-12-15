@@ -117,7 +117,7 @@ public final class MarkdownTheme {
         }
         public Builder tableBorderColor(int argb) { tableBorderColor = argb; return this; }
         public Builder tableHeaderBackground(int argb) { tableHeaderBackground = argb; return this; }
-        /** Positive, finite width in logical pixels, including cell padding and borders. Defaults to 240. */
+        /** Positive, finite width including padding and borders. Defaults to 240 logical pixels. The renderer treats values below 13 as 13. */
         public Builder tableCellMaxWidth(float width) { tableCellMaxWidth = width; return this; }
         public MarkdownTheme build() { return new MarkdownTheme(this); }
     }

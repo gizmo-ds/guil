@@ -84,6 +84,29 @@ class MarkdownRtlTest implements PaintCanvas {
     }
 
     @Test
+    void wideCodeAndTablesInsideRtlQuotesStayWithinTheQuoteBody() {
+        var page = Markdown.render("> ```\n> 012345678901234567890123456789\n> ```\n>\n> | A | B | C |\n> | --- | --- | --- |\n> | one | two | three |");
+        var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
+        try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.RTL), 70, 120)) {
+            runtime.render(this);
+            var quote = page.children().get(0);
+            var bar = quote.children().get(0);
+            var body = quote.children().get(1);
+            var code = (ScrollView) body.children().get(0);
+            var table = (ScrollView) body.children().get(1);
+
+            assertEquals(70, bar.bounds().right());
+            assertEquals(63, body.bounds().right());
+            assertEquals(63, code.bounds().width());
+            assertEquals(63, table.bounds().width());
+            assertTrue(code.maxScrollX() > 0);
+            assertTrue(table.maxScrollX() > 0);
+            assertEquals(Direction.LTR, code.direction());
+            assertEquals(Direction.RTL, table.direction());
+        }
+    }
+
+    @Test
     void fencedCodeBlocksStayLeftToRightAndScrollFromTheLeftInsideRtlDocuments() {
         var page = Markdown.render("```\n  head\n  01234567890123456789\n```\n\n" + "שורה.\n\n".repeat(8));
         var view = Ui.scroll(page).scrollStep(4).style(s -> s.fill().direction(Direction.RTL));
@@ -180,6 +203,117 @@ class MarkdownRtlTest implements PaintCanvas {
     }
 
     @Test
+    void tableReversesColumnsDrawsOnePixelBordersAndDistinguishesDefaultFromPhysicalAlignments() {
+        var theme = MarkdownTheme.builder().tableBorderColor(0xFFAABBCC).tableHeaderBackground(0xFF112233).build();
+        var page = new MarkdownRenderer(theme).render(
+            "| Default | LeftLabel | MidLabel | RightLabel |\n"
+                + "| --- | :--- | :---: | ---: |\n"
+                + "| אב | A | B | C |"
+        );
+        var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
+        var table = (ScrollView) page.children().get(0);
+        var grid = table.children().get(0);
+        var cells = grid.children();
+        try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.LTR), 320, 120)) {
+            clearCanvas();
+            runtime.render(this);
+
+            assertEquals(0, table.maxScrollX());
+            assertEquals(320, grid.bounds().right());
+            // Columns flow right-to-left: col 0 is rightmost, col 3 is leftmost.
+            for (int c = 0; c < 3; c++) {
+                assertEquals(cells.get(c).bounds().left() - 1, cells.get(c + 1).bounds().right());
+            }
+            assertEquals(cells.get(0).bounds().bottom() + 1, cells.get(4).bounds().top());
+
+            // NONE -> START (right in RTL), LEFT -> left, CENTER -> center, RIGHT -> right.
+            assertEquals(TextHorizontalAlign.START, ((TextNode) cells.get(4)).align());
+            assertEquals(TextHorizontalAlign.LEFT, ((TextNode) cells.get(5)).align());
+            assertEquals(TextHorizontalAlign.CENTER, ((TextNode) cells.get(6)).align());
+            assertEquals(TextHorizontalAlign.RIGHT, ((TextNode) cells.get(7)).align());
+
+            assertEquals(cells.get(4).bounds().right() - 5 - 10, textX.get("אב"));
+            assertEquals(cells.get(5).bounds().left() + 5, textX.get("A"));
+            int midContent = cells.get(6).bounds().width() - 10;
+            assertEquals(cells.get(6).bounds().left() + 5 + (midContent - 5) / 2, textX.get("B"));
+            assertEquals(cells.get(7).bounds().right() - 5 - 5, textX.get("C"));
+
+            // Exact outer 4 borders + 1 horizontal divider + 3 vertical dividers, no double borders.
+            UiRect g = grid.bounds();
+            List<UiRect> expectedBorders = List.of(
+                new UiRect(g.left(), g.top(), g.right(), g.top() + 1),
+                new UiRect(g.left(), g.bottom() - 1, g.right(), g.bottom()),
+                new UiRect(g.left(), g.top(), g.left() + 1, g.bottom()),
+                new UiRect(g.right() - 1, g.top(), g.right(), g.bottom()),
+                new UiRect(g.left() + 1, cells.get(0).bounds().bottom(), g.right() - 1, cells.get(0).bounds().bottom() + 1),
+                new UiRect(cells.get(0).bounds().left() - 1, g.top() + 1, cells.get(0).bounds().left(), g.bottom() - 1),
+                new UiRect(cells.get(1).bounds().left() - 1, g.top() + 1, cells.get(1).bounds().left(), g.bottom() - 1),
+                new UiRect(cells.get(2).bounds().left() - 1, g.top() + 1, cells.get(2).bounds().left(), g.bottom() - 1)
+            );
+            assertEquals(expectedBorders, fillsOf(theme.tableBorderColor()));
+
+            // Flipping to LTR mirrors columns and moves NONE (START) to the left while LEFT/RIGHT stay physical.
+            root.style(s -> s.direction(Direction.LTR));
+            clearCanvas();
+            runtime.render(this);
+            assertEquals(0, grid.bounds().left());
+            for (int c = 0; c < 3; c++) {
+                assertEquals(cells.get(c).bounds().right() + 1, cells.get(c + 1).bounds().left());
+            }
+            assertEquals(cells.get(4).bounds().left() + 5, textX.get("אב"));
+            assertEquals(cells.get(5).bounds().left() + 5, textX.get("A"));
+            assertEquals(cells.get(7).bounds().right() - 5 - 5, textX.get("C"));
+        }
+    }
+
+    @Test
+    void rtlTableScrollsFromTheRightEdgeReservesTrackAndResetsWhenItFits() {
+        var page = Markdown.render("| ColA | ColB | ColC |\n| --- | :---: | ---: |\n| First | Middle | Last |\nBelow.");
+        var view = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
+        view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(9)).build());
+        var table = (ScrollView) page.children().get(0);
+        var grid = table.children().get(0);
+        var cells = grid.children();
+        var first = cells.get(0);
+        var last = cells.get(2);
+        try (var runtime = new UiRuntime(scope -> view, new SwitchableHost(Direction.RTL), 220, 100)) {
+            runtime.render(this);
+            assertEquals(0, table.maxScrollX());
+            assertEquals(0, table.bounds().bottom() - grid.bounds().bottom());
+
+            runtime.resize(65, 55);
+            runtime.render(this);
+            assertEquals(65, table.bounds().width());
+            assertTrue(table.maxScrollX() > 0);
+            assertEquals(0, table.scrollX());
+            assertEquals(9, table.bounds().bottom() - grid.bounds().bottom());
+            assertEquals(table.bounds().right() - 1, first.bounds().right());
+            assertTrue(last.bounds().right() <= table.bounds().left());
+
+            assertTrue(runtime.mouseScroll(20, 10, 100, 0));
+            runtime.render(this);
+            assertEquals(table.maxScrollX(), table.scrollX());
+            assertEquals(table.bounds().left() + 1, last.bounds().left());
+            assertEquals(0, view.scrollY());
+
+            // Drag horizontal thumb back to the right edge (scrollX = 0 in RTL); stay right of the outer RTL vertical bar.
+            int trackY = table.bounds().bottom() - 2;
+            assertTrue(runtime.mouseDown(12, trackY, 0));
+            assertTrue(runtime.mouseDrag(64, trackY, 0, 52, 0));
+            runtime.mouseUp(64, trackY, 0);
+            runtime.render(this);
+            assertEquals(0, table.scrollX());
+            assertEquals(table.bounds().right() - 1, first.bounds().right());
+
+            runtime.resize(220, 100);
+            runtime.render(this);
+            assertEquals(0, table.scrollX());
+            assertEquals(0, table.maxScrollX());
+            assertEquals(0, table.bounds().bottom() - grid.bounds().bottom());
+        }
+    }
+
+    @Test
     void hostDefaultDirectionAndInvalidateDirectionReflowMountedMarkdown() {
         var host = new SwitchableHost(Direction.RTL);
         var theme = MarkdownTheme.builder().headingScale(1, 2).build();
@@ -213,6 +347,44 @@ class MarkdownRtlTest implements PaintCanvas {
             assertEquals(0, page.children().get(3).children().get(0).bounds().left());
             assertEquals(0, page.children().get(4).children().get(0).bounds().left());
             assertEquals(5, textX.get("  code"));
+        }
+    }
+
+    @Test
+    void hostTextTableCellsReceivePhysicalAlignmentInRtlAndLtr() {
+        var paintedAligns = new HashMap<String, TextHorizontalAlign>();
+        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
+            @Override protected UiNode renderText(List<MarkdownInline> content, int headingLevel) {
+                StringBuilder text = new StringBuilder();
+                forEachSpan(content, headingLevel, (span, target) -> text.append(span.text()));
+                String label = text.toString();
+                return Ui.hostText(new HostText() {
+                    @Override public Size measure(float maxWidth, boolean wrap) {
+                        return new Size(label.length() * 5, 9);
+                    }
+
+                    @Override public void paint(PaintContext context, UiRect area, boolean wrap, TextHorizontalAlign align) {
+                        paintedAligns.put(label, align);
+                    }
+                }).wrap(true);
+            }
+        };
+        var page = renderer.render("| D | L | C | R |\n| --- | :--- | :---: | ---: |\n| d | l | c | r |");
+        var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
+        try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.LTR), 200, 80)) {
+            runtime.render(this);
+            assertEquals(TextHorizontalAlign.END, paintedAligns.get("d"));
+            assertEquals(TextHorizontalAlign.START, paintedAligns.get("l"));
+            assertEquals(TextHorizontalAlign.CENTER, paintedAligns.get("c"));
+            assertEquals(TextHorizontalAlign.END, paintedAligns.get("r"));
+
+            paintedAligns.clear();
+            root.style(s -> s.direction(Direction.LTR));
+            runtime.render(this);
+            assertEquals(TextHorizontalAlign.START, paintedAligns.get("d"));
+            assertEquals(TextHorizontalAlign.START, paintedAligns.get("l"));
+            assertEquals(TextHorizontalAlign.CENTER, paintedAligns.get("c"));
+            assertEquals(TextHorizontalAlign.END, paintedAligns.get("r"));
         }
     }
 

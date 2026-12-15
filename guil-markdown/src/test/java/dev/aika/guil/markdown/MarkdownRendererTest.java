@@ -281,9 +281,9 @@ class MarkdownRendererTest implements PaintCanvas {
             assertTrue(span("Name").bold());
             assertEquals(TextSpan.of("Overview"), span("Overview"));
             assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("ok").color());
-            assertEquals(TextHorizontalAlign.START, ((TextNode) cells.get(3)).align());
+            assertEquals(TextHorizontalAlign.LEFT, ((TextNode) cells.get(3)).align());
             assertEquals(TextHorizontalAlign.CENTER, ((TextNode) cells.get(4)).align());
-            assertEquals(TextHorizontalAlign.END, ((TextNode) last).align());
+            assertEquals(TextHorizontalAlign.RIGHT, ((TextNode) last).align());
             assertEquals(cells.get(2).bounds().left(), last.bounds().left());
             assertEquals(0, table.maxScrollX());
             runtime.resize(65, 55);
@@ -295,12 +295,12 @@ class MarkdownRendererTest implements PaintCanvas {
             assertTrue(runtime.mouseScroll(10, 10, -100, 0));
             runtime.render(this);
             assertEquals(table.maxScrollX(), table.scrollX());
-            assertEquals(table.bounds().right(), last.bounds().right());
+            assertEquals(table.bounds().right() - 1, last.bounds().right());
             assertEquals(0, view.scrollY());
             assertEquals(0, page.children().get(1).bounds().left());
             assertTrue(runtime.mouseScroll(10, 10, 100, 0));
             runtime.render(this);
-            assertEquals(0, cells.get(0).bounds().left());
+            assertEquals(1, cells.get(0).bounds().left());
             int trackY = table.bounds().bottom() - 2;
             assertTrue(runtime.mouseDown(2, trackY, 0));
             assertTrue(runtime.mouseDrag(60, trackY, 0, 58, 0));
@@ -337,6 +337,40 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void tinyTableWidthsStillLeaveHittableContentOnEveryLine() {
+        for (int width : new int[]{1, 12, 13, 17}) {
+            var theme = MarkdownTheme.builder().tableCellMaxWidth(width).build();
+            var page = new MarkdownRenderer(theme).render("| H |\n| --- |\n| abc |");
+            var grid = page.children().get(0).children().get(0);
+            var cell = (TextNode) grid.children().get(1);
+            try (var runtime = new UiRuntime(scope -> page, host, 120, 100)) {
+                runtime.render(this);
+                assertEquals(Math.max(13, width), grid.bounds().width());
+                for (int line = 0; line < 3; line++) {
+                    assertEquals(0, cell.spanIndexAt(cell.bounds().left() + 5, cell.bounds().top() + 3 + line * 9));
+                }
+            }
+        }
+    }
+
+    @Test
+    void tableReservesHeightForTheLastLineAtWrapBoundaries() {
+        var page = Markdown.render("| H |\n| --- |\n| " + "a".repeat(45) + " |\n| " + "a".repeat(46)
+            + " |\n| " + "a".repeat(91) + " |");
+        var cells = page.children().get(0).children().get(0).children();
+        try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 320, 160)) {
+            runtime.render(this);
+            // 228px of content fits 45 glyphs at 5px each.
+            for (int lines = 1; lines <= 3; lines++) {
+                var cell = (TextNode) cells.get(lines);
+                var bounds = cell.bounds();
+                assertEquals(6 + lines * 9, bounds.height());
+                assertEquals(0, cell.spanIndexAt(bounds.left() + 5, bounds.bottom() - 4));
+            }
+        }
+    }
+
+    @Test
     void longCellsWrapWithoutBreakingTheGrid() {
         var page = Markdown.render("Key | Description\n--- | ---\nA | " + "word ".repeat(30) + "end\nB | short");
         var table = (ScrollView) page.children().get(0);
@@ -346,7 +380,7 @@ class MarkdownRendererTest implements PaintCanvas {
             assertEquals(0, table.maxScrollX());
             assertEquals(TextHorizontalAlign.START, ((TextNode) cells.get(2)).align());
             assertTrue(cells.get(3).bounds().height() > cells.get(5).bounds().height());
-            assertEquals(cells.get(3).bounds().bottom(), cells.get(4).bounds().top());
+            assertEquals(cells.get(3).bounds().bottom() + 1, cells.get(4).bounds().top());
             assertEquals(cells.get(3).bounds().right(), cells.get(5).bounds().right());
             assertTrue(painted.stream().anyMatch(s -> s.text().endsWith("end")));
         }

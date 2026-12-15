@@ -33,7 +33,7 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ![Monospaced layout of the project summary with file counts, a link and a command](images/markdown.svg)
 
-Wide code blocks and tables scroll horizontally without blocking vertical page scrolling.
+Wide code blocks and tables scroll horizontally without blocking vertical page scrolling. Rendered documents inherit layout direction (`Direction.RTL` mirrors blockquotes, lists, and tables; fenced code blocks stay LTR).
 
 ## Syntax
 
@@ -59,7 +59,7 @@ Key limits compared to CommonMark / GFM:
 
 ![The same narrow viewport scrolled to the left and right edges of a table](images/markdown-table.svg)
 
-Columns auto-size and wrap up to `tableCellMaxWidth` (default `240` logical pixels, including padding and borders), scrolling horizontally when wider than the container.
+Columns auto-size and wrap up to `tableCellMaxWidth` (default `240` logical pixels, including cell padding and outer borders), scrolling horizontally when wider than the container. The renderer treats positive values below `13` as `13` to leave at least one logical pixel for text after padding and borders. Unspecified columns (`---`) align to `START` (right in RTL), while `:---` and `---:` stay physically `LEFT` and `RIGHT`.
 
 ## Themes
 
