@@ -103,7 +103,7 @@ public class UiNode {
     public List<UiNode> children() { return List.copyOf(children); }
     public UiStyle style() { return style; }
 
-    /** Effective inline direction, inherited from ancestors and defaulting to LTR. */
+    /** Effective inline direction, inherited from ancestors, then {@link UiHost#defaultDirection()} (LTR when detached). */
     public Direction direction() {
         UiNode node = this;
         while (true) {

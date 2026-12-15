@@ -160,9 +160,10 @@ var settings = Ui.column(
 ).style(s -> s.direction(Direction.RTL).fillWidth());
 ```
 
-- **继承与坐标：** 根节点默认 LTR，子节点和锚定弹层默认继承方向（锚定弹层对齐锚点起始边；`moveTo(x, y)` 仍以视口左上角为原点）。自定义绘制可通过 `ctx.node().direction()` 或 `ctx.node().isRtl()` 查询方向。
+- **默认值与继承：** 根节点的 `Direction.INHERIT` 使用 `UiHost.defaultDirection()`（默认 `LTR`）；切换语言后调用 `runtime.invalidateDirection()`（若字体或缩放一并变化，同时调用 `invalidateTextMetrics()`）。子节点与锚定弹层默认继承方向（锚定弹层对齐起始边；`moveTo(x, y)` 仍以视口左上角为原点）。自定义绘制可通过 `ctx.node().direction()` 或 `ctx.node().isRtl()` 查询方向。
 - **对齐与滚动：** `TextHorizontalAlign.START` 在 RTL 下靠右，`END` 靠左。`ScrollView.scrollX()` 表示距右侧起始边的距离，`0` 显示最右侧内容。
-- **宿主文本与编辑：** 字符串按逻辑顺序传入，宿主负责片段内的塑形与双向排版；`HostText.paint` 收到的是物理对齐（`START` 表示左侧）。输入框按每个硬换行行决定书写方向（数字与拉丁文本保持 LTR）；复杂双向混排中光标和选区可能与渲染字形存在偏差。
+- **宿主文本：** 字符串按逻辑顺序传入，宿主负责片段内的塑形与双向排版；`HostText.paint` 收到的是物理对齐（`START` 表示左侧）。
+- **混排文本编辑：** `TextField` 和 `TextArea` 默认按每个硬换行行决定单一方向。若宿主绘制会重排字形，可实现 `TextMeasurer.layoutLine(text, direction)` 返回稳定的 `TextLineLayout`（`width()`、`caretX(index)`、`indexAt(x)` 使用行内 UTF-16 索引与距物理左边缘坐标；返回 `null` 则回退默认算法），塑形规则变化时调用 `runtime.invalidateTextMetrics()`。左右键仍按单行单一方向移动，单行选区按两端点绘制为单个矩形。
 
 ## 弹窗与浮层
 

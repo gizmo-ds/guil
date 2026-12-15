@@ -160,9 +160,10 @@ var settings = Ui.column(
 ).style(s -> s.direction(Direction.RTL).fillWidth());
 ```
 
-- **Inheritance & coordinates:** Root defaults to LTR; children and anchored overlays inherit direction (anchored overlays align to the anchor's start edge, while `moveTo(x, y)` still uses viewport top-left). Custom painters can query `ctx.node().direction()` or `ctx.node().isRtl()`.
+- **Default & inheritance:** Inheriting roots use `UiHost.defaultDirection()` (default `LTR`); call `runtime.invalidateDirection()` when switching languages (and `invalidateTextMetrics()` if the font or scale also changes). Children and anchored overlays inherit direction (anchored overlays align to the start edge; `moveTo(x, y)` still uses viewport top-left). Custom painters can query `ctx.node().direction()` or `ctx.node().isRtl()`.
 - **Alignment & scrolling:** `TextHorizontalAlign.START` aligns right and `END` aligns left. `ScrollView.scrollX()` measures distance from the right (start) edge, so `0` shows the rightmost content.
-- **Host text & editing:** Pass strings in logical order; the host handles shaping/bidi within each span, and `HostText.paint` receives physical alignment (`START` = left). Editors pick one direction per hard line (numbers and Latin text stay LTR); in complex mixed-direction lines, caret and selection positions may differ from rendered glyphs.
+- **Host text:** Pass strings in logical order; the host handles shaping/bidi within each span, and `HostText.paint` receives physical alignment (`START` = left).
+- **Mixed-direction editing:** `TextField` and `TextArea` default to one direction per hard line. If your renderer reorders glyphs, implement `TextMeasurer.layoutLine(text, direction)` returning a stable `TextLineLayout` (`width()`, `caretX(index)`, `indexAt(x)` in UTF-16 offsets and physical left-edge coordinates, or `null` to fall back) and call `runtime.invalidateTextMetrics()` when shaping rules change. Arrow keys remain single-direction per line and selections draw one rectangle per line.
 
 ## Modals and overlays
 
