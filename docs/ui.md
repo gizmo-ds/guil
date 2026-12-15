@@ -193,7 +193,7 @@ boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
 ```
 
 - **Keys & text:** Use `keyDown(key)`, `keyDown(key, shift)`, or a `KeyModifiers` bitmask (`CONTROL | SHIFT`), and forward Unicode code points via `charTyped(int)`. Custom focusable editors can override `CustomInputHandler.capturesTextInput(UiNode)`.
-- **Cursors:** Map `runtime.cursorAt(mouseX, mouseY)` to native cursors (see [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)). Override per node with `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)` or per coordinate with `node.cursorResolver((x, y) -> ...)` (`null` falls back / clears).
+- **Cursors:** Map `runtime.cursorAt(mouseX, mouseY)` to native cursors (see [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)). Override per node with `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)` or per coordinate with `node.cursorResolver((x, y) -> ...)` (`null` falls back / clears). On `TextNode`, call `spanIndexAt(x, y)` to hit-test `RichText.spans()`.
 - **Focus ring:** Check `ctx.focusVisible()` for keyboard focus rings and `ctx.focused()` for edit state. Tab/arrow navigation and `runtime.focus(node, true)` show the indicator; pointer focus and `runtime.focus(node)` hide it.
 
 ## Mount a subtree

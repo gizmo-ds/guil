@@ -13,11 +13,12 @@
 - 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md)，将 Markdown 解析并渲染为 GUIL 节点。
 - RTL（从右向左）布局与界面支持，涵盖内置控件、滚动、文本编辑与锚定弹层，支持宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本几何/视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
 - 横向 `ScrollView` 新增 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
-- 新增 `UiNode.cursorResolver(...)` 按坐标动态解析悬停指针。
+- 新增 `UiNode.cursorResolver(...)` 按坐标动态解析悬停指针，以及 `TextNode.spanIndexAt(x, y)` 查询富文本片段命中下标。
 - `UiNode.nanoTime()` 用于读取宿主单调时钟。
 
 ### 修复
 
+- 修复自定义行高或小数行高下 `TextNode` 多行文本的布局、绘制与片段命中范围不一致的问题。
 - 修复离场弹层在回调中关闭其他弹层时 `UiRuntime.advanceAnimations()` 崩溃的问题。
 - 修复 `VirtualList` 行更新回调抛异常导致的列表状态不一致。
 - 修复 `GraphEditor` 双击计时未用宿主时钟，以及端口缺失或 `TITLE_ONLY` 折叠卡片上的预览连线问题。

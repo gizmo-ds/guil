@@ -21,12 +21,13 @@ public final class TextNode extends FluentNode<TextNode> {
     private float scale = 1.0f;
     private float preparedMaxWidth;
     private List<List<TextSpan>> preparedLines;
+    private int[][] preparedSpanIndices;
     private int[][] preparedSpanWidths;
     private int[][] preparedRtlOffsets;
     private int[] preparedLineWidths;
     private Size preparedSize;
     private Size unboundedSize;
-    private float preparedLineHeight;
+    private int preparedLineStep;
 
     TextNode(RichText richText, boolean wrap) {
         super(Node.leaf(), List.of(), false);
@@ -104,6 +105,50 @@ public final class TextNode extends FluentNode<TextNode> {
         return this;
     }
 
+    /**
+     * Returns the index in {@link #richText()}{@code .spans()} rendered at an untransformed layout
+     * coordinate (the same space as {@link #bounds()} and pointer handlers), or {@code -1} if the
+     * point misses the text or the node is detached or unlaid out. Hit testing is limited to the
+     * content box, even when overflowing text is visible in the padding or border.
+     */
+    public int spanIndexAt(double x, double y) {
+        if (runtime == null || !hasLayout() || richText.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
+            return -1;
+        }
+        UiRect content = contentBounds();
+        if (content.isEmpty() || !content.contains(x, y)) return -1;
+        float s = scale;
+        int contentWidth = content.width();
+        float available = contentWidth / s;
+        int textWidth = s == 1.0f ? contentWidth : Math.round(available);
+        float maxW = wrap ? (contentWidth > 0 ? available : Float.POSITIVE_INFINITY) : Float.NaN;
+        prepare(maxW, true);
+        int lineCount = preparedLines.size();
+        if (lineCount == 0) return -1;
+
+        double localX = (x - content.left()) / s;
+        double localY = (y - content.top()) / s;
+        if (localY < 0 || localY >= preparedSize.height()) return -1;
+        int li = lineCount == 1 ? 0 : Math.min((int) (localY / preparedLineStep), lineCount - 1);
+
+        List<TextSpan> lineSpans = preparedLines.get(li);
+        int[] widths = preparedSpanWidths[li];
+        boolean rtl = isRtl();
+        int left = align.offset(textWidth - preparedLineWidths[li], rtl);
+        int[] offsets = rtl && lineSpans.size() > 1 ? rtlOffsets(li) : null;
+        int spanX = left;
+        for (int i = 0; i < lineSpans.size(); i++) {
+            TextSpan span = lineSpans.get(i);
+            if (span.text().isEmpty()) continue;
+            if (offsets != null) spanX = left + offsets[i];
+            if (localX >= spanX && localX < spanX + widths[i]) {
+                return preparedSpanIndices != null ? preparedSpanIndices[li][i] : (wrap ? 0 : i);
+            }
+            spanX += widths[i];
+        }
+        return -1;
+    }
+
     @Override
     void onMount(UiRuntime owner) {
         super.onMount(owner);
@@ -144,20 +189,22 @@ public final class TextNode extends FluentNode<TextNode> {
             if (!retainLines) return s;
             preparedMaxWidth = maxWidth;
             preparedLines = List.of();
+            preparedSpanIndices = null;
             preparedSpanWidths = new int[0][];
             preparedRtlOffsets = null;
             preparedLineWidths = new int[0];
             preparedSize = s;
-            preparedLineHeight = s.height();
+            preparedLineStep = 1;
             return s;
         }
-        List<List<TextSpan>> wrapped = wrap ? wrapRichSpans(spans, maxWidth, measurer) : List.of(spans);
+        List<int[]> spanIndices = wrap && spans.size() > 1 && retainLines ? new ArrayList<>() : null;
+        List<List<TextSpan>> wrapped = wrap ? wrapRichSpans(spans, maxWidth, measurer, spanIndices) : List.of(spans);
         int count = wrapped.size();
-        boolean plainSingle = wrap && spans.size() == 1 && spans.get(0).isPlain();
+        boolean plainSingle = count == 1 && spans.size() == 1 && spans.get(0).isPlain();
         float lineH = wrap ? measurer.lineHeight() : 0f;
         int[][] spanWidths = retainLines ? new int[count][] : null;
         int[] lineWidths = retainLines ? new int[count] : null;
-        float maxW = 0f, totalH = 0f;
+        float maxW = 0f;
         for (int li = 0; li < count; li++) {
             List<TextSpan> lineSpans = wrapped.get(li);
             int[] widths = retainLines ? new int[lineSpans.size()] : null;
@@ -177,22 +224,21 @@ public final class TextNode extends FluentNode<TextNode> {
                 lineWidths[li] = lineWi;
             }
             maxW = Math.max(maxW, lineWf);
-            if (!wrap) {
-                totalH = lineMeasuredH;
-                lineH = lineMeasuredH;
-            } else {
-                totalH += plainSingle && lineMeasuredH > 0f ? lineMeasuredH : lineH;
-            }
+            if (!wrap || (plainSingle && lineMeasuredH > 0f)) lineH = lineMeasuredH;
         }
+        // Only line origins are rounded. The last line keeps its full height.
+        int lineStep = Math.max(1, Math.round(lineH));
+        float totalH = count == 0 ? 0f : (count - 1) * (float) lineStep + lineH;
         Size size = new Size(maxW, totalH);
         if (!retainLines) return size;
         preparedMaxWidth = maxWidth;
         preparedLines = wrapped;
+        preparedSpanIndices = spanIndices == null ? null : spanIndices.toArray(new int[0][]);
         preparedSpanWidths = spanWidths;
         preparedRtlOffsets = null;
         preparedLineWidths = lineWidths;
         preparedSize = size;
-        preparedLineHeight = lineH;
+        preparedLineStep = lineStep;
         return size;
     }
 
@@ -221,14 +267,10 @@ public final class TextNode extends FluentNode<TextNode> {
             paintedLeft = Math.min(paintedLeft, offset);
             paintedRight = Math.max(paintedRight, offset + lw);
         }
-        float paintedHeight = lineCount <= 1
-            ? preparedSize.height()
-            : (lineCount - 1) * Math.round(preparedLineHeight) + preparedLineHeight;
-
         UiRect visible = context.visibleBounds();
         boolean needsClip = visible.left() > startX + Math.floor(paintedLeft * (double) s) || visible.top() > startY
             || startX + Math.ceil(paintedRight * (double) s) > visible.right()
-            || startY + Math.ceil(paintedHeight * (double) s) > visible.bottom();
+            || startY + Math.ceil(preparedSize.height() * (double) s) > visible.bottom();
         PaintCanvas canvas = context.canvas();
         boolean scaled = s != 1.0f;
         PaintCanvas backend = scaled ? TextScale.requireTransforms(canvas) : canvas;
@@ -244,7 +286,6 @@ public final class TextNode extends FluentNode<TextNode> {
                     return;
                 }
                 int y = startY;
-                int stepY = Math.round(preparedLineHeight);
                 for (int li = 0; li < lineCount; li++) {
                     List<TextSpan> lineSpans = preparedLines.get(li);
                     int[] widths = preparedSpanWidths[li];
@@ -258,7 +299,7 @@ public final class TextNode extends FluentNode<TextNode> {
                         canvas.drawSpan(span, x, y, fallbackColor, shadow);
                         x += widths[i];
                     }
-                    y += stepY;
+                    y += preparedLineStep;
                 }
             } finally {
                 if (needsClip) canvas.popClip();
@@ -349,7 +390,8 @@ public final class TextNode extends FluentNode<TextNode> {
         }
     }
 
-    private static List<List<TextSpan>> wrapRichSpans(List<TextSpan> spans, float maxWidth, TextMeasurer measurer) {
+    private static List<List<TextSpan>> wrapRichSpans(List<TextSpan> spans, float maxWidth, TextMeasurer measurer,
+                                                      List<int[]> outIndices) {
         if (spans.size() == 1) {
             TextSpan only = spans.get(0);
             List<String> lines = measurer.wrapLines(only, maxWidth);
@@ -359,15 +401,18 @@ public final class TextNode extends FluentNode<TextNode> {
         }
         List<List<TextSpan>> result = new ArrayList<>();
         List<TextSpan> currentLine = new ArrayList<>();
+        List<Integer> currentIndices = outIndices != null ? new ArrayList<>() : null;
         float currentWidth = 0f;
         boolean doWrap = Float.isFinite(maxWidth) && maxWidth > 0f;
 
-        for (TextSpan span : spans) {
+        for (int spanIndex = 0; spanIndex < spans.size(); spanIndex++) {
+            TextSpan span = spans.get(spanIndex);
             String[] parts = span.text().split("\n", -1);
             for (int p = 0; p < parts.length; p++) {
                 if (p > 0) {
-                    result.add(currentLine);
+                    finishLine(result, currentLine, outIndices, currentIndices);
                     currentLine = new ArrayList<>();
+                    if (currentIndices != null) currentIndices.clear();
                     currentWidth = 0f;
                 }
                 String segment = parts[p];
@@ -378,6 +423,7 @@ public final class TextNode extends FluentNode<TextNode> {
                         TextSpan remainder = span.withText(segment.substring(pos));
                         currentWidth += measurer.measure(remainder).width();
                         currentLine.add(remainder);
+                        if (currentIndices != null) currentIndices.add(spanIndex);
                         break;
                     }
                     float remaining = Math.max(0f, maxWidth - currentWidth);
@@ -386,12 +432,14 @@ public final class TextNode extends FluentNode<TextNode> {
                     if (cut == segment.length()) {
                         TextSpan tail = span.withText(segment.substring(pos));
                         currentLine.add(tail);
+                        if (currentIndices != null) currentIndices.add(spanIndex);
                         currentWidth += measurer.measure(tail).width();
                         break;
                     }
                     if (cut == pos && !currentLine.isEmpty()) {
-                        result.add(currentLine);
+                        finishLine(result, currentLine, outIndices, currentIndices);
                         currentLine = new ArrayList<>();
+                        if (currentIndices != null) currentIndices.clear();
                         currentWidth = 0f;
                         continue;
                     }
@@ -403,14 +451,26 @@ public final class TextNode extends FluentNode<TextNode> {
                         nextPos = sp + Character.charCount(segment.codePointAt(sp));
                     }
                     currentLine.add(span.withText(segment.substring(pos, cut)));
-                    result.add(currentLine);
+                    if (currentIndices != null) currentIndices.add(spanIndex);
+                    finishLine(result, currentLine, outIndices, currentIndices);
                     currentLine = new ArrayList<>();
+                    if (currentIndices != null) currentIndices.clear();
                     currentWidth = 0f;
                     pos = nextPos;
                 }
             }
         }
-        result.add(currentLine);
+        finishLine(result, currentLine, outIndices, currentIndices);
         return result;
+    }
+
+    private static void finishLine(List<List<TextSpan>> result, List<TextSpan> line,
+                                   List<int[]> outIndices, List<Integer> lineIndices) {
+        result.add(line);
+        if (outIndices != null) {
+            int[] arr = new int[lineIndices.size()];
+            for (int i = 0; i < arr.length; i++) arr[i] = lineIndices.get(i);
+            outIndices.add(arr);
+        }
     }
 }

@@ -13,11 +13,12 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - Optional [`guil-markdown`](docs/markdown.md) module to parse and render Markdown as GUIL nodes.
 - Right-to-left (RTL) layout and UI support across controls, scrolling, text editing, and anchored overlays, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`), and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
 - Horizontal `ScrollView` options: `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
-- `UiNode.cursorResolver(...)` for coordinate-based hover cursors.
+- `UiNode.cursorResolver(...)` for coordinate-based hover cursors and `TextNode.spanIndexAt(x, y)` for rich-text span hit testing.
 - `UiNode.nanoTime()` to read the bound host clock.
 
 ### Fixed
 
+- `TextNode` now uses consistent multiline heights for layout, painting and span hit testing with custom or fractional line heights.
 - `UiRuntime.advanceAnimations()` crash when an exiting overlay closes another overlay.
 - `VirtualList` state consistency when a row updater throws.
 - `GraphEditor` double-click timing (now uses the host clock) and preview wires on missing or `TITLE_ONLY` collapsed sockets.

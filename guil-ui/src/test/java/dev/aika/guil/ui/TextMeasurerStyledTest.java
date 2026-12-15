@@ -119,6 +119,27 @@ class TextMeasurerStyledTest {
     }
 
     @Test
+    void multilineHeightFollowsPaintedLineSpacingWithoutClippingTheLastLine() {
+        TextMeasurer measurer = new TextMeasurer() {
+            @Override public Size measure(String text) { return new Size(text.length() * 5, 8); }
+            @Override public float lineHeight() { return 12; }
+        };
+        TextNode node = Ui.multilineText("a").style(s -> s.width(30));
+        try (UiRuntime runtime = new UiRuntime(scope -> node, () -> measurer, 60, 40)) {
+            runtime.layout();
+            assertEquals(8, node.bounds().height());
+            assertEquals(-1, node.spanIndexAt(1, 8));
+
+            node.text("a\nb");
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(24, node.bounds().height());
+            assertTrue(canvas.clips.isEmpty());
+            assertEquals(0, node.spanIndexAt(1, 23));
+        }
+    }
+
+    @Test
     void singleLineOverflowIsClippedEvenWhenVisibleBoundsEqualNodeBounds() {
         RecordingHost host = new RecordingHost();
         TextNode node = Ui.text("long text").style(style -> style.width(4).height(8));
