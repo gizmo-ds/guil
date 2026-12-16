@@ -111,10 +111,10 @@ var renderer = new MarkdownRenderer(theme) {
 
 ## Long documents
 
-Use `Markdown.renderVirtual(scope, guide)` (or pass a `String`, or call `renderer.renderVirtual(...)`) to mount top-level blocks on demand. It returns a vertical `ScrollView` and requires a bounded height:
+Use `Markdown.renderVirtual(guide)` (or pass a `String`, or call `renderer.renderVirtual(...)`) to mount top-level blocks on demand. It works inside responsive builders and event handlers without a `UiScope`. Give the returned vertical `ScrollView` a bounded height.
 
 ```java
-Element reader = scope -> Markdown.renderVirtual(scope, guide)
+var reader = Markdown.renderVirtual(guide)
     .style(s -> s.fill().padding(8));
 ```
 

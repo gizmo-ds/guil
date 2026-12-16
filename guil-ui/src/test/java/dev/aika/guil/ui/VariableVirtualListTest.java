@@ -4,6 +4,7 @@ import dev.aika.guil.Length;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -21,6 +22,25 @@ class VariableVirtualListTest {
             }
         }
         throw new AssertionError("Missing mounted row " + label);
+    }
+
+    @Test
+    void staticListReadsItemsOnceBeforeMountAndStillMeasuresOnResize() {
+        var items = new ArrayList<>(List.of("alpha beta", "tail"));
+        var list = Ui.variableVirtualList(items, 12, s -> s, Ui::multilineText).style(s -> s.fill());
+        items.clear();
+        try (var runtime = new UiRuntime(scope -> list, HOST, 30, 50)) {
+            assertEquals(20, text(list, "tail").bounds().top());
+            assertEquals(30, list.contentHeight());
+            runtime.resize(80, 50);
+            runtime.layout();
+            assertEquals(10, text(list, "tail").bounds().top());
+            assertEquals(20, list.contentHeight());
+        }
+        assertThrows(IllegalArgumentException.class, () ->
+            Ui.variableVirtualList(items, 0, s -> s, Ui::text));
+        assertThrows(IllegalArgumentException.class, () ->
+            Ui.variableVirtualList(List.of("a", "a"), s -> 10, s -> s, Ui::text));
     }
 
     @Test
@@ -191,6 +211,31 @@ class VariableVirtualListTest {
             ScrollView list = (ScrollView) runtime.root();
             assertEquals(0, text(list, "last").bounds().top());
             assertEquals(10, list.contentHeight());
+        }
+    }
+
+    @Test
+    void fractionalGapCannotProduceANegativeSpacerBeforeAZeroHeightTail() {
+        // At 2^29, three gaps fall just below 1.5 double ulps. Adding them to 512 first
+        // rounds up to the midpoint, making the prefix one ulp larger than the total.
+        float gap = 0x1.fffffep-25f;
+        var list = Ui.variableVirtualList(List.of(10, 1 << 29, 512, 0), 1, height -> height,
+            height -> Ui.column().style(s -> s.height(height))).style(s -> s.fill().gapY(gap));
+        try (var runtime = new UiRuntime(scope -> list, HOST, 80, 20)) {
+            assertEquals((1 << 29) + 522, list.contentHeight());
+            var children = list.children();
+            assertEquals(0, children.get(children.size() - 1).bounds().height());
+        }
+    }
+
+    @Test
+    void expandsBackwardsAcrossZeroHeightRowsFromTheBottom() {
+        var list = Ui.variableVirtualList(IntStream.rangeClosed(0, 100).boxed().toList(), 30, i -> i,
+            i -> i == 0 ? Ui.text("first") : Ui.column()).stickToBottom(true).style(s -> s.fill());
+        try (var runtime = new UiRuntime(scope -> list, HOST, 80, 20)) {
+            assertEquals(0, text(list, "first").bounds().top());
+            assertEquals(10, list.contentHeight());
+            assertEquals(0, list.scrollY());
         }
     }
 

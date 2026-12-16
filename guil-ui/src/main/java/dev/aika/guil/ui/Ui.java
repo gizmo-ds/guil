@@ -48,6 +48,8 @@ public final class Ui {
      * Fills the available width and lets the child determine the height by default.
      * Rebuilds only when the content width in logical pixels changes, so a child can
      * grow or shrink in a vertical scroll view without losing its local state.
+     * Keep the container's width independent of the returned child's intrinsic width
+     * to avoid oscillating between layouts.
      */
     public static UiNode responsiveWidth(IntFunction<? extends UiNode> builder) {
         return new ResponsiveNode(builder);
@@ -305,6 +307,34 @@ public final class Ui {
         return new VirtualList<>(items, rowHeight, key, itemBuilder, itemUpdater);
     }
 
+    /** Creates a virtual list from a fixed snapshot with a positive pixel estimate for unmeasured rows. */
+    public static <T, K> VariableVirtualList<T, K> variableVirtualList(
+        List<T> items,
+        int estimatedHeight,
+        Function<T, K> key,
+        Function<T, UiNode> itemBuilder
+    ) {
+        return variableVirtualList(items, constantEstimate(estimatedHeight), key, itemBuilder);
+    }
+
+    /**
+     * Reads the items once at construction, without a scope or subscription. Keys must be stable
+     * and unique. Estimates are positive pixels excluding gaps and list padding.
+     */
+    public static <T, K> VariableVirtualList<T, K> variableVirtualList(
+        List<T> items,
+        ToIntFunction<T> estimatedHeight,
+        Function<T, K> key,
+        Function<T, UiNode> itemBuilder
+    ) {
+        return new VariableVirtualList<>(items, estimatedHeight, key, itemBuilder);
+    }
+
+    private static <T> ToIntFunction<T> constantEstimate(int estimatedHeight) {
+        if (estimatedHeight <= 0) throw new IllegalArgumentException("estimatedHeight must be positive");
+        return item -> estimatedHeight;
+    }
+
     /** Creates a naturally sized virtual list with a positive pixel estimate for unmeasured rows. */
     public static <T, K> VariableVirtualList<T, K> variableVirtualList(
         ReadOnlyState<List<T>> items,
@@ -313,8 +343,7 @@ public final class Ui {
         Function<T, UiNode> itemBuilder,
         BiConsumer<T, UiNode> itemUpdater
     ) {
-        if (estimatedHeight <= 0) throw new IllegalArgumentException("estimatedHeight must be positive");
-        return variableVirtualList(items, item -> estimatedHeight, key, itemBuilder, itemUpdater);
+        return variableVirtualList(items, constantEstimate(estimatedHeight), key, itemBuilder, itemUpdater);
     }
 
     /**

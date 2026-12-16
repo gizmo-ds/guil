@@ -85,6 +85,7 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
     .stickToBottom(true).style(s -> s.fillWidth().height(240));
 ```
 
+- **Fixed data:** `Ui.variableVirtualList(items, 32, Message::id, m -> Ui.multilineText(m.text()))` reads a plain `List<Message>` once at construction. It needs no `UiScope` or update callback. You can also pass a per-item estimate function.
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
 

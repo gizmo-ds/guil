@@ -15,8 +15,8 @@ import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiRect;
-import dev.aika.guil.ui.UiScope;
 
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -42,6 +42,7 @@ public class MarkdownRenderer {
      */
     public static final class BlockId {
         private final int index;
+        private boolean omitted;
 
         private BlockId(int index) { this.index = index; }
 
@@ -71,8 +72,8 @@ public class MarkdownRenderer {
     }
 
     /** Parses the source once and mounts top-level blocks on demand. */
-    public ScrollView renderVirtual(UiScope scope, String source) {
-        return renderVirtual(scope, Markdown.parse(source));
+    public ScrollView renderVirtual(String source) {
+        return renderVirtual(Markdown.parse(source));
     }
 
     /**
@@ -80,11 +81,13 @@ public class MarkdownRenderer {
      * Each visit to an unmounted block calls {@link #renderBlock(MarkdownBlock, BlockId)} again.
      * Lists, quotes, code blocks and tables each mount as a unit.
      */
-    public ScrollView renderVirtual(UiScope scope, MarkdownDocument document) {
+    public ScrollView renderVirtual(MarkdownDocument document) {
         var blocks = document.blocks();
         var ids = IntStream.range(0, blocks.size()).mapToObj(BlockId::new).toList();
         class Rows {
             int first;
+            int earliestRendered = blocks.size();
+            WeakReference<UiNode> pendingGap;
 
             int estimate(BlockId id) {
                 int height = estimateBlockHeight(blocks.get(id.index), id);
@@ -95,19 +98,36 @@ public class MarkdownRenderer {
             UiNode build(BlockId id) {
                 int index = id.index;
                 MarkdownBlock block = blocks.get(index);
-                UiNode child = spaceHeading(renderBlock(block, id), block, index == first);
+                UiNode child = renderBlock(block, id);
+                id.omitted = child == null;
                 if (child == null) {
-                    if (index == first) first++;
+                    if (index == first) advanceFirst();
                     return Ui.spacer(0);
                 }
-                // Attach spacing only to rendered blocks, without overwriting custom margins or padding.
-                return index == first || theme.blockGap() == 0 ? child
-                    : Ui.column(child).style(s -> s.minWidth(0).fillWidth().paddingTop(theme.blockGap()));
+                // Keep both kinds of spacing off the custom child so they can be removed together.
+                float gap = index == first ? 0 : theme.blockGap() + headingGap(block);
+                UiNode row = gap == 0 ? child
+                    : Ui.column(child).style(s -> s.minWidth(0).fillWidth().paddingTop(gap));
+                if (index <= earliestRendered) {
+                    earliestRendered = index;
+                    pendingGap = gap == 0 ? null : new WeakReference<>(row);
+                }
+                return row;
+            }
+
+            void advanceFirst() {
+                // A jump can build the first real row before any of its omitted predecessors.
+                while (first < ids.size() && ids.get(first).omitted) first++;
+                if (first == earliestRendered && pendingGap != null) {
+                    UiNode row = pendingGap.get();
+                    if (row != null) row.style(s -> s.paddingTop(0));
+                    pendingGap = null;
+                }
             }
         }
         var rows = new Rows();
-        return Ui.variableVirtualList(scope.state(ids), rows::estimate, id -> id,
-            rows::build, (id, node) -> { }).style(s -> s.minWidth(0).fillWidth());
+        return Ui.variableVirtualList(ids, rows::estimate, id -> id, rows::build)
+            .style(s -> s.minWidth(0).fillWidth());
     }
 
     /**
@@ -122,9 +142,13 @@ public class MarkdownRenderer {
      */
     protected UiNode renderBlock(MarkdownBlock block, BlockId id) { return renderBlock(block); }
 
+    private static int headingGap(MarkdownBlock block) {
+        return block instanceof Heading h ? 6 - h.level() : 0;
+    }
+
     private static UiNode spaceHeading(UiNode child, MarkdownBlock block, boolean first) {
-        if (child != null && !first && block instanceof Heading h) {
-            child.style(s -> s.paddingTop(6 - h.level()));
+        if (child != null && !first && block instanceof Heading) {
+            child.style(s -> s.paddingTop(headingGap(block)));
         }
         return child;
     }

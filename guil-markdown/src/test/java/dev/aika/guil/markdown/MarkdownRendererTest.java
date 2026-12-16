@@ -37,6 +37,33 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void virtualDocumentsCanBeCreatedDuringResponsiveLayoutAndOnClick() {
+        var document = Markdown.parse("# Guide");
+        for (UiNode reader : List.of(
+                Ui.responsive(size -> Markdown.renderVirtual(document).style(s -> s.fill())),
+                Ui.responsiveWidth(width -> Markdown.renderVirtual("# Guide").style(s -> s.height(40))))) {
+            try (var runtime = new UiRuntime(scope -> reader, host, 120, 40)) {
+                runtime.render(this);
+                assertTrue(span("Guide").bold());
+                painted.clear();
+                runtime.resize(80, 40);
+                runtime.render(this);
+                assertTrue(span("Guide").bold());
+                painted.clear();
+            }
+        }
+        UiNode page = Ui.column().style(s -> s.fill());
+        page.replaceChildren(Ui.button("Open").style(s -> s.fill()).onClick(() ->
+            page.replaceChildren(Markdown.renderVirtual(document).style(s -> s.fill()))));
+        try (var runtime = new UiRuntime(scope -> page, host, 120, 40)) {
+            assertTrue(runtime.mouseDown(10, 10, 0));
+            runtime.mouseUp(10, 10, 0);
+            runtime.render(this);
+            assertTrue(span("Guide").bold());
+        }
+    }
+
+    @Test
     void virtualDocumentBuildsRepeatedBlocksOnlyNearTheViewport() {
         var document = Markdown.parse("start\n\n" + "repeat\n\n".repeat(500) + "**end**");
         var built = new ArrayList<MarkdownBlock>();
@@ -46,7 +73,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 return super.renderBlock(block);
             }
         };
-        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(scope, document).style(s -> s.fill()),
+        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(document).style(s -> s.fill()),
                 host, 100, 48)) {
             var view = (ScrollView) runtime.root();
             runtime.render(this);
@@ -78,7 +105,7 @@ class MarkdownRendererTest implements PaintCanvas {
             }
         };
         String source = "text\n\n".repeat(50) + "![image](asset)";
-        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(scope, source).style(s -> s.fill()),
+        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(source).style(s -> s.fill()),
                 host, 100, 40)) {
             var view = (ScrollView) runtime.root();
             assertEquals(50 * 13 + 120, view.contentHeight());
@@ -106,7 +133,7 @@ class MarkdownRendererTest implements PaintCanvas {
                     .style(s -> s.height(24)).onClick(() -> selected.put(id, true));
             }
         };
-        Element page = scope -> renderer.renderVirtual(scope, document).style(s -> s.fill());
+        Element page = scope -> renderer.renderVirtual(document).style(s -> s.fill());
         try (var runtime = new UiRuntime(page, host, 100, 48)) {
             var view = (ScrollView) runtime.root();
             assertTrue(runtime.mouseDown(10, 10, 0));
@@ -135,7 +162,7 @@ class MarkdownRendererTest implements PaintCanvas {
             }
         };
         String source = "---\n# Title\n---\n## Section\n> ![](asset)\n---";
-        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(scope, source).style(s -> s.fill()),
+        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(source).style(s -> s.fill()),
                 host, 180, 160)) {
             runtime.render(this);
             assertEquals(List.of("Title", "Section", "asset"), painted.stream().map(TextSpan::text).toList());
@@ -146,11 +173,47 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void scrollingBackAcrossOmittedBlocksRemovesSpacingFromTheRetainedHeading() {
+        for (int omissions : new int[]{1, 2}) {
+            for (int gap : new int[]{0, 6}) {
+                var headings = new ArrayList<UiNode>();
+                var built = new ArrayList<Integer>();
+                var renderer = new MarkdownRenderer(MarkdownTheme.builder().blockGap(gap).build()) {
+                    @Override protected UiNode renderBlock(MarkdownBlock block, BlockId id) {
+                        built.add(id.index());
+                        UiNode child = super.renderBlock(block, id);
+                        if (block instanceof MarkdownBlock.Heading) headings.add(child);
+                        return child;
+                    }
+                };
+                String source = "![](hidden)\n\n".repeat(omissions) + "# Title\n\n" + "body\n\n".repeat(50);
+                // The one-row overscan starts at index 1, leaving block 0 unresolved.
+                var view = renderer.renderVirtual(source).style(s -> s.fill()).scrollTo(0, 32 + gap);
+                try (var runtime = new UiRuntime(scope -> view, host, 120, 48)) {
+                    assertFalse(built.contains(0));
+                    UiNode title = headings.get(0);
+                    view.scrollTo(0, 0);
+                    runtime.layout();
+                    assertEquals(1, headings.size());
+                    assertTrue(runtime.isMounted(title));
+                    assertEquals(0, title.bounds().top());
+                    assertEquals(9, title.bounds().height());
+                    view.scrollTo(0, view.maxScrollY());
+                    runtime.layout();
+                    view.scrollTo(0, 0);
+                    runtime.layout();
+                    assertEquals(0, headings.get(1).bounds().top());
+                }
+            }
+        }
+    }
+
+    @Test
     void virtualDocumentRemeasuresWrappedTextAndKeepsWideCodeScrollable() {
         String source = "abcdefghijklmnopqrst\n\n![](hidden)\n```\n01234567890123456789\n```";
         var document = Markdown.parse(source);
-        for (Element page : List.<Element>of(scope -> Markdown.renderVirtual(scope, source).style(s -> s.fill()),
-                scope -> Markdown.renderVirtual(scope, document).style(s -> s.fill()))) {
+        for (Element page : List.<Element>of(scope -> Markdown.renderVirtual(source).style(s -> s.fill()),
+                scope -> Markdown.renderVirtual(document).style(s -> s.fill()))) {
             try (var runtime = new UiRuntime(page, host, 180, 140)) {
                 var view = (ScrollView) runtime.root();
                 runtime.layout();

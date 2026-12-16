@@ -2,7 +2,6 @@ package dev.aika.guil.markdown;
 
 import dev.aika.guil.ui.ScrollView;
 import dev.aika.guil.ui.UiNode;
-import dev.aika.guil.ui.UiScope;
 
 /** Entry points for the GUIL Markdown subset. */
 public final class Markdown {
@@ -20,12 +19,12 @@ public final class Markdown {
     }
 
     /** Parses the source once and mounts top-level blocks on demand. */
-    public static ScrollView renderVirtual(UiScope scope, String source) {
-        return renderVirtual(scope, parse(source));
+    public static ScrollView renderVirtual(String source) {
+        return renderVirtual(parse(source));
     }
 
     /** Creates a vertical viewport for a parsed document. Give the viewport a bounded height. */
-    public static ScrollView renderVirtual(UiScope scope, MarkdownDocument document) {
-        return MarkdownRenderer.DEFAULT.renderVirtual(scope, document);
+    public static ScrollView renderVirtual(MarkdownDocument document) {
+        return MarkdownRenderer.DEFAULT.renderVirtual(document);
     }
 }

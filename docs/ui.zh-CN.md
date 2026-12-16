@@ -85,6 +85,7 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
     .stickToBottom(true).style(s -> s.fillWidth().height(240));
 ```
 
+- **静态数据：** `Ui.variableVirtualList(items, 32, Message::id, m -> Ui.multilineText(m.text()))` 在构建时读取一次普通的 `List<Message>`，无需 `UiScope` 和更新回调。也可以传入按项估算高度的函数。
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
 

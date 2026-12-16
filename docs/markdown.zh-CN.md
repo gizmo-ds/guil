@@ -111,10 +111,10 @@ var renderer = new MarkdownRenderer(theme) {
 
 ## 长文档
 
-长文档可用 `Markdown.renderVirtual(scope, guide)`（也支持直接传字符串，或通过 `renderer.renderVirtual(...)` 调用）按需挂载顶层块。它自带垂直 `ScrollView`，需限定高度：
+长文档可用 `Markdown.renderVirtual(guide)`（也支持直接传字符串，或通过 `renderer.renderVirtual(...)` 调用）按需挂载顶层块。它无需 `UiScope`，可以直接在响应式构建器和事件回调中使用。请为返回的垂直 `ScrollView` 限定高度。
 
 ```java
-Element reader = scope -> Markdown.renderVirtual(scope, guide)
+var reader = Markdown.renderVirtual(guide)
     .style(s -> s.fill().padding(8));
 ```
 

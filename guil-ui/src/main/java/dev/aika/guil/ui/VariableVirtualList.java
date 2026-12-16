@@ -66,14 +66,25 @@ public final class VariableVirtualList<T, K> extends ScrollView {
     private double anchorOffset;
     private boolean measuringWindow;
 
-    VariableVirtualList(ReadOnlyState<List<T>> source, ToIntFunction<T> estimate, Function<T, K> key,
-                        Function<T, UiNode> builder, BiConsumer<T, UiNode> updater) {
+    private VariableVirtualList(ToIntFunction<T> estimate, Function<T, K> key,
+                                Function<T, UiNode> builder, BiConsumer<T, UiNode> updater) {
         super(false, true);
         this.estimate = Objects.requireNonNull(estimate, "estimatedHeight");
         this.key = Objects.requireNonNull(key, "key");
         this.builder = Objects.requireNonNull(builder, "itemBuilder");
-        this.updater = Objects.requireNonNull(updater, "itemUpdater");
+        this.updater = updater;
         replaceChildren(top, bottom);
+    }
+
+    VariableVirtualList(List<T> source, ToIntFunction<T> estimate, Function<T, K> key,
+                        Function<T, UiNode> builder) {
+        this(estimate, key, builder, null);
+        itemsChanged(Objects.requireNonNull(source, "items"));
+    }
+
+    VariableVirtualList(ReadOnlyState<List<T>> source, ToIntFunction<T> estimate, Function<T, K> key,
+                        Function<T, UiNode> builder, BiConsumer<T, UiNode> updater) {
+        this(estimate, key, builder, Objects.requireNonNull(updater, "itemUpdater"));
         bind(Objects.requireNonNull(source, "items"), this::itemsChanged);
     }
 
@@ -253,8 +264,9 @@ public final class VariableVirtualList<T, K> extends ScrollView {
         // If estimates were too tall, grow in batches until the viewport is filled, then trim.
         if (measuringWindow && first >= 0 && start < end && stop > first) {
             int batch = Math.max(1, end - first);
-            if (stop > end) stop = Math.max(stop, (int) Math.min(size, start + 2L * batch));
-            if (start < first) start = Math.min(start, Math.max(0, stop - 2 * batch));
+            long expanded = 2L * batch;
+            if (stop > end) stop = Math.max(stop, (int) Math.min(size, start + expanded));
+            if (start < first) start = Math.min(start, (int) Math.max(0L, stop - expanded));
         }
         measuringWindow = false;
         if (first == start && end == stop && mountedGap == gap && !spacersDirty) return;
@@ -288,6 +300,7 @@ public final class VariableVirtualList<T, K> extends ScrollView {
     }
 
     private static UiStyle spacer(float height) {
-        return UiStyle.builder().height(height).fillWidth().flexShrink(0).build();
+        // The total and prefix sums can round differently across zero-height rows.
+        return UiStyle.builder().height(Math.max(0f, height)).fillWidth().flexShrink(0).build();
     }
 }
