@@ -120,7 +120,7 @@ Element editor = GraphEditor.builder(graph)
 
 ## 扩展节点与连接规则
 
-`Parameter` 的工厂接收双向绑定的 `State<T>`，可返回任意 `Element`。用 `.parameter(local)` 添加独立参数，或像上例一样交给 `.input` 自动注册。传入非空、不可变的值，快照只复制集合结构。`PortType` 第三个参数可传 `CustomPainter` 自绘端口，参见示例的橙色菱形。
+`Parameter` 的工厂接收双向绑定的 `State<T>`，可返回任意 `Element`。用 `.parameter(local)` 添加独立参数（显示自身名称，省略时取 ID），或像上例一样交给 `.input` 自动注册（显示端口名称）。传入非空、不可变的值，快照只复制集合结构。`PortType` 第三个参数可传 `CustomPainter` 自绘端口，参见示例的橙色菱形。
 
 默认按类型 ID 匹配，单输入、多输出连接，禁止自连，允许不同节点间形成环。可额外限制每个输出只接一条线。
 

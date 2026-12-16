@@ -120,7 +120,7 @@ Embedded controls handle their own input first. Return `true` from `GraphInput` 
 
 ## Extend nodes and connection rules
 
-A `Parameter` factory receives a two-way `State<T>` binding and can return any `Element`. Use `.parameter(local)` for a standalone field or let `.input` register it as above. Use immutable, non-null values because snapshots copy only the collections. Pass a `CustomPainter` as the third argument to `PortType` for a custom socket like the orange diamond in the demo.
+A `Parameter` factory receives a two-way `State<T>` binding and can return any `Element`. Use `.parameter(local)` for a standalone field (using its own label, or its ID if omitted) or let `.input` register it under the port label as above. Use immutable, non-null values because snapshots copy only the collections. Pass a `CustomPainter` as the third argument to `PortType` for a custom socket like the orange diamond in the demo.
 
 The default policy matches type IDs, allows one edge per input and multiple edges per output, and permits cycles between distinct nodes. Self-links are rejected. To also limit each output to one edge, use the following policy.
 
