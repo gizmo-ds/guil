@@ -15,11 +15,13 @@ import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiRect;
+import dev.aika.guil.ui.UiScope;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.stream.IntStream;
 
 import static dev.aika.guil.markdown.MarkdownBlock.*;
 import static dev.aika.guil.markdown.MarkdownInline.*;
@@ -34,6 +36,19 @@ public class MarkdownRenderer {
     private final MarkdownTheme theme;
     private final TextSpan heading;
 
+    /**
+     * Identity of one top-level occurrence in one virtual view. The same object is supplied
+     * on every remount. Other views get independent IDs even for the same document.
+     */
+    public static final class BlockId {
+        private final int index;
+
+        private BlockId(int index) { this.index = index; }
+
+        /** Zero-based position in the parsed document, including omitted blocks. */
+        public int index() { return index; }
+    }
+
     public MarkdownRenderer(MarkdownTheme theme) {
         this.theme = Objects.requireNonNull(theme);
         heading = TextSpan.colored("", theme.headingColor()).withBold(true);
@@ -45,18 +60,73 @@ public class MarkdownRenderer {
         UiNode[] children = new UiNode[document.blocks().size()];
         int count = 0;
         for (MarkdownBlock block : document.blocks()) {
-            UiNode child = renderBlock(block);
-            if (child == null) continue;
-            if (count > 0 && block instanceof Heading h) {
-                child.style(s -> s.paddingTop(6 - h.level()));
-            }
-            children[count++] = child;
+            UiNode child = spaceHeading(renderBlock(block), block, count == 0);
+            if (child != null) children[count++] = child;
         }
         UiNode[] blocks = renderedNodes(children, count);
         return Ui.column(blocks).style(s -> {
             s.gap(theme.blockGap()).minWidth(0).fillWidth();
             if (blocks.length == 0) s.property(EMPTY_DOCUMENT, true);
         });
+    }
+
+    /** Parses the source once and mounts top-level blocks on demand. */
+    public ScrollView renderVirtual(UiScope scope, String source) {
+        return renderVirtual(scope, Markdown.parse(source));
+    }
+
+    /**
+     * Creates a vertical viewport with naturally measured top-level blocks. Give it a bounded height.
+     * Each visit to an unmounted block calls {@link #renderBlock(MarkdownBlock, BlockId)} again.
+     * Lists, quotes, code blocks and tables each mount as a unit.
+     */
+    public ScrollView renderVirtual(UiScope scope, MarkdownDocument document) {
+        var blocks = document.blocks();
+        var ids = IntStream.range(0, blocks.size()).mapToObj(BlockId::new).toList();
+        class Rows {
+            int first;
+
+            int estimate(BlockId id) {
+                int height = estimateBlockHeight(blocks.get(id.index), id);
+                if (height <= 0) throw new IllegalArgumentException("Block height estimate must be positive");
+                return Math.addExact(height, id.index == 0 ? 0 : Math.round(theme.blockGap()));
+            }
+
+            UiNode build(BlockId id) {
+                int index = id.index;
+                MarkdownBlock block = blocks.get(index);
+                UiNode child = spaceHeading(renderBlock(block, id), block, index == first);
+                if (child == null) {
+                    if (index == first) first++;
+                    return Ui.spacer(0);
+                }
+                // Attach spacing only to rendered blocks, without overwriting custom margins or padding.
+                return index == first || theme.blockGap() == 0 ? child
+                    : Ui.column(child).style(s -> s.minWidth(0).fillWidth().paddingTop(theme.blockGap()));
+            }
+        }
+        var rows = new Rows();
+        return Ui.variableVirtualList(scope.state(ids), rows::estimate, id -> id,
+            rows::build, (id, node) -> { }).style(s -> s.minWidth(0).fillWidth());
+    }
+
+    /**
+     * Estimates a virtual top-level block in positive pixels, excluding the theme's block gap.
+     * Called for all blocks before mounting rows. Keep this cheap and avoid creating nodes.
+     */
+    protected int estimateBlockHeight(MarkdownBlock block, BlockId id) { return 16; }
+
+    /**
+     * Builds a fresh virtual top-level node, or returns null to omit it. Use the ID to look up
+     * state outside the node. By default delegates to {@link #renderBlock(MarkdownBlock)}.
+     */
+    protected UiNode renderBlock(MarkdownBlock block, BlockId id) { return renderBlock(block); }
+
+    private static UiNode spaceHeading(UiNode child, MarkdownBlock block, boolean first) {
+        if (child != null && !first && block instanceof Heading h) {
+            child.style(s -> s.paddingTop(6 - h.level()));
+        }
+        return child;
     }
 
     private static boolean isEmptyDocument(UiNode body) {

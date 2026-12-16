@@ -37,6 +37,135 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
+    void virtualDocumentBuildsRepeatedBlocksOnlyNearTheViewport() {
+        var document = Markdown.parse("start\n\n" + "repeat\n\n".repeat(500) + "**end**");
+        var built = new ArrayList<MarkdownBlock>();
+        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
+            @Override protected UiNode renderBlock(MarkdownBlock block) {
+                built.add(block);
+                return super.renderBlock(block);
+            }
+        };
+        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(scope, document).style(s -> s.fill()),
+                host, 100, 48)) {
+            var view = (ScrollView) runtime.root();
+            runtime.render(this);
+            assertEquals("start", painted.get(0).text());
+            assertTrue(painted.stream().filter(span -> span.text().equals("repeat")).count() >= 2);
+            assertTrue(built.size() < 20);
+            painted.clear();
+            view.scrollTo(0, view.maxScrollY());
+            runtime.render(this);
+            assertTrue(span("end").bold());
+            assertTrue(built.size() < 40);
+            painted.clear();
+            view.scrollTo(0, 0);
+            runtime.render(this);
+            assertEquals("start", painted.get(0).text());
+        }
+    }
+
+    @Test
+    void estimatesUnmountedBlocksAndReplacesEstimatesWithMeasuredHeights() {
+        var renderer = new MarkdownRenderer(MarkdownTheme.builder().blockGap(4).build()) {
+            @Override protected int estimateBlockHeight(MarkdownBlock block, BlockId id) {
+                return block instanceof MarkdownBlock.Image ? 120 : 9;
+            }
+
+            @Override protected UiNode renderBlock(MarkdownBlock block) {
+                if (block instanceof MarkdownBlock.Image) return Ui.column().style(s -> s.height(90));
+                return super.renderBlock(block);
+            }
+        };
+        String source = "text\n\n".repeat(50) + "![image](asset)";
+        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(scope, source).style(s -> s.fill()),
+                host, 100, 40)) {
+            var view = (ScrollView) runtime.root();
+            assertEquals(50 * 13 + 120, view.contentHeight());
+            view.scrollTo(0, view.maxScrollY());
+            runtime.layout();
+            assertEquals(50 * 13 + 90, view.contentHeight());
+        }
+    }
+
+    @Test
+    void repeatedBlocksKeepIndependentInteractionStateAcrossRemountsAndViews() {
+        var document = Markdown.parse("same\n\n".repeat(100));
+        var selected = new HashMap<MarkdownRenderer.BlockId, Boolean>();
+        var renderer = new MarkdownRenderer(MarkdownTheme.builder().blockGap(0).build()) {
+            final Map<Integer, BlockId> estimated = new HashMap<>();
+
+            @Override protected int estimateBlockHeight(MarkdownBlock block, BlockId id) {
+                estimated.put(id.index(), id);
+                return 24;
+            }
+
+            @Override protected UiNode renderBlock(MarkdownBlock block, BlockId id) {
+                assertSame(estimated.get(id.index()), id);
+                return Ui.button(selected.containsKey(id) ? "selected" : "plain")
+                    .style(s -> s.height(24)).onClick(() -> selected.put(id, true));
+            }
+        };
+        Element page = scope -> renderer.renderVirtual(scope, document).style(s -> s.fill());
+        try (var runtime = new UiRuntime(page, host, 100, 48)) {
+            var view = (ScrollView) runtime.root();
+            assertTrue(runtime.mouseDown(10, 10, 0));
+            runtime.mouseUp(10, 10, 0);
+            view.scrollTo(0, view.maxScrollY());
+            runtime.layout();
+            view.scrollTo(0, 0);
+            runtime.render(this);
+            assertEquals(List.of("selected", "plain"), painted.stream().map(TextSpan::text).toList());
+        }
+        painted.clear();
+        try (var runtime = new UiRuntime(page, host, 100, 48)) {
+            runtime.render(this);
+            assertEquals(List.of("plain", "plain"), painted.stream().map(TextSpan::text).toList());
+        }
+    }
+
+    @Test
+    void virtualDocumentPreservesCustomBlocksAndSkipsGapsAroundOmissions() {
+        var theme = MarkdownTheme.builder().blockGap(8).headingColor(0xFFABCDEF).build();
+        var renderer = new MarkdownRenderer(theme) {
+            @Override protected UiNode renderBlock(MarkdownBlock block) {
+                if (block instanceof MarkdownBlock.Image image) return Ui.text(image.target());
+                if (block instanceof MarkdownBlock.Divider) return null;
+                return super.renderBlock(block);
+            }
+        };
+        String source = "---\n# Title\n---\n## Section\n> ![](asset)\n---";
+        try (var runtime = new UiRuntime(scope -> renderer.renderVirtual(scope, source).style(s -> s.fill()),
+                host, 180, 160)) {
+            runtime.render(this);
+            assertEquals(List.of("Title", "Section", "asset"), painted.stream().map(TextSpan::text).toList());
+            assertEquals(theme.headingColor(), span("Title").color());
+            assertTrue(fills.contains(theme.quoteBarColor()));
+            assertEquals(3 * 9 + 2 * theme.blockGap() + 4, ((ScrollView) runtime.root()).contentHeight());
+        }
+    }
+
+    @Test
+    void virtualDocumentRemeasuresWrappedTextAndKeepsWideCodeScrollable() {
+        String source = "abcdefghijklmnopqrst\n\n![](hidden)\n```\n01234567890123456789\n```";
+        var document = Markdown.parse(source);
+        for (Element page : List.<Element>of(scope -> Markdown.renderVirtual(scope, source).style(s -> s.fill()),
+                scope -> Markdown.renderVirtual(scope, document).style(s -> s.fill()))) {
+            try (var runtime = new UiRuntime(page, host, 180, 140)) {
+                var view = (ScrollView) runtime.root();
+                runtime.layout();
+                int wideHeight = view.contentHeight();
+                assertEquals(9 + MarkdownTheme.DEFAULT.blockGap() + 19, wideHeight);
+                runtime.resize(60, 140);
+                runtime.layout();
+                assertTrue(view.contentHeight() >= wideHeight + 9);
+                assertTrue(runtime.mouseScroll(10, view.contentHeight() - 10, -1, 0));
+                assertEquals(0, view.scrollY());
+            }
+        }
+    }
+
+    @Test
     void headingSpacingStartsAfterTheFirstBlockOfEachContainer() {
         var page = Markdown.render("# Title\n## Section\n> # Quote\n> ## Detail\n- # First\n- ## Second");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {

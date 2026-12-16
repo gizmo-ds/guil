@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](markdown.md) | 简体中文 · [UI 运行时](ui.zh-CN.md)
 
-[快速上手](#快速上手) · [语法](#语法) · [表格](#表格) · [主题](#主题) · [自定义渲染](#自定义渲染)
+[快速上手](#快速上手) · [语法](#语法) · [表格](#表格) · [主题](#主题) · [自定义渲染](#自定义渲染) · [长文档](#长文档)
 
 `guil-markdown` 将 Markdown 子集解析为不可变的 `MarkdownDocument`，并渲染为 GUIL 节点。在当前仓库中添加 `implementation(project(":guil-markdown"))` 即可使用。
 
@@ -108,3 +108,36 @@ var renderer = new MarkdownRenderer(theme) {
     }
 };
 ```
+
+## 长文档
+
+长文档可用 `Markdown.renderVirtual(scope, guide)`（也支持直接传字符串，或通过 `renderer.renderVirtual(...)` 调用）按需挂载顶层块。它自带垂直 `ScrollView`，需限定高度：
+
+```java
+Element reader = scope -> Markdown.renderVirtual(scope, guide)
+    .style(s -> s.fill().padding(8));
+```
+
+自定义渲染器中，块滚出后再次进入视口会重新构建。需要保留的交互状态请存在节点外，并用 `MarkdownRenderer.BlockId` 关联：
+
+```java
+var renderer = new MarkdownRenderer(theme) {
+    private final java.util.Set<BlockId> opened = new java.util.HashSet<>();
+
+    @Override protected int estimateBlockHeight(MarkdownBlock block, BlockId id) {
+        return block instanceof MarkdownBlock.Image ? 36 : super.estimateBlockHeight(block, id);
+    }
+
+    @Override protected UiNode renderBlock(MarkdownBlock block, BlockId id) {
+        if (!(block instanceof MarkdownBlock.Image image)) return super.renderBlock(block, id);
+        var label = Ui.text(opened.contains(id) ? image.target() : image.alt());
+        return Ui.button(label).style(s -> s.height(36)).onClick(() -> {
+            opened.add(id);
+            label.text(image.target());
+        });
+    }
+};
+```
+
+- `estimateBlockHeight(block, id)` 返回不含 `blockGap` 的正整数像素预估高度（默认 `16`）。
+- `renderBlock(block, id)` 默认委托给 `renderBlock(block)`。每次 `renderVirtual` 调用为每个顶层块分配独立的 `BlockId`（重新挂载时保持不变，`id.index()` 为从零开始的块序号）。

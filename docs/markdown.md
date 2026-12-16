@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](markdown.zh-CN.md) · [UI runtime](ui.md)
 
-[Quick start](#quick-start) · [Syntax](#syntax) · [Tables](#tables) · [Themes](#themes) · [Custom renderers](#custom-renderers)
+[Quick start](#quick-start) · [Syntax](#syntax) · [Tables](#tables) · [Themes](#themes) · [Custom renderers](#custom-renderers) · [Long documents](#long-documents)
 
 `guil-markdown` parses a Markdown subset into an immutable `MarkdownDocument` and renders it as GUIL nodes. In this checkout, add `implementation(project(":guil-markdown"))`.
 
@@ -108,3 +108,36 @@ var renderer = new MarkdownRenderer(theme) {
     }
 };
 ```
+
+## Long documents
+
+Use `Markdown.renderVirtual(scope, guide)` (or pass a `String`, or call `renderer.renderVirtual(...)`) to mount top-level blocks on demand. It returns a vertical `ScrollView` and requires a bounded height:
+
+```java
+Element reader = scope -> Markdown.renderVirtual(scope, guide)
+    .style(s -> s.fill().padding(8));
+```
+
+For custom renderers, blocks are recreated when scrolled back into view. Store persistent state outside the node, keyed by `MarkdownRenderer.BlockId`:
+
+```java
+var renderer = new MarkdownRenderer(theme) {
+    private final java.util.Set<BlockId> opened = new java.util.HashSet<>();
+
+    @Override protected int estimateBlockHeight(MarkdownBlock block, BlockId id) {
+        return block instanceof MarkdownBlock.Image ? 36 : super.estimateBlockHeight(block, id);
+    }
+
+    @Override protected UiNode renderBlock(MarkdownBlock block, BlockId id) {
+        if (!(block instanceof MarkdownBlock.Image image)) return super.renderBlock(block, id);
+        var label = Ui.text(opened.contains(id) ? image.target() : image.alt());
+        return Ui.button(label).style(s -> s.height(36)).onClick(() -> {
+            opened.add(id);
+            label.text(image.target());
+        });
+    }
+};
+```
+
+- `estimateBlockHeight(block, id)` returns a positive pixel estimate excluding `blockGap` (default `16`).
+- `renderBlock(block, id)` delegates to `renderBlock(block)` by default. Each `renderVirtual` call assigns a distinct `BlockId` per top-level block (stable across remounts; `id.index()` is the zero-based block index).
