@@ -96,6 +96,7 @@ public final class TextField extends TextEditor<TextField> {
 
     @Override
     void onInvalidateTextMetrics() {
+        super.onInvalidateTextMetrics();
         cachedLine = null;
     }
 
@@ -132,10 +133,9 @@ public final class TextField extends TextEditor<TextField> {
 
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
-            if (text.isEmpty() && !placeholder.isEmpty()) {
-                int x = isRtl() ? content.right() - Math.round(measurer.measure(placeholder).width()) : content.left();
-                canvas.drawText(placeholder, x, textY, theme.placeholderColor(), context.textShadow());
-            } else if (!text.isEmpty()) {
+            if (text.isEmpty()) {
+                paintPlaceholder(context, content, textY);
+            } else {
                 if (cursor() != anchor.index()) {
                     row.paintSelection(canvas, content, inner, scrollOffset, inner.top(), inner.bottom(),
                         Math.min(cursor(), anchor.index()), Math.max(cursor(), anchor.index()), theme.accentColor());

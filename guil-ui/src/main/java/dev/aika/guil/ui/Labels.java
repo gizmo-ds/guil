@@ -4,13 +4,18 @@ import java.util.ArrayList;
 import java.util.Objects;
 import java.util.function.Function;
 
-/** Single-line label nodes owned by composite controls. */
+/** Creates text nodes and updates labels owned by composite controls. */
 final class Labels {
     private Labels() { }
 
     static UiNode create(TextContent label) {
+        return create(label, false, TextHorizontalAlign.START);
+    }
+
+    static UiNode create(TextContent label, boolean wrap, TextHorizontalAlign align) {
         Objects.requireNonNull(label, "label must not be null");
-        return label instanceof HostText nativeText ? Ui.hostText(nativeText) : Ui.richText((RichText) label);
+        return label instanceof HostText host ? Ui.hostText(host).wrap(wrap).align(align)
+            : Ui.richText((RichText) label).wrap(wrap).align(align);
     }
 
     static <T> Function<T, RichText> plain(Function<? super T, String> formatter) {

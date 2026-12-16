@@ -12,7 +12,10 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     static final long CARET_BLINK_NANOS = 500_000_000L;
 
     String text = "";
-    String placeholder = "";
+    private TextContent placeholder = RichText.EMPTY;
+    private int[] placeholderWidths;
+    private int[] placeholderRtlOffsets;
+    private int placeholderWidth;
     TextCaret caret = new TextCaret(0);
     TextCaret anchor = caret;
     int maxLength = Integer.MAX_VALUE;
@@ -28,7 +31,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     }
 
     public String text() { return text; }
-    public String placeholder() { return placeholder; }
+    public TextContent placeholder() { return placeholder; }
     public int cursor() { return caret.index(); }
     /** Current caret in document UTF-16 offsets, including its visual attachment. */
     public TextCaret caret() { return caret; }
@@ -56,10 +59,62 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     }
 
     public S placeholder(String placeholder) {
+        return placeholder(RichText.plain(placeholder));
+    }
+
+    /** Displays unwrapped content while the editor is empty. */
+    public S placeholder(TextContent placeholder) {
         Objects.requireNonNull(placeholder, "placeholder must not be null");
         checkMutation();
         this.placeholder = placeholder;
+        invalidatePlaceholder();
         return self();
+    }
+
+    @Override
+    void onInvalidateTextMetrics() {
+        invalidatePlaceholder();
+    }
+
+    private void invalidatePlaceholder() {
+        placeholderWidths = null;
+        placeholderRtlOffsets = null;
+    }
+
+    final void paintPlaceholder(PaintContext context, UiRect content, int y) {
+        int color = context.theme().placeholderColor();
+        boolean rtl = isRtl();
+        if (placeholder instanceof HostText host) {
+            PaintContext hint = new PaintContext(context.canvas(), this, context.bounds(), context.visibleBounds(),
+                context.hovered(), context.focused(), context.pressed(), context.disabled(), context.mouseX(),
+                context.mouseY(), color, context.textShadow(), context.nanoTime(), context.theme(), context.opacity(),
+                context.focusVisible());
+            UiRect box = y == content.top() ? content : new UiRect(content.left(), y, content.right(), content.bottom());
+            host.paint(hint, box, false, TextHorizontalAlign.START.physical(rtl));
+            return;
+        }
+        RichText rich = (RichText) placeholder;
+        if (rich.isEmpty()) return;
+        List<TextSpan> spans = rich.spans();
+        TextMeasurer measurer = runtime.textMeasurer();
+        if (spans.size() == 1 && spans.get(0).isPlain()) {
+            int x = rtl ? content.right() - Math.round(measurer.measure(rich.plainText()).width()) : content.left();
+            context.canvas().drawText(rich.plainText(), x, y, color, context.textShadow());
+            return;
+        }
+        if (placeholderWidths == null) {
+            placeholderWidths = new int[spans.size()];
+            placeholderWidth = 0;
+            for (int i = 0; i < spans.size(); i++) {
+                placeholderWidths[i] = Math.round(measurer.measure(spans.get(i)).width());
+                placeholderWidth += placeholderWidths[i];
+            }
+        }
+        if (rtl && placeholderRtlOffsets == null) {
+            placeholderRtlOffsets = TextNode.rtlOffsets(spans, placeholderWidths, placeholderWidth);
+        }
+        TextNode.paintSpans(context.canvas(), spans, placeholderWidths, rtl ? placeholderRtlOffsets : null,
+            rtl ? content.right() - placeholderWidth : content.left(), y, color, context.textShadow());
     }
 
     public S maxLength(int maxLength) {

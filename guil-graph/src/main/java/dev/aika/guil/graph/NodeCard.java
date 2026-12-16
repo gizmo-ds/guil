@@ -6,6 +6,7 @@ import dev.aika.guil.FlexDirection;
 import dev.aika.guil.ui.CustomNode;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.PaintContext;
+import dev.aika.guil.ui.TextContent;
 import dev.aika.guil.ui.TextHorizontalAlign;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
@@ -61,7 +62,7 @@ final class NodeCard {
             header.add(Ui.custom(CustomPainter.clipped(icon))
                 .style(s -> s.size(metrics.iconSize(), metrics.iconSize()).flexShrink(0)).inputEnabled(false));
         }
-        header.add(Ui.multilineText(type.title()).style(s -> s.minWidth(0)
+        header.add(Ui.text(type.title(), true, TextHorizontalAlign.START).style(s -> s.minWidth(0)
             .textColor(theme.titleColor()).textShadow(theme.textShadow())));
         var chevron = Ui.custom().style(s -> s.size(9, 9));
         var toggle = Ui.button(chevron).style(s -> s.width(metrics.toggleWidth()).flexShrink(0).padding(0))
@@ -88,7 +89,7 @@ final class NodeCard {
             painter.paint(GraphPaintContext.from(ctx), current.get(), collapsed));
     }
 
-    void addPort(String id, String label, boolean input, CustomNode socket, UiNode editor) {
+    void addPort(String id, TextContent label, boolean input, CustomNode socket, UiNode editor) {
         socket.style(s -> s.size(metrics.socketSize(), metrics.socketSize()).flexShrink(0));
         int inset = metrics.socketInset(), padding = metrics.portPaddingX();
         UiNode row = Ui.row().style(s -> s.alignItems(Align.CENTER).gap(metrics.columnGap())
@@ -105,7 +106,7 @@ final class NodeCard {
         ports.add(row).visible(true);
     }
 
-    void addParameter(String label, UiNode editor) {
+    void addParameter(TextContent label, UiNode editor) {
         parameters.add(Ui.row(caption(label, true), editorSlot(editor))
             .style(s -> s.alignItems(Align.CENTER).gap(metrics.columnGap())));
         show(parameters, !collapsed);
@@ -124,8 +125,8 @@ final class NodeCard {
         return Ui.column(editor).style(s -> s.width(metrics.editorWidth()).flexShrink(0).clip());
     }
 
-    private UiNode caption(String label, boolean left) {
-        return Ui.multilineText(label).align(left ? TextHorizontalAlign.START : TextHorizontalAlign.END)
+    private UiNode caption(TextContent label, boolean left) {
+        return Ui.text(label, true, left ? TextHorizontalAlign.START : TextHorizontalAlign.END)
             .style(s -> s.grow(1).minWidth(0).textColor(theme.labelColor()).textShadow(theme.textShadow()));
     }
 

@@ -3,7 +3,9 @@ package dev.aika.guil.graph;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.PaintContext;
+import dev.aika.guil.ui.RichText;
 import dev.aika.guil.ui.State;
+import dev.aika.guil.ui.TextContent;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,23 +25,34 @@ public final class NodeType {
     }
 
     /** Values should be immutable. Reuse the declared instance as the key for {@link Graph.Node#value} and {@link Graph#set}; each mounted editor gets its own state backed by the graph. */
-    public record Parameter<T>(String id, T initial, Function<State<T>, Element> editor) {
+    public record Parameter<T>(String id, TextContent label, T initial, Function<State<T>, Element> editor) {
         public Parameter {
             checkId(id);
+            Objects.requireNonNull(label);
             Objects.requireNonNull(initial);
             Objects.requireNonNull(editor);
         }
+        public Parameter(String id, T initial, Function<State<T>, Element> editor) {
+            this(id, id, initial, editor);
+        }
+        public Parameter(String id, String label, T initial, Function<State<T>, Element> editor) {
+            this(id, RichText.plain(label), initial, editor);
+        }
     }
 
-    public record Port(String id, String label, boolean input, PortType type, Parameter<?> local) {
+    public record Port(String id, TextContent label, boolean input, PortType type, Parameter<?> local) {
         public Port {
             checkId(id);
             Objects.requireNonNull(label);
             Objects.requireNonNull(type);
         }
+        public Port(String id, String label, boolean input, PortType type, Parameter<?> local) {
+            this(id, RichText.plain(label), input, type, local);
+        }
     }
 
-    private final String id, title;
+    private final String id;
+    private final TextContent title;
     private final int color;
     private final BiConsumer<Graph.Node, PaintContext> icon;
     private final CollapseMode collapseMode;
@@ -48,7 +61,7 @@ public final class NodeType {
 
     private NodeType(Builder b) {
         id = b.id;
-        title = b.title;
+        title = b.title == null ? RichText.plain(id) : b.title;
         color = b.color;
         icon = b.icon;
         collapseMode = b.collapseMode;
@@ -57,7 +70,7 @@ public final class NodeType {
     }
 
     public String id() { return id; }
-    public String title() { return title; }
+    public TextContent title() { return title; }
     public int color() { return color; }
     /** The header icon painter, or null when the title has no icon. */
     public BiConsumer<Graph.Node, PaintContext> icon() { return icon; }
@@ -76,7 +89,7 @@ public final class NodeType {
 
     public static final class Builder {
         private final String id;
-        private String title;
+        private TextContent title;
         private int color = 0xFF50B8DA;
         private BiConsumer<Graph.Node, PaintContext> icon;
         private CollapseMode collapseMode = CollapseMode.PORTS;
@@ -85,10 +98,11 @@ public final class NodeType {
 
         private Builder(String id) {
             checkId(id);
-            this.title = this.id = id;
+            this.id = id;
         }
 
-        public Builder title(String title) { this.title = Objects.requireNonNull(title); return this; }
+        public Builder title(String title) { return title(RichText.plain(title)); }
+        public Builder title(TextContent title) { this.title = Objects.requireNonNull(title); return this; }
         public Builder color(int color) { this.color = color; return this; }
 
         /** Paints a shared icon in a clipped slot before the title (16 by 16 by default). */
@@ -107,10 +121,18 @@ public final class NodeType {
         public Builder collapseMode(CollapseMode mode) { collapseMode = Objects.requireNonNull(mode); return this; }
         public Builder input(String id, PortType type) { return input(id, id, type, null); }
         public Builder input(String id, String label, PortType type, Parameter<?> local) {
+            return input(id, RichText.plain(label), type, local);
+        }
+        public Builder input(String id, String label, PortType type) { return input(id, label, type, null); }
+        public Builder input(String id, TextContent label, PortType type) { return input(id, label, type, null); }
+        public Builder input(String id, TextContent label, PortType type, Parameter<?> local) {
             return port(new Port(id, label, true, type, local));
         }
         public Builder output(String id, PortType type) { return output(id, id, type); }
         public Builder output(String id, String label, PortType type) {
+            return output(id, RichText.plain(label), type);
+        }
+        public Builder output(String id, TextContent label, PortType type) {
             return port(new Port(id, label, false, type, null));
         }
         private Builder port(Port port) {

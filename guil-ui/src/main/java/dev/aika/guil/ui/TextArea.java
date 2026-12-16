@@ -389,6 +389,7 @@ public final class TextArea extends TextEditor<TextArea> {
 
     @Override
     void onInvalidateTextMetrics() {
+        super.onInvalidateTextMetrics();
         visibleRows.clear();
         lineWidths = null;
         measuredText = null;
@@ -427,9 +428,8 @@ public final class TextArea extends TextEditor<TextArea> {
         TextEditing.Line cursorRow = null;
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
-            if (text.isEmpty() && !placeholder.isEmpty()) {
-                int x = rtl ? content.right() - Math.round(measurer.measure(placeholder).width()) : content.left();
-                canvas.drawText(placeholder, x, content.top(), theme.placeholderColor(), context.textShadow());
+            if (text.isEmpty()) {
+                paintPlaceholder(context, content, content.top());
             } else {
                 int selectionStart = Math.min(cursor(), anchor.index()), selectionEnd = Math.max(cursor(), anchor.index());
                 int firstLine = clamp((inner.top() - content.top() + scrollY) / lineHeight, 0, starts.length - 1);

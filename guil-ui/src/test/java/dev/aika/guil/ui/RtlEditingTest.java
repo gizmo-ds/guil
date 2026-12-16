@@ -111,10 +111,51 @@ class RtlEditingTest {
         }
     }
 
+    @Test
+    void editorsPreserveStyledAndNativePlaceholdersUntilTyping() {
+        int accent = 0xFF123456;
+        RichText hint = RichText.builder().append("שם").append("A", accent).append("B").build();
+        for (TextEditor<?> editor : List.<TextEditor<?>>of(Ui.textField(), Ui.textArea())) {
+            editor.placeholder(hint).style(s -> s.direction(Direction.RTL));
+            try (UiRuntime runtime = new UiRuntime(scope -> editor, HOST, 160, 60)) {
+                Canvas rich = new Canvas();
+                runtime.render(rich);
+                int right = editor.contentBounds().right();
+                int fallback = runtime.theme().placeholderColor();
+                assertEquals(List.of(right - 20, right - 40, right - 30), rich.origins);
+                assertEquals(List.of(fallback, accent, fallback), rich.colors);
+                assertSame(hint, editor.placeholder());
+
+                HostText nativeHint = new HostText() {
+                    public Size measure(float width, boolean wrap) { return new Size(10, 10); }
+                    public void paint(PaintContext ctx, UiRect box, boolean wrap, TextHorizontalAlign align) {
+                        assertFalse(wrap);
+                        assertEquals(TextHorizontalAlign.END, align);
+                        ctx.canvas().drawText("N", box.right() - 10, box.top(), ctx.textColor(), ctx.textShadow());
+                    }
+                };
+                editor.placeholder(nativeHint);
+                assertSame(nativeHint, editor.placeholder());
+                Canvas nativeCanvas = new Canvas();
+                runtime.render(nativeCanvas);
+                assertEquals(List.of(right - 10), nativeCanvas.origins);
+                assertEquals(List.of(fallback), nativeCanvas.colors);
+                editor.text("abc");
+                Canvas typed = new Canvas();
+                runtime.render(typed);
+                assertEquals(List.of(right - 30), typed.origins);
+            }
+        }
+    }
+
     private static final class Canvas implements PaintCanvas {
         final List<Integer> origins = new ArrayList<>();
         final List<List<Integer>> spans = new ArrayList<>();
-        @Override public void drawText(String text, int x, int y, int color, boolean shadow) { origins.add(x); }
+        final List<Integer> colors = new ArrayList<>();
+        @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
+            origins.add(x);
+            colors.add(color);
+        }
         @Override public void fillRect(int l, int t, int r, int b, int color) { spans.add(List.of(l, r)); }
         @Override public void pushClip(int l, int t, int r, int b) { }
         @Override public void popClip() { }

@@ -291,14 +291,7 @@ public final class TextNode extends FluentNode<TextNode> {
                     int[] widths = preparedSpanWidths[li];
                     int left = startX + align.offset(textWidth - preparedLineWidths[li], rtl);
                     int[] offsets = rtl && lineSpans.size() > 1 ? rtlOffsets(li) : null;
-                    int x = left;
-                    for (int i = 0; i < lineSpans.size(); i++) {
-                        TextSpan span = lineSpans.get(i);
-                        if (span.text().isEmpty()) continue;
-                        if (offsets != null) x = left + offsets[i];
-                        canvas.drawSpan(span, x, y, fallbackColor, shadow);
-                        x += widths[i];
-                    }
+                    paintSpans(canvas, lineSpans, widths, offsets, left, y, fallbackColor, shadow);
                     y += preparedLineStep;
                 }
             } finally {
@@ -309,15 +302,28 @@ public final class TextNode extends FluentNode<TextNode> {
         }
     }
 
-    // Keep each span intact for host shaping. Place spans from the right, then lay out adjacent
-    // Latin/number spans (including intervening punctuation) as one left-to-right run.
+    static void paintSpans(PaintCanvas canvas, List<TextSpan> spans, int[] widths, int[] offsets,
+                           int left, int y, int fallbackColor, boolean shadow) {
+        int x = left;
+        for (int i = 0; i < spans.size(); i++) {
+            TextSpan span = spans.get(i);
+            if (span.text().isEmpty()) continue;
+            if (offsets != null) x = left + offsets[i];
+            canvas.drawSpan(span, x, y, fallbackColor, shadow);
+            x += widths[i];
+        }
+    }
+
     private int[] rtlOffsets(int line) {
         if (preparedRtlOffsets == null) preparedRtlOffsets = new int[preparedLines.size()][];
         if (preparedRtlOffsets[line] != null) return preparedRtlOffsets[line];
-        List<TextSpan> spans = preparedLines.get(line);
-        int[] widths = preparedSpanWidths[line];
+        return preparedRtlOffsets[line] = rtlOffsets(preparedLines.get(line), preparedSpanWidths[line], preparedLineWidths[line]);
+    }
+
+    // Keep each span intact for host shaping. Place spans from the right, then lay out adjacent
+    // Latin/number spans (including intervening punctuation) as one left-to-right run.
+    static int[] rtlOffsets(List<TextSpan> spans, int[] widths, int right) {
         int[] offsets = new int[widths.length];
-        int right = preparedLineWidths[line];
         int firstLtr = -1, lastLtr = -1;
         for (int i = 0; i <= widths.length; i++) {
             if (i < widths.length) {
@@ -341,7 +347,7 @@ public final class TextNode extends FluentNode<TextNode> {
                 firstLtr = -1;
             }
         }
-        return preparedRtlOffsets[line] = offsets;
+        return offsets;
     }
 
     private static boolean hasLetterOrDigit(String text) {

@@ -250,7 +250,7 @@ public final class GraphEditor {
                     port.local() == null ? null : editor(scope, port.local()));
             }
             for (Parameter<?> p : initial.type().parameters()) {
-                if (!locals.contains(p)) view.addParameter(p.id(), editor(scope, p));
+                if (!locals.contains(p)) view.addParameter(p.label(), editor(scope, p));
             }
             return view.root;
         }

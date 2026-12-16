@@ -118,6 +118,8 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 - 用 `label(state, fn)` 或 `labelContent(state, fn)` 原地更新/绑定标签（`Tabs` 首个参数为从零开始的页码，如 `tabs.label(0, "声音")`）。
 - `Dropdown` / `CycleButton` 可用 `Ui.dropdownContent`、`Ui.cycleButtonContent` 或按索引更新（如 `dropdown.label(0, "自动")`）。字体重载后调用 `runtime.invalidateTextMetrics()`，已打开的菜单会同步调整尺寸。
+- `TextField` 和 `TextArea` 的占位文字支持 `String` 或 `TextContent`，`placeholder()` 返回 `TextContent`。
+- `Ui.text(content)` 为两种 `TextContent` 创建默认不换行的节点。需要换行并按末端对齐时用 `Ui.text(content, true, TextHorizontalAlign.END)`。
 
 ## CSS 样式
 

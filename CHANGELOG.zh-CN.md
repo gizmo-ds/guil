@@ -28,6 +28,7 @@
 
 ### 破坏性变更
 
+- `TextEditor.placeholder()`、`NodeType.title()`、`Port.label()`、`Parameter.label()` 均返回 `TextContent`，可直接传给 `Ui.text` 或 `Ui.button`。仍支持传入字符串。
 - `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`。仅覆盖原有三个值的 `switch` 表达式需在重新编译前补齐两个新值或添加 `default` 分支。`HostTextNode` 调用 `HostText.paint` 时仍只传入 `START`（左对齐）、`CENTER`（居中）或 `END`（右对齐）。
 - `UiTheme.textAreaPainter()` 改为整框替换（与 `textFieldPainter()` 对齐）；仅替换背景与边框请改用 `textAreaSurfacePainter()`。
 

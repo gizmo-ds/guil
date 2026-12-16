@@ -16,7 +16,7 @@ import dev.aika.guil.graph.NodeType.*;
 import dev.aika.guil.ui.*;
 
 var number = new PortType("number", 0xFF54CAFF);
-var local = new Parameter<>("limit", 50.0, value -> scope -> Ui.slider(0, 100, value));
+var local = new Parameter<>("limit", "Threshold", 50.0, value -> scope -> Ui.slider(0, 100, value));
 var source = NodeType.builder("source").title("Source").output("out", number).build();
 var target = NodeType.builder("target").title("Target").color(0xFF86DAA5)
     .input("in", "Limit", number, local).build();
@@ -27,6 +27,8 @@ long b = graph.add(target, 260, 48);
 graph.connect(graph.node(a).port("out"), graph.node(b).port("in"));
 var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 ```
+
+`title`、`input`、`output` 和 `Parameter` 的显示名称支持 `String` 或 [`TextContent`](ui.zh-CN.md#富文本标签)。`type.title()`、`port.label()` 和 `parameter.label()` 均返回 `TextContent`。菜单中可直接使用 `Ui.button(type.title())` 或 `Ui.text(type.title())` 保留原生绘制。
 
 嵌入已有页面时，给外层容器明确的尺寸。例如在 `Ui.column` 中用 `GraphEditor.create(graph).mount(scope).style(s -> s.grow(1).flexBasis(0))` 占满剩余高度。每次挂载独立保存平移、缩放、层级和折叠状态。节点位置由图共享。
 

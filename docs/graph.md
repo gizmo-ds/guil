@@ -16,7 +16,7 @@ import dev.aika.guil.graph.NodeType.*;
 import dev.aika.guil.ui.*;
 
 var number = new PortType("number", 0xFF54CAFF);
-var local = new Parameter<>("limit", 50.0, value -> scope -> Ui.slider(0, 100, value));
+var local = new Parameter<>("limit", "Threshold", 50.0, value -> scope -> Ui.slider(0, 100, value));
 var source = NodeType.builder("source").title("Source").output("out", number).build();
 var target = NodeType.builder("target").title("Target").color(0xFF86DAA5)
     .input("in", "Limit", number, local).build();
@@ -27,6 +27,8 @@ long b = graph.add(target, 260, 48);
 graph.connect(graph.node(a).port("out"), graph.node(b).port("in"));
 var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 ```
+
+`title`, `input`, `output` and `Parameter` accept `String` or [`TextContent`](ui.md#styled-labels) for display. `type.title()`, `port.label()` and `parameter.label()` return `TextContent`. Pass it directly to `Ui.button(type.title())` or `Ui.text(type.title())` to preserve native rendering in menus.
 
 When embedding in a page, give the parent a definite size. For example, use `GraphEditor.create(graph).mount(scope).style(s -> s.grow(1).flexBasis(0))` to take the remaining height in a `Ui.column`. Each mount keeps its own pan, zoom, stacking order and collapsed state. Node positions are shared.
 

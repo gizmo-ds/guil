@@ -106,6 +106,14 @@ public final class Ui {
 
     public static TextNode text(String text) { return TextNode.plain(text, false); }
 
+    /** Creates an unwrapped rich or host-native text node aligned to the logical start. */
+    public static UiNode text(TextContent text) { return Labels.create(text); }
+
+    /** Creates a rich or host-native text node with the requested wrapping and alignment. */
+    public static UiNode text(TextContent text, boolean wrap, TextHorizontalAlign align) {
+        return Labels.create(text, wrap, align);
+    }
+
     public static <T> TextNode text(ReadOnlyState<T> state, Function<T, String> formatter) {
         return TextNode.plain(state, formatter, false);
     }

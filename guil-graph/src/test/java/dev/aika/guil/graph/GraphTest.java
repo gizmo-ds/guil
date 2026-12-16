@@ -4,6 +4,7 @@ import dev.aika.guil.graph.Graph.Edge;
 import dev.aika.guil.graph.Graph.Endpoint;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
+import dev.aika.guil.ui.RichText;
 import dev.aika.guil.ui.Ui;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,22 @@ class GraphTest {
     private static final Parameter<Double> VALUE = new Parameter<>("value", 1.0, s -> scope -> Ui.slider(0, 10, s));
     private static final NodeType TYPE = NodeType.builder("test").input("in", "In", NUMBER, VALUE)
         .output("out", NUMBER).output("other", new PortType("bool", 0)).build();
+
+    @Test
+    void parameterLabelsCanRepeatButIdsMustBeUnique() {
+        var low = new Parameter<>("low", "Level", 1.0, VALUE.editor());
+        var high = new Parameter<>("high", "Level", 9.0, VALUE.editor());
+        var builder = NodeType.builder("range").parameter(low).parameter(high);
+        assertThrows(IllegalArgumentException.class, () -> builder.parameter(
+            new Parameter<>("low", "Minimum", 0.0, VALUE.editor())));
+        Graph graph = new Graph();
+        long id = graph.add(builder.build(), 0, 0);
+        graph.set(id, low, 2.0);
+        assertEquals(2.0, graph.node(id).value(low));
+        assertEquals(9.0, graph.node(id).value(high));
+        assertEquals(RichText.plain("Level"), low.label());
+        assertEquals(RichText.plain("value"), VALUE.label());
+    }
 
     @Test
     void snapshotsDoNotDriftAndRemovalPublishesOneConsistentChange() {

@@ -4,6 +4,10 @@ import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
 import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.HostText;
+import dev.aika.guil.ui.PaintContext;
+import dev.aika.guil.ui.RichText;
+import dev.aika.guil.ui.TextHorizontalAlign;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiRect;
@@ -34,6 +38,70 @@ class GraphThemeTest {
 
     private UiRuntime open(Element element) {
         return new UiRuntime(element, () -> text -> new Size(6 * text.length(), 10), 37, 29, 800, 420);
+    }
+
+    @Test
+    void cardsRenderStyledAndNativeLabelsWithoutChangingPortIds() {
+        var alignments = new ArrayList<TextHorizontalAlign>();
+        HostText nativeLabel = new HostText() {
+            public Size measure(float width, boolean wrap) { return new Size(32, 10); }
+            public void paint(PaintContext ctx, UiRect bounds, boolean wrap, TextHorizontalAlign align) {
+                assertTrue(wrap);
+                alignments.add(align);
+            }
+        };
+        int accent = 0xFF123456;
+        var rich = RichText.builder().append("Styled", accent).build();
+        var local = new Parameter<>("local", "Hidden", "", value.editor());
+        var standalone = new Parameter<>("level", nativeLabel, "", value.editor());
+        var first = NodeType.builder("first").title(rich).input("a", nativeLabel, type, local)
+            .output("b", nativeLabel, type).parameter(standalone).build();
+        var second = NodeType.builder("second").title(nativeLabel).input("c", rich, type)
+            .output("d", rich, type).parameter(new Parameter<>("amount", rich, "", value.editor())).build();
+        assertSame(nativeLabel, standalone.label());
+        assertSame(rich, first.title());
+        assertSame(nativeLabel, first.port("a").label());
+        assertSame(nativeLabel, second.title());
+        assertSame(rich, second.port("d").label());
+        assertEquals(RichText.plain("Source"), source.title());
+        assertEquals(RichText.plain("out"), source.port("out").label());
+        Graph cards = new Graph();
+        cards.add(first, 10, 10);
+        cards.add(second, 300, 10);
+        var colors = new ArrayList<Integer>();
+        try (var ui = open(GraphEditor.create(cards))) {
+            ui.render(new Canvas() {
+                @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
+                    assertNotEquals("Hidden", text);
+                    if (text.equals("Styled")) colors.add(color);
+                }
+            });
+        }
+        assertEquals(List.of(accent, accent, accent, accent), colors);
+        assertEquals(List.of(TextHorizontalAlign.START, TextHorizontalAlign.END,
+            TextHorizontalAlign.START, TextHorizontalAlign.START), alignments);
+    }
+
+    @Test
+    void menuItemsRenderNativeTitlesThroughBothTextAndButtonFactories() {
+        var drawn = new ArrayList<String>();
+        HostText title = new HostText() {
+            public Size measure(float width, boolean wrap) { return new Size(48, 10); }
+            public void paint(PaintContext ctx, UiRect bounds, boolean wrap, TextHorizontalAlign align) {
+                assertFalse(wrap);
+                assertFalse(bounds.isEmpty());
+                ctx.canvas().drawText("Native", bounds.left(), bounds.top(), ctx.textColor());
+            }
+        };
+        var type = NodeType.builder("native").title(title).build();
+        try (var ui = open(scope -> Ui.column(Ui.button(type.title()), Ui.button(Ui.text(type.title()))))) {
+            ui.render(new Canvas() {
+                @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
+                    drawn.add(text);
+                }
+            });
+        }
+        assertEquals(List.of("Native", "Native"), drawn);
     }
 
     @Test
