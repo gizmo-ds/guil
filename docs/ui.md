@@ -75,6 +75,16 @@ Ui.virtualList(matches, 16, name -> name, Ui::text,
     (name, row) -> ((TextNode) row).text(name)).style(s -> s.height(60))
 ```
 
+- **Variable-height lists:** Use `Ui.variableVirtualList` with a positive pixel height estimate (constant or per-item function, excluding gaps and padding), immutable snapshots, and stable unique keys. Prepended items keep the scroll position anchored; `.stickToBottom(true)` follows new items while scrolled to the bottom:
+
+```java
+record Message(long id, String text) { }
+var messages = scope.state(List.of(new Message(1, "Hello")));
+Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()),
+    (m, row) -> ((TextNode) row).text(m.text()))
+    .stickToBottom(true).style(s -> s.fillWidth().height(240));
+```
+
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
 

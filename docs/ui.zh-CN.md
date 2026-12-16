@@ -75,6 +75,16 @@ Ui.virtualList(matches, 16, name -> name, Ui::text,
     (name, row) -> ((TextNode) row).text(name)).style(s -> s.height(60))
 ```
 
+- **变高列表：** 用 `Ui.variableVirtualList` 传入正整数像素预估行高（固定值或按项估算函数，不含间距与内边距）、不可变数据快照和稳定唯一的键。前置插入项时保持当前滚动位置；`.stickToBottom(true)` 在位于底部时跟随新增项：
+
+```java
+record Message(long id, String text) { }
+var messages = scope.state(List.of(new Message(1, "你好")));
+Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()),
+    (m, row) -> ((TextNode) row).text(m.text()))
+    .stickToBottom(true).style(s -> s.fillWidth().height(240));
+```
+
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
 

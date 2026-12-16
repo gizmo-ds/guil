@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 
 /** Factories for retained GUIL UI elements and controls. */
 public final class Ui {
@@ -302,5 +303,32 @@ public final class Ui {
         BiConsumer<T, UiNode> itemUpdater
     ) {
         return new VirtualList<>(items, rowHeight, key, itemBuilder, itemUpdater);
+    }
+
+    /** Creates a naturally sized virtual list with a positive pixel estimate for unmeasured rows. */
+    public static <T, K> VariableVirtualList<T, K> variableVirtualList(
+        ReadOnlyState<List<T>> items,
+        int estimatedHeight,
+        Function<T, K> key,
+        Function<T, UiNode> itemBuilder,
+        BiConsumer<T, UiNode> itemUpdater
+    ) {
+        if (estimatedHeight <= 0) throw new IllegalArgumentException("estimatedHeight must be positive");
+        return variableVirtualList(items, item -> estimatedHeight, key, itemBuilder, itemUpdater);
+    }
+
+    /**
+     * Creates a vertical list with stable unique keys. Estimates are positive pixels excluding gaps
+     * and list padding. Mounted rows use their natural layout height. Use immutable item snapshots
+     * so changed values invalidate cached heights and update retained nodes.
+     */
+    public static <T, K> VariableVirtualList<T, K> variableVirtualList(
+        ReadOnlyState<List<T>> items,
+        ToIntFunction<T> estimatedHeight,
+        Function<T, K> key,
+        Function<T, UiNode> itemBuilder,
+        BiConsumer<T, UiNode> itemUpdater
+    ) {
+        return new VariableVirtualList<>(items, estimatedHeight, key, itemBuilder, itemUpdater);
     }
 }

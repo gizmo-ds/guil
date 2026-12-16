@@ -11,6 +11,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 ### Added
 
 - [Responsive layout](docs/ui.md#responsive-layout) builders: `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height).
+- `Ui.variableVirtualList(...)` for variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
 - Optional [`guil-markdown`](docs/markdown.md) module to parse and render Markdown as GUIL nodes.
 - Right-to-left (RTL) layout and UI support across controls, scrolling, text editing, anchored overlays, and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`), and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
 - Horizontal `ScrollView` options: `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
