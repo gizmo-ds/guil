@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Connect a host
 
@@ -77,6 +77,23 @@ Ui.virtualList(matches, 16, name -> name, Ui::text,
 
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
+
+## Responsive layout
+
+Build different subtrees from the container's available content size (excluding padding and borders):
+
+```java
+var card = Ui.responsiveWidth(width -> width < 200
+    ? Ui.column(image(), description())
+    : Ui.row(image(), description()));
+
+var panel = Ui.responsive(size -> size.width() < 200 || size.height() < 120
+    ? compactView()
+    : fullView());
+```
+
+- **`Ui.responsiveWidth` vs. `Ui.responsive`:** `responsiveWidth` fills width, sizes height to its child, and rebuilds only on width changes (use inside vertical `ScrollView`s). `responsive` fills its parent and rebuilds on width or height changes.
+- **State & sizing:** Rebuilds replace the child, so keep state that should survive resizes outside the builder. Keep the branched dimension constrained by the parent or an explicit style—if the returned child determines it, layout can oscillate.
 
 ## Styled labels
 

@@ -10,6 +10,7 @@
 
 ### 新增
 
+- [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器：`Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）。
 - 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md)，将 Markdown 解析并渲染为 GUIL 节点。
 - RTL（从右向左）布局与界面支持，涵盖内置控件、滚动、文本编辑、锚定弹层与 `guil-markdown`，支持宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本几何/视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
 - 横向 `ScrollView` 新增 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。

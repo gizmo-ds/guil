@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 接入宿主
 
@@ -77,6 +77,23 @@ Ui.virtualList(matches, 16, name -> name, Ui::text,
 
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
+
+## 响应式布局
+
+根据容器可用内容尺寸（扣除内边距和边框）动态构建子树：
+
+```java
+var card = Ui.responsiveWidth(width -> width < 200
+    ? Ui.column(image(), description())
+    : Ui.row(image(), description()));
+
+var panel = Ui.responsive(size -> size.width() < 200 || size.height() < 120
+    ? compactView()
+    : fullView());
+```
+
+- **`Ui.responsiveWidth` 与 `Ui.responsive`：** `responsiveWidth` 默认占满宽度、高度由内容撑开，仅在宽度变化时重建（适合放在纵向 `ScrollView` 中）；`responsive` 默认填满父容器，宽高任一变化都会重建。
+- **状态与尺寸约束：** 重建会替换子节点，需要跨尺寸保留的状态应放在构建器外部。用于分支判断的维度须由父容器或显式样式确定，避免由子节点撑开导致布局反复切换。
 
 ## 富文本标签
 

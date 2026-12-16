@@ -5,6 +5,7 @@ import dev.aika.guil.GridPlacement;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Measure;
 import dev.aika.guil.Node;
+import dev.aika.guil.Size;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 
 /** Factories for retained GUIL UI elements and controls. */
 public final class Ui {
@@ -31,6 +33,24 @@ public final class Ui {
 
     /** Creates a horizontal flex container with cross-axis stretch by default. */
     public static UiNode row(UiNode... children) { return UiNode.container(true, children); }
+
+    /**
+     * Fills the available space by default and builds one child from the allocated content size
+     * in logical pixels. The child is retained until the width or height changes. Keep the
+     * container's dimensions independent of the returned child's intrinsic size.
+     */
+    public static UiNode responsive(Function<? super Size, ? extends UiNode> builder) {
+        return new ResponsiveNode(builder);
+    }
+
+    /**
+     * Fills the available width and lets the child determine the height by default.
+     * Rebuilds only when the content width in logical pixels changes, so a child can
+     * grow or shrink in a vertical scroll view without losing its local state.
+     */
+    public static UiNode responsiveWidth(IntFunction<? extends UiNode> builder) {
+        return new ResponsiveNode(builder);
+    }
 
     /**
      * Creates a column that mounts the selected {@link Element} in its own scope.
