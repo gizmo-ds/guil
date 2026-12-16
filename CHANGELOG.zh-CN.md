@@ -10,22 +10,21 @@
 
 ### 新增
 
-- [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器：`Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）。
-- `Ui.variableVirtualList(...)` 变高虚拟列表，支持滚动锚定与 `stickToBottom(boolean)` 底部跟随。
-- `Markdown.renderVirtual(...)` 和 `MarkdownRenderer.renderVirtual(...)` 按需渲染文档块，支持 `estimateBlockHeight` 与 `BlockId` 钩子。
-- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md)，将 Markdown 解析并渲染为 GUIL 节点。
-- RTL（从右向左）布局与界面支持，涵盖内置控件、滚动、文本编辑、锚定弹层与 `guil-markdown`，支持宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本几何/视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
-- 横向 `ScrollView` 新增 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
-- 新增 `UiNode.cursorResolver(...)` 按坐标动态解析悬停指针，以及 `TextNode.spanIndexAt(x, y)` 查询富文本片段命中下标。
-- `UiNode.nanoTime()` 用于读取宿主单调时钟。
+- 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 将 Markdown 解析并渲染为 GUIL 节点，支持按需虚拟化渲染文档块（`Markdown.renderVirtual(...)`、`MarkdownRenderer.renderVirtual(...)` 及 `estimateBlockHeight` / `BlockId` 钩子）。
+- RTL（从右向左）布局与界面支持涵盖内置控件、滚动、文本编辑、锚定弹层和 `guil-markdown`，提供宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本行几何与视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
+- [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器 `Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）可在可用尺寸变化时重建子树。
+- `Ui.variableVirtualList(...)` 提供变高虚拟列表，支持滚动锚定和 `stickToBottom(boolean)` 底部跟随。
+- 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
+- `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针，`TextNode.spanIndexAt(x, y)` 支持查询富文本片段命中下标。
+- `UiNode.nanoTime()` 可读取绑定的宿主单调时钟。
 
 ### 修复
 
-- `TextNode` 和 `HostTextNode` 按内容宽度测量换行，修复 Markdown 表格等布局中内边距和边框导致末行被裁剪的问题。
-- 修复自定义行高或小数行高下 `TextNode` 多行文本的布局、绘制与片段命中范围不一致的问题。
-- 修复离场弹层在回调中关闭其他弹层时 `UiRuntime.advanceAnimations()` 崩溃的问题。
-- 修复 `VirtualList` 行更新回调抛异常导致的列表状态不一致。
-- 修复 `GraphEditor` 双击计时未用宿主时钟，以及端口缺失或 `TITLE_ONLY` 折叠卡片上的预览连线问题。
+- `TextNode` 和 `HostTextNode` 按内容宽度测量换行，避免 Markdown 表格等布局中因内边距和边框裁剪末行文字。
+- `TextNode` 在自定义行高或小数行高下保持多行布局、绘制与片段命中范围一致。
+- `UiRuntime.advanceAnimations()` 在离场弹层回调中关闭其他弹层时不再崩溃。
+- `VirtualList` 在行更新回调抛出异常时保持列表状态一致。
+- `GraphEditor` 改用宿主时钟计算双击间隔，并避免在缺失端口或 `TITLE_ONLY` 折叠卡片上绘制预览连线。
 
 ### 破坏性变更
 

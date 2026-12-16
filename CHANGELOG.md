@@ -10,22 +10,21 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Added
 
-- [Responsive layout](docs/ui.md#responsive-layout) builders: `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height).
-- `Ui.variableVirtualList(...)` for variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
-- `Markdown.renderVirtual(...)` and `MarkdownRenderer.renderVirtual(...)` for on-demand block rendering, with `estimateBlockHeight` and `BlockId` hooks.
-- Optional [`guil-markdown`](docs/markdown.md) module to parse and render Markdown as GUIL nodes.
-- Right-to-left (RTL) layout and UI support across controls, scrolling, text editing, anchored overlays, and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`), and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
-- Horizontal `ScrollView` options: `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
-- `UiNode.cursorResolver(...)` for coordinate-based hover cursors and `TextNode.spanIndexAt(x, y)` for rich-text span hit testing.
-- `UiNode.nanoTime()` to read the bound host clock.
+- The optional [`guil-markdown`](docs/markdown.md) module parses and renders Markdown as GUIL nodes, including on-demand virtualized block rendering (`Markdown.renderVirtual(...)` and `MarkdownRenderer.renderVirtual(...)` with `estimateBlockHeight` and `BlockId` hooks).
+- Right-to-left (RTL) layout and UI support spans controls, scrolling, text editing, anchored overlays and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`) and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
+- [Responsive layout](docs/ui.md#responsive-layout) builders `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height) rebuild subtrees when available size changes.
+- `Ui.variableVirtualList(...)` provides variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
+- Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
+- `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates, and `TextNode.spanIndexAt(x, y)` hit-tests rich-text spans.
+- `UiNode.nanoTime()` reads the bound host clock.
 
 ### Fixed
 
-- `TextNode` and `HostTextNode` measure wrapped lines using the content width so padding and borders no longer cause clipped text in Markdown tables and other layouts.
-- `TextNode` now uses consistent multiline heights for layout, painting and span hit testing with custom or fractional line heights.
-- `UiRuntime.advanceAnimations()` crash when an exiting overlay closes another overlay.
-- `VirtualList` state consistency when a row updater throws.
-- `GraphEditor` double-click timing (now uses the host clock) and preview wires on missing or `TITLE_ONLY` collapsed sockets.
+- `TextNode` and `HostTextNode` measure wrapped lines using content width so padding and borders no longer clip text in Markdown tables and other layouts.
+- `TextNode` uses consistent multiline heights for layout, painting and span hit testing with custom or fractional line heights.
+- `UiRuntime.advanceAnimations()` no longer crashes when an exiting overlay closes another overlay.
+- `VirtualList` keeps its state consistent when a row updater throws.
+- `GraphEditor` uses the host clock for double-click timing and ignores missing or `TITLE_ONLY` collapsed sockets when drawing preview wires.
 
 ### Breaking changes
 
