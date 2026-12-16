@@ -1,2 +1,36 @@
 [tools]
 java = "17"
+
+[tasks.test]
+description = "Run unit tests across all modules"
+run = "./gradlew test"
+
+[tasks.check]
+description = "Run tests and checks across all modules"
+run = "./gradlew check"
+
+[tasks.publish-local]
+description = "Publish library snapshots to Maven Local"
+run = """
+./gradlew \
+  :guil-layout:publishToMavenLocal \
+  :guil-ui:publishToMavenLocal \
+  :guil-graph:publishToMavenLocal \
+  :guil-markdown:publishToMavenLocal
+"""
+
+[tasks.consumer]
+description = "Test the standalone Maven consumer"
+run = "./gradlew -p ci/consumer check"
+
+[tasks.ci]
+description = "Run the full CI pipeline locally"
+run = [
+  { task = "check" },
+  { task = "publish-local" },
+  { task = "consumer" },
+]
+
+[tasks.demo]
+description = "Run the Java2D example"
+run = "./gradlew :examples:java2d:run"
