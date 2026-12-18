@@ -7,11 +7,9 @@ import dev.aika.guil.Track;
 import dev.aika.guil.ui.HostTextNode;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
-import dev.aika.guil.ui.RichText;
 import dev.aika.guil.ui.ScrollView;
 import dev.aika.guil.ui.TextHorizontalAlign;
 import dev.aika.guil.ui.TextNode;
-import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiRect;
@@ -20,21 +18,23 @@ import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.BiConsumer;
 import java.util.stream.IntStream;
 
 import static dev.aika.guil.markdown.MarkdownBlock.*;
-import static dev.aika.guil.markdown.MarkdownInline.*;
 
-/** Builds a fresh node tree on each render. The default nodes show non-interactive link labels and image alt text. */
+/**
+ * Builds a fresh node tree on each render. The default nodes show non-interactive link labels and image alt text.
+ * Both renderers expose a {@code markdown} root with {@code h1}–{@code h6}, {@code p}, {@code blockquote},
+ * {@code pre}, {@code table}, {@code ul}, {@code ol} and {@code li} descendants. Inline {@code strong},
+ * {@code em}, {@code del}, {@code a} and {@code code} are semantic elements inside their text node.
+ * Formatting comes from the caller's stylesheet or explicit theme, not the Markdown syntax.
+ */
 public class MarkdownRenderer {
     public static final MarkdownRenderer DEFAULT = new MarkdownRenderer(MarkdownTheme.DEFAULT);
-    private static final TextSpan BODY = TextSpan.of("");
+    private static final String[] TEXT_TYPES = {"p", "h1", "h2", "h3", "h4", "h5", "h6"};
     private static final String EMPTY_DOCUMENT = "guil.markdown.emptyDocument";
     private static final int TABLE_LINE_WIDTH = 1;
-    private static final int CELL_PADDING_X = 5;
     private final MarkdownTheme theme;
-    private final TextSpan heading;
 
     /**
      * Identity of one top-level occurrence in one virtual view. The same object is supplied
@@ -52,7 +52,6 @@ public class MarkdownRenderer {
 
     public MarkdownRenderer(MarkdownTheme theme) {
         this.theme = Objects.requireNonNull(theme);
-        heading = TextSpan.colored("", theme.headingColor()).withBold(true);
     }
 
     public UiNode render(String source) { return render(Markdown.parse(source)); }
@@ -65,8 +64,9 @@ public class MarkdownRenderer {
             if (child != null) children[count++] = child;
         }
         UiNode[] blocks = renderedNodes(children, count);
-        return Ui.column(blocks).style(s -> {
-            s.gap(theme.blockGap()).minWidth(0).fillWidth();
+        return Ui.column(blocks).styleType("markdown").defaultStyle(s -> {
+            s.minWidth(0).fillWidth();
+            if (theme.blockGap() > 0) s.gap(theme.blockGap());
             if (blocks.length == 0) s.property(EMPTY_DOCUMENT, true);
         });
     }
@@ -80,6 +80,9 @@ public class MarkdownRenderer {
      * Creates a vertical viewport with naturally measured top-level blocks. Give it a bounded height.
      * Each visit to an unmounted block calls {@link #renderBlock(MarkdownBlock, BlockId)} again.
      * Lists, quotes, code blocks and tables each mount as a unit.
+     * Use descendant selectors: virtual rows introduce wrappers between the root and its blocks.
+     * To skip gaps around omitted blocks, theme spacing is top padding on {@code markdown-row} wrappers,
+     * not a list gap. CSS {@code gap} on the viewport adds space between all rows, even omitted ones.
      */
     public ScrollView renderVirtual(MarkdownDocument document) {
         var blocks = document.blocks();
@@ -107,7 +110,7 @@ public class MarkdownRenderer {
                 // Keep both kinds of spacing off the custom child so they can be removed together.
                 float gap = index == first ? 0 : theme.blockGap() + headingGap(block);
                 UiNode row = gap == 0 ? child
-                    : Ui.column(child).style(s -> s.minWidth(0).fillWidth().paddingTop(gap));
+                    : Ui.column(child).styleType("markdown-row").defaultStyle(s -> s.minWidth(0).fillWidth().paddingTop(gap));
                 if (index <= earliestRendered) {
                     earliestRendered = index;
                     pendingGap = gap == 0 ? null : new WeakReference<>(row);
@@ -120,14 +123,14 @@ public class MarkdownRenderer {
                 while (first < ids.size() && ids.get(first).omitted) first++;
                 if (first == earliestRendered && pendingGap != null) {
                     UiNode row = pendingGap.get();
-                    if (row != null) row.style(s -> s.paddingTop(0));
+                    if (row != null) row.defaultStyle(s -> s.paddingTop(0));
                     pendingGap = null;
                 }
             }
         }
         var rows = new Rows();
         return Ui.variableVirtualList(ids, rows::estimate, id -> id, rows::build)
-            .style(s -> s.minWidth(0).fillWidth());
+            .styleType("markdown").defaultStyle(s -> s.minWidth(0).fillWidth());
     }
 
     /**
@@ -142,15 +145,14 @@ public class MarkdownRenderer {
      */
     protected UiNode renderBlock(MarkdownBlock block, BlockId id) { return renderBlock(block); }
 
-    private static int headingGap(MarkdownBlock block) {
-        return block instanceof Heading h ? 6 - h.level() : 0;
+    private float headingGap(MarkdownBlock block) {
+        return block instanceof Heading h ? theme.headingGap(h.level()) : 0;
     }
 
-    private static UiNode spaceHeading(UiNode child, MarkdownBlock block, boolean first) {
-        if (child != null && !first && block instanceof Heading) {
-            child.style(s -> s.paddingTop(headingGap(block)));
-        }
-        return child;
+    private UiNode spaceHeading(UiNode child, MarkdownBlock block, boolean first) {
+        if (child == null || first) return child;
+        float gap = headingGap(block);
+        return gap == 0 ? child : child.defaultStyle(s -> s.paddingTop(gap));
     }
 
     private static boolean isEmptyDocument(UiNode body) {
@@ -164,34 +166,49 @@ public class MarkdownRenderer {
 
     /** Override to supply host-specific blocks, including resource images. Return null to omit a block. */
     protected UiNode renderBlock(MarkdownBlock block) {
-        if (block instanceof Paragraph p) return renderText(p.content(), 0);
-        if (block instanceof Heading h) return renderText(h.content(), h.level());
-        if (block instanceof Divider) return Ui.divider();
+        if (block instanceof Paragraph p) return textBlock(p.content(), 0);
+        if (block instanceof Heading h) return textBlock(h.content(), h.level());
+        if (block instanceof Divider) return Ui.column().styleType("hr");
         if (block instanceof CodeBlock code) return renderCode(code);
         if (block instanceof Table table) return renderTable(table);
-        if (block instanceof Image image) return image.alt().isBlank() ? null : Ui.multilineText(image.alt());
+        if (block instanceof Image image) return image.alt().isBlank() ? null : Ui.multilineText(image.alt()).styleType("img");
         if (block instanceof Quote quote) return renderQuote(quote);
         return renderList((ListBlock) block);
+    }
+
+    private UiNode textBlock(List<MarkdownInline> content, int level) {
+        UiNode node = renderText(new MarkdownText(content, level, theme));
+        if (node == null) return null;
+        if (level > 0 && theme.headingColor() != null) node.defaultStyle(s -> s.textColor(theme.headingColor()));
+        return node.styleType(TEXT_TYPES[level]);
     }
 
     private UiNode renderQuote(Quote quote) {
         UiNode body = render(quote.body());
         if (isEmptyDocument(body)) return null;
-        UiNode bar = Ui.column().style(s -> s.width(2).flexShrink(0).backgroundColor(theme.quoteBarColor()));
-        return Ui.row(bar, body).style(s -> s.gapX(5).minWidth(0).fillWidth());
+        UiNode bar = Ui.column().styleType("blockquote-bar").defaultStyle(s -> {
+            s.flexShrink(0);
+            if (theme.quoteBarColor() != null) s.width(1).backgroundColor(theme.quoteBarColor());
+        });
+        return Ui.row(bar, body.styleType("blockquote-body")).styleType("blockquote")
+            .defaultStyle(s -> s.minWidth(0).fillWidth());
     }
 
     private UiNode renderCode(CodeBlock code) {
         String[] lines = code.code().split("\n", -1);
         UiNode[] rows = new UiNode[lines.length];
         for (int i = 0; i < lines.length; i++) rows[i] = Ui.text(lines[i]);
-        UiNode body = Ui.column(rows).style(s -> s.flexShrink(0).padding(5).textColor(theme.codeColor()));
-        return horizontalBlock(body).style(s -> s.direction(Direction.LTR).backgroundColor(theme.codeBackground()));
+        UiNode body = Ui.column(rows).styleType("code").defaultStyle(s -> s.flexShrink(0));
+        return horizontalBlock(body).styleType("pre").defaultStyle(s -> {
+            s.direction(Direction.LTR);
+            if (theme.codeBackground() != null) s.backgroundColor(theme.codeBackground());
+            if (theme.codeColor() != null) s.textColor(theme.codeColor());
+        });
     }
 
     private static ScrollView horizontalBlock(UiNode content) {
         return Ui.scrollHorizontal(content).verticalWheelAsHorizontal(false)
-            .reserveHorizontalScrollbar(true).style(s -> s.minWidth(0));
+            .reserveHorizontalScrollbar(true).defaultStyle(s -> s.minWidth(0));
     }
 
     private UiNode renderList(ListBlock list) {
@@ -201,12 +218,13 @@ public class MarkdownRenderer {
             UiNode body = render(list.items().get(i));
             if (isEmptyDocument(body) && !list.tasks().containsKey(i)) continue;
             cells[count++] = Objects.requireNonNull(renderListMarker(list, i), "renderListMarker returned null");
-            cells[count++] = body;
+            cells[count++] = body.styleType("li");
         }
         if (count == 0) return null;
-        return Ui.grid(renderedNodes(cells, count)).style(s -> s
-            .columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1)))
-            .gap(4, theme.blockGap() / 2).minWidth(0));
+        return Ui.grid(renderedNodes(cells, count)).styleType(list.start() == null ? "ul" : "ol").defaultStyle(s -> {
+            s.columnTracks(Track.maxContent(), Track.minmax(Track.px(0), Track.fr(1))).minWidth(0);
+            if (theme.blockGap() > 0) s.gapY(theme.blockGap() / 2);
+        });
     }
 
     /**
@@ -217,7 +235,7 @@ public class MarkdownRenderer {
         Boolean checked = list.tasks().isEmpty() ? null : list.tasks().get(index);
         String marker = checked == null ? theme.bulletMarker() : theme.taskMarker(checked);
         if (list.start() != null) marker = (list.start() + index) + "." + (checked == null ? "" : " " + marker);
-        return Ui.text(marker).align(TextHorizontalAlign.END);
+        return Ui.text(marker).align(TextHorizontalAlign.END).styleType("marker");
     }
 
     private UiNode renderTable(Table table) {
@@ -233,23 +251,32 @@ public class MarkdownRenderer {
                 cells[index++] = tableCell(row.get(column).content(), table.alignments().get(column), header);
             }
         }
-        UiNode grid = Ui.custom(context -> paintTableLines(context, width, rowCount, cells))
-            .add(cells)
-            .style(s -> s.display(Display.GRID).columnTracks(columns).gap(TABLE_LINE_WIDTH)
-                .border(TABLE_LINE_WIDTH).borderColor(theme.tableBorderColor())
-                .width(Length.maxContent()).flexShrink(0));
-        return horizontalBlock(grid);
+        boolean rules = theme.tableBorderColor() != null;
+        UiNode grid = rules ? Ui.custom(context -> paintTableLines(context, width, rowCount, cells)).add(cells)
+            : Ui.grid(cells);
+        grid.styleType("table-grid").defaultStyle(s -> {
+            s.display(Display.GRID).columnTracks(columns).width(Length.maxContent()).flexShrink(0);
+            if (rules) s.gap(TABLE_LINE_WIDTH).border(TABLE_LINE_WIDTH);
+        });
+        ScrollView view = horizontalBlock(grid).styleType("table");
+        if (rules) view.defaultStyle(s -> s.borderColor(theme.tableBorderColor()));
+        return view;
     }
 
-    private void paintTableLines(PaintContext context, int columns, int rows, UiNode[] cells) {
-        if (columns <= 1 && rows <= 1) return;
+    private static void paintTableLines(PaintContext context, int columns, int rows, UiNode[] cells) {
+        // The table owns the color, but all rules must scroll and clip with its grid.
+        Integer color = context.node().parent().style().borderColor();
+        if (color == null) return;
         UiRect area = context.bounds();
         int left = area.left() + TABLE_LINE_WIDTH, right = area.right() - TABLE_LINE_WIDTH;
         int top = area.top() + TABLE_LINE_WIDTH, bottom = area.bottom() - TABLE_LINE_WIDTH;
         if (left >= right || top >= bottom) return;
         UiRect visible = context.visibleBounds();
-        int color = theme.tableBorderColor();
         PaintCanvas canvas = context.canvas();
+        fillClipped(canvas, visible, area.left(), area.top(), area.right(), top, color);
+        fillClipped(canvas, visible, area.left(), bottom, area.right(), area.bottom(), color);
+        fillClipped(canvas, visible, area.left(), area.top(), left, area.bottom(), color);
+        fillClipped(canvas, visible, right, area.top(), area.right(), area.bottom(), color);
         for (int row = 0; row < rows - 1; row++) {
             int y = cells[row * columns].bounds().bottom();
             fillClipped(canvas, visible, left, y, right, y + TABLE_LINE_WIDTH, color);
@@ -271,72 +298,37 @@ public class MarkdownRenderer {
     }
 
     private UiNode tableCell(List<MarkdownInline> content, Table.Alignment alignment, boolean header) {
-        if (header) content = List.of(new Styled(Style.STRONG, content));
         TextHorizontalAlign align = switch (alignment) {
             case NONE -> TextHorizontalAlign.START;
             case LEFT -> TextHorizontalAlign.LEFT;
             case CENTER -> TextHorizontalAlign.CENTER;
             case RIGHT -> TextHorizontalAlign.RIGHT;
         };
-        return renderTableCell(content, align).style(s -> {
-            // The grid owns both borders. Leave at least one content pixel after padding.
-            float maxWidth = theme.tableCellMaxWidth() - 2 * TABLE_LINE_WIDTH;
-            s.maxWidth(Math.max(2 * CELL_PADDING_X + 1, maxWidth)).padding(3, CELL_PADDING_X);
-            if (header) s.backgroundColor(theme.tableHeaderBackground());
+        UiNode cell = renderTableCell(new MarkdownText(content, 0, theme), align).styleType(header ? "th" : "td");
+        float x = theme.tableCellPaddingX(), y = theme.tableCellPaddingY();
+        if (x == 0 && y == 0 && theme.tableCellMaxWidth() == null && (!header || theme.tableHeaderBackground() == null)) {
+            return cell;
+        }
+        return cell.defaultStyle(s -> {
+            if (x > 0 || y > 0) s.padding(y, x);
+            if (theme.tableCellMaxWidth() != null) {
+                float borders = theme.tableBorderColor() == null ? 0 : 2 * TABLE_LINE_WIDTH;
+                s.maxWidth(Math.max(2 * x + 1, theme.tableCellMaxWidth() - borders));
+            }
+            if (header && theme.tableHeaderBackground() != null) s.backgroundColor(theme.tableHeaderBackground());
         });
     }
 
     /** Override to apply column alignment to a custom text node. */
-    protected UiNode renderTableCell(List<MarkdownInline> content, TextHorizontalAlign alignment) {
-        UiNode node = renderText(content, 0);
+    protected UiNode renderTableCell(MarkdownText content, TextHorizontalAlign alignment) {
+        UiNode node = renderText(content);
         if (node instanceof TextNode text) text.align(alignment);
         if (node instanceof HostTextNode text) text.align(alignment);
         return node;
     }
 
-    /** Heading level zero denotes an ordinary paragraph. */
-    protected UiNode renderText(List<MarkdownInline> content, int headingLevel) {
-        if (headingLevel == 0 && content.size() == 1 && content.get(0) instanceof Text plain && !plain.text().isEmpty()) {
-            return Ui.multilineText(plain.text());
-        }
-        RichText.Builder text = RichText.builder();
-        append((span, target) -> text.append(span), content, baseStyle(headingLevel), null, false);
-        return Ui.richText(text.build()).wrap(true).scale(textScale(headingLevel));
-    }
-
-    protected final double textScale(int headingLevel) {
-        return headingLevel == 0 ? 1 : theme.headingScale(headingLevel);
-    }
-
-    /** Visits runs with link styling and targets for interactive hosts. The target is null outside a link. */
-    protected final void forEachSpan(List<MarkdownInline> content, int headingLevel, BiConsumer<TextSpan, String> out) {
-        append(out, content, baseStyle(headingLevel), null, true);
-    }
-
-    private TextSpan baseStyle(int headingLevel) {
-        return headingLevel > 0 ? heading : BODY;
-    }
-
-    private void append(BiConsumer<TextSpan, String> out, List<MarkdownInline> content, TextSpan style,
-                        String target, boolean styleLinks) {
-        for (MarkdownInline inline : content) {
-            if (inline instanceof Styled styled) {
-                append(out, styled.content(), switch (styled.style()) {
-                    case STRONG -> style.withBold(true);
-                    case EMPHASIS -> style.withItalic(true);
-                    case STRIKETHROUGH -> style.withStrikethrough(true);
-                }, target, styleLinks);
-            } else if (inline instanceof Link link) {
-                TextSpan label = styleLinks ? style.withUnderline(true).withColor(theme.linkColor()) : style;
-                append(out, link.label(), label, styleLinks ? link.target() : target, styleLinks);
-            } else if (inline instanceof InlineImage image) {
-                // Only an enclosing link is interactive, never a resource or a link inside its alt text.
-                append(out, image.alt(), style, target, false);
-            } else {
-                String value = inline instanceof Code code ? code.text() : ((Text) inline).text();
-                Integer color = inline instanceof Code ? Integer.valueOf(theme.codeColor()) : style.color();
-                out.accept(new TextSpan(value, color, style.bold(), style.italic(), style.underline(), style.strikethrough()), target);
-            }
-        }
+    /** Override to supply a native layout or handle links using source run indices. */
+    protected UiNode renderText(MarkdownText text) {
+        return Ui.inlineText(text.content()).wrap(true).scale(text.scale());
     }
 }

@@ -27,7 +27,8 @@ var guide = Markdown.parse("""
     """);
 
 Element page = scope -> Ui.scroll(Markdown.render(guide))
-    .style(s -> s.fill().padding(8).backgroundColor(0xFF18212C));
+    .style(s -> s.fill().padding(8))
+    .styleSheet(CssStyleSheet.parse("scroll { color: #edf3fa; background-color: #18212c; }"));
 var runtime = new UiRuntime(page, host, 320, 120);
 ````
 
@@ -59,9 +60,11 @@ Key limits compared to CommonMark / GFM:
 
 ![The same narrow viewport scrolled to the left and right edges of a table](images/markdown-table.svg)
 
-Columns auto-size and wrap up to `tableCellMaxWidth` (default `240` logical pixels, including cell padding and outer borders), scrolling horizontally when wider than the container. The renderer treats positive values below `13` as `13` to leave at least one logical pixel for text after padding and borders. Unspecified columns (`---`) align to `START` (right in RTL), while `:---` and `---:` stay physically `LEFT` and `RIGHT`.
+Columns size to content by default, with horizontal scrolling for wide tables. Set `tableCellMaxWidth` to wrap long cells and `tableCellPadding(vertical, horizontal)` for spacing, or target `th` and `td` in CSS. Unspecified columns (`---`) align to `START` (right in RTL), while `:---` and `---:` stay physically `LEFT` and `RIGHT`.
 
 ## Themes
+
+The illustrations show styled documents. The renderer does not install a palette or a stylesheet. Choose a foreground for your page background and explicitly style headings, code, links and table surfaces where needed.
 
 Customize appearance with `MarkdownTheme.builder()` or derive from an existing theme via `theme.toBuilder()`.
 
@@ -85,13 +88,49 @@ var content = new MarkdownRenderer(theme).render(guide);
 - `headingScale(level, scale)` sets one level (`1`–`6`); `headingScale(scale)` interpolates from H1 down to `1` at H6. Scales above `1` require `PaintCanvas.supportsTransforms()`.
 - `bulletMarker` and `taskMarkers(unchecked, checked)` default to `•`, `☐`, and `☑`.
 
+Both `Markdown.render` and `Markdown.renderVirtual` expose a `markdown` root and semantic block types: `h1`–`h6`, `p`, `blockquote`, `pre`, `table`, `ul`, `ol`, and `li`. Attach a [scoped sheet](ui.md#css-styles) to override theme defaults. Descendant selectors work even when virtual rows wrap the blocks. Explicit span colors still take precedence over the block's text color.
+
+```java
+content.styleSheet(CssStyleSheet.parse("""
+    markdown { --accent: #72d5ff; background: #18212c; color: white; }
+    markdown strong { font-weight: bold; }
+    markdown em { font-style: italic; }
+    markdown del { text-decoration: line-through; }
+    markdown a, markdown p code { color: var(--accent); }
+    markdown a > strong { text-decoration: underline; }
+    markdown h1 { color: var(--accent); }
+    markdown blockquote { background-color: #243041; }
+    """));
+```
+
+Inline `strong`, `em`, `del`, `a` and `code` are semantic elements, not layout boxes or independent pointer targets. Selectors follow actual nesting: `a > strong` matches `[**go**](page)` but not `**[go](page)**`. Variables and relative font sizes inherit through the same chain. Use `p code` for inline code in paragraphs and `pre > code` for a fenced block. The default theme has no block gap, heading enlargement or table width cap. When migrating Java renderers, handle `null` from unset color and `tableCellMaxWidth()` getters.
+
 ## Custom renderers
 
 Subclass `MarkdownRenderer` to add interactivity or host-specific nodes:
 
-- **Clickable links:** Override `renderText(content, headingLevel)` and call `forEachSpan(content, headingLevel, (span, target) -> ...)`; `target` is `null` outside links.
+Override `renderText(MarkdownText)` for paragraphs, headings and table cells. Use `Ui.inlineText(text.content())` for built-in layout or supply a `HostTextLayoutEngine` for native text. Both nodes support `onRunClick` and `spanIndexAt`. For example, with an engine and a host link policy:
+
+```java
+var renderer = new MarkdownRenderer(theme) {
+    @Override protected UiNode renderText(MarkdownText text) {
+        return Ui.hostText(text.content(), engine).wrap(true).scale(text.scale())
+            .onRunClick(index -> {
+                String target = text.linkTarget(index);
+                if (target != null) openAllowedLink(target);
+            });
+    }
+};
+```
+
+`text.content().runs()` keeps source order. Follow a run's `elementIndex()` through `elements()` and `parentIndex()` to inspect nesting (`-1` is the block). `linkTarget(index)` is null outside links. Image alt text can inherit an enclosing link, but neither image resources nor links inside alt text become destinations. Validate targets before opening them.
+
+The engine receives `ResolvedText` and a `TextLayoutRequest`. Use each run's transformed `text()`, styled `span()`, `style()` and `relativeScale()` for native layout. Return a `HostTextLayout` whose `size()`, `paint()` and `runIndexAt()` share the same line geometry. Map visual fragments back to `sourceIndex()`; hits are relative to the paint bounds, with `-1` for a miss. The node applies clipping and scale. Width is in unscaled pixels (possibly infinite for intrinsic measurement); alignment is physical, with `START` on the left even in RTL.
+
+Read the current runs passed to `paint()`: color and decoration changes update `paintRevision()` without invalidating geometry. Font and wrapping changes update `metricsRevision()` and invalidate layout and hits. Revisions are local to a node; width, direction and alignment also matter. Call `UiRuntime.invalidateTextMetrics()` if the host font changes.
+
 - **Images / custom blocks:** Override `renderBlock(block)` to replace `MarkdownBlock.Image` (or any block), or return `null` to omit it.
-- **Custom table cells:** Override `renderTableCell(content, alignment)` when `renderText` returns custom nodes that need alignment.
+- **Custom table cells:** `TextNode` and `HostTextNode` receive column alignment automatically. Override `renderTableCell(MarkdownText, TextHorizontalAlign)` for other nodes.
 - **Custom list markers:** Override `renderListMarker(list, index)` (`index` is the zero-based item index; `list.tasks().get(index)` gives task state):
 
 ```java

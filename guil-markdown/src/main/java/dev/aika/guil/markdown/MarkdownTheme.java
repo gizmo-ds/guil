@@ -2,16 +2,18 @@ package dev.aika.guil.markdown;
 
 import java.util.Objects;
 
-/** Immutable Markdown appearance with ARGB colors and logical spacing. */
+/** Optional Markdown defaults. Unspecified colors and the table width limit are null. */
 public final class MarkdownTheme {
     public static final MarkdownTheme DEFAULT = builder().build();
 
     private final float blockGap;
     private final float[] headingScales;
-    private final int headingColor, linkColor, codeColor, codeBackground, quoteBarColor;
+    private final float[] headingGaps;
+    private final Integer headingColor, linkColor, codeColor, codeBackground, quoteBarColor;
     private final String bulletMarker, uncheckedMarker, checkedMarker;
-    private final int tableBorderColor, tableHeaderBackground;
-    private final float tableCellMaxWidth;
+    private final Integer tableBorderColor, tableHeaderBackground;
+    private final Float tableCellMaxWidth;
+    private final float tableCellPaddingX, tableCellPaddingY;
 
     private MarkdownTheme(Builder b) {
         blockGap = b.blockGap;
@@ -19,6 +21,10 @@ public final class MarkdownTheme {
         headingScales = b.headingScales.clone();
         for (float scale : headingScales) {
             if (!Float.isFinite(scale) || scale < 1) throw new IllegalArgumentException("Invalid heading scale");
+        }
+        headingGaps = b.headingGaps.clone();
+        for (float gap : headingGaps) {
+            if (!Float.isFinite(gap) || gap < 0) throw new IllegalArgumentException("Invalid heading gap");
         }
         headingColor = b.headingColor;
         linkColor = b.linkColor;
@@ -31,7 +37,13 @@ public final class MarkdownTheme {
         tableBorderColor = b.tableBorderColor;
         tableHeaderBackground = b.tableHeaderBackground;
         tableCellMaxWidth = b.tableCellMaxWidth;
-        if (!Float.isFinite(tableCellMaxWidth) || tableCellMaxWidth <= 0) {
+        tableCellPaddingX = b.tableCellPaddingX;
+        tableCellPaddingY = b.tableCellPaddingY;
+        if (!Float.isFinite(tableCellPaddingX) || !Float.isFinite(tableCellPaddingY)
+                || tableCellPaddingX < 0 || tableCellPaddingY < 0) {
+            throw new IllegalArgumentException("Invalid table cell padding");
+        }
+        if (tableCellMaxWidth != null && (!Float.isFinite(tableCellMaxWidth) || tableCellMaxWidth <= 0)) {
             throw new IllegalArgumentException("Table cell maximum width must be positive and finite");
         }
     }
@@ -44,16 +56,19 @@ public final class MarkdownTheme {
     public float headingScale() { return headingScale(1); }
     /** Returns the scale for a heading level from 1 to 6. */
     public float headingScale(int level) { return headingScales[headingIndex(level)]; }
-    public int headingColor() { return headingColor; }
-    public int linkColor() { return linkColor; }
-    public int codeColor() { return codeColor; }
-    public int codeBackground() { return codeBackground; }
-    public int quoteBarColor() { return quoteBarColor; }
+    public float headingGap(int level) { return headingGaps[headingIndex(level)]; }
+    public Integer headingColor() { return headingColor; }
+    public Integer linkColor() { return linkColor; }
+    public Integer codeColor() { return codeColor; }
+    public Integer codeBackground() { return codeBackground; }
+    public Integer quoteBarColor() { return quoteBarColor; }
     public String bulletMarker() { return bulletMarker; }
     public String taskMarker(boolean checked) { return checked ? checkedMarker : uncheckedMarker; }
-    public int tableBorderColor() { return tableBorderColor; }
-    public int tableHeaderBackground() { return tableHeaderBackground; }
-    public float tableCellMaxWidth() { return tableCellMaxWidth; }
+    public Integer tableBorderColor() { return tableBorderColor; }
+    public Integer tableHeaderBackground() { return tableHeaderBackground; }
+    public Float tableCellMaxWidth() { return tableCellMaxWidth; }
+    public float tableCellPaddingX() { return tableCellPaddingX; }
+    public float tableCellPaddingY() { return tableCellPaddingY; }
 
     private static int headingIndex(int level) {
         if (level < 1 || level > 6) throw new IllegalArgumentException("Heading level must be 1 to 6");
@@ -61,19 +76,23 @@ public final class MarkdownTheme {
     }
 
     public static final class Builder {
-        private float blockGap = 6;
-        private final float[] headingScales;
-        private int headingColor = 0xFFFFD780, linkColor = 0xFF80CFFF, codeColor = 0xFFA8E6B0;
-        private int codeBackground = 0x66000000, quoteBarColor = 0xFF8794A8;
+        private float blockGap;
+        private final float[] headingScales, headingGaps;
+        private Integer headingColor, linkColor, codeColor, codeBackground, quoteBarColor;
         private String bulletMarker = "•", uncheckedMarker = "☐", checkedMarker = "☑";
-        private int tableBorderColor = 0xFF8794A8, tableHeaderBackground = 0x66000000;
-        private float tableCellMaxWidth = 240;
+        private Integer tableBorderColor, tableHeaderBackground;
+        private Float tableCellMaxWidth;
+        private float tableCellPaddingX, tableCellPaddingY;
 
-        private Builder() { headingScales = new float[]{1, 1, 1, 1, 1, 1}; }
+        private Builder() {
+            headingScales = new float[]{1, 1, 1, 1, 1, 1};
+            headingGaps = new float[6];
+        }
 
         private Builder(MarkdownTheme theme) {
             blockGap = theme.blockGap;
             headingScales = theme.headingScales.clone();
+            headingGaps = theme.headingGaps.clone();
             headingColor = theme.headingColor;
             linkColor = theme.linkColor;
             codeColor = theme.codeColor;
@@ -85,6 +104,8 @@ public final class MarkdownTheme {
             tableBorderColor = theme.tableBorderColor;
             tableHeaderBackground = theme.tableHeaderBackground;
             tableCellMaxWidth = theme.tableCellMaxWidth;
+            tableCellPaddingX = theme.tableCellPaddingX;
+            tableCellPaddingY = theme.tableCellPaddingY;
         }
 
         /** Non-negative spacing between blocks, in logical pixels. */
@@ -101,8 +122,12 @@ public final class MarkdownTheme {
             headingScales[headingIndex(level)] = scale;
             return this;
         }
+        /** Extra space before a non-initial heading of this level. */
+        public Builder headingGap(int level, float gap) {
+            headingGaps[headingIndex(level)] = gap;
+            return this;
+        }
         public Builder headingColor(int argb) { headingColor = argb; return this; }
-        /** Link color for hosts that use {@link MarkdownRenderer#forEachSpan} to render interactive links. */
         public Builder linkColor(int argb) { linkColor = argb; return this; }
         public Builder codeColor(int argb) { codeColor = argb; return this; }
         public Builder codeBackground(int argb) { codeBackground = argb; return this; }
@@ -117,7 +142,12 @@ public final class MarkdownTheme {
         }
         public Builder tableBorderColor(int argb) { tableBorderColor = argb; return this; }
         public Builder tableHeaderBackground(int argb) { tableHeaderBackground = argb; return this; }
-        /** Positive, finite width including padding and borders. Defaults to 240 logical pixels. The renderer treats values below 13 as 13. */
+        public Builder tableCellPadding(float vertical, float horizontal) {
+            tableCellPaddingY = vertical;
+            tableCellPaddingX = horizontal;
+            return this;
+        }
+        /** Positive finite width including padding and borders, leaving at least one content pixel. */
         public Builder tableCellMaxWidth(float width) { tableCellMaxWidth = width; return this; }
         public MarkdownTheme build() { return new MarkdownTheme(this); }
     }

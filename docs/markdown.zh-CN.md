@@ -27,7 +27,8 @@ var guide = Markdown.parse("""
     """);
 
 Element page = scope -> Ui.scroll(Markdown.render(guide))
-    .style(s -> s.fill().padding(8).backgroundColor(0xFF18212C));
+    .style(s -> s.fill().padding(8))
+    .styleSheet(CssStyleSheet.parse("scroll { color: #edf3fa; background-color: #18212c; }"));
 var runtime = new UiRuntime(page, host, 320, 120);
 ````
 
@@ -59,9 +60,11 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ![同一张表在窄视口下滚到最左和最右的效果](images/markdown-table.svg)
 
-列宽按内容自适应，长文本在 `tableCellMaxWidth` 内换行（默认 `240` 逻辑像素，含内边距与边框），超出容器时横向滚动。小于 `13` 的正数按 `13` 处理，扣除内边距与边框后至少留出 `1` 个逻辑像素用于排版。未指定对齐的列（`---`）使用 `START`（RTL 下靠右），显式 `:---` / `---:` 保持物理 `LEFT` / `RIGHT`。
+列宽默认按内容自适应，超出容器时横向滚动。设置 `tableCellMaxWidth` 让长文本换行，用 `tableCellPadding(vertical, horizontal)` 设置内边距，也可通过 CSS 选中 `th` 和 `td`。未指定对齐的列（`---`）使用 `START`（RTL 下靠右），显式 `:---` / `---:` 保持物理 `LEFT` / `RIGHT`。
 
 ## 主题
+
+插图展示的是应用了样式的文档。渲染器不会安装配色方案或样式表。请根据页面背景选择前景色，按需为标题、代码、链接和表格设置外观。
 
 用 `MarkdownTheme.builder()` 定制样式，或用 `theme.toBuilder()` 基于已有主题派生。
 
@@ -85,13 +88,49 @@ var content = new MarkdownRenderer(theme).render(guide);
 - `headingScale(level, scale)` 设置单级标题（`1`–`6`）；单参数 `headingScale(scale)` 从 H1 线性插值到 H6 的 `1`。倍率大于 `1` 时需要 `PaintCanvas.supportsTransforms()`。
 - `bulletMarker` 和 `taskMarkers(unchecked, checked)` 默认为 `•`、`☐`、`☑`。
 
+`Markdown.render` 和 `Markdown.renderVirtual` 都提供 `markdown` 根节点和语义块类型：`h1`–`h6`、`p`、`blockquote`、`pre`、`table`、`ul`、`ol`、`li`。用[子树样式表](ui.zh-CN.md#css-样式)覆盖主题默认值。即使虚拟列表在块外包了一层行节点，后代选择器也能匹配。片段显式指定的颜色仍优先于块的文字颜色。
+
+```java
+content.styleSheet(CssStyleSheet.parse("""
+    markdown { --accent: #72d5ff; background: #18212c; color: white; }
+    markdown strong { font-weight: bold; }
+    markdown em { font-style: italic; }
+    markdown del { text-decoration: line-through; }
+    markdown a, markdown p code { color: var(--accent); }
+    markdown a > strong { text-decoration: underline; }
+    markdown h1 { color: var(--accent); }
+    markdown blockquote { background-color: #243041; }
+    """));
+```
+
+行内的 `strong`、`em`、`del`、`a` 和 `code` 是语义元素，不是独立布局盒或指针目标。选择器按实际嵌套关系匹配：`a > strong` 匹配 `[**go**](page)`，但不匹配 `**[go](page)**`。变量和相对字号沿同一条链继承。用 `p code` 选中段落内的行内代码，用 `pre > code` 选中围栏代码块的内容。默认主题不添加块间距、不放大标题，也不限制单元格宽度。迁移 Java 渲染器时，请处理未设置的颜色和 `tableCellMaxWidth()` 返回的 `null`。
+
 ## 自定义渲染
 
 继承 `MarkdownRenderer` 接入交互或宿主节点：
 
-- **可点击链接：** 覆写 `renderText(content, headingLevel)` 并调用 `forEachSpan(content, headingLevel, (span, target) -> ...)`；非链接片段的 `target` 为 `null`。
+覆写 `renderText(MarkdownText)` 处理段落、标题与表格单元格。使用 `Ui.inlineText(text.content())` 可沿用内置排版，也可以传入 `HostTextLayoutEngine` 使用宿主原生文字。两种节点都支持 `onRunClick` 和 `spanIndexAt`。以下示例由宿主提供排版引擎和链接安全策略：
+
+```java
+var renderer = new MarkdownRenderer(theme) {
+    @Override protected UiNode renderText(MarkdownText text) {
+        return Ui.hostText(text.content(), engine).wrap(true).scale(text.scale())
+            .onRunClick(index -> {
+                String target = text.linkTarget(index);
+                if (target != null) openAllowedLink(target);
+            });
+    }
+};
+```
+
+`text.content().runs()` 按源文字顺序排列。通过片段的 `elementIndex()` 查找 `elements()` 中的元素，再沿 `parentIndex()` 追溯嵌套关系（`-1` 表示所在块）。非链接片段的 `linkTarget(index)` 为 `null`。图片说明可继承外层链接，但图片资源地址及说明内部的链接都不会成为点击目标。请在打开前校验目标。
+
+排版引擎接收 `ResolvedText` 和 `TextLayoutRequest`。使用各片段转换后的 `text()`、带样式的 `span()`、`style()` 和 `relativeScale()` 排版。返回的 `HostTextLayout` 应让 `size()`、`paint()` 和 `runIndexAt()` 共用同一份行布局。将视觉片段映射回 `sourceIndex()`；命中坐标以绘制区域左上角为原点，未命中返回 `-1`。节点负责裁剪与缩放。宽度单位为缩放前的像素（测量固有尺寸时可能为无穷大）；对齐为物理方向，即使在 RTL 下 `START` 也指左侧。
+
+绘制时读取 `paint()` 收到的最新片段。颜色和文字装饰只更新 `paintRevision()`，不使几何缓存失效。字体和换行变化会更新 `metricsRevision()`，并使排版与命中缓存失效。修订号仅在节点内有效；还需考虑宽度、方向和对齐。宿主字体改变时请调用 `UiRuntime.invalidateTextMetrics()`。
+
 - **图片 / 自定义块：** 覆写 `renderBlock(block)` 替换 `MarkdownBlock.Image` 等块，返回 `null` 则跳过。
-- **自定义单元格对齐：** 若覆写 `renderText` 返回自定义节点，同时覆写 `renderTableCell(content, alignment)` 处理对齐。
+- **自定义单元格对齐：** `TextNode` 和 `HostTextNode` 会自动获得列对齐方式。其他节点可覆写 `renderTableCell(MarkdownText, TextHorizontalAlign)` 处理对齐。
 - **自定义列表标记：** 覆写 `renderListMarker(list, index)`（`index` 为从零开始的条目下标，`list.tasks().get(index)` 返回任务状态）：
 
 ```java

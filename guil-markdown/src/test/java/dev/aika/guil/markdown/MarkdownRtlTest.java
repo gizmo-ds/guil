@@ -14,6 +14,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MarkdownRtlTest implements PaintCanvas {
+    private static final CssStyleSheet SPACING = CssStyleSheet.parse("""
+        markdown blockquote { column-gap: 5px; }
+        markdown blockquote-bar { width: 2px; background-color: #8794a8; }
+        markdown pre > code { padding: 5px; }
+        markdown ul, markdown ol { column-gap: 4px; }
+        """);
     private record Fill(UiRect rect, int color) { }
 
     private final List<Fill> fills = new ArrayList<>();
@@ -42,7 +48,7 @@ class MarkdownRtlTest implements PaintCanvas {
 
     @Test
     void blockquotesAndNestedQuotesMirrorTheBarAndFollowDirectionChanges() {
-        var page = Markdown.render("> outer\n> > inner\n> >\n> > word word word word word");
+        var page = Markdown.render("> outer\n> > inner\n> >\n> > word word word word word").styleSheet(SPACING);
         var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
         try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.LTR), 100, 120)) {
             clearCanvas();
@@ -67,7 +73,7 @@ class MarkdownRtlTest implements PaintCanvas {
             assertEquals(inner.bounds().height(), innerBar.bounds().height());
             assertEquals(86 - 25, textX.get("inner"));
             assertTrue(innerBody.children().get(1).bounds().height() > 9);
-            assertEquals(List.of(outerBar.bounds(), innerBar.bounds()), fillsOf(MarkdownTheme.DEFAULT.quoteBarColor()));
+            assertEquals(List.of(outerBar.bounds(), innerBar.bounds()), fillsOf(0xFF8794A8));
 
             root.style(s -> s.direction(Direction.LTR));
             clearCanvas();
@@ -85,7 +91,8 @@ class MarkdownRtlTest implements PaintCanvas {
 
     @Test
     void wideCodeAndTablesInsideRtlQuotesStayWithinTheQuoteBody() {
-        var page = Markdown.render("> ```\n> 012345678901234567890123456789\n> ```\n>\n> | A | B | C |\n> | --- | --- | --- |\n> | one | two | three |");
+        var page = Markdown.render("> ```\n> 012345678901234567890123456789\n> ```\n>\n> | A | B | C |\n> | --- | --- | --- |\n> | one | two | three hundred |")
+            .styleSheet(SPACING);
         var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
         try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.RTL), 70, 120)) {
             runtime.render(this);
@@ -107,8 +114,32 @@ class MarkdownRtlTest implements PaintCanvas {
     }
 
     @Test
+    void fencedCodeDirectionCanBeOverriddenAndRestoredWithoutChangingTableDirection() {
+        var page = Markdown.render("```\n01234567890123456789\n```\n\nA | B\n--- | ---\none | two");
+        var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
+        var code = (ScrollView) page.children().get(0);
+        var table = (ScrollView) page.children().get(1);
+        try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.LTR), 70, 120)) {
+            runtime.render(this);
+            assertEquals(Direction.LTR, code.direction());
+            assertEquals(0, textX.get("01234567890123456789"));
+            assertEquals(Direction.RTL, table.direction());
+
+            page.styleSheet(CssStyleSheet.parse("markdown pre { direction: rtl; }"));
+            runtime.layout();
+            assertEquals(Direction.RTL, code.direction());
+            assertEquals(Direction.RTL, table.direction());
+
+            page.styleSheet(SPACING);
+            runtime.layout();
+            assertEquals(Direction.LTR, code.direction());
+            assertEquals(Direction.RTL, table.direction());
+        }
+    }
+
+    @Test
     void fencedCodeBlocksStayLeftToRightAndScrollFromTheLeftInsideRtlDocuments() {
-        var page = Markdown.render("```\n  head\n  01234567890123456789\n```\n\n" + "שורה.\n\n".repeat(8));
+        var page = Markdown.render("```\n  head\n  01234567890123456789\n```\n\n" + "שורה.\n\n".repeat(8)).styleSheet(SPACING);
         var view = Ui.scroll(page).scrollStep(4).style(s -> s.fill().direction(Direction.RTL));
         var code = (ScrollView) page.children().get(0);
         try (var runtime = new UiRuntime(scope -> view, new SwitchableHost(Direction.RTL), 180, 120)) {
@@ -150,7 +181,7 @@ class MarkdownRtlTest implements PaintCanvas {
                 return super.renderListMarker(list, index);
             }
         };
-        var page = renderer.render("- [ ] todo\n  - nested\n- [x] done\n8. first\n9. second\n10. third");
+        var page = renderer.render("- [ ] todo\n  - nested\n- [x] done\n8. first\n9. second\n10. third").styleSheet(SPACING);
         var root = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
         try (var runtime = new UiRuntime(scope -> root, new SwitchableHost(Direction.LTR), 180, 200)) {
             clearCanvas();
@@ -204,7 +235,8 @@ class MarkdownRtlTest implements PaintCanvas {
 
     @Test
     void tableReversesColumnsDrawsOnePixelBordersAndDistinguishesDefaultFromPhysicalAlignments() {
-        var theme = MarkdownTheme.builder().tableBorderColor(0xFFAABBCC).tableHeaderBackground(0xFF112233).build();
+        var theme = MarkdownTheme.builder().tableBorderColor(0xFFAABBCC).tableHeaderBackground(0xFF112233)
+            .tableCellPadding(3, 5).build();
         var page = new MarkdownRenderer(theme).render(
             "| Default | LeftLabel | MidLabel | RightLabel |\n"
                 + "| --- | :--- | :---: | ---: |\n"
@@ -268,7 +300,8 @@ class MarkdownRtlTest implements PaintCanvas {
 
     @Test
     void rtlTableScrollsFromTheRightEdgeReservesTrackAndResetsWhenItFits() {
-        var page = Markdown.render("| ColA | ColB | ColC |\n| --- | :---: | ---: |\n| First | Middle | Last |\nBelow.");
+        var theme = MarkdownTheme.builder().tableBorderColor(0xFFAABBCC).tableCellPadding(3, 5).blockGap(6).build();
+        var page = new MarkdownRenderer(theme).render("| ColA | ColB | ColC |\n| --- | :---: | ---: |\n| First | Middle | Last |\nBelow.");
         var view = Ui.scroll(page).style(s -> s.fill().direction(Direction.RTL));
         view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(9)).build());
         var table = (ScrollView) page.children().get(0);
@@ -319,7 +352,7 @@ class MarkdownRtlTest implements PaintCanvas {
         var theme = MarkdownTheme.builder().headingScale(1, 2).build();
         var page = new MarkdownRenderer(theme).render(
             "# אב\n**גד** `id` הו\n![alt](img:a)\n> note\n- item\n```\n  code\n```"
-        );
+        ).styleSheet(SPACING);
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
             clearCanvas();
             runtime.render(this);
@@ -354,10 +387,8 @@ class MarkdownRtlTest implements PaintCanvas {
     void hostTextTableCellsReceivePhysicalAlignmentInRtlAndLtr() {
         var paintedAligns = new HashMap<String, TextHorizontalAlign>();
         var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
-            @Override protected UiNode renderText(List<MarkdownInline> content, int headingLevel) {
-                StringBuilder text = new StringBuilder();
-                forEachSpan(content, headingLevel, (span, target) -> text.append(span.text()));
-                String label = text.toString();
+            @Override protected UiNode renderText(MarkdownText text) {
+                String label = text.content().richText().plainText();
                 return Ui.hostText(new HostText() {
                     @Override public Size measure(float maxWidth, boolean wrap) {
                         return new Size(label.length() * 5, 9);

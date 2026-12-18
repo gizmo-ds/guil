@@ -9,6 +9,7 @@ class MarkdownThemeTest {
     void derivedThemeChangesOnlyTheRequestedStyle() {
         var original = MarkdownTheme.builder().blockGap(0).headingScale(1.5f).headingColor(0xFFABCDEF)
             .linkColor(0xFF112233).codeColor(0xFF445566).codeBackground(0xFF778899).quoteBarColor(0xFFAABBCC)
+            .headingGap(2, 7).tableCellPadding(3, 8)
             .tableBorderColor(0xFF123456).tableHeaderBackground(0xFF654321).tableCellMaxWidth(180).build();
         var builder = original.toBuilder();
         var copy = builder.linkColor(0xFF00AAFF).build();
@@ -18,6 +19,9 @@ class MarkdownThemeTest {
         assertEquals(0xFF00AAFF, copy.linkColor());
         assertEquals(original.blockGap(), copy.blockGap());
         assertEquals(original.headingScale(), copy.headingScale());
+        assertEquals(original.headingGap(2), copy.headingGap(2));
+        assertEquals(original.tableCellPaddingX(), copy.tableCellPaddingX());
+        assertEquals(original.tableCellPaddingY(), copy.tableCellPaddingY());
         assertEquals(original.headingColor(), copy.headingColor());
         assertEquals(original.codeColor(), copy.codeColor());
         assertEquals(original.codeBackground(), copy.codeBackground());
@@ -43,9 +47,9 @@ class MarkdownThemeTest {
     @Test
     void tableDefaultsAreIndependentOfQuoteAndCodeStyles() {
         var theme = MarkdownTheme.builder().quoteBarColor(0xFFFF0000).codeBackground(0xFF0000FF).build();
-        assertEquals(0xFF8794A8, theme.tableBorderColor());
-        assertEquals(0x66000000, theme.tableHeaderBackground());
-        assertEquals(240, theme.tableCellMaxWidth());
+        assertNull(theme.tableBorderColor());
+        assertNull(theme.tableHeaderBackground());
+        assertNull(theme.tableCellMaxWidth());
         for (float width : new float[]{0, -1, Float.NaN, Float.POSITIVE_INFINITY}) {
             assertThrows(IllegalArgumentException.class, () -> theme.toBuilder().tableCellMaxWidth(width).build());
         }
@@ -69,6 +73,9 @@ class MarkdownThemeTest {
 
     @Test
     void themeValidatesSpacingAndScaleAtBuildTime() {
+        assertThrows(IllegalArgumentException.class, MarkdownTheme.builder().headingGap(1, -1)::build);
+        assertThrows(IllegalArgumentException.class, MarkdownTheme.builder().tableCellPadding(Float.NaN, 0)::build);
+        assertThrows(IllegalArgumentException.class, MarkdownTheme.builder().tableCellPadding(0, -1)::build);
         var builder = MarkdownTheme.builder().blockGap(-1);
         assertThrows(IllegalArgumentException.class, builder::build);
         assertThrows(IllegalArgumentException.class, builder.blockGap(Float.NaN)::build);

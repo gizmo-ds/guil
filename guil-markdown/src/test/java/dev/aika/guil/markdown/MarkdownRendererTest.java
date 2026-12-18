@@ -12,27 +12,220 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MarkdownRendererTest implements PaintCanvas {
+    private static final MarkdownTheme TABLE_THEME = MarkdownTheme.builder().tableBorderColor(0xFF8794A8)
+        .tableCellPadding(3, 5).tableCellMaxWidth(240).build();
     private final List<TextSpan> painted = new ArrayList<>();
     private final Map<String, Integer> textX = new HashMap<>();
+    private final Map<String, Integer> textColors = new HashMap<>();
     private final List<Integer> fills = new ArrayList<>();
     private final UiHost host = () -> text -> new Size(text.codePointCount(0, text.length()) * 5, 9);
 
     @Test
-    void defaultThemePaintsOnPlainCanvasAndResolvesNestedStyles() {
+    void defaultRenderingPreservesContentWithoutFormattingOrFills() {
         var doc = Markdown.parse("# Guide\n**a *b*** ~~c~~ [d](page:d) `e`\n> note\n---\n![recipe](recipe:test)");
         var first = Markdown.render(doc);
         var second = Markdown.render(doc);
         assertNotSame(first.children().get(0), second.children().get(0));
         try (var runtime = new UiRuntime(scope -> Ui.scroll(first), host, 180, 200)) {
             runtime.render(this);
-            assertTrue(span("Guide").bold());
-            assertTrue(span("b").bold() && span("b").italic());
-            assertTrue(span("c").strikethrough());
-            assertEquals(TextSpan.of("d"), span("d"));
-            assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("e").color());
-            assertTrue(fills.contains(MarkdownTheme.DEFAULT.quoteBarColor()));
-            assertTrue(fills.contains(UiTheme.DEFAULT.controlBorder()));
-            assertEquals("recipe", span("recipe").text());
+            for (String label : List.of("Guide", "b", "c", "d", "e", "note", "recipe")) {
+                assertEquals(TextSpan.of(label), span(label));
+                assertEquals(textColors.get("note"), textColors.get(label));
+            }
+            assertTrue(fills.isEmpty());
+            assertTrue(first.children().get(1).children().isEmpty());
+            assertEquals(0, textX.get("note"));
+            assertEquals(4 * 9, first.bounds().height());
+        }
+    }
+
+    @Test
+    void inlineSelectorsComposeAndRestyleWithoutChangingSourceSpansOrAddingNodes() {
+        var doc = Markdown.parse("""
+            # [Heading](page)
+            **a *b*** ~~c~~ [d `e`](link) plain
+
+            | *Header* |
+            | --- |
+            | **Cell** |
+            """);
+        var sheet = CssStyleSheet.parse("""
+            markdown { color: #123456; --accent: #eedd00; }
+            markdown.active strong { font-weight: bold; color: var(--accent); }
+            markdown.active em { font-style: italic; }
+            markdown.active del { color: #334455; text-decoration: line-through; }
+            markdown.active a { color: #8899aa; }
+            markdown.active code { color: #55cc77; }
+            markdown.active p > a > code { font-weight: bold; }
+            """);
+        for (UiNode page : List.of(Markdown.render(doc), Markdown.renderVirtual(doc))) {
+            page.styleSheet(sheet).style(s -> s.fill());
+            try (var runtime = new UiRuntime(scope -> page, host, 200, 120)) {
+                page.addClass("active");
+                painted.clear();
+                textColors.clear();
+                fills.clear();
+                runtime.render(this);
+                assertEquals(0xFF8899AA, textColors.get("Heading"));
+                assertTrue(span("b").bold() && span("b").italic());
+                assertEquals(0xFFEEDD00, textColors.get("b"));
+                assertEquals(0xFF334455, textColors.get("c"));
+                assertTrue(fills.contains(0xFF334455));
+                assertEquals(0xFF8899AA, textColors.get("d "));
+                assertEquals(0xFF55CC77, textColors.get("e"));
+                assertTrue(span("e").bold());
+                assertEquals(0xFF123456, textColors.get(" plain"));
+                assertTrue(span("Header").italic());
+                assertFalse(span("Header").bold());
+                assertTrue(span("Cell").bold());
+                page.removeClass("active");
+                painted.clear();
+                textColors.clear();
+                fills.clear();
+                runtime.render(this);
+                assertEquals(TextSpan.of("b"), span("b"));
+                assertEquals(0xFF123456, textColors.get("e"));
+                assertTrue(fills.isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void defaultBlocksAndVirtualRowsAddNoVisualSpacing() {
+        var doc = Markdown.parse("Paragraph\n\n## Heading\n\n- Item\n\n```\nLine\n```\n\n| Header |\n| --- |\n| Cell |");
+        var page = Markdown.render(doc);
+        var virtual = Markdown.renderVirtual(doc).style(s -> s.fill());
+        for (UiNode root : List.of(Ui.scroll(page).style(s -> s.fill()), virtual)) {
+            try (var runtime = new UiRuntime(scope -> root, host, 180, 120)) {
+                textX.clear();
+                runtime.render(this);
+                assertEquals(6 * 9, root == virtual ? virtual.contentHeight() : page.bounds().height());
+                assertEquals(5, textX.get("Item"));
+                assertEquals(0, textX.get("Line"));
+                assertEquals(0, textX.get("Cell"));
+                assertTrue(fills.isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void semanticSelectorsOverrideThemeDefaultsInRegularAndVirtualDocuments() {
+        var doc = Markdown.parse("""
+            # *Title* `code`
+            ## Two
+            ### Three
+            #### Four
+            ##### Five
+            ###### Six
+            Plain
+
+            > **Quoted**
+
+            - Bullet
+              1. Nested
+
+            ```
+            fenced
+            ```
+
+            Header | Value
+            --- | ---
+            Cell | Data
+            """);
+        var sheet = CssStyleSheet.parse("""
+            markdown { --title: #112233; }
+            markdown h1 { color: var(--title); }
+            markdown h2 { color: #112242; }
+            markdown h3 { color: #112243; }
+            markdown h4 { color: #112244; }
+            markdown h5 { color: #112245; }
+            markdown h6 { color: #112246; }
+            markdown p { color: #112255; }
+            markdown blockquote p { color: #112266; }
+            markdown blockquote > blockquote-bar { background-color: #112277; }
+            markdown ul > li > p { color: #112288; }
+            markdown li > ol > li > p { color: #112299; }
+            markdown pre { background-color: #1122aa; color: #1122bb; }
+            markdown table { border-color: #1122cc; color: #1122dd; }
+            markdown table th { background-color: #1122ee; }
+            """);
+        var theme = TABLE_THEME.toBuilder().codeColor(0xFF036597).quoteBarColor(0xFF2468AB).build();
+        var renderer = new MarkdownRenderer(theme);
+        for (UiNode page : List.of(renderer.render(doc), renderer.renderVirtual(doc))) {
+            page.styleSheet(sheet).style(s -> s.fill());
+            textColors.clear();
+            fills.clear();
+            try (var runtime = new UiRuntime(scope -> page, host, 240, 400)) {
+                runtime.render(this);
+                assertEquals(0xFF112233, textColors.get("Title"));
+                assertEquals(theme.codeColor(), textColors.get("code"));
+                assertEquals(0xFF112242, textColors.get("Two"));
+                assertEquals(0xFF112243, textColors.get("Three"));
+                assertEquals(0xFF112244, textColors.get("Four"));
+                assertEquals(0xFF112245, textColors.get("Five"));
+                assertEquals(0xFF112246, textColors.get("Six"));
+                assertEquals(0xFF112255, textColors.get("Plain"));
+                assertEquals(0xFF112266, textColors.get("Quoted"));
+                assertTrue(fills.contains(0xFF112277));
+                assertEquals(0xFF112288, textColors.get("Bullet"));
+                assertEquals(0xFF112299, textColors.get("Nested"));
+                assertTrue(fills.contains(0xFF1122AA));
+                assertEquals(0xFF1122BB, textColors.get("fenced"));
+                // Four edges and two internal rules share the table's computed border color.
+                assertEquals(6, fills.stream().filter(color -> color == 0xFF1122CC).count());
+                assertFalse(fills.contains(theme.tableBorderColor()));
+                assertEquals(0xFF1122DD, textColors.get("Cell"));
+                assertTrue(fills.contains(0xFF1122EE));
+            }
+        }
+    }
+
+    @Test
+    void hostHeadingStylesAndInteractiveLinkColorsSurviveMarkdownDefaultsAndCss() {
+        var theme = MarkdownTheme.builder().linkColor(0xFFDD8833).build();
+        var renderer = new MarkdownRenderer(theme) {
+            @Override protected UiNode renderText(MarkdownText text) {
+                var node = Ui.inlineText(text.content()).scale(text.scale());
+                if (text.headingLevel() == 2) node.style(s -> s.textColor(0xFF112233));
+                return node;
+            }
+        };
+        var page = renderer.render("# Title\n## *Host* [go](page)").styleSheet(CssStyleSheet.parse("""
+            markdown { gap: 0; }
+            markdown > h1, markdown > h2 { color: #4488cc; padding-top: 0; }
+            """));
+        try (var runtime = new UiRuntime(scope -> page, host, 180, 80)) {
+            runtime.render(this);
+            assertEquals(0xFF4488CC, textColors.get("Title"));
+            assertEquals(0xFF112233, textColors.get("Host"));
+            assertEquals(theme.linkColor(), textColors.get("go"));
+            var blocks = page.children();
+            assertEquals(blocks.get(0).bounds().bottom(), blocks.get(1).bounds().top());
+            assertEquals(9, blocks.get(1).bounds().height());
+        }
+    }
+
+    @Test
+    void virtualHeadingsPickUpCurrentStylesOnRemountWithoutReplacingExplicitSpanColors() {
+        var theme = MarkdownTheme.builder().headingColor(0xFFAA6622).codeColor(0xFF66AA22).build();
+        var view = new MarkdownRenderer(theme).renderVirtual("# *First* `one`\n\n" + "body\n\n".repeat(100) + "# *Last* `two`");
+        view.style(s -> s.fill()).styleSheet(CssStyleSheet.parse("markdown.highlight em { color: #123456; }"));
+        try (var runtime = new UiRuntime(scope -> view, host, 200, 64)) {
+            runtime.render(this);
+            assertEquals(theme.headingColor(), textColors.get("First"));
+            view.addClass("highlight");
+            view.scrollTo(0, view.maxScrollY());
+            runtime.render(this);
+            assertEquals(0xFF123456, textColors.get("Last"));
+            assertEquals(theme.codeColor(), textColors.get("two"));
+            textColors.clear();
+            view.scrollTo(0, 0);
+            runtime.render(this);
+            assertEquals(0xFF123456, textColors.get("First"));
+            assertEquals(theme.codeColor(), textColors.get("one"));
+            view.removeClass("highlight");
+            runtime.render(this);
+            assertEquals(theme.headingColor(), textColors.get("First"));
         }
     }
 
@@ -44,11 +237,11 @@ class MarkdownRendererTest implements PaintCanvas {
                 Ui.responsiveWidth(width -> Markdown.renderVirtual("# Guide").style(s -> s.height(40))))) {
             try (var runtime = new UiRuntime(scope -> reader, host, 120, 40)) {
                 runtime.render(this);
-                assertTrue(span("Guide").bold());
+                assertEquals(TextSpan.of("Guide"), span("Guide"));
                 painted.clear();
                 runtime.resize(80, 40);
                 runtime.render(this);
-                assertTrue(span("Guide").bold());
+                assertEquals(TextSpan.of("Guide"), span("Guide"));
                 painted.clear();
             }
         }
@@ -59,7 +252,7 @@ class MarkdownRendererTest implements PaintCanvas {
             assertTrue(runtime.mouseDown(10, 10, 0));
             runtime.mouseUp(10, 10, 0);
             runtime.render(this);
-            assertTrue(span("Guide").bold());
+            assertEquals(TextSpan.of("Guide"), span("Guide"));
         }
     }
 
@@ -83,7 +276,7 @@ class MarkdownRendererTest implements PaintCanvas {
             painted.clear();
             view.scrollTo(0, view.maxScrollY());
             runtime.render(this);
-            assertTrue(span("end").bold());
+            assertEquals(TextSpan.of("end"), span("end"));
             assertTrue(built.size() < 40);
             painted.clear();
             view.scrollTo(0, 0);
@@ -153,7 +346,8 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void virtualDocumentPreservesCustomBlocksAndSkipsGapsAroundOmissions() {
-        var theme = MarkdownTheme.builder().blockGap(8).headingColor(0xFFABCDEF).build();
+        var theme = MarkdownTheme.builder().blockGap(8).headingGap(2, 4).headingColor(0xFFABCDEF)
+            .quoteBarColor(0xFFB7C1DA).build();
         var renderer = new MarkdownRenderer(theme) {
             @Override protected UiNode renderBlock(MarkdownBlock block) {
                 if (block instanceof MarkdownBlock.Image image) return Ui.text(image.target());
@@ -166,7 +360,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 host, 180, 160)) {
             runtime.render(this);
             assertEquals(List.of("Title", "Section", "asset"), painted.stream().map(TextSpan::text).toList());
-            assertEquals(theme.headingColor(), span("Title").color());
+            assertEquals(theme.headingColor(), textColors.get("Title"));
             assertTrue(fills.contains(theme.quoteBarColor()));
             assertEquals(3 * 9 + 2 * theme.blockGap() + 4, ((ScrollView) runtime.root()).contentHeight());
         }
@@ -178,7 +372,7 @@ class MarkdownRendererTest implements PaintCanvas {
             for (int gap : new int[]{0, 6}) {
                 var headings = new ArrayList<UiNode>();
                 var built = new ArrayList<Integer>();
-                var renderer = new MarkdownRenderer(MarkdownTheme.builder().blockGap(gap).build()) {
+                var renderer = new MarkdownRenderer(MarkdownTheme.builder().blockGap(gap).headingGap(1, 5).build()) {
                     @Override protected UiNode renderBlock(MarkdownBlock block, BlockId id) {
                         built.add(id.index());
                         UiNode child = super.renderBlock(block, id);
@@ -218,7 +412,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 var view = (ScrollView) runtime.root();
                 runtime.layout();
                 int wideHeight = view.contentHeight();
-                assertEquals(9 + MarkdownTheme.DEFAULT.blockGap() + 19, wideHeight);
+                assertEquals(2 * 9, wideHeight);
                 runtime.resize(60, 140);
                 runtime.layout();
                 assertTrue(view.contentHeight() >= wideHeight + 9);
@@ -230,7 +424,8 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void headingSpacingStartsAfterTheFirstBlockOfEachContainer() {
-        var page = Markdown.render("# Title\n## Section\n> # Quote\n> ## Detail\n- # First\n- ## Second");
+        var theme = MarkdownTheme.builder().blockGap(6).headingGap(2, 4).build();
+        var page = new MarkdownRenderer(theme).render("# Title\n## Section\n> # Quote\n> ## Detail\n- # First\n- ## Second");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
             runtime.render(this);
             var blocks = page.children();
@@ -242,33 +437,57 @@ class MarkdownRendererTest implements PaintCanvas {
             assertEquals(lineHeight, items.get(1).bounds().height());
             assertEquals(lineHeight, items.get(3).bounds().height());
             for (var body : List.of(blocks, quote)) {
-                assertEquals(lineHeight + MarkdownTheme.DEFAULT.blockGap() + 4,
+                assertEquals(lineHeight + theme.blockGap() + 4,
                     body.get(1).bounds().bottom() - body.get(0).bounds().bottom());
             }
         }
     }
 
     @Test
-    void defaultLabelsPreserveFormattingAndHostsReceiveStyledTargets() {
-        var theme = MarkdownTheme.builder().linkColor(0xFF55AAFF).build();
+    void nestedLinkClicksTrackWrappedSourceIndicesNotDisplayOffsets() {
+        var links = new ArrayList<String>();
+        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
+            @Override protected UiNode renderText(MarkdownText text) {
+                return Ui.inlineText(text.content()).wrap(true).onRunClick(i -> links.add(text.linkTarget(i)));
+            }
+        };
+        var page = renderer.render("[**ab cd**](first) **[ef](second)**").styleSheet(CssStyleSheet.parse("""
+            markdown a > strong { text-transform: uppercase }
+            markdown strong > a { font-style: italic }
+            """));
+        var node = (TextNode) page.children().get(0);
+        try (var runtime = new UiRuntime(scope -> page, host, 16, 100)) {
+            runtime.render(this);
+            assertEquals("AB CD", node.resolvedText().run(0).text());
+            assertFalse(node.resolvedText().run(0).span().italic());
+            assertTrue(node.resolvedText().run(2).span().italic());
+            assertEquals("ab cd ef", node.text());
+            assertEquals(0, node.spanIndexAt(1, 10));
+            runtime.mouseDown(1, 10, 0);
+            runtime.mouseUp(1, 10, 0);
+            assertEquals(List.of("first"), links);
+        }
+    }
+
+    @Test
+    void labelsAndHostTargetsShareOnlyExplicitThemeColors() {
+        var theme = MarkdownTheme.builder().linkColor(0xFF55AAFF).codeColor(0xFF449933).build();
         var renderer = new MarkdownRenderer(theme);
         var doc = Markdown.parse("# [*Guide* `id`](page:guide) today");
         var title = (TextNode) renderer.render(doc).children().get(0);
         var spans = title.richText().spans();
-        assertEquals(TextSpan.colored("Guide", theme.headingColor()).withBold(true).withItalic(true), spans.get(0));
-        assertEquals(TextSpan.colored("id", theme.codeColor()).withBold(true), spans.get(2));
+        assertEquals(TextSpan.colored("Guide", theme.linkColor()), spans.get(0));
+        assertEquals(TextSpan.colored("id", theme.codeColor()), spans.get(2));
 
         var heading = (MarkdownBlock.Heading) doc.blocks().get(0);
-        var targets = new ArrayList<String>();
-        var styled = new ArrayList<TextSpan>();
-        renderer.forEachSpan(heading.content(), heading.level(), (span, target) -> {
-            styled.add(span);
-            targets.add(target);
-        });
-        assertArrayEquals(new String[]{"page:guide", "page:guide", "page:guide", null}, targets.toArray());
-        assertEquals(spans.get(0).withColor(theme.linkColor()).withUnderline(true), styled.get(0));
-        assertEquals(spans.get(2).withUnderline(true), styled.get(2));
-        assertEquals(spans.get(3), styled.get(3));
+        var text = new MarkdownText(heading.content(), heading.level(), theme);
+        assertEquals(1, text.headingLevel());
+        assertEquals(theme.headingScale(1), text.scale());
+        assertEquals(spans, text.content().richText().spans());
+        assertEquals("page:guide", text.linkTarget(0));
+        assertEquals("page:guide", text.linkTarget(1));
+        assertEquals("page:guide", text.linkTarget(2));
+        assertNull(text.linkTarget(3));
     }
 
     @Test
@@ -278,7 +497,11 @@ class MarkdownRendererTest implements PaintCanvas {
         assertEquals("See ore map alt", text.text());
         var targets = new HashMap<String, String>();
         var paragraph = (MarkdownBlock.Paragraph) doc.blocks().get(0);
-        MarkdownRenderer.DEFAULT.forEachSpan(paragraph.content(), 0, (span, target) -> targets.put(span.text(), target));
+        var label = new MarkdownText(paragraph.content(), 0, MarkdownTheme.DEFAULT);
+        for (int i = 0; i < label.content().runs().size(); i++) {
+            targets.put(label.content().runs().get(i).span().text(), label.linkTarget(i));
+        }
+        assertEquals(1, label.content().elements().stream().filter(e -> e.type().equals("a")).count());
         assertNull(targets.get("ore"));
         assertEquals("page:map", targets.get("map"));
         assertEquals("page:map", targets.get("alt"));
@@ -310,7 +533,7 @@ class MarkdownRendererTest implements PaintCanvas {
             runtime.render(this);
             assertEquals(List.of("☐", "first", "☑", "done", "☑", "next", "•", "x", "1. ☐", "2.", "last"),
                 painted.stream().map(TextSpan::text).toList());
-            assertTrue(span("done").bold());
+            assertEquals(TextSpan.of("done"), span("done"));
         }
     }
 
@@ -348,7 +571,7 @@ class MarkdownRendererTest implements PaintCanvas {
             assertTrue(fills.contains(0xFF123456));
             assertEquals(List.of("-", "first", "done", "□", "8. ■", "numbered"),
                 painted.stream().map(TextSpan::text).toList());
-            assertEquals(16, textX.get("first"));
+            assertEquals(12, textX.get("first"));
             assertEquals(textX.get("first"), textX.get("done"));
         }
     }
@@ -375,7 +598,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 textX.clear();
                 runtime.render(this);
                 for (String body : List.of("first", "second", "third", "fourth")) {
-                    assertEquals(21, textX.get(body), body);
+                    assertEquals(17, textX.get(body), body);
                 }
                 assertEquals(0, textX.get("9."));
                 assertEquals(2, textX.get("10."));
@@ -394,7 +617,8 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void listReflowsAtNarrowWidthAndCodeScrollsIndependently() {
-        var page = Markdown.render("3. abcdefghijklmnop\n4. next\n```\n  long_code_01234567890123456789\n\n  end\n```");
+        var theme = MarkdownTheme.builder().codeBackground(0xFF001122).build();
+        var page = new MarkdownRenderer(theme).render("3. abcdefghijklmnop\n4. next\n```\n  long_code_01234567890123456789\n\n  end\n```");
         var view = Ui.scroll(page).style(s -> s.fill());
         var list = page.children().get(0);
         var code = (ScrollView) page.children().get(1);
@@ -403,7 +627,7 @@ class MarkdownRendererTest implements PaintCanvas {
             int oldHeight = list.bounds().height();
             assertEquals(0, code.maxScrollX());
             assertEquals("  end", span("  end").text());
-            assertTrue(fills.contains(MarkdownTheme.DEFAULT.codeBackground()));
+            assertTrue(fills.contains(theme.codeBackground()));
             runtime.resize(60, 50);
             runtime.render(this);
             assertTrue(list.bounds().height() > oldHeight, () -> view.bounds() + " page " + page.bounds()
@@ -418,7 +642,8 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void codeAndTableReserveOnlyTheVisibleTrackHeight() {
-        var page = Markdown.render("```\n01234567890123456789\n```\n\nName | Description\n--- | ---\nItem | Long description");
+        // Two unpadded lines leave room for the full 11px track, which is capped at content height.
+        var page = Markdown.render("```\nhead\n01234567890123456789\n```\n\nName | Description\n--- | ---\nItem | Long description");
         var view = Ui.scroll(page).style(s -> s.fill());
         view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(11)).build());
         try (var runtime = new UiRuntime(scope -> view, host, 200, 180)) {
@@ -462,8 +687,10 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void tableScrollsToEitherEdgeWithoutMovingThePageAndResetsWhenItFits() {
-        var page = Markdown.render("| Name | State | Count |\n| :--- | :---: | ---: |\n"
-            + "| [Overview](page:guide) | `ok` | 3 |\nA paragraph below the table.");
+        var theme = TABLE_THEME.toBuilder().blockGap(6).codeColor(0xFF667722).build();
+        var page = new MarkdownRenderer(theme).render("| Name | State | Count |\n| :--- | :---: | ---: |\n"
+            + "| [Overview](page:guide) | `ok` | 3 |\nA paragraph below the table.")
+            .styleSheet(CssStyleSheet.parse("markdown th { font-weight: bold; }"));
         var view = Ui.scroll(page).style(s -> s.fill());
         var table = (ScrollView) page.children().get(0);
         var cells = table.children().get(0).children();
@@ -472,7 +699,7 @@ class MarkdownRendererTest implements PaintCanvas {
             runtime.render(this);
             assertTrue(span("Name").bold());
             assertEquals(TextSpan.of("Overview"), span("Overview"));
-            assertEquals(MarkdownTheme.DEFAULT.codeColor(), span("ok").color());
+            assertEquals(theme.codeColor(), textColors.get("ok"));
             assertEquals(TextHorizontalAlign.LEFT, ((TextNode) cells.get(3)).align());
             assertEquals(TextHorizontalAlign.CENTER, ((TextNode) cells.get(4)).align());
             assertEquals(TextHorizontalAlign.RIGHT, ((TextNode) last).align());
@@ -510,7 +737,8 @@ class MarkdownRendererTest implements PaintCanvas {
     @Test
     void tableUsesItsOwnColorsAndWrapsAtTheConfiguredWidth() {
         var doc = Markdown.parse("| Label |\n| --- |\n| " + "word ".repeat(12) + "end |");
-        var theme = MarkdownTheme.builder().tableBorderColor(0xFFEEDDCC).tableHeaderBackground(0xFF112233).build();
+        var theme = MarkdownTheme.builder().tableBorderColor(0xFFEEDDCC).tableHeaderBackground(0xFF112233)
+            .quoteBarColor(0xFF556677).codeBackground(0xFF778899).build();
         for (int width : new int[]{180, 360}) {
             var page = new MarkdownRenderer(theme.toBuilder().tableCellMaxWidth(width).build()).render(doc);
             var table = (ScrollView) page.children().get(0);
@@ -531,7 +759,7 @@ class MarkdownRendererTest implements PaintCanvas {
     @Test
     void tinyTableWidthsStillLeaveHittableContentOnEveryLine() {
         for (int width : new int[]{1, 12, 13, 17}) {
-            var theme = MarkdownTheme.builder().tableCellMaxWidth(width).build();
+            var theme = TABLE_THEME.toBuilder().tableCellMaxWidth(width).build();
             var page = new MarkdownRenderer(theme).render("| H |\n| --- |\n| abc |");
             var grid = page.children().get(0).children().get(0);
             var cell = (TextNode) grid.children().get(1);
@@ -547,7 +775,7 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void tableReservesHeightForTheLastLineAtWrapBoundaries() {
-        var page = Markdown.render("| H |\n| --- |\n| " + "a".repeat(45) + " |\n| " + "a".repeat(46)
+        var page = new MarkdownRenderer(TABLE_THEME).render("| H |\n| --- |\n| " + "a".repeat(45) + " |\n| " + "a".repeat(46)
             + " |\n| " + "a".repeat(91) + " |");
         var cells = page.children().get(0).children().get(0).children();
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 320, 160)) {
@@ -564,7 +792,7 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void longCellsWrapWithoutBreakingTheGrid() {
-        var page = Markdown.render("Key | Description\n--- | ---\nA | " + "word ".repeat(30) + "end\nB | short");
+        var page = new MarkdownRenderer(TABLE_THEME).render("Key | Description\n--- | ---\nA | " + "word ".repeat(30) + "end\nB | short");
         var table = (ScrollView) page.children().get(0);
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 320, 150)) {
             runtime.render(this);
@@ -580,7 +808,7 @@ class MarkdownRendererTest implements PaintCanvas {
 
     @Test
     void integerHeadingScalesControlLayoutWithoutScalingBodyText() {
-        var theme = MarkdownTheme.builder().headingScale(1, 3).headingScale(2, 2).build();
+        var theme = MarkdownTheme.builder().headingScale(1, 3).headingScale(2, 2).headingGap(2, 4).build();
         var renderer = new MarkdownRenderer(theme);
         var page = renderer.render("# One\n## Two\n### Three\n#### Four\n##### Five\n###### Six\nBody");
         try (var runtime = new UiRuntime(scope -> Ui.scroll(page).style(s -> s.fill()), host, 180, 200)) {
@@ -610,13 +838,14 @@ class MarkdownRendererTest implements PaintCanvas {
             runtime.render(this);
             var body = page.children().get(0).children().get(1);
             assertEquals(32, body.bounds().width());
-            assertEquals(7, textX.get("text"));
+            assertEquals(0, textX.get("text"));
         }
     }
 
     @Test
     void quotesAndListsKeepCustomLeafDocuments() {
-        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT) {
+        var theme = MarkdownTheme.builder().quoteBarColor(0xFF2266AA).build();
+        var renderer = new MarkdownRenderer(theme) {
             @Override public UiNode render(MarkdownDocument document) {
                 if (document.blocks().get(0) instanceof MarkdownBlock.Paragraph) return Ui.text("leaf");
                 return super.render(document);
@@ -626,7 +855,7 @@ class MarkdownRendererTest implements PaintCanvas {
         try (var runtime = new UiRuntime(scope -> page, host, 120, 80)) {
             runtime.render(this);
             assertEquals(List.of("leaf", "•", "leaf"), painted.stream().map(TextSpan::text).toList());
-            assertTrue(fills.contains(MarkdownTheme.DEFAULT.quoteBarColor()));
+            assertTrue(fills.contains(theme.quoteBarColor()));
         }
     }
 
@@ -642,7 +871,7 @@ class MarkdownRendererTest implements PaintCanvas {
         var nodes = renderer.render("> # title\n> ![](recipe:mod:test)").children().get(0).children().get(1).children();
         var title = (TextNode) nodes.get(0);
         assertEquals(2, title.scale());
-        assertEquals(0xFFABCDEF, title.richText().spans().get(0).color());
+        assertEquals(theme.headingColor(), title.style().textColor());
         assertEquals("recipe:mod:test", ((TextNode) nodes.get(1)).text());
     }
 
@@ -658,6 +887,7 @@ class MarkdownRendererTest implements PaintCanvas {
     @Override public void drawSpan(TextSpan span, int x, int y, int color, boolean shadow) {
         painted.add(span);
         textX.put(span.text(), x);
+        textColors.put(span.text(), span.color() == null ? color : span.color());
     }
     @Override public void pushClip(int l, int t, int r, int b) { }
     @Override public void popClip() { }
