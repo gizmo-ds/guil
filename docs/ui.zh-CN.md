@@ -4,6 +4,14 @@
 
 [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
+## 无预设样式的控件
+
+GUIL 提供布局、命中区域、键盘导航和状态管理，不自带皮肤。`UiTheme.DEFAULT` 的后备文字颜色为黑色，装饰色透明。不设置样式时，按钮可能看起来只是文字；即使滑轨不可见，滑块仍能响应输入。下方插图展示的是应用样式后的效果。
+
+迁移时请同时设置前景和背景，显式指定间距、尺寸、边框和状态反馈，尤其是 `:focus-visible`、禁用状态、选区与勾选标记。如果宿主通过 `UiHost.theme()` 安装了绘制器，可为原生控件保留它们；希望 CSS 绘制表面时，请移除接管该表面的绘制器。`runtime.styleSheet(null)` 只移除全局样式表，不会移除局部样式表、Java 样式或绘制器。
+
+[示例样式表](../examples/shared/src/main/resources/guil-demo.css)属于应用代码。可将它复制到自己的资源目录，读取一次文本后调用 `runtime.styleSheet(CssStyleSheet.parse(cssText))`；也可按 [CSS 样式](#css-样式)中的示例只设置一棵子树。库本身不依赖任何演示资源。
+
 ## 接入宿主
 
 将 `guil-ui` 和 `guil-layout` 加入类路径并运行 `Settings.java`。第一帧输出 `Volume: 50`，模拟点击勾选静音后下一帧输出 `Muted`。
@@ -47,6 +55,8 @@ public class Settings implements PaintCanvas {
 
 - **宿主与画布：** 在 [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) 中实现五参数 `drawText`（四参数 `drawText` / `drawSpan` 默认无阴影），窗口宿主需维护裁剪栈（见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)）。[UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java) 测量、输入和绘制必须使用一致的字体、缩放与逻辑坐标。
 - **生命周期：** 在 UI 线程复用同一个 `UiRuntime`。尺寸变化时调用 `resize(w, h)` 或 `viewport(x, y, w, h)`，每帧调用 `render(canvas, mouseX, mouseY)`，关闭时调用 `close()`。
+
+若宿主支持多种字体，实现 `TextMeasurer.measure(TextSpan)`、`wrapLines(TextSpan, float)` 与 `PaintCanvas.drawSpan(...)` 时，请按相同的 `TextSpan.fontFamily()`、`fontWeight()` 和 `italic()` 选择字体。基础字符串接口不会选取字体。缩放字形、平移或缩放子树需要实现 `supportsTransforms()`、`pushTransform(...)` 和 `popTransform()`。若要让重叠内容作为整体应用透明度，请实现 `supportsOpacityLayers()`、`pushOpacityLayer(double)` 和 `popOpacityLayer()`，否则透明度会逐个图元应用。动画以 `UiHost.nanoTime()` 计时。
 
 ## 列表与滚动
 
@@ -123,20 +133,118 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 ## CSS 样式
 
-解析一次样式表，再按需通过 `styleFor` 应用到节点：
+样式表只需解析一次，再挂到子树根节点。将接入宿主示例中的 `settings` 换成 `form`，渲染时通过 `runtime.render(canvas, mouseX, mouseY)` 传入指针坐标即可看到悬停效果。
 
 ```java
-var sheet = new CssParser().parse("""
-    button { height: 22px; }
-    .primary { background-color: #345578; color: #ffffff; }
+var sheet = CssStyleSheet.parse("""
+    #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
+    input { border: 1px solid #637382; padding: 4px; }
+    checkbox::part(indicator) { border: 1px solid #637382; }
+    checkbox:checked::part(mark) { background: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); }
+    #profile.bright { --accent: #2266aa; }
+    panel > button { height: 22px; }
+    button.primary { background-color: var(--accent); color: #ffffff;
+        border-radius: 4px; transition: background-color 120ms ease; }
+    @media (max-width: 320px) { #profile { gap: 3px; } }
+    button.primary:hover { background-color: #487fa8; }
+    input::placeholder, textarea::placeholder { color: var(--hint, #94a8bd); }
     """);
-var actions = Ui.row(
-    Ui.button("Cancel").style(sheet.styleFor("button")),
-    Ui.button("Save").style(sheet.styleFor("button.primary"))
-).style(s -> s.gap(6));
+Element form = scope -> {
+    var name = scope.state("");
+    var bright = scope.state(false);
+    return Ui.column(
+        Ui.textField(name).placeholder("姓名"),
+        Ui.checkbox("明亮", bright),
+        Ui.button("清空").addClass("primary").onClick(() -> name.set(""))
+    ).styleType("panel").id("profile").bindClass("bright", bright)
+        .style("padding: 8px;").styleSheet(sheet);
+};
 ```
 
-`UiStyle` 的单项颜色可通过传 `null` 清除（如 `hoverBackgroundColor(null)`），`noBackground()` 一次清除四种状态的背景色。
+- **作用域：** 节点样式表可匹配该节点及其后代，不影响兄弟节点。`runtime.styleSheet(sheet)` 设置包含浮层的全局样式表，`runtime.styleSheet(null)` 将其移除。选择器从挂载时开始匹配，挂载后用 `node.style()` 读取计算得到的 `UiStyle`。
+- **选择器：** `panel > button` 只匹配直接子节点，`panel button` 也能匹配嵌在行内的按钮。内置类型包括 `row`、`column`、`button`、`checkbox`、`input`（`TextField`）和 `textarea`（`TextArea`）。`styleType("panel")` 替换列的选择器类型，不改变布局。用 `addClass`、`removeClass`、`toggleClass("bright", flag)` 或上例的状态绑定调整类名。[Markdown 块](markdown.zh-CN.md#主题)也有语义类型，如 `markdown h1`。
+- **交互：** `:hover` 匹配指针命中的节点及其祖先。按下时用 `:active`，其他状态可用 `:focus`、`:focus-visible`、`:focus-within`、`:enabled`、`:disabled`、`:checked`。`input::placeholder` 仅设置空输入框的占位文字颜色，不影响已输入的文字。悬停时建议只改颜色，改变尺寸可能让指针离开目标。
+- **变量：** 自定义属性（如 `--accent`）沿节点树继承。勾选“明亮”即可切换按钮背景，无需替换样式表。变量未定义或存在循环引用时，`var(--hint, #94a8bd)` 使用备用值；备用值也能嵌套，如 `var(--hint, var(--accent))`。变量之间的引用在定义处解析，再将结果传给后代。
+- **层叠：** 每个属性独立决定取值。普通样式表规则依次比较 ID 数量、类与伪类数量、类型与伪元素数量，同等优先级下后声明的胜出。悬停规则只改背景，因此保留按钮高度和文字颜色。组件通过 `defaultStyle(s -> s.height(20))` 提供的默认值可被样式表覆盖。内联 CSS（`style(String)`，只写声明）和 Java 样式（`style(s -> s.height(24))` 或 `style(UiStyle)`）优先于普通样式表声明。样式表中的 `button { height: 30px !important; }` 甚至能覆盖 Java 设置的高度。`inherit`、`initial`、`unset` 分别表示使用父节点值、初始值或按属性本身的继承规则取值。
+
+### 组合样式表与修改变量
+
+`CssStyleSheet.combine(base, overrides)` 按传入顺序合并已编译的样式表，也可传入列表。层叠优先级相同时，靠后的声明胜出。用 `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` 在下次布局前同时切换主题和全局样式表，保留已挂载的节点与绑定。
+
+用 `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` 批量修改内联变量，保留其他声明。传入 `null` 可移除内联覆盖。只有回调正常返回时更改才会生效。用 `panel.computedStyle().variable("--accent")` 读取解析后的值。
+
+### 计算样式与类型化属性
+
+`node.computedStyle()` 和 `part.computedStyle()` 返回不可变快照。用 `values()` 获取 `UiStyle`，查询来源时使用 `background-color` 等规范的长写属性名。
+
+- `origin("color")` 返回当前节点上胜出的声明来源（`COMPONENT_DEFAULT`、`STYLESHEET`、`INLINE`、`JAVA` 或 `NONE`）。`specified("color")` 检查样式表、内联或 Java 声明，不计组件默认值。
+- `source("color")` 表示取值方式（`SPECIFIED`、`INHERITED` 或 `INITIAL`）。例如，子节点内联声明 `color: inherit` 时，声明来源为 `INLINE`，取值方式为 `INHERITED`。
+- `sameValues(other)` 比较属性值。`layoutDiffers(other)` 比较盒布局和已注册的布局属性。文本测量还取决于字体度量。
+
+变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `CssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.node().computedStyle().get(accent)` 读取类型化的值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
+
+```java
+var accent = CssProperty.builder("accent-color", CssParser::parseColor)
+    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
+var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
+```
+
+### 表单状态
+
+`TextField`、`TextArea` 和 `NumberField` 可通过 `readOnly(true)` 或绑定 `ReadOnlyState<Boolean>` 设为只读。用户仍可选择和复制文本，应用也能更新内容。只读数字框还会忽略滚轮步进，并禁用两个步进按钮。可编辑控件匹配 `:read-write`，其余节点匹配 `:read-only`。
+
+在文本编辑器上使用 `validator(text -> !text.isBlank())` 可校验当前文本及后续更改。`valid(boolean)` 或 `valid(state)` 可提供额外条件。两种条件同时设置时，必须全部通过。校验会保留输入的文本。未设置校验条件的编辑器、禁用的编辑器和只读编辑器均不匹配 `:valid` 或 `:invalid`。数字框与内部编辑器共享数值校验结果。
+
+`checkbox.indeterminate(true)` 显示横线，且不改变 `checked`。`:checked` 和 `:indeterminate` 可以同时匹配。用户激活复选框时会清除混合状态，更新绑定的 `State<Boolean>`，并切换选中状态。
+
+切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`。用 `[aria-expanded="true"]` 可选中已展开的下拉框与折叠区。
+
+### 控件部件
+
+所属控件的状态写在 `::part(name)` 之前，部件自身的状态写在其后。`slider:hover::part(thumb)` 在指针悬停于滑块任意位置时选中滑块柄，`slider::part(thumb):hover` 则仅在指针悬停于柄上时生效。
+
+| 所属控件 | 部件名 |
+| --- | --- |
+| `button` | `label` |
+| `checkbox` | `label`, `indicator`, `mark` |
+| `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
+| `scrollbar` | `track`, `thumb` |
+| `input` / `textarea` | `selection`, `caret` |
+| `number` | `input`, `decrement`, `increment` |
+| `dropdown` | `trigger`, `arrow`, `menu`, `option` |
+| `cycle-button` | `trigger`, `indicator` |
+| `collapsible` | `header`, `indicator`, `content` |
+| `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
+
+两个方向的滚动条可用 `scrollbar` 分别匹配，部件状态相互独立。`scrollView.scrollbarTrack(true)` 和 `scrollView.scrollbarThumb(true)` 返回垂直滚动条的部件，传入 `false` 获取水平滚动条的部件。
+
+```css
+scrollbar::part(track) { background: #202830; }
+scrollbar::part(thumb) { background: #637382; }
+scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
+```
+
+用 `child.part(owner, "label")` 公开子节点，通过 `child.style()` 读取样式。对于所属控件直接绘制的区域，请保存 `owner.createPart("thumb")` 返回的 `StylePart`。同名部件可以有多个实例，各自维护状态。用 `owner.stylePart("thumb")` 获取已有的具名部件。
+
+直接绘制的部件不独立参与布局。`thumb.resolveBounds(area, 8, 12)` 根据 CSS 尺寸和传入的自然尺寸将部件居中放在 `area` 内。用 `thumb.bounds(this::thumbBounds)` 自动检测悬停，让绘制和命中检测共用同一套边界计算。非矩形区域可用 `thumb.hitTest((x, y) -> ...)`，坐标系与所属控件的输入回调一致。仅在未启用自动命中检测时才能手动调用 `hovered(boolean)`。
+
+### CSS 支持范围
+
+GUIL 匹配的是已挂载的 UI 节点树，不是 HTML。它不使用浏览器默认样式表、DOM 或浏览器资源加载器。
+
+- **匹配：** 支持 `*`、类型、ID、类、属性条件、选择器列表、后代、`>`、`+` 和 `~` 组合符。`node.attribute("data-kind", "save")` 可匹配 `[data-kind="save"]`，传入 `null` 移除属性。`:root` 匹配样式表作用域的根节点。`:is()` 和 `:not()` 取参数中最高的优先级，`:where()` 不增加优先级。结构选择器包括 `:empty`、`:first-child`、`:only-child`、`:last-child`、`:nth-child(odd)` 和 `:nth-of-type(2n+1)`。与 `input::placeholder` 不同，`input:placeholder-shown` 选中的是输入框本身。
+- **布局：** Flex、Grid 和 Block 使用 [GUIL 布局引擎](layout.zh-CN.md)。可用 `flex: 1 1 0%`、`flex-flow: row wrap`、`place-items: center`、`repeat(2, minmax(0px, 1fr))`，以及水平 LTR/RTL 布局下的逻辑尺寸与边距（如 `inline-size`、`padding-inline-start`）。长度可按属性使用 `px`、`%`、`em`、`rem`、`ch`、`vw`、`vh`、`vmin`、`vmax`、`calc()`、`min()`、`max()` 和 `clamp()`。`@media` 按逻辑像素判断视口宽高，支持 `min-` 和 `max-`；按容器尺寸切换布局请用[响应式构建器](#响应式布局)。
+- **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。CSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。文本节点支持 `font`、`line-height`、`letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow`、`text-transform`、`text-decoration`、`text-align` 和 `text-shadow`。实际字体和字形绘制取决于宿主。
+- **交互：** `visibility: hidden` 保留布局空间；`pointer-events: none` 允许指针事件穿透。`cursor` 向宿主请求指针形状，`z-index` 控制兄弟节点的绘制和命中顺序。
+- **动画：** `transition` 和 `@keyframes` / `animation` 可为 `opacity`、`background-color`、`translate`、等比 `scale` 及受支持的 `transform` 组合制作动画，不支持任意布局属性或旋转。例如：
+
+```css
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
+```
+
+解析器默认会从错误规则和声明中恢复。用 `new CssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(cssText)` 收集诊断（行列号从 1 开始）。检查自己的样式表时，可用 `new CssParser().strict(true).parse(cssText)` 遇错即停。
 
 ## 应用主题
 
@@ -144,7 +252,6 @@ var actions = Ui.row(
 
 ```java
 var theme = runtime.theme().toBuilder()
-    .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
     .invalidBorderColor(0xFFFF7755)
     .metrics(m -> m.scrollbarThickness(8)
@@ -174,7 +281,12 @@ runtime.theme(theme);
 - **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`），仅改颜色或绘制器时不触发布局重算。
 - **输入框与进度条：** `textFieldSurfacePainter` 和 `textAreaSurfacePainter` 保留文字、选区与光标（控件自身的 `painter(...)` 以及主题的 `textFieldPainter` / `textAreaPainter` 为整框替换）。`inputTextColor` 设置输入框文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
 - **指示符与标签页：** `dropdownArrowPainter` 和 `cycleIndicatorPainter` 替换装饰槽绘制（`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘；按钮表面绘制器可用 `((IndicatorButton) ctx.node()).indicatorBounds()` 避让装饰槽）。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `tabArrowPainter((ctx, left) -> ...)`。
-- **自定义节点：** `Ui.custom(painter)` 创建自绘节点，通过 `CustomNode.painter(...)` 更新或清除回调。
+
+### 绘制器
+
+- `node.surfacePainter(CustomPainter)` 替换 CSS 背景和边框，保留内置内容。若要在自绘时保留 CSS 表面，可在回调中调用 `ctx.paintCssBox()`。
+- 完整控件绘制器接管控件自身的全部内置绘制，包括表面。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 提供内容绘制回调，在表面之后执行。用 `ctx.paintCssBox(thumb, thumbBounds())` 在指定矩形内绘制属于 `ctx.node()` 的 `StylePart`。
+- `node.overlayPainter(CustomPainter)` 在子节点绘制完毕后执行，适合绘制覆盖整棵子树的装饰。
 
 ## 从右向左布局
 
@@ -202,7 +314,7 @@ var settings = Ui.column(
 ```java
 var close = Ui.button("OK");
 var panel = Ui.column(Ui.text("Saved"), close)
-    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830));
+    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830).textColor(0xFFFFFFFF));
 var dialog = runtime.showModal(panel, 24, 16)
     .backdrop(0x80000000).dismissOnBackdropClick(true);
 close.onClick(dialog::close);

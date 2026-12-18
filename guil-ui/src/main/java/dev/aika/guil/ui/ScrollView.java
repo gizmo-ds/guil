@@ -31,6 +31,46 @@ public class ScrollView extends FluentNode<ScrollView> {
     private int horizontalGutter;
     private int draggingScrollbar;
     private float scrollbarDragOffset;
+    private final Bar verticalBar, horizontalBar;
+    private final int[] pointerBar = new int[10];
+
+    private final class Bar {
+        final StylePart track = createPart("track");
+        final StylePart thumb = createPart("thumb");
+        final boolean vertical;
+
+        Bar(boolean vertical) {
+            this.vertical = vertical;
+            track.hitTest((x, y) -> hit(x, y, 0));
+            thumb.hitTest((x, y) -> hit(x, y, 4));
+        }
+
+        boolean hit(double x, double y, int offset) {
+            if (vertical && horizontalBar != null && fillScrollbar(false, pointerBar) > 0 && rectContains(pointerBar, 0, x, y)) return false;
+            return fillScrollbar(vertical, pointerBar) > 0 && rectContains(pointerBar, offset, x, y);
+        }
+
+        void prepare() {
+            UiNode previous = track.host;
+            track.host = thumb.host = CssStyleResolver.virtual(ScrollView.this, ScrollView.this, "scrollbar",
+                java.util.Map.of("orientation", vertical ? "vertical" : "horizontal"));
+            if (!previous.style.layoutStyle().equals(track.host.style.layoutStyle())) markDirty();
+        }
+    }
+
+    private Bar bar(boolean vertical) { return vertical ? verticalBar : horizontalBar; }
+
+    public StylePart scrollbarThumb(boolean vertical) { return bar(vertical).thumb; }
+    public StylePart scrollbarTrack(boolean vertical) { return bar(vertical).track; }
+
+    @Override void preparePartHosts() {
+        if (verticalBar != null) verticalBar.prepare();
+        if (horizontalBar != null) horizontalBar.prepare();
+    }
+
+    @Override boolean activatesPart(StylePart part) {
+        return draggingScrollbar != 0 && bar(draggingScrollbar == 1).thumb == part;
+    }
 
     ScrollView(boolean scrollHorizontal, boolean scrollVertical, UiNode... children) {
         this(scrollHorizontal, scrollVertical, createContentNode(scrollHorizontal, scrollVertical, children), children);
@@ -44,7 +84,9 @@ public class ScrollView extends FluentNode<ScrollView> {
         UiStyle.Builder init = UiStyle.builder()
             .flexDirection(scrollHorizontal && !scrollVertical ? FlexDirection.ROW : FlexDirection.COLUMN)
             .clip();
-        applyStyle(init.build());
+        applyStyle(init.clearDeclarations().build());
+        verticalBar = scrollVertical ? new Bar(true) : null;
+        horizontalBar = scrollHorizontal ? new Bar(false) : null;
     }
 
     private static Node createContentNode(boolean horizontal, boolean vertical, UiNode[] children) {
@@ -102,7 +144,7 @@ public class ScrollView extends FluentNode<ScrollView> {
     }
 
     /**
-     * For horizontal-only views, reserve the theme's scrollbar thickness below overflowing content.
+     * For horizontal-only views, reserve the styled track thickness below overflowing content.
      * This overrides the style's fixed scrollbar width while enabled. Defaults to false.
      */
     public ScrollView reserveHorizontalScrollbar(boolean enabled) {
@@ -284,7 +326,9 @@ public class ScrollView extends FluentNode<ScrollView> {
     }
 
     private int requiredHorizontalGutter() {
-        return showScrollbar && maxScrollX() > 0 ? scrollbarThickness() : 0;
+        // The viewport height includes this gutter. Resolve percentages against the content
+        // instead so a percentage track cannot grow its own containing block on each layout.
+        return showScrollbar && maxScrollX() > 0 ? trackThickness(false, contentHeight) : 0;
     }
 
     @Override
@@ -341,21 +385,19 @@ public class ScrollView extends FluentNode<ScrollView> {
     boolean interceptsPointer(double x, double y) {
         if (!showScrollbar) return false;
         int[] sb = new int[10];
-        int thickness = scrollbarThickness();
-        return (fillScrollbar(true, sb, thickness) > 0f && rectContains(sb, 0, x, y))
-            || (fillScrollbar(false, sb, thickness) > 0f && rectContains(sb, 0, x, y));
+        return (fillScrollbar(true, sb) > 0f && rectContains(sb, 0, x, y))
+            || (fillScrollbar(false, sb) > 0f && rectContains(sb, 0, x, y));
     }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || !showScrollbar) return false;
         int[] sel = new int[10];
-        int thickness = scrollbarThickness();
         // The horizontal track is painted last, so it owns the overlapping corner.
-        float maxScroll = fillScrollbar(false, sel, thickness);
+        float maxScroll = fillScrollbar(false, sel);
         boolean pickV = maxScroll <= 0f || !rectContains(sel, 0, x, y);
         if (pickV) {
-            maxScroll = fillScrollbar(true, sel, thickness);
+            maxScroll = fillScrollbar(true, sel);
             if (maxScroll <= 0f || !rectContains(sel, 0, x, y)) return false;
         }
         draggingScrollbar = pickV ? 1 : 2;
@@ -380,7 +422,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         if (button != 0 || draggingScrollbar == 0 || !showScrollbar) return false;
         boolean vert = draggingScrollbar == 1;
         int[] sb = new int[10];
-        float maxScroll = fillScrollbar(vert, sb, scrollbarThickness());
+        float maxScroll = fillScrollbar(vert, sb);
         if (maxScroll > 0f) scrollFromPointer(vert, sb, maxScroll, x, y);
         return true;
     }
@@ -405,34 +447,43 @@ public class ScrollView extends FluentNode<ScrollView> {
         int[] sb = new int[10];
         for (int pass = 0; pass < 2; pass++) {
             boolean vertical = pass == 0;
-            if (fillScrollbar(vertical, sb, theme.metrics().scrollbarThickness()) <= 0f) continue;
+            if (fillScrollbar(vertical, sb) <= 0f) continue;
+            UiStyle trackStyle = bar(vertical).track.style();
+            UiStyle thumbStyle = bar(vertical).thumb.style();
+            if (painter == null && trackStyle == UiStyle.DEFAULT && thumbStyle == UiStyle.DEFAULT
+                    && ((theme.scrollbarTrack() | theme.scrollbarThumb()) >>> 24) == 0) continue;
+            UiRect track = new UiRect(sb[0], sb[1], sb[2], sb[3]);
+            UiRect thumb = new UiRect(sb[4], sb[5], sb[6], sb[7]);
             if (painter == null) {
-                fillClipped(canvas, visible, sb[0], sb[1], sb[2], sb[3], theme.scrollbarTrack());
-                fillClipped(canvas, visible, sb[4], sb[5], sb[6], sb[7], theme.scrollbarThumb());
+                ControlPart.paint(context, trackStyle, track, theme.scrollbarTrack());
+                ControlPart.paint(context, thumbStyle, thumb, theme.scrollbarThumb());
                 continue;
             }
-            UiRect track = new UiRect(sb[0], sb[1], sb[2], sb[3]);
             UiRect clip = track.intersect(visible);
             if (clip.isEmpty()) continue;
             canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
             try {
-                painter.paint(context, vertical, track, new UiRect(sb[4], sb[5], sb[6], sb[7]));
+                painter.paint(context, vertical, track, thumb);
             } finally {
                 canvas.popClip();
             }
         }
     }
 
-    private int scrollbarThickness() {
+    private int trackThickness(boolean vertical, int available) {
         UiTheme theme = runtime != null ? runtime.themeFor(this) : UiTheme.DEFAULT;
-        return theme.metrics().scrollbarThickness();
+        Bar bar = bar(vertical);
+        int natural = theme.metrics().scrollbarThickness();
+        if (bar == null) return natural;
+        if (bar.track.host != this) natural = ControlPart.size(bar.track.host.style, vertical, available, natural);
+        return ControlPart.size(bar.track.style(), vertical, available, natural);
     }
 
     private float physicalScrollX() {
         return isRtl() ? maxScrollX() - scrollX : scrollX;
     }
 
-    private float fillScrollbar(boolean vertical, int[] out, int thickness) {
+    private float fillScrollbar(boolean vertical, int[] out) {
         float maxScroll = vertical ? maxScrollY() : maxScrollX();
         if (!showScrollbar || !(vertical ? scrollVertical : scrollHorizontal) || maxScroll <= 0f) return 0f;
         int il = bounds.left(), it = bounds.top(), ir = bounds.right(), ib = bounds.bottom();
@@ -445,18 +496,25 @@ public class ScrollView extends FluentNode<ScrollView> {
         }
         int iw = Math.max(0, ir - il), ih = Math.max(0, ib - it);
         if (iw == 0 || ih == 0) return 0f;
-        int length = vertical ? ih : iw;
+        int span = vertical ? ih : iw;
+        int length = ControlPart.size(bar(vertical).track.style(), !vertical, span, span);
+        int thickness = !vertical && reserveHorizontalScrollbar ? Math.min(horizontalGutter, ih)
+            : trackThickness(vertical, vertical ? iw : ih);
+        if (length == 0 || thickness == 0) return 0f;
         int content = vertical ? contentHeight : contentWidth;
-        int thumb = Math.min(length, Math.max(Math.min(12, length), Math.round(length * (float) length / Math.max(1, content))));
-        thickness = Math.min(thickness, vertical ? iw : ih);
-        int trackStart = vertical ? it : il;
+        int natural = Math.max(12, Math.round(length * (float) span / Math.max(1, content)));
+        UiStyle thumbStyle = bar(vertical).thumb.style();
+        int thumb = ControlPart.size(thumbStyle, !vertical, length, natural);
+        int breadth = ControlPart.size(thumbStyle, vertical, thickness, thickness);
+        int inset = (thickness - breadth) / 2;
+        int trackStart = (vertical ? it : il) + (span - length) / 2;
         int start = trackStart + Math.round((vertical ? scrollY : physicalScrollX()) / maxScroll * (length - thumb));
         if (vertical) {
-            out[0] = isRtl() ? il : ir - thickness; out[1] = it; out[2] = out[0] + thickness; out[3] = ib;
-            out[4] = out[0]; out[5] = start; out[6] = out[2]; out[7] = start + thumb;
+            out[0] = isRtl() ? il : ir - thickness; out[1] = trackStart; out[2] = out[0] + thickness; out[3] = trackStart + length;
+            out[4] = out[0] + inset; out[5] = start; out[6] = out[4] + breadth; out[7] = start + thumb;
         } else {
-            out[0] = il; out[1] = ib - thickness; out[2] = ir; out[3] = ib;
-            out[4] = start; out[5] = out[1]; out[6] = start + thumb; out[7] = ib;
+            out[0] = trackStart; out[1] = ib - thickness; out[2] = trackStart + length; out[3] = ib;
+            out[4] = start; out[5] = out[1] + inset; out[6] = start + thumb; out[7] = out[5] + breadth;
         }
         out[8] = trackStart;
         out[9] = length;

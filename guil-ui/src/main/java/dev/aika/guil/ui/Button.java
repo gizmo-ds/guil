@@ -35,8 +35,9 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
     }
 
     Button(Node[] layoutChildren, List<UiNode> content, UiNode labelNode, boolean acceptsChildren) {
-        super(Node.row(layoutChildren).center().padding(4, 8), content, acceptsChildren);
+        super(Node.row(layoutChildren).center(), content, acceptsChildren);
         this.labelNode = labelNode;
+        if (labelNode != null) labelNode.part(this, "label");
     }
 
     /** Installs the composite control's behavior before the replaceable click listener. */
@@ -123,12 +124,13 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
         if (visible.isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : themePainter(context.theme());
         if (delegate != null) { delegate.paint(context); return; }
+        if (surfacePainter != null) { surfacePainter.paint(context); return; }
 
         UiTheme theme = context.theme();
         UiState state = context.disabled() ? UiState.DISABLED : context.pressed() ? UiState.PRESSED
             : context.hovered() ? UiState.HOVERED : null;
         Integer bg = visuals == null ? backgroundColor(theme, state) : paintedBackground(context);
-        if (bg != null) context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
+        CssBox.paint(context, style, context.bounds(), visible, bg);
         paintFocusOutline(context);
     }
 
@@ -136,9 +138,10 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
 
     @Override
     Integer backgroundColor(UiTheme theme, UiState state) {
-        if (state == UiState.DISABLED) return style.disabledBackgroundColor() != null ? style.disabledBackgroundColor() : theme.buttonDisabledBackground();
-        if (state == UiState.PRESSED) return style.pressedBackgroundColor() != null ? style.pressedBackgroundColor() : theme.buttonPressedBackground();
-        if (state == UiState.HOVERED) return style.hoverBackgroundColor() != null ? style.hoverBackgroundColor() : theme.buttonHoverBackground();
-        return style.backgroundColor() != null ? style.backgroundColor() : theme.buttonBackground();
+        if (style.backgroundColor() != null) return style.backgroundColor();
+        if (state == UiState.DISABLED) return theme.buttonDisabledBackground();
+        if (state == UiState.PRESSED) return theme.buttonPressedBackground();
+        if (state == UiState.HOVERED) return theme.buttonHoverBackground();
+        return theme.buttonBackground();
     }
 }

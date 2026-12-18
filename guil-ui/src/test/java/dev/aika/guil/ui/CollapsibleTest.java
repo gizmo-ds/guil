@@ -42,7 +42,7 @@ class CollapsibleTest {
     }
 
     private static TextNode indicator(Collapsible collapsible) {
-        return (TextNode) collapsible.children().get(0).children().get(0);
+        return (TextNode) collapsible.children().get(0).children().get(0).children().get(0);
     }
 
     @Test
@@ -59,8 +59,43 @@ class CollapsibleTest {
             assertTrue(content.bounds().isEmpty());
             assertEquals("▸", indicator(collapsible).text());
 
-            int headerHeight = collapsible.children().get(0).bounds().height();
-            assertEquals(headerHeight, collapsible.bounds().height());
+            UiNode header = collapsible.children().get(0);
+            assertTrue(indicator(collapsible).visibleBounds().isEmpty());
+            assertEquals(header.children().get(1).bounds().height(), header.bounds().height());
+            assertEquals(header.bounds().height(), collapsible.bounds().height());
+            collapsible.expanded(true);
+            runtime.layout();
+            assertEquals(header.bounds().bottom(), content.bounds().top());
+            assertEquals(content.bounds().bottom(), collapsible.bounds().bottom());
+        }
+    }
+
+    @Test
+    void disclosurePartsFollowOpenStateAndKeepTheHeaderActionWhenAListenerIsAdded() {
+        UiNode content = fixed(10, 10);
+        Collapsible section = Ui.collapsible("Details", content);
+        Button header = (Button) section.children().get(0);
+        List<Boolean> clicks = new ArrayList<>();
+        header.onClick(() -> clicks.add(section.expanded()));
+        section.styleSheet(CssStyleSheet.parse("""
+            collapsible::part(header) { padding: 3px; }
+            collapsible::part(indicator) { color: #123456; }
+            collapsible[open]::part(indicator) { color: #abcdef; }
+            collapsible::part(content) { padding: 5px; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> section, host(), 200, 90)) {
+            assertEquals(16, header.bounds().height());
+            assertEquals(0xff123456, indicator(section).style().textColor());
+            assertFalse(indicator(section).visibleBounds().isEmpty());
+            click(runtime, header.bounds());
+            runtime.layout();
+            assertEquals(List.of(true), clicks);
+            assertEquals(0xffabcdef, indicator(section).style().textColor());
+            assertEquals(header.bounds().bottom() + 5, content.bounds().top());
+            section.styleSheet(null);
+            runtime.layout();
+            assertTrue(indicator(section).visibleBounds().isEmpty());
+            assertEquals(header.bounds().bottom(), content.bounds().top());
         }
     }
 

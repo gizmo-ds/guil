@@ -10,16 +10,18 @@ public record UiMetrics(
     int tabGap, int tabPaddingVertical, int tabPaddingHorizontal, int tabContentGap,
     int tabIconSize, int tabIconGap, int tabArrowWidth
 ) {
-    public static final UiMetrics DEFAULT = new UiMetrics(4, -1, IndicatorLayout.INLINE, 0,
-        -1, IndicatorLayout.INLINE, 2, 6, 10, 6, 12, 4, 16);
+    /** Reserve a natural-sized indicator only when styled or painted. */
+    public static final int AUTO_INDICATOR = -2;
+    public static final UiMetrics DEFAULT = new UiMetrics(4, AUTO_INDICATOR, IndicatorLayout.INLINE, 0,
+        AUTO_INDICATOR, IndicatorLayout.INLINE, 0, 0, 0, 0, 12, 0, 16);
 
     public UiMetrics {
         Objects.requireNonNull(dropdownArrowLayout, "dropdownArrowLayout");
         Objects.requireNonNull(cycleIndicatorLayout, "cycleIndicatorLayout");
         if (scrollbarThickness <= 0) throw new IllegalArgumentException("scrollbarThickness must be positive");
-        if (dropdownArrowWidth < -1) throw new IllegalArgumentException("dropdownArrowWidth must be -1 or non-negative");
+        if (dropdownArrowWidth < AUTO_INDICATOR) throw new IllegalArgumentException("dropdownArrowWidth must be at least -2");
         if (dropdownMenuInset < 0) throw new IllegalArgumentException("dropdownMenuInset must be non-negative");
-        if (cycleIndicatorWidth < -1) throw new IllegalArgumentException("cycleIndicatorWidth must be -1 or non-negative");
+        if (cycleIndicatorWidth < AUTO_INDICATOR) throw new IllegalArgumentException("cycleIndicatorWidth must be at least -2");
         if (tabGap < 0) throw new IllegalArgumentException("tabGap must be non-negative");
         if (tabPaddingVertical < 0 || tabPaddingHorizontal < 0) throw new IllegalArgumentException("tabPadding must be non-negative");
         if (tabContentGap < 0) throw new IllegalArgumentException("tabContentGap must be non-negative");
@@ -56,12 +58,12 @@ public record UiMetrics(
 
         /** Positive track thickness (default 4). Use {@link ScrollView#showScrollbar} to hide tracks. */
         public Builder scrollbarThickness(int pixels) { scrollbarThickness = pixels; return this; }
-        /** Use -1 for natural width (default) or 0 to hide the slot. */
+        /** Defaults to {@link UiMetrics#AUTO_INDICATOR}. Use -1 for a natural glyph or 0 to hide the slot. */
         public Builder dropdownArrowWidth(int pixels) { dropdownArrowWidth = pixels; return this; }
         public Builder dropdownArrowLayout(IndicatorLayout layout) { dropdownArrowLayout = layout; return this; }
         /** Reserves a fixed frame around the scrolling menu contents on all sides (default 0). */
         public Builder dropdownMenuInset(int pixels) { dropdownMenuInset = pixels; return this; }
-        /** Use -1 for natural width (default) or 0 to hide the slot. */
+        /** Defaults to {@link UiMetrics#AUTO_INDICATOR}. Use -1 for a natural glyph or 0 to hide the slot. */
         public Builder cycleIndicatorWidth(int pixels) { cycleIndicatorWidth = pixels; return this; }
         public Builder cycleIndicatorLayout(IndicatorLayout layout) { cycleIndicatorLayout = layout; return this; }
         public Builder tabGap(int pixels) { tabGap = pixels; return this; }

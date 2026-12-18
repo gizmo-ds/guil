@@ -18,6 +18,7 @@ class CycleButtonTest {
         };
         var cycle = Ui.cycleButtonContent(List.of(1, 2), i -> i == 1 ? nativeText : RichText.plain("B"));
         Button button = cycle.button().style(s -> s.size(120, 20).padding(3, 0));
+        cycle.styleSheet(CssStyleSheet.parse("button::part(label) { color: #abcd12; }"));
         UiNode slot = button.children().get(1);
         UiTheme end = UiTheme.builder().metrics(m -> m.cycleIndicatorWidth(19)
             .cycleIndicatorLayout(IndicatorLayout.END)).build();
@@ -31,6 +32,7 @@ class CycleButtonTest {
             cycle.selectedIndex(1);
             runtime.layout();
             assertEquals("Second", ((TextNode) button.children().get(0)).text());
+            assertEquals(0xffabcd12, button.children().get(0).style().textColor());
             assertEquals(101, slot.bounds().left());
             cycle.label(1, nativeText);
             runtime.theme(UiTheme.DEFAULT);
@@ -38,6 +40,49 @@ class CycleButtonTest {
             assertSame(slot, button.children().get(1));
             assertEquals(9, button.children().get(0).bounds().width());
             assertEquals(TextHorizontalAlign.CENTER, ((HostTextNode) button.children().get(0)).align());
+            assertEquals(0xffabcd12, button.children().get(0).style().textColor());
+        }
+    }
+
+    @Test
+    void stylingOnlyTheIndicatorEnablesItsGlyphAndTracksDisabledAndPainterChanges() {
+        var cycle = Ui.cycleButton("One", "Two");
+        List<String> labels = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        PaintCanvas canvas = new PaintCanvas() {
+            public void fillRect(int l, int t, int r, int b, int color) { fail("unexpected decoration"); }
+            public void drawText(String text, int x, int y, int color, boolean shadow) { labels.add(text); colors.add(color); }
+            public void pushClip(int l, int t, int r, int b) { }
+            public void popClip() { }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> cycle, () -> text -> new Size(text.length() * 5, 10), 120, 60)) {
+            runtime.render(canvas);
+            assertEquals(List.of("One"), labels);
+            assertTrue(cycle.button().indicatorBounds().isEmpty());
+            cycle.styleSheet(CssStyleSheet.parse("""
+                cycle-button::part(trigger) { padding: 3px; }
+                cycle-button::part(indicator) { color: #112233; }
+                cycle-button:disabled::part(indicator) { width: 20px; color: #998877; }
+                """));
+            runtime.render(canvas);
+            assertEquals(List.of("One", "One", " ↻"), labels);
+            assertEquals(0xff112233, colors.get(2));
+            assertEquals(16, cycle.button().bounds().height());
+            cycle.disabled(true);
+            runtime.render(canvas);
+            assertEquals(0xff998877, colors.get(4));
+            assertEquals(20, cycle.button().indicatorBounds().width());
+            cycle.styleSheet(null);
+            runtime.layout();
+            assertTrue(cycle.button().indicatorBounds().isEmpty());
+            List<UiRect> painted = new ArrayList<>();
+            runtime.theme(UiTheme.builder().cycleIndicatorPainter(ctx -> painted.add(ctx.bounds())).build());
+            runtime.render(canvas);
+            assertEquals(List.of(cycle.button().indicatorBounds()), painted);
+            assertFalse(painted.get(0).isEmpty());
+            runtime.theme(UiTheme.DEFAULT);
+            runtime.layout();
+            assertTrue(cycle.button().indicatorBounds().isEmpty());
         }
     }
 

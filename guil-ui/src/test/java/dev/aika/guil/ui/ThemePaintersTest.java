@@ -16,6 +16,99 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Covers theme painter dispatch and fallback drawing. */
 class ThemePaintersTest {
+    private static UiTheme.Builder tabTheme() {
+        return UiTheme.builder().metrics(m -> m.tabPadding(6, 10).tabGap(2));
+    }
+
+    private static UiTheme.Builder glyphTheme() {
+        return UiTheme.builder().metrics(m -> m.dropdownArrowWidth(-1).cycleIndicatorWidth(-1));
+    }
+
+    @Test
+    void unstyledControlsRetainGeometryAndTextWithoutDecorations() {
+        Button button = Ui.button("Run");
+        Checkbox checkbox = Ui.checkbox("Remember").checked(true);
+        Slider slider = Ui.slider(0, 10).value(4).disabled(true);
+        ProgressBar bar = Ui.progressBar().value(.5);
+        ScrollView scroll = Ui.scroll(Ui.spacer().style(s -> s.size(60, 150).flexShrink(0)))
+            .style(s -> s.size(60, 20));
+        UiNode root = Ui.column(button, checkbox, slider, bar, scroll);
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(UiTheme.DEFAULT), 160, 140)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 1, 1);
+            assertEquals(List.of(new Label("Run", 0xff000000), new Label("Remember", 0xff000000)), canvas.labels);
+            assertTrue(canvas.fills.isEmpty());
+            assertEquals(button.children().get(0).bounds().height(), button.bounds().height());
+            assertEquals(checkbox.bounds().left(), checkbox.indicatorBounds().left());
+            assertEquals(checkbox.indicatorBounds().right(), checkbox.children().get(1).bounds().left());
+            assertFalse(slider.thumbBounds().isEmpty());
+            assertFalse(bar.bounds().isEmpty());
+            assertTrue(scroll.maxScrollY() > 0);
+            assertTrue(runtime.focus(button));
+            runtime.render(canvas, -1, -1);
+            assertTrue(canvas.fills.stream().anyMatch(fill -> fill.argb() == 0xff000000));
+        }
+    }
+
+    @Test
+    void labelAndIndicatorPartsFollowOwnerStateAndRestoreGeometryWhenRemoved() {
+        Button button = Ui.button("Before");
+        Checkbox checkbox = Ui.checkbox("Toggle");
+        UiNode root = Ui.column(button, checkbox);
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(UiTheme.DEFAULT), 150, 90)) {
+            UiRect original = checkbox.indicatorBounds();
+            root.styleSheet(CssStyleSheet.parse("""
+                button::part(label) { color: #112233; }
+                checkbox::part(label) { color: #445566; }
+                checkbox::part(indicator) { width: 20px; height: 16px; border: 1px solid #aabbcc; }
+                checkbox:checked::part(mark) { width: 50%; height: 6px; background: #abcdef; }
+                """));
+            button.label("After");
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Label("After", 0xff112233), new Label("Toggle", 0xff445566)), canvas.labels);
+            UiRect box = checkbox.indicatorBounds();
+            assertEquals(20, box.width());
+            assertEquals(16, box.height());
+            assertEquals(box.right(), checkbox.children().get(1).bounds().left());
+            assertTrue(canvas.fills.stream().anyMatch(fill -> fill.argb() == 0xffaabbcc));
+            assertFalse(canvas.fills.stream().anyMatch(fill -> fill.argb() == 0xffabcdef));
+            checkbox.checked(true);
+            canvas.fills.clear();
+            runtime.render(canvas, -1, -1);
+            assertTrue(canvas.fills.contains(new Fill(new UiRect(box.left() + 5, box.top() + 5,
+                box.right() - 5, box.bottom() - 5), 0xffabcdef)));
+            root.styleSheet(null);
+            canvas.fills.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals(original, checkbox.indicatorBounds());
+            assertTrue(canvas.fills.isEmpty());
+        }
+    }
+
+    @Test
+    void sliderPartDecorationUsesRoundedGeometryUnlessOverriddenByAPainter() {
+        Slider slider = Ui.slider(0, 100).value(50).style(s -> s.size(100, 20));
+        slider.styleSheet(CssStyleSheet.parse("""
+            slider::part(track) { height: 6px; background-color: #123456; }
+            slider::part(fill) { background-color: #abcdef; }
+            slider::part(thumb) { width: 12px; height: 12px; background-color: #ff0000; border-radius: 50%; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> slider, host(UiTheme.DEFAULT), 100, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertTrue(canvas.fills.contains(new Fill(new UiRect(0, 7, 100, 13), 0xff123456)));
+            assertTrue(canvas.fills.contains(new Fill(new UiRect(0, 7, 50, 13), 0xffabcdef)));
+            var thumb = canvas.fills.stream().filter(fill -> fill.argb() == 0xffff0000).map(Fill::rect).toList();
+            assertTrue(thumb.stream().anyMatch(rect -> rect.contains(50, 10)));
+            assertFalse(thumb.stream().anyMatch(rect -> rect.contains(44, 4)));
+            slider.painter(ctx -> ctx.canvas().fillRect(0, 0, 1, 1, 0xff765432));
+            canvas.fills.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Fill(new UiRect(0, 0, 1, 1), 0xff765432)), canvas.fills);
+        }
+    }
+
     @Test
     void colorChangesRepaintWithoutRebuildingBounds() {
         UiNode label = Ui.text("Label");
@@ -43,14 +136,15 @@ class ThemePaintersTest {
     }
 
     @Test
-    void thumbBoundsMatchDefaultPaintingAndTrackTheCurrentValue() {
+    void thumbBoundsMatchHostPaintingAndTrackTheCurrentValue() {
         Slider slider = Ui.slider(-1, 1).value(0).style(s -> s.size(101, 20));
         assertEquals(UiRect.EMPTY, slider.thumbBounds());
-        try (UiRuntime runtime = new UiRuntime(scope -> slider, host(UiTheme.DEFAULT), 101, 20)) {
+        UiTheme theme = UiTheme.builder().buttonHoverBackground(0xff456789).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> slider, host(theme), 101, 20)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, -1, -1);
             assertEquals(new UiRect(47, 1, 55, 19), slider.thumbBounds());
-            assertTrue(canvas.fills.contains(new Fill(slider.thumbBounds(), UiTheme.DEFAULT.buttonHoverBackground())));
+            assertTrue(canvas.fills.contains(new Fill(slider.thumbBounds(), theme.buttonHoverBackground())));
             assertEquals(0, slider.value(-1).thumbBounds().left());
             assertEquals(101, slider.value(1).thumbBounds().right());
         }
@@ -64,7 +158,7 @@ class ThemePaintersTest {
             .checkboxPainter(ctx -> parts.add(((Checkbox) ctx.node()).indicatorBounds()))
             .build();
         Slider slider = Ui.slider(1, 1).style(s -> s.size(100, 20));
-        Checkbox checkbox = Ui.checkbox("Label").style(s -> s.size(100, 20));
+        Checkbox checkbox = Ui.checkbox("Label").style(s -> s.size(100, 20).padding(2, 4));
         UiNode root = Ui.column(slider, checkbox).style(s -> s.size(100, 40));
         root.visual(v -> v.translateX(-6));
         try (UiRuntime runtime = new UiRuntime(scope -> root, host(theme), 100, 40)) {
@@ -257,13 +351,13 @@ class ThemePaintersTest {
         assertSame(panel, copy.panelPainter());
         assertSame(scrollbar, copy.scrollbarPainter());
         assertNull(UiTheme.DEFAULT.panelPainter(), "the default theme stays opt-in");
-        assertNull(UiTheme.DEFAULT.scrollbarPainter(), "the default theme keeps the color scrollbars");
+        assertNull(UiTheme.DEFAULT.scrollbarPainter(), "scrollbar painting is opt-in");
     }
 
     @Test
     void dropdownHighlightedTextColorFollowsKeyboardAndCanBeCleared() {
         int background = 0xFF123456, highlight = 0xFFABCDEF;
-        UiTheme base = UiTheme.DEFAULT.toBuilder().controlBackground(background).build();
+        UiTheme base = glyphTheme().controlBackground(background).build();
         assertEquals(background, base.dropdownHighlightedTextColor());
         UiTheme custom = base.toBuilder().dropdownHighlightedTextColor(highlight).build()
             .toBuilder().controlBackground(0xFF345678).build();
@@ -307,7 +401,7 @@ class ThemePaintersTest {
         List<UiNode> menus = new ArrayList<>();
         List<UiNode> buttons = new ArrayList<>();
         List<OptionState> options = new ArrayList<>();
-        UiTheme theme = UiTheme.builder().buttonPainter(context -> buttons.add(context.node())).build();
+        UiTheme theme = glyphTheme().buttonPainter(context -> buttons.add(context.node())).build();
         Dropdown<String> dropdown = Ui.dropdown("First", "Second");
 
         try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host(theme), 100, 80)) {
@@ -345,7 +439,7 @@ class ThemePaintersTest {
         UiTheme theme = UiTheme.builder().metrics(m -> m.dropdownMenuInset(1))
             .dropdownOptionPainter((ctx, index, selected, highlighted) -> ctx.canvas().fillRect(0, 0, 200, 200, color))
             .scrollbarPainter((ctx, vertical, track, thumb) -> tracks.add(track)).build();
-        Dropdown<String> dropdown = Ui.dropdown("A", "B", "C", "D", "E", "F");
+        Dropdown<String> dropdown = Ui.dropdown("A", "B", "C", "D", "E", "F", "G", "H", "I", "J");
         try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host(theme), 100, 80)) {
             assertTrue(runtime.focus(dropdown.button()));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
@@ -370,7 +464,7 @@ class ThemePaintersTest {
             State<Integer> index = scope.state(0);
             selection.set(index);
             return Ui.column(dropdown.selectedIndex(index), cycle.selectedIndex(index));
-        }, host(UiTheme.DEFAULT), 140, 140)) {
+        }, host(glyphTheme().build()), 140, 140)) {
             assertEquals(List.of("A", " ▾", "A", " ↻"), labels(runtime));
             assertTrue(runtime.focus(dropdown.button()));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
@@ -472,6 +566,7 @@ class ThemePaintersTest {
         int[] advance = {6};
         UiHost host = () -> text -> new Size(text.length() * advance[0], 10);
         Dropdown<String> dropdown = Ui.dropdown("Long label", "B").style(s -> s.width(48));
+        dropdown.button().style(s -> s.padding(4, 8));
         List<UiRect> slots = new ArrayList<>();
         dropdown.theme(UiTheme.builder().dropdownArrowPainter(ctx -> slots.add(ctx.bounds())).build());
         try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host, 100, 100)) {
@@ -490,8 +585,6 @@ class ThemePaintersTest {
 
     @Test
     void localIndicatorWidthsAndPaintersFollowButtonStateAndClipOverdraw() {
-        assertEquals(-1, UiTheme.DEFAULT.metrics().dropdownArrowWidth());
-        assertEquals(-1, UiTheme.DEFAULT.metrics().cycleIndicatorWidth());
         List<PaintContext> parts = new ArrayList<>();
         int color = 0xFF123456;
         CustomPainter painter = ctx -> {
@@ -503,7 +596,7 @@ class ThemePaintersTest {
         Dropdown<String> dropdown = Ui.dropdown("A", "B");
         CycleButton<String> cycle = Ui.cycleButton("C", "D").disabled(true);
         UiNode group = Ui.column(dropdown, cycle).theme(local);
-        try (UiRuntime runtime = new UiRuntime(scope -> group, host(UiTheme.DEFAULT), 140, 100)) {
+        try (UiRuntime runtime = new UiRuntime(scope -> group, host(glyphTheme().build()), 140, 100)) {
             runtime.layout();
             UiRect b = dropdown.button().bounds();
             assertTrue(runtime.mouseDown(b.left() + 1, b.top() + 1, 0));
@@ -554,7 +647,7 @@ class ThemePaintersTest {
     void tabPainterReceivesClippedHeadersAndPerTabInteractionState() {
         List<PaintContext> headers = new ArrayList<>();
         List<Integer> selected = new ArrayList<>();
-        UiTheme theme = UiTheme.builder().tabPainter((context, index, active) -> {
+        UiTheme theme = tabTheme().tabPainter((context, index, active) -> {
             headers.add(context);
             if (active) selected.add(index);
         }).build().toBuilder().build();
@@ -582,7 +675,7 @@ class ThemePaintersTest {
     @Test
     void overflowingTabPainterCannotDrawOverScrollArrows() {
         int surface = 0xFF123456;
-        UiTheme theme = UiTheme.builder().tabPainter((context, index, active) ->
+        UiTheme theme = tabTheme().tabPainter((context, index, active) ->
             context.canvas().fillRect(-100, -100, 200, 200, surface)).build();
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
             new Tabs.Tab("Three", Ui.text("C")));
@@ -603,7 +696,7 @@ class ThemePaintersTest {
     void tabArrowPainterReceivesClippedButtonsAndInteractionStateOnlyOnOverflow() {
         List<PaintContext> arrows = new ArrayList<>();
         int color = 0xFF123456;
-        UiTheme theme = UiTheme.builder().metrics(m -> m.tabArrowWidth(40)).tabArrowPainter((ctx, left) -> {
+        UiTheme theme = tabTheme().metrics(m -> m.tabArrowWidth(40)).tabArrowPainter((ctx, left) -> {
             assertEquals(left, ctx.bounds().left() == 0);
             arrows.add(ctx);
             ctx.canvas().fillRect(-100, -100, 200, 200, color);
@@ -646,10 +739,10 @@ class ThemePaintersTest {
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
             new Tabs.Tab("Three", Ui.text("C")));
         UiNode root = Ui.column(tabs).style(s -> s.fillWidth());
-        UiTheme narrow = UiTheme.builder().metrics(m -> m.tabArrowWidth(6)).build();
+        UiTheme narrow = tabTheme().metrics(m -> m.tabArrowWidth(6)).build();
         try (UiRuntime runtime = new UiRuntime(scope -> root, host(narrow), 76, 80)) {
             runtime.render(new RecordingCanvas());
-            runtime.theme(UiTheme.DEFAULT);
+            runtime.theme(tabTheme().build());
             assertTrue(runtime.mouseDown(68, 5, 0));
             assertTrue(runtime.mouseUp(68, 5, 0));
             assertEquals(0, tabs.selectedIndex());
@@ -663,9 +756,10 @@ class ThemePaintersTest {
     @Test
     void progressPainterCanDistinguishAnExplicitAccentAndTransparentFillFromTheDefault() {
         int accent = 0xFF336699;
+        int track = 0xFF112233;
         ProgressBar bar = Ui.progressBar().value(1);
         List<Integer> overrides = new ArrayList<>();
-        UiTheme theme = UiTheme.builder().accentColor(accent).progressBarPainter(ctx ->
+        UiTheme theme = UiTheme.builder().accentColor(accent).controlBackground(track).progressBarPainter(ctx ->
             overrides.add(((ProgressBar) ctx.node()).fillColor())).build().toBuilder().build();
         try (UiRuntime runtime = new UiRuntime(scope -> bar, host(theme), 100, 20)) {
             RecordingCanvas canvas = new RecordingCanvas();
@@ -681,7 +775,12 @@ class ThemePaintersTest {
 
             runtime.theme(theme.toBuilder().progressBarPainter(null).build());
             runtime.render(canvas);
-            assertTrue(canvas.fills.contains(new Fill(bar.bounds(), 0)));
+            assertEquals(List.of(new Fill(bar.bounds(), track)), canvas.fills);
+
+            canvas.fills.clear();
+            bar.fillColor(null);
+            runtime.render(canvas);
+            assertEquals(List.of(new Fill(bar.bounds(), track), new Fill(bar.bounds(), accent)), canvas.fills);
         }
     }
 
@@ -740,10 +839,43 @@ class ThemePaintersTest {
     }
 
     @Test
+    void disabledEditorsRespectComputedTextAndPlaceholderColors() {
+        int text = 0xffabcdef, placeholder = 0xff123456;
+        UiNode root = Ui.column(Ui.textField().text("single").disabled(true).style(s -> s.textColor(text)),
+            Ui.textArea().placeholder("empty").disabled(true).style(s -> s.placeholderColor(placeholder)));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(UiTheme.DEFAULT), 200, 220)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("single", text), new Label("empty", placeholder)), canvas.labels);
+        }
+    }
+
+    @Test
+    void cssPlaceholderColorDoesNotLeakIntoInputText() {
+        TextField field = Ui.textField().placeholder("hint");
+        UiNode root = Ui.column(field, Ui.textArea().placeholder("multi")).styleSheet(CssStyleSheet.parse("""
+            column { --hint: #123456; }
+            input { color: #333333; }
+            input::placeholder, textarea::placeholder { color: var(--hint); }
+            input:focus::placeholder { color: #abcdef; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(UiTheme.DEFAULT), 200, 220)) {
+            assertTrue(runtime.focus(field));
+            RecordingCanvas hints = new RecordingCanvas();
+            runtime.render(hints);
+            assertEquals(List.of(new Label("hint", 0xffabcdef), new Label("multi", 0xff123456)), hints.labels);
+            field.text("typed");
+            RecordingCanvas typed = new RecordingCanvas();
+            runtime.render(typed);
+            assertEquals(List.of(new Label("typed", 0xff333333), new Label("multi", 0xff123456)), typed.labels);
+        }
+    }
+
+    @Test
     void textFieldSurfaceKeepsPlaceholderTextSelectionAndCaret() {
         TextField field = Ui.textField().placeholder("Hint");
         int background = 0xFF123456;
-        UiTheme theme = UiTheme.builder().inputTextColor(0xFFEEDDCC).textFieldSurfacePainter(ctx -> {
+        UiTheme theme = UiTheme.builder().inputTextColor(0xFFEEDDCC).accentColor(0xff234567).textFieldSurfacePainter(ctx -> {
             UiRect b = ctx.bounds();
             ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), background);
         }).build().toBuilder().build();
@@ -895,7 +1027,7 @@ class ThemePaintersTest {
         UiTheme theme = UiTheme.DEFAULT.toBuilder().disabledTextColor(local).build();
         UiNode section = Ui.column(
             Ui.button("Local").disabled(true),
-            Ui.button("Styled").disabled(true).style(s -> s.disabledTextColor(explicit))
+            Ui.button("Styled").disabled(true).style(s -> s.textColor(explicit))
         ).theme(theme);
 
         try (UiRuntime runtime = new UiRuntime(scope -> section, host(UiTheme.DEFAULT), 100, 80)) {

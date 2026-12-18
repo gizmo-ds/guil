@@ -16,8 +16,10 @@ import dev.aika.guil.TextAlign;
 import dev.aika.guil.Track;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** UI appearance and layout style value layered over {@link LayoutStyle}. */
@@ -25,13 +27,19 @@ public final class UiStyle {
     public static final UiStyle DEFAULT = new Builder().build();
 
     private final LayoutStyle layout;
+    private static final int TEXT_COLOR = 1 << 0;
+    private static final int TEXT_SHADOW = 1 << 1;
+    private static final int PLACEHOLDER_COLOR = 1 << 2;
+    private static final int BACKGROUND = 1 << 3;
+    private static final int FOCUS_OUTLINE_COLOR = 1 << 4;
+    private static final int BORDER_COLOR = 1 << 5;
+    private static final int CLIP = 1 << 6;
+    private final int declarations;
+    private final Set<String> customDeclarations;
     private final Integer textColor;
     private final Boolean textShadow;
-    private final Integer disabledTextColor;
+    private final Integer placeholderColor;
     private final Integer background;
-    private final Integer hoverBackground;
-    private final Integer pressedBackground;
-    private final Integer disabledBackground;
     private final Integer focusOutlineColor;
     private final Integer borderColor;
     private final boolean clip;
@@ -39,13 +47,12 @@ public final class UiStyle {
 
     private UiStyle(Builder builder) {
         layout = builder.layout.build();
+        declarations = builder.declarations;
+        customDeclarations = builder.customDeclarations == null ? Set.of() : Set.copyOf(builder.customDeclarations);
         textColor = builder.textColor;
         textShadow = builder.textShadow;
-        disabledTextColor = builder.disabledTextColor;
+        placeholderColor = builder.placeholderColor;
         background = builder.background;
-        hoverBackground = builder.hoverBackground;
-        pressedBackground = builder.pressedBackground;
-        disabledBackground = builder.disabledBackground;
         focusOutlineColor = builder.focusOutlineColor;
         borderColor = builder.borderColor;
         clip = builder.clip;
@@ -63,15 +70,9 @@ public final class UiStyle {
     public LayoutStyle layoutStyle() { return layout; }
     public Integer textColor() { return textColor; }
     public Boolean textShadow() { return textShadow; }
-    public Integer disabledTextColor() { return disabledTextColor; }
+    public Integer placeholderColor() { return placeholderColor; }
     /** Returns the default background ARGB override, or {@code null} if unset. */
     public Integer backgroundColor() { return background; }
-    /** Returns the hover background ARGB override, or {@code null} if unset. */
-    public Integer hoverBackgroundColor() { return hoverBackground; }
-    /** Returns the pressed background ARGB override, or {@code null} if unset. */
-    public Integer pressedBackgroundColor() { return pressedBackground; }
-    /** Returns the disabled background ARGB override, or {@code null} if unset. */
-    public Integer disabledBackgroundColor() { return disabledBackground; }
     public Integer focusOutlineColor() { return focusOutlineColor; }
     public Integer borderColor() { return borderColor; }
     public boolean clips() { return clip; }
@@ -81,18 +82,66 @@ public final class UiStyle {
         return type.cast(properties.get(Objects.requireNonNull(name, "name must not be null")));
     }
 
+    boolean sameValues(UiStyle other) {
+        return this == other || layout.equals(other.layout) && Objects.equals(textColor, other.textColor)
+            && Objects.equals(textShadow, other.textShadow) && Objects.equals(placeholderColor, other.placeholderColor)
+            && Objects.equals(background, other.background) && Objects.equals(borderColor, other.borderColor)
+            && Objects.equals(focusOutlineColor, other.focusOutlineColor) && clip == other.clip
+            && properties.equals(other.properties);
+    }
+
+    boolean declares(String name) {
+        return switch (name) {
+            case "color" -> (declarations & TEXT_COLOR) != 0;
+            case "text-shadow" -> (declarations & TEXT_SHADOW) != 0;
+            case "placeholder-color" -> (declarations & PLACEHOLDER_COLOR) != 0;
+            case "background-color" -> (declarations & BACKGROUND) != 0;
+            case "focus-outline-color" -> (declarations & FOCUS_OUTLINE_COLOR) != 0;
+            case "border-color" -> (declarations & BORDER_COLOR) != 0;
+            case "border-top-color", "border-bottom-color", "border-left-color", "border-right-color" ->
+                (declarations & BORDER_COLOR) != 0 || customDeclarations.contains(name);
+            case "clip" -> (declarations & CLIP) != 0;
+            default -> layout.declares(name) || customDeclarations.contains(name);
+        };
+    }
+
+    void copyProperty(String name, Builder target) {
+        switch (name) {
+            case "color" -> target.textColor(textColor);
+            case "text-align" -> {
+                layout.copyProperty(name, target.layout);
+                target.property(name, properties.get(name));
+            }
+            case "text-shadow" -> {
+                if (textShadow == null) target.inheritTextShadow();
+                else target.textShadow(textShadow);
+                if (properties.containsKey(name)) target.property(name, properties.get(name));
+            }
+            case "placeholder-color" -> target.placeholderColor(placeholderColor);
+            case "background-color" -> {
+                target.backgroundColor(background);
+                if (properties.containsKey(name)) target.property(name, properties.get(name));
+            }
+            case "focus-outline-color" -> target.focusOutlineColor(focusOutlineColor);
+            case "border-color" -> target.borderColor(borderColor);
+            case "clip" -> target.clip(clip);
+            default -> {
+                if (!layout.copyProperty(name, target.layout)) target.property(name, properties.get(name));
+            }
+        }
+    }
+
     public Builder toBuilder() { return new Builder(this); }
 
     /** Mutable UI style builder with direct passthrough to high-frequency layout properties. */
     public static final class Builder {
         private final LayoutStyle.Builder layout;
+        private int declarations;
+        private Set<String> customDeclarations;
         private Integer textColor;
         private Boolean textShadow;
-        private Integer disabledTextColor;
+        private Integer placeholderColor;
         private Integer background;
-        private Integer hoverBackground;
-        private Integer pressedBackground;
-        private Integer disabledBackground;
         private Integer focusOutlineColor;
         private Integer borderColor;
         private boolean clip;
@@ -104,13 +153,12 @@ public final class UiStyle {
 
         private Builder(UiStyle source) {
             layout = source.layout.toBuilder();
+            declarations = source.declarations;
+            if (!source.customDeclarations.isEmpty()) customDeclarations = new HashSet<>(source.customDeclarations);
             textColor = source.textColor;
             textShadow = source.textShadow;
-            disabledTextColor = source.disabledTextColor;
+            placeholderColor = source.placeholderColor;
             background = source.background;
-            hoverBackground = source.hoverBackground;
-            pressedBackground = source.pressedBackground;
-            disabledBackground = source.disabledBackground;
             focusOutlineColor = source.focusOutlineColor;
             borderColor = source.borderColor;
             clip = source.clip;
@@ -118,11 +166,34 @@ public final class UiStyle {
         }
 
         private Builder(LayoutStyle source) {
-            layout = Objects.requireNonNull(source, "layout style must not be null").toBuilder();
+            layout = Objects.requireNonNull(source, "layout style must not be null").toBuilder().clearDeclarations();
         }
 
         public Builder layout(Consumer<LayoutStyle.Builder> editor) {
             Objects.requireNonNull(editor, "editor must not be null").accept(layout);
+            return this;
+        }
+
+        Builder clearDeclarations() {
+            layout.clearDeclarations();
+            declarations = 0;
+            customDeclarations = null;
+            return this;
+        }
+
+        /** Treats current values as defaults and reapplies only the source's explicit declarations. */
+        Builder restoreDeclarations(UiStyle source) {
+            layout.restoreDeclarations(source.layout);
+            declarations = source.declarations;
+            if ((declarations & TEXT_COLOR) != 0) textColor = source.textColor;
+            if ((declarations & TEXT_SHADOW) != 0) textShadow = source.textShadow;
+            if ((declarations & PLACEHOLDER_COLOR) != 0) placeholderColor = source.placeholderColor;
+            if ((declarations & BACKGROUND) != 0) background = source.background;
+            if ((declarations & FOCUS_OUTLINE_COLOR) != 0) focusOutlineColor = source.focusOutlineColor;
+            if ((declarations & BORDER_COLOR) != 0) borderColor = source.borderColor;
+            if ((declarations & CLIP) != 0) clip = source.clip;
+            customDeclarations = null;
+            for (String name : source.customDeclarations) property(name, source.properties.get(name));
             return this;
         }
 
@@ -216,6 +287,14 @@ public final class UiStyle {
         public Builder border(Length vertical, Length horizontal) { layout.border(vertical, horizontal); return this; }
         public Builder border(float top, float right, float bottom, float left) { layout.border(top, right, bottom, left); return this; }
         public Builder border(Length top, Length right, Length bottom, Length left) { layout.border(top, right, bottom, left); return this; }
+        public Builder borderTop(float v) { layout.borderTop(v); return this; }
+        public Builder borderTop(Length v) { layout.borderTop(v); return this; }
+        public Builder borderRight(float v) { layout.borderRight(v); return this; }
+        public Builder borderRight(Length v) { layout.borderRight(v); return this; }
+        public Builder borderBottom(float v) { layout.borderBottom(v); return this; }
+        public Builder borderBottom(Length v) { layout.borderBottom(v); return this; }
+        public Builder borderLeft(float v) { layout.borderLeft(v); return this; }
+        public Builder borderLeft(Length v) { layout.borderLeft(v); return this; }
 
         public Builder gap(float gap) { layout.gap(gap); return this; }
         public Builder gap(Length gap) { layout.gap(gap); return this; }
@@ -266,6 +345,7 @@ public final class UiStyle {
 
         /** Sets the text ARGB color. Pass {@code null} to clear only this override. */
         public Builder textColor(Integer argb) {
+            declarations |= TEXT_COLOR;
             textColor = argb;
             return this;
         }
@@ -277,68 +357,56 @@ public final class UiStyle {
 
         /** Sets whether host-native text rendering should draw a shadow. */
         public Builder textShadow(boolean shadow) {
+            declarations |= TEXT_SHADOW;
             textShadow = shadow;
+            if (properties != null) properties.remove("text-shadow");
             return this;
         }
 
         /** Inherits the text-shadow setting from the host theme. */
         public Builder inheritTextShadow() {
+            declarations |= TEXT_SHADOW;
             textShadow = null;
+            if (properties != null) properties.remove("text-shadow");
             return this;
         }
 
-        /** Sets the disabled text ARGB color. Pass {@code null} to clear only this override. */
-        public Builder disabledTextColor(Integer argb) {
-            disabledTextColor = argb;
+        /** Sets the placeholder ARGB color. Pass {@code null} to use the theme. */
+        public Builder placeholderColor(Integer argb) {
+            declarations |= PLACEHOLDER_COLOR;
+            placeholderColor = argb;
             return this;
         }
 
-        /** Sets the default background ARGB color. Pass {@code null} to clear only this override. */
+        /** Sets the background ARGB color. Pass {@code null} to use the theme. */
         public Builder backgroundColor(Integer argb) {
+            declarations |= BACKGROUND;
             background = argb;
+            if (properties != null) properties.remove("background-color");
             return this;
         }
 
-        /** Sets the hover background ARGB color. Pass {@code null} to clear only this override. */
-        public Builder hoverBackgroundColor(Integer argb) {
-            hoverBackground = argb;
-            return this;
-        }
-
-        /** Sets the pressed background ARGB color. Pass {@code null} to clear only this override. */
-        public Builder pressedBackgroundColor(Integer argb) {
-            pressedBackground = argb;
-            return this;
-        }
-
-        /** Sets the disabled background ARGB color. Pass {@code null} to clear only this override. */
-        public Builder disabledBackgroundColor(Integer argb) {
-            disabledBackground = argb;
-            return this;
-        }
-
-        /** Clears the default, hover, pressed and disabled background overrides. */
+        /** Clears the background override. */
         public Builder noBackground() {
-            background = null;
-            hoverBackground = null;
-            pressedBackground = null;
-            disabledBackground = null;
-            return this;
+            return backgroundColor(null);
         }
 
         /** Sets the focus outline ARGB color. Pass {@code null} to clear only this override. */
         public Builder focusOutlineColor(Integer argb) {
+            declarations |= FOCUS_OUTLINE_COLOR;
             focusOutlineColor = argb;
             return this;
         }
 
         /** Sets the border ARGB color. Pass {@code null} to clear only this override. */
         public Builder borderColor(Integer argb) {
+            declarations |= BORDER_COLOR;
             borderColor = argb;
             return this;
         }
 
         public Builder clip(boolean clip) {
+            declarations |= CLIP;
             this.clip = clip;
             return this;
         }
@@ -346,12 +414,17 @@ public final class UiStyle {
         /** Enables clipping of descendants to this node's bounds. */
         public Builder clip() { return clip(true); }
 
-        /** Stores a custom property. Use immutable values to keep built styles stable. */
+        /** Stores an immutable custom value, or explicitly clears the property with {@code null}. */
         public Builder property(String name, Object value) {
             Objects.requireNonNull(name, "name must not be null");
-            Objects.requireNonNull(value, "value must not be null");
-            if (properties == null) properties = new HashMap<>();
-            properties.put(name, value);
+            if (customDeclarations == null) customDeclarations = new HashSet<>();
+            customDeclarations.add(name);
+            if (value == null) {
+                if (properties != null) properties.remove(name);
+            } else {
+                if (properties == null) properties = new HashMap<>();
+                properties.put(name, value);
+            }
             return this;
         }
 

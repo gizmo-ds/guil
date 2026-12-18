@@ -1,0 +1,190 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Align;
+import dev.aika.guil.Size;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class CssTypographyTest {
+    private static final UiHost HOST = () -> new TextMeasurer() {
+        @Override public Size measure(String text) { return new Size(4 * text.codePointCount(0, text.length()), 10); }
+        @Override public Size measure(TextSpan span) {
+            float advance = span.bold() ? 6 : 4;
+            if ("Wide".equals(span.fontFamily())) advance += 2;
+            return new Size(advance * span.text().codePointCount(0, span.text().length()), 10);
+        }
+    };
+
+    @Test
+    void inheritedFontShorthandAndOverridesUpdateBothPaintAndLayout() {
+        TextNode node = Ui.text("ab").style("font-weight: 500");
+        UiNode row = Ui.row(node).style(s -> s.alignItems(Align.START)).style("font: italic bold 20px/1.5 Wide");
+        try (var runtime = new UiRuntime(scope -> row, HOST, 120, 60)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(24, node.bounds().width());
+            assertEquals(30, node.bounds().height());
+            Draw draw = canvas.draws.get(0);
+            assertEquals("Wide", draw.span.fontFamily());
+            assertEquals(500, draw.span.fontWeight());
+            assertTrue(draw.span.italic());
+            assertEquals(2, draw.scale);
+            row.style("font: 10px/120% 'Small Font', sans-serif");
+            canvas.draws.clear();
+            runtime.render(canvas);
+            assertEquals(8, node.bounds().width());
+            assertEquals(12, node.bounds().height());
+            assertEquals("Small Font, sans-serif", canvas.draws.get(0).span.fontFamily());
+            assertFalse(canvas.draws.get(0).span.italic());
+        }
+    }
+
+    @Test
+    void foldingAndTransformPreserveSourceSpanHitTargetsAndStyles() {
+        TextSpan first = TextSpan.colored("  ab  ", 0xff334455).withItalic(true);
+        TextNode node = Ui.richText(RichText.of(first, TextSpan.of("\n   cd  ").withBold(true)))
+            .style("white-space: normal; text-transform: uppercase; width: 15px; text-align: right");
+        try (var runtime = new UiRuntime(scope -> Ui.column(node), HOST, 60, 60)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(List.of("AB", "CD"), canvas.texts());
+            assertEquals(7, canvas.draws.get(0).x);
+            assertEquals(3, canvas.draws.get(1).x);
+            assertEquals(0, node.spanIndexAt(8, 5));
+            assertEquals(1, node.spanIndexAt(4, 15));
+            assertEquals(first.color(), canvas.draws.get(0).span.color());
+            assertTrue(canvas.draws.get(0).span.italic());
+            assertTrue(canvas.draws.get(1).span.bold());
+            assertSame(first, node.richText().spans().get(0));
+        }
+    }
+
+    @Test
+    void nowrapEllipsisAndBreakWordUseDifferentLineBreaks() {
+        TextNode node = Ui.multilineText("abcdef").style("width:12px; white-space:nowrap; text-overflow:ellipsis");
+        try (var runtime = new UiRuntime(scope -> Ui.column(node), HOST, 60, 60)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(List.of("ab…"), canvas.texts());
+            assertEquals("abcdef", node.text());
+            node.style("width:12px; white-space:normal; overflow-wrap: normal");
+            canvas.draws.clear();
+            runtime.render(canvas);
+            assertEquals(List.of("abcdef"), canvas.texts());
+            node.style("width:12px; white-space:normal; overflow-wrap:anywhere");
+            canvas.draws.clear();
+            runtime.render(canvas);
+            assertEquals(List.of("abc", "def"), canvas.texts());
+            assertEquals(20, node.bounds().height());
+        }
+    }
+
+    @Test
+    void spacingDecorationShadowAndExplicitNewlinesShareMeasuredPositions() {
+        TextNode node = Ui.text("a\nbc").style("white-space:pre; line-height:14px; letter-spacing:2px; "
+            + "text-decoration: underline 2px #0000ff; text-shadow: 1px 2px #ff0000");
+        try (var runtime = new UiRuntime(scope -> Ui.row(node).style(s -> s.alignItems(Align.START)), HOST, 100, 60)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(12, node.bounds().width());
+            assertEquals(28, node.bounds().height());
+            assertEquals(List.of("a", "a", "b", "b", "c", "c"), canvas.texts());
+            assertEquals(0xffff0000, canvas.draws.get(0).color);
+            assertEquals(1, canvas.draws.get(0).x);
+            assertEquals(4, canvas.draws.get(0).y);
+            assertEquals(6, canvas.draws.get(5).x);
+            assertEquals(16, canvas.draws.get(5).y);
+            assertTrue(canvas.blueLines.contains(new UiRect(0, 24, 12, 26)));
+        }
+    }
+
+    @Test
+    void nestedInlineElementsComposeAndReflowWithoutReplacingSourceText() {
+        TextNode node = Ui.inlineText(InlineContent.builder().append("a").open("strong").open("link")
+            .append("b").close().close().build()).id("copy");
+        UiNode row = Ui.row(node).styleSheet(CssStyleSheet.parse("""
+            #copy > strong { font-weight:bold; --ink:#123456 }
+            #copy strong > link { color:var(--ink) }
+            #copy > link { color:red }
+            """));
+        try (var runtime = new UiRuntime(scope -> row, HOST, 80, 40)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(10, node.bounds().width());
+            assertEquals(0xff123456, canvas.draws.get(1).color);
+            assertTrue(canvas.draws.get(1).span.bold());
+            assertEquals(1, node.spanIndexAt(9, 5));
+            row.styleSheet(null);
+            runtime.layout();
+            assertEquals(8, node.bounds().width());
+            assertEquals(-1, node.spanIndexAt(9, 5));
+        }
+    }
+
+    @Test
+    void nativeContentReceivesTheSameFontForLayoutAndPaint() {
+        class Native implements HostText {
+            UiStyle measured;
+            TextHorizontalAlign alignment;
+            @Override public Size measure(float maxWidth, boolean wrap) { return new Size(6, 10); }
+            @Override public Size measure(float maxWidth, boolean wrap, UiStyle style) {
+                assertFalse(wrap);
+                measured = style;
+                return measure(maxWidth, wrap);
+            }
+            @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) {
+                assertFalse(wrap);
+                assertSame(measured, context.node().style());
+                alignment = align;
+            }
+        }
+        Native content = new Native();
+        HostTextNode node = Ui.hostText(content).wrap(true).style("font:20px Wide; white-space:nowrap; text-align:right");
+        try (var runtime = new UiRuntime(scope -> Ui.row(node).style(s -> s.alignItems(Align.START)), HOST, 100, 40)) {
+            runtime.render(new Canvas());
+            assertEquals(12, node.bounds().width());
+            assertEquals(20, node.bounds().height());
+            assertEquals("Wide", content.measured.property("font-family", String.class));
+            assertEquals(TextHorizontalAlign.END, content.alignment);
+        }
+    }
+
+    @Test
+    void invalidShorthandDoesNotResetWinningLonghands() {
+        TextNode node = Ui.text("x").style("font-weight:bold; font:italic 12px; font-size:-2px; text-shadow:0 0 -1px red");
+        try (var runtime = new UiRuntime(scope -> Ui.row(node), HOST, 100, 30)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(6, node.bounds().width());
+            assertEquals(List.of("x"), canvas.texts());
+            assertFalse(canvas.draws.get(0).span.italic());
+        }
+    }
+
+    private record Draw(TextSpan span, int x, int y, int color, double scale) { }
+
+    private static final class Canvas implements PaintCanvas {
+        final List<Draw> draws = new ArrayList<>();
+        final List<UiRect> blueLines = new ArrayList<>();
+        double scale = 1;
+        List<String> texts() { return draws.stream().map(d -> d.span.text()).toList(); }
+        @Override public void drawSpan(TextSpan span, int x, int y, int color, boolean shadow) {
+            draws.add(new Draw(span, x, y, span.color() == null ? color : span.color(), scale));
+        }
+        @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
+            draws.add(new Draw(TextSpan.of(text), x, y, color, scale));
+        }
+        @Override public void fillRect(int left, int top, int right, int bottom, int color) {
+            if (color == 0xff0000ff) blueLines.add(new UiRect(left, top, right, bottom));
+        }
+        @Override public boolean supportsTransforms() { return true; }
+        @Override public void pushTransform(double x, double y, double scale, double opacity) { this.scale = scale; }
+        @Override public void popTransform() { scale = 1; }
+        @Override public void pushClip(int left, int top, int right, int bottom) { }
+        @Override public void popClip() { }
+    }
+}

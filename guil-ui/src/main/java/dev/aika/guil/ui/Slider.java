@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Node;
+import dev.aika.guil.Size;
 
 import java.util.List;
 import java.util.Objects;
@@ -12,6 +13,7 @@ public final class Slider extends FluentNode<Slider> {
     Slider self() { return this; }
 
     private static final int THUMB_WIDTH = 8;
+    private static final Size INTRINSIC = new Size(80, 18);
 
     private final double min;
     private final double max;
@@ -25,13 +27,15 @@ public final class Slider extends FluentNode<Slider> {
     private boolean pointerGestureChanged;
 
     Slider(double min, double max) {
-        super(Node.leaf().minWidth(80).height(18), List.of(), false);
+        super(Node.leaf(input -> INTRINSIC).height(INTRINSIC.height()), List.of(), false);
         if (!Double.isFinite(min) || !Double.isFinite(max) || max < min) {
             throw new IllegalArgumentException("Slider requires finite min <= max");
         }
         this.min = min;
         this.max = max;
         this.value = min;
+        parts("track", "fill");
+        createPart("thumb").bounds(this::thumbBounds);
     }
 
     public double min() { return min; }
@@ -39,19 +43,33 @@ public final class Slider extends FluentNode<Slider> {
     public double value() { return value; }
     public double step() { return step; }
 
-    /** Unclipped default thumb for the current value, in the same untransformed space as {@link #bounds()}. */
+    /** Unclipped thumb for the current value, in the same untransformed space as {@link #bounds()}. */
     public UiRect thumbBounds() {
         if (bounds.isEmpty()) return UiRect.EMPTY;
+        UiRect content = contentBounds();
+        return thumbBounds(content, trackBounds(content));
+    }
+
+    private UiRect trackBounds(UiRect content) {
+        int height = Math.min(4, Math.max(2, content.height() / 3));
+        return ControlPart.center(partStyle("track"), content, content.width(), height);
+    }
+
+    private UiRect thumbBounds(UiRect content, UiRect track) {
+        UiStyle thumb = partStyle("thumb");
+        int width = ControlPart.size(thumb, true, track.width(), THUMB_WIDTH);
+        int height = ControlPart.size(thumb, false, content.height(), content.height() - 2);
         double ratio = max > min ? (value - min) / (max - min) : 0.0;
-        int offset = (int) Math.round(ratio * Math.max(0, bounds.width() - THUMB_WIDTH));
-        int left = isRtl() ? bounds.right() - THUMB_WIDTH - offset : bounds.left() + offset;
-        int top = bounds.top() + 1;
-        return new UiRect(left, top, left + THUMB_WIDTH, Math.max(top, bounds.bottom() - 1));
+        int offset = (int) Math.round(ratio * (track.width() - width));
+        int left = isRtl() ? track.right() - width - offset : track.left() + offset;
+        int top = content.top() + (content.height() - height) / 2;
+        return new UiRect(left, top, left + width, top + height);
     }
 
     public Slider value(double value) {
         checkMutation();
         this.value = clampAndSnap(value);
+        if (runtime != null) runtime.invalidateHover();
         return this;
     }
 
@@ -116,6 +134,7 @@ public final class Slider extends FluentNode<Slider> {
         double next = clampAndSnap(nextRaw);
         if (Double.doubleToLongBits(next) == Double.doubleToLongBits(value)) return false;
         value = next;
+        if (runtime != null) runtime.invalidateHover();
         if (pointerGestureActive) pointerGestureChanged = true;
         if (boundState != null) boundState.set(next);
         if (onChange != null) onChange.accept(next);
@@ -123,14 +142,21 @@ public final class Slider extends FluentNode<Slider> {
     }
 
     private void updateFromPointer(double x) {
-        int usable = Math.max(1, bounds.width() - THUMB_WIDTH);
-        double offset = isRtl() ? bounds.right() - x : x - bounds.left();
-        double t = Math.max(0.0, Math.min(1.0, (offset - THUMB_WIDTH / 2.0) / usable));
+        UiRect track = trackBounds(contentBounds());
+        int width = ControlPart.size(partStyle("thumb"), true, track.width(), THUMB_WIDTH);
+        int usable = track.width() - width;
+        if (usable == 0) return;
+        double offset = isRtl() ? track.right() - x : x - track.left();
+        double t = Math.max(0.0, Math.min(1.0, (offset - width / 2.0) / usable));
         updateFromUser(min + t * (max - min));
     }
 
     @Override CursorShape defaultCursor(double x, double y) {
         return thumbBounds().contains(x, y) ? CursorShape.RESIZE_EW : CursorShape.DEFAULT;
+    }
+
+    @Override boolean activatesPart(StylePart part) {
+        return part.name().equals("thumb") ? pointerGestureActive : super.activatesPart(part);
     }
 
     @Override boolean isFocusableNode() { return true; }
@@ -182,25 +208,28 @@ public final class Slider extends FluentNode<Slider> {
 
     @Override
     void paintSelf(PaintContext context) {
-        super.paintSelf(context);
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().sliderPainter();
         if (delegate != null) { delegate.paint(context); return; }
+        super.paintSelf(context);
         UiTheme theme = context.theme();
-        PaintCanvas canvas = context.canvas();
-        int trackHeight = Math.min(4, Math.max(2, bounds.height() / 3));
-        int trackTop = bounds.top() + (bounds.height() - trackHeight) / 2;
-        int trackBottom = trackTop + trackHeight;
-        fillClipped(canvas, visible, bounds.left(), trackTop, bounds.right(), trackBottom, theme.controlBackground());
-        UiRect thumb = thumbBounds();
-        int center = thumb.left() + thumb.width() / 2;
-        boolean rtl = isRtl();
-        fillClipped(canvas, visible, rtl ? center : bounds.left(), trackTop, rtl ? bounds.right() : center, trackBottom,
-            context.disabled() ? theme.disabledTextColor() : theme.accentColor());
+        UiStyle trackStyle = partStyle("track");
+        UiStyle fillStyle = partStyle("fill");
+        UiStyle thumbStyle = partStyle("thumb");
         int thumbColor = context.disabled() ? theme.buttonDisabledBackground()
             : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
-        fillClipped(canvas, visible, thumb.left(), thumb.top(), thumb.right(), thumb.bottom(), thumbColor);
+        if (trackStyle != UiStyle.DEFAULT || fillStyle != UiStyle.DEFAULT || thumbStyle != UiStyle.DEFAULT
+                || ((theme.controlBackground() | theme.accentColor() | thumbColor) >>> 24) != 0) {
+            UiRect content = contentBounds();
+            UiRect track = trackBounds(content);
+            UiRect thumb = thumbBounds(content, track);
+            int center = thumb.left() + thumb.width() / 2;
+            boolean rtl = isRtl();
+            ControlPart.paint(context, trackStyle, track, theme.controlBackground());
+            ControlPart.fill(context, fillStyle, track, rtl ? track.right() - center : center - track.left(), rtl, theme.accentColor());
+            ControlPart.paint(context, thumbStyle, thumb, thumbColor);
+        }
         paintFocusOutline(context);
     }
 }

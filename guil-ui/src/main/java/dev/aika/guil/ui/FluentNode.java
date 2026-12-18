@@ -16,6 +16,22 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
 
     abstract S self();
 
+    @Override public S attribute(String name, String value) { super.attribute(name, value); return self(); }
+    @Override public S part(UiNode owner, String name) { super.part(owner, name); return self(); }
+    @Override public S parts(String... names) { super.parts(names); return self(); }
+
+    @Override public S id(String id) { super.id(id); return self(); }
+    @Override public S styleType(String type) { super.styleType(type); return self(); }
+    @Override public S addClass(String... names) { super.addClass(names); return self(); }
+    @Override public S removeClass(String name) { super.removeClass(name); return self(); }
+    @Override public S toggleClass(String name, boolean present) { super.toggleClass(name, present); return self(); }
+    @Override public S bindClass(String name, ReadOnlyState<Boolean> state) { super.bindClass(name, state); return self(); }
+    @Override public S styleSheet(CssStyleSheet sheet) { super.styleSheet(sheet); return self(); }
+    @Override public S style(String declarations) { super.style(declarations); return self(); }
+    @Override public S style(List<CssDeclaration> declarations) { super.style(declarations); return self(); }
+    @Override public S variables(Consumer<VariableEditor> editor) { super.variables(editor); return self(); }
+    @Override public S defaultStyle(Consumer<UiStyle.Builder> editor) { super.defaultStyle(editor); return self(); }
+
     @Override
     public S theme(UiTheme theme) {
         super.theme(theme);
@@ -117,6 +133,9 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
         super.visible(state);
         return self();
     }
+
+    @Override public S surfacePainter(CustomPainter painter) { super.surfacePainter(painter); return self(); }
+    @Override public S overlayPainter(CustomPainter painter) { super.overlayPainter(painter); return self(); }
 
     @Override
     public S panelBackground(boolean enabled) {

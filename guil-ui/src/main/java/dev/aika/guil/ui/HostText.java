@@ -2,10 +2,22 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Size;
 
-/** Host-native text content that measures and paints using the host's active text implementation. */
+/**
+ * Opaque native content such as a translated label. For CSS-addressable runs and source hit
+ * testing use {@link Ui#hostText(InlineContent, HostTextLayoutEngine)} instead.
+ */
 public non-sealed interface HostText extends TextContent {
     /** Measures this text. The width is infinite when wrapping is disabled or unconstrained. */
     Size measure(float maxWidth, boolean wrap);
+
+    /**
+     * Measures opaque native content with the same computed style available during paint through
+     * {@code context.node().style()}. Font-size scaling, wrapping and alignment are already handled
+     * by the node. Hosts with native font selection or shaping can apply the remaining typography here.
+     */
+    default Size measure(float maxWidth, boolean wrap, UiStyle style) {
+        return measure(maxWidth, wrap);
+    }
 
     /**
      * Paints this text within the content bounds. {@link HostTextNode} resolves alignment

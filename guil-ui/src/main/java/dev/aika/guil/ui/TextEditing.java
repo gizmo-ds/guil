@@ -6,16 +6,12 @@ import java.util.List;
 
 /** Shared code-point aware text editing helpers used by text controls. */
 final class TextEditing {
-    static void paintSurface(PaintContext context, UiStyle style) {
-        UiTheme theme = context.theme();
-        UiRect visible = context.visibleBounds();
-        PaintCanvas canvas = context.canvas();
-        canvas.fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
-            style.backgroundColor() != null ? style.backgroundColor() : theme.controlBackground());
-        int borderColor = context.focused() && !context.disabled()
-            ? (style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.controlFocusedBorder())
-            : (style.borderColor() != null ? style.borderColor() : theme.controlBorder());
-        UiNode.drawOutline(canvas, context.bounds(), visible, borderColor);
+    static void highlight(PaintContext context, UiStyle part, UiRect clip, int left, int top, int right, int bottom, int color) {
+        if (part == UiStyle.DEFAULT) {
+            UiNode.fillClipped(context.canvas(), clip, left, top, right, bottom, color);
+        } else {
+            ControlPart.paint(context, part, new UiRect(left, top, right, bottom).intersect(clip), color);
+        }
     }
 
     private TextEditing() {
@@ -47,15 +43,30 @@ final class TextEditing {
         private final TextMeasurer measurer;
         private final boolean rtl;
         private final TextLineLayout layout;
+        private final UiStyle style;
+        private final TextSpan span;
+        private final CssTextPaint.Glyphs glyphs;
+        private final float scale;
+        private final float naturalWidth;
         private int selectionStart, selectionEnd;
         private List<TextSelectionRange> ranges;
 
-        Line(String text, int start, int end, TextMeasurer measurer, boolean rtl) {
+        Line(String text, int start, int end, TextMeasurer measurer, boolean rtl, UiStyle style) {
             this.text = text.substring(start, end);
             this.start = start;
             this.measurer = measurer;
             this.rtl = rtl;
-            layout = measurer.layoutLine(this.text, rtl ? Direction.RTL : Direction.LTR);
+            this.style = style;
+            scale = CssTypography.scale(style, measurer);
+            span = CssTypography.span(style, TextSpan.of(CssTypography.transform(style, this.text)));
+            float spacing = CssTypography.spacing(style);
+            glyphs = spacing == 0 || scale == 0 ? null : new CssTextPaint.Glyphs(measurer, span, spacing / scale);
+            // The host layout API accepts unstyled strings and returns UTF-16 indices into that string.
+            // When casing expands a character, keep caret positions in source space via prefix measurement.
+            layout = scale > 0 && span.isPlain() && glyphs == null && span.text().length() == this.text.length()
+                ? measurer.layoutLine(span.text(), rtl ? Direction.RTL : Direction.LTR) : null;
+            naturalWidth = layout != null ? layout.width() : glyphs != null ? glyphs.size().width()
+                : CssTypography.measure(measurer, style, span, scale).width();
         }
 
         String text() { return text; }
@@ -81,24 +92,48 @@ final class TextEditing {
             return ranges;
         }
 
-        void paintSelection(PaintCanvas canvas, UiRect content, UiRect clip, int scroll, int top, int bottom,
-                            int from, int to, int color) {
+        void paintSelection(PaintContext context, UiRect content, UiRect clip, int scroll, int top, int bottom,
+                            int from, int to) {
+            UiStyle part = context.node().partStyle("selection");
+            int color = context.theme().accentColor();
+            if ((color >>> 24) == 0) {
+                int foreground = context.textColor();
+                color = (foreground & 0xffffff) | ((foreground >>> 24) / 3 << 24);
+            }
             if (visual()) {
                 int origin = left(content, scroll);
                 for (TextSelectionRange range : ranges(from, to)) {
-                    UiNode.fillClipped(canvas, clip, origin + Math.round(range.left()), top,
-                        origin + Math.round(range.right()), bottom, color);
+                    highlight(context, part, clip, origin + Math.round(range.left() * scale), top,
+                        origin + Math.round(range.right() * scale), bottom, color);
                 }
             } else {
                 int x1 = screenX(content, rtl, offset(from), scroll);
                 int x2 = screenX(content, rtl, offset(to), scroll);
-                UiNode.fillClipped(canvas, clip, Math.min(x1, x2), top, Math.max(x1, x2), bottom, color);
+                highlight(context, part, clip, Math.min(x1, x2), top, Math.max(x1, x2), bottom, color);
             }
         }
 
-        int width() {
-            if (layout != null) return Math.round(layout.width());
-            return Math.round(measurer.measure(text).width());
+        int width() { return Math.round(naturalWidth * scale); }
+
+        int alignment(int available) {
+            int spare = available - width();
+            if (spare <= 0) return 0;
+            int left = CssTypography.align(style, TextHorizontalAlign.START).offset(spare, rtl);
+            return rtl ? spare - left : left;
+        }
+
+        void paint(PaintContext context, UiRect content, int scroll, int top, int glyphHeight) {
+            if (scale == 0 || text.isEmpty()) return;
+            int x = left(content, scroll);
+            PaintCanvas canvas = context.canvas();
+            PaintCanvas backend = scale == 1 ? null : TextScale.requireTransforms(canvas);
+            if (backend != null) backend.pushTransform(TextScale.translate(x, scale), TextScale.translate(top, scale), scale, 1);
+            try {
+                CssTextPaint.draw(canvas, style, span, x, top, Math.round(naturalWidth), glyphHeight,
+                    context.textColor(), context.textShadow(), scale, glyphs);
+            } finally {
+                if (backend != null) backend.popTransform();
+            }
         }
 
         int left(UiRect content, int scroll) {
@@ -136,14 +171,14 @@ final class TextEditing {
 
         TextCaret hitTest(double distance) {
             if (layout instanceof VisualTextLineLayout visual) {
-                return document(visual.hitTest((float) (rtl ? width() - distance : distance)));
+                return document(visual.hitTest((float) ((rtl ? width() - distance : distance) / scale)));
             }
             return new TextCaret(indexAt(distance));
         }
 
         int offset(TextCaret caret) {
             if (layout instanceof VisualTextLineLayout visual) {
-                int x = Math.round(visual.caretX(local(caret)));
+                int x = Math.round(visual.caretX(local(caret)) * scale);
                 return rtl ? width() - x : x;
             }
             return offset(caret.index());
@@ -151,16 +186,25 @@ final class TextEditing {
 
         int offset(int index) {
             if (layout != null) {
-                int x = Math.round(layout.caretX(index - start));
+                int x = Math.round(layout.caretX(index - start) * scale);
                 return rtl ? width() - x : x;
             }
-            int prefix = index == start ? 0 : Math.round(measurer.measure(text.substring(0, index - start)).width());
+            int prefix = Math.round(prefixWidth(index - start));
             return rtl && !writesRtl(text, 0, text.length()) ? width() - prefix : prefix;
+        }
+
+        private float prefixWidth(int end) {
+            if (end == 0) return 0;
+            if (end == text.length()) return naturalWidth * scale;
+            String prefix = span.text().length() == text.length() ? span.text().substring(0, end)
+                : CssTypography.transform(style, text.substring(0, end));
+            if (span.isPlain() && glyphs == null) return measurer.measure(prefix).width() * scale;
+            return CssTypography.measure(measurer, style, span.withText(prefix), scale).width() * scale;
         }
 
         int indexAt(double distance) {
             if (layout != null) {
-                int index = layout.indexAt((float) (rtl ? width() - distance : distance));
+                int index = layout.indexAt((float) ((rtl ? width() - distance : distance) / scale));
                 return start + floorBoundary(text, Math.max(0, Math.min(text.length(), index)));
             }
             if (rtl && !writesRtl(text, 0, text.length())) distance = width() - distance;
@@ -168,7 +212,7 @@ final class TextEditing {
             double nearest = Math.abs(distance);
             for (int index = 0; index < text.length();) {
                 index = nextBoundary(text, index);
-                double prefix = measurer.measure(text.substring(0, index)).width();
+                double prefix = prefixWidth(index);
                 double delta = Math.abs(distance - prefix);
                 if (delta <= nearest) {
                     nearest = delta;

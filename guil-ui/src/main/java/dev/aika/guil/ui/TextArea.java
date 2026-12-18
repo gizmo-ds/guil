@@ -29,7 +29,7 @@ public final class TextArea extends TextEditor<TextArea> {
     private int widestLineWidth;
 
     TextArea() {
-        super(Node.leaf().minWidth(160).height(60).padding(4, 6));
+        super(Node.leaf());
     }
 
     /** Current horizontal scroll offset in logical pixels. */
@@ -39,6 +39,7 @@ public final class TextArea extends TextEditor<TextArea> {
     /** Number of hard lines, including a trailing empty line after a final newline. */
     public int lineCount() { return lineStarts().length; }
 
+    @Override int rows() { return lineCount(); }
     @Override String sanitizeText(String value) { return TextEditing.normalizeLineEndings(value); }
     @Override String sanitizePaste(String value) { return TextEditing.normalizeMultiline(value); }
     @Override void onTextUnchanged() { ensureCaretVisible(); }
@@ -98,7 +99,7 @@ public final class TextArea extends TextEditor<TextArea> {
             }
         }
         if (handleCommonEditKey(key, command)) return true;
-        if (key == UiKey.ENTER) { replaceSelection("\n"); return true; }
+        if (key == UiKey.ENTER && !readOnly()) { replaceSelection("\n"); return true; }
         if (key == UiKey.UP) { moveVertically(-1, shift); return true; }
         if (key == UiKey.DOWN) { moveVertically(1, shift); return true; }
         if (key == UiKey.PAGE_UP) { moveVertically(-pageLines(), shift); return true; }
@@ -121,6 +122,7 @@ public final class TextArea extends TextEditor<TextArea> {
 
     @Override
     void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
+        boolean shown = placeholderShown();
         String prev = text;
         String next = prev.substring(0, start) + replacement + prev.substring(end);
         boolean singleLine = !containsNewline(prev, start, end) && replacement.indexOf('\n') < 0;
@@ -130,7 +132,7 @@ public final class TextArea extends TextEditor<TextArea> {
         } else {
             rebuildLineStarts();
         }
-        finishCommit(next, start + replacement.length(), affinity);
+        finishCommit(shown, start + replacement.length(), affinity);
     }
 
     private void updateSingleLine(String prev, int start, int delta) {
@@ -153,7 +155,7 @@ public final class TextArea extends TextEditor<TextArea> {
             boolean rtl = isRtl();
             if (measuredWith == measurer && measuredRtl == rtl) {
                 TextEditing.Line updated = new TextEditing.Line(
-                    text, lineStarts[editedLine], lineEnd(lineStarts, editedLine), measurer, rtl);
+                    text, lineStarts[editedLine], lineEnd(lineStarts, editedLine), measurer, rtl, style);
                 visibleRows.put(editedLine, updated);
                 int oldWidth = lineWidths[editedLine];
                 int newWidth = updated.width();
@@ -260,13 +262,14 @@ public final class TextArea extends TextEditor<TextArea> {
     }
 
     private TextCaret indexAtLineX(int[] starts, int line, double localX, TextMeasurer measurer) {
-        return row(starts, line, measurer, isRtl()).hitTest(localX);
+        TextEditing.Line row = row(starts, line, measurer, isRtl());
+        return row.hitTest(localX - row.alignment(contentBounds().width()));
     }
 
     private TextEditing.Line row(int[] starts, int line, TextMeasurer measurer, boolean rtl) {
         TextEditing.Line cached = visibleRows.get(line);
         if (cached != null && cached.matches(measurer, rtl)) return cached;
-        return new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl);
+        return new TextEditing.Line(text, starts[line], lineEnd(starts, line), measurer, rtl, style);
     }
 
     private int caretX(TextMeasurer measurer, boolean rtl) {
@@ -274,15 +277,11 @@ public final class TextArea extends TextEditor<TextArea> {
         int line = lineIndex(starts, cursor());
         TextEditing.Line row = row(starts, line, measurer, rtl);
         visibleRows.put(line, row);
-        return row.offset(caret);
+        return row.offset(caret) + row.alignment(contentBounds().width());
     }
 
     private int caretLine() {
         return lineIndex(lineStarts(), cursor());
-    }
-
-    private int lineHeight(TextMeasurer measurer) {
-        return Math.max(1, Math.round(measurer.lineHeight()));
     }
 
     private void rebuildLineStarts() {
@@ -323,7 +322,11 @@ public final class TextArea extends TextEditor<TextArea> {
         if (runtime == null) return 0;
         int contentWidth = contentBounds().width();
         if (contentWidth <= 0) return 0;
-        TextMeasurer measurer = runtime.textMeasurer();
+        return Math.max(0, textWidth(runtime.textMeasurer()) - contentWidth + 1);
+    }
+
+    @Override
+    int textWidth(TextMeasurer measurer) {
         boolean rtl = isRtl();
         if (measuredText != text || measuredWith != measurer || measuredRtl != rtl) {
             if (measuredRtl != rtl || measuredWith != measurer) desiredCaretX = -1;
@@ -341,7 +344,7 @@ public final class TextArea extends TextEditor<TextArea> {
             measuredText = text;
             measuredWith = measurer;
         }
-        return Math.max(0, widestLineWidth - contentWidth + 1);
+        return widestLineWidth;
     }
 
     private int maxScrollY() {
@@ -420,7 +423,6 @@ public final class TextArea extends TextEditor<TextArea> {
         TextMeasurer measurer = runtime.textMeasurer();
         int lineHeight = lineHeight(measurer);
         int[] starts = lineStarts();
-        int color = context.disabled() ? theme.disabledTextColor() : context.textColor();
         syncFocusBlink(context);
 
         boolean rtl = isRtl();
@@ -442,27 +444,26 @@ public final class TextArea extends TextEditor<TextArea> {
                     TextEditing.Line row = row(starts, line, measurer, rtl);
                     visibleRows.put(line, row);
                     if (line == cursorLine) cursorRow = row;
+                    int scroll = scrollX - row.alignment(content.width());
                     if (selectionStart != selectionEnd) {
                         int selectedStart = Math.max(selectionStart, start);
                         int selectedEnd = Math.min(selectionEnd, end);
                         if (selectedStart < selectedEnd) {
-                            row.paintSelection(canvas, content, inner, scrollX, lineTop, lineTop + lineHeight,
-                                selectedStart, selectedEnd, theme.accentColor());
+                            row.paintSelection(context, content, inner, scroll, lineTop, lineTop + lineHeight,
+                                selectedStart, selectedEnd);
                         }
                     }
-                    if (start < end) {
-                        canvas.drawText(row.text(), row.left(content, scrollX), lineTop,
-                            color, context.textShadow());
-                    }
+                    paintLine(context, row, content, scroll, lineTop);
                 }
             }
-            if (caretBlinkVisible(context)) {
-                if (cursorRow == null && !text.isEmpty()) return;
-                int offset = cursorRow == null ? 0 : cursorRow.offset(caret);
-                int caretX = TextEditing.screenX(content, rtl, offset, scrollX) - (rtl ? 1 : 0);
-                int caretTop = content.top() + cursorLine * lineHeight - scrollY;
-                fillClipped(canvas, inner, caretX, caretTop, caretX + 1, caretTop + lineHeight, color);
+            if (cursorRow == null) {
+                if (!text.isEmpty() || !context.focused()) return;
+                cursorRow = row(starts, cursorLine, measurer, rtl);
+                visibleRows.put(cursorLine, cursorRow);
             }
+            int caretTop = content.top() + cursorLine * lineHeight - scrollY;
+            paintCaret(context, content, inner, cursorRow.offset(caret), scrollX - cursorRow.alignment(content.width()),
+                caretTop, caretTop + lineHeight);
         } finally {
             canvas.popClip();
         }

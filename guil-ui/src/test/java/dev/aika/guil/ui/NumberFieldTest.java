@@ -311,11 +311,12 @@ class NumberFieldTest {
 
     @Test
     void invalidTextDrawsTheInvalidOutlineAroundTheEditor() {
-        NumberField field = new NumberField(0, 10);
+        int invalid = 0xffb22222;
+        NumberField field = new NumberField(0, 10).invalidBorderColor(invalid);
         try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 240, 40)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas);
-            assertFalse(canvas.fillColors.contains(UiTheme.DEFAULT.invalidBorderColor()));
+            assertFalse(canvas.fillColors.contains(invalid));
 
             replaceText(runtime, field, "abc");
             assertFalse(field.valid());
@@ -325,18 +326,16 @@ class NumberFieldTest {
             UiRect editor = field.textField().bounds();
             UiRect composite = field.bounds();
             assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.right(), editor.top() + 1),
-                UiTheme.DEFAULT.invalidBorderColor()), "invalid text is outlined with the configured color");
+                invalid), "invalid text is outlined with the configured color");
             assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.left() + 1, editor.bottom()),
-                UiTheme.DEFAULT.invalidBorderColor()));
+                invalid));
             assertFalse(canvas.hasFill(new UiRect(composite.left(), composite.top(), composite.right(), composite.top() + 1),
-                UiTheme.DEFAULT.invalidBorderColor()),
-                "the outline follows the editor, not the whole composite");
+                invalid), "the outline follows the editor, not the whole composite");
         }
     }
 
     @Test
     void invalidOutlineInheritsThemeUnlessExplicitlyOverridden() {
-        assertEquals(0xFFE05252, UiTheme.DEFAULT.invalidBorderColor());
         int themed = 0xFF234567;
         UiTheme theme = UiTheme.builder().invalidBorderColor(themed).build().toBuilder().build();
         assertEquals(themed, theme.invalidBorderColor());
@@ -350,7 +349,10 @@ class NumberFieldTest {
             assertInvalidOutline(runtime, field, 0xFFABCDEF);
             field.invalidBorderColor(0);
             assertEquals(0, field.invalidBorderColor());
-            assertInvalidOutline(runtime, field, 0);
+            RecordingCanvas transparent = new RecordingCanvas();
+            runtime.render(transparent);
+            assertFalse(transparent.fillColors.contains(themed));
+            assertFalse(transparent.fillColors.contains(0));
             field.invalidBorderColor(null);
             assertNull(field.invalidBorderColor());
             assertInvalidOutline(runtime, field, themed);
@@ -366,7 +368,8 @@ class NumberFieldTest {
 
     @Test
     void invalidOutlineFollowsTheEditorPaintTransform() {
-        NumberField field = new NumberField(0, 10);
+        int invalid = 0xffdb3020;
+        NumberField field = new NumberField(0, 10).invalidBorderColor(invalid);
         field.textField().visual(visual -> visual.translateX(10).translateY(5).scale(0.5));
         try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 240, 40)) {
             replaceText(runtime, field, "abc");
@@ -375,8 +378,39 @@ class NumberFieldTest {
 
             UiRect expected = field.textField().localGeometry.screenRect(field.textField().bounds());
             assertTrue(canvas.hasFill(new UiRect(expected.left(), expected.top(), expected.right(), expected.top() + 1),
-                UiTheme.DEFAULT.invalidBorderColor()),
-                "the invalid outline follows the editor's paint transform");
+                invalid), "the invalid outline follows the editor's paint transform");
+        }
+    }
+
+    @Test
+    void bareNumberHasNoDecorationEvenWhenInvalidAndPartsKeepTheirActions() {
+        NumberField field = Ui.numberField(0, 9).value(3);
+        try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 180, 50)) {
+            replaceText(runtime, field, "oops");
+            assertFalse(field.valid());
+            assertTrue(runtime.focus(null));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertTrue(canvas.fillColors.isEmpty());
+            assertEquals(field.textField().bounds(), field.textField().contentBounds());
+            field.styleSheet(CssStyleSheet.parse("""
+                number::part(input) { padding: 2px; border: 1px solid #123456; background: #abcdef; }
+                number::part(increment) { width: 23px; background-color: #102030; }
+                number::part(decrement) { width: 17px; background-color: #405060; }
+                """));
+            runtime.render(canvas);
+            assertEquals(3, field.textField().contentBounds().left() - field.textField().bounds().left());
+            assertTrue(canvas.fillColors.contains(0xff123456));
+            assertTrue(canvas.fillColors.contains(0xffabcdef));
+            assertEquals(23, field.incrementButton().bounds().width());
+            assertEquals(17, field.decrementButton().bounds().width());
+            assertTrue(canvas.hasFill(field.incrementButton().bounds(), 0xff102030));
+            assertTrue(canvas.hasFill(field.decrementButton().bounds(), 0xff405060));
+            click(runtime, field.incrementButton());
+            assertEquals(4, field.value());
+            assertTrue(field.valid());
+            click(runtime, field.decrementButton());
+            assertEquals(3, field.value());
         }
     }
 
@@ -387,6 +421,7 @@ class NumberFieldTest {
     }
 
     private static void click(UiRuntime runtime, UiNode node) {
+        runtime.layout();
         UiRect bounds = node.bounds();
         double x = (bounds.left() + bounds.right()) / 2.0;
         double y = (bounds.top() + bounds.bottom()) / 2.0;

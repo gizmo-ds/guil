@@ -15,6 +15,7 @@ class DropdownTest {
     void menuInsetReservesSpaceAndKeepsBorderClicksOutOfOptions() {
         Dropdown<String> dropdown = Ui.dropdown("First", "Second").style(s -> s.width(40));
         dropdown.theme(UiTheme.builder().metrics(m -> m.dropdownMenuInset(2)).build());
+        dropdown.styleSheet(CssStyleSheet.parse("dropdown::part(option) { padding: 4px 12px; }"));
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
                 () -> text -> new Size(text.length() * 5, 10), 30, 40, 140, 100)) {
             assertTrue(runtime.focus(dropdown.button()));
@@ -75,23 +76,66 @@ class DropdownTest {
             assertTrue(runtime.focus(dropdown.button()));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             UiNode menu = runtime.focused();
-            assertEquals(36, menu.bounds().height());
+            assertEquals(20, menu.bounds().height());
             runtime.keyDown(UiKey.DOWN, 0);
             state.get().set(nativeText);
             runtime.layout();
             assertSame(slot, dropdown.button().children().get(1));
             assertSame(menu, runtime.focused());
-            assertEquals(124, menu.bounds().width());
-            assertEquals(56, menu.bounds().height());
+            assertEquals(100, menu.bounds().width());
+            assertEquals(30, menu.bounds().height());
+            assertEquals(20, menu.children().get(0).bounds().height());
+            assertEquals(10, menu.children().get(1).bounds().height());
             assertNotSame(menu.children().get(0).children().get(0), dropdown.button().children().get(0));
             size.set(new Size(130, 26));
             runtime.invalidateTextMetrics();
             runtime.layout();
-            assertEquals(154, menu.bounds().width());
-            assertEquals(68, menu.bounds().height());
+            assertEquals(130, menu.bounds().width());
+            assertEquals(36, menu.bounds().height());
             runtime.keyDown(UiKey.ENTER, 0);
             assertEquals(2, dropdown.selected());
             assertSame(rich, ((TextNode) dropdown.button().children().get(0)).richText());
+        }
+    }
+
+    @Test
+    void scopedPartsStyleTheDetachedMenuAndResizeItWhileOpen() {
+        var dropdown = Ui.dropdown("One", "Second").style(s -> s.width(32));
+        UiNode root = Ui.column(dropdown).styleSheet(CssStyleSheet.parse("""
+            column { --ink: #aabbcc; }
+            dropdown::part(trigger) { padding: 2px; }
+            dropdown::part(arrow) { width: 11px; color: #345678; }
+            dropdown[open]::part(menu) { border: 2px solid #112233; padding: 1px; gap: 3px; }
+            dropdown::part(option) { color: var(--ink); padding: 3px 9px; }
+            .large dropdown::part(option) { padding: 5px 12px; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, () -> text -> new Size(text.length() * 5, 10), 200, 140)) {
+            assertEquals(14, dropdown.button().bounds().height());
+            assertEquals(11, dropdown.button().indicatorBounds().width());
+            assertEquals(0xff345678, dropdown.button().children().get(1).style().textColor());
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            assertEquals(54, menu.bounds().width());
+            assertEquals(41, menu.bounds().height());
+            assertEquals(0xffaabbcc, menu.children().get(0).style().textColor());
+            assertEquals(menu.bounds().left() + 3, menu.children().get(0).bounds().left());
+            root.addClass("large");
+            runtime.layout();
+            assertEquals(60, menu.bounds().width());
+            assertEquals(49, menu.bounds().height());
+            root.styleSheet(CssStyleSheet.parse("dropdown::part(menu) { width: 30px; height: 44px; }"));
+            runtime.layout();
+            assertEquals(30, menu.bounds().width());
+            assertEquals(44, menu.bounds().height());
+            root.styleSheet(null);
+            runtime.layout();
+            assertEquals(32, menu.bounds().width());
+            assertEquals(20, menu.bounds().height());
+            assertTrue(dropdown.button().indicatorBounds().isEmpty());
+            click(runtime, menu.bounds().left() + 1, menu.bounds().bottom() - 1);
+            assertEquals("Second", dropdown.selected());
+            assertFalse(dropdown.isOpen());
         }
     }
 

@@ -14,6 +14,30 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ScrollViewTest {
     @Test
+    void styledScrollbarUsesTheSameGeometryForPaintingHitTestingAndDragging() {
+        Button child = Ui.button("child").style(s -> s.size(100, 240).flexShrink(0));
+        ScrollView view = Ui.scroll(child).style(s -> s.size(100, 80));
+        view.styleSheet(CssStyleSheet.parse("""
+            scrollbar::part(track) { width: 12px; background: #123456; }
+            scrollbar::part(thumb) { width: 6px; height: 20px; background: #aabbcc; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Rect(88, 0, 100, 80), new Rect(91, 0, 97, 20)), canvas.fills);
+            assertSame(child, runtime.hitTest(87, 10));
+            assertSame(view, runtime.hitTest(88, 10));
+            assertTrue(runtime.mouseDown(94, 10, 0));
+            assertTrue(runtime.mouseDrag(94, 40, 0, 0, 30));
+            assertEquals(view.maxScrollY() / 2, view.scrollY());
+            assertTrue(runtime.mouseUp(94, 40, 0));
+            canvas.fills.clear();
+            runtime.render(canvas, -1, -1);
+            assertTrue(canvas.fills.contains(new Rect(91, 30, 97, 50)));
+        }
+    }
+
+    @Test
     void rtlScrollOriginRevealAndThumbDragUseTheRightEdge() {
         UiNode first = Ui.row().style(s -> s.size(100, 60).flexShrink(0));
         UiNode last = Ui.row().style(s -> s.size(100, 60).flexShrink(0));
@@ -76,6 +100,7 @@ class ScrollViewTest {
         Button button = Ui.button("child").onClick(clicks::incrementAndGet).style(style -> style.size(300, 200));
         ScrollView view = Ui.scrollBoth(button)
             .style(style -> style.size(100, 80).border(2).borderColor(0xff000000));
+        view.theme(UiTheme.builder().scrollbarTrack(0xff112233).build());
         try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, 0, 0);
@@ -102,7 +127,7 @@ class ScrollViewTest {
     void localThicknessControlsTrackClicksAndDragTravelOnBothAxes() {
         Button child = Ui.button("child").style(s -> s.size(200, 160));
         ScrollView view = Ui.scrollBoth(child).style(s -> s.size(100, 80));
-        view.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(10)).build());
+        view.theme(UiTheme.builder().scrollbarTrack(0xff123456).metrics(m -> m.scrollbarThickness(10)).build());
         try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, 0, 0);

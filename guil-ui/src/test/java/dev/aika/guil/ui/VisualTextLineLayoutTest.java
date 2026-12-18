@@ -82,6 +82,7 @@ class VisualTextLineLayoutTest {
             node = multiline ? new TextArea().text(text).style(s -> s.size(200, 80).direction(direction))
                 : new TextField().text(text).style(s -> s.size(200, 30).direction(direction));
             runtime = new UiRuntime(scope -> node, () -> metrics, 200, multiline ? 80 : 30);
+            runtime.theme(UiTheme.builder().accentColor(0xff2468ac).build());
             runtime.layout();
         }
 

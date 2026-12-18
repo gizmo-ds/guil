@@ -1,33 +1,44 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Length;
+import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CssStyleSheetTest {
+    private static UiRuntime mount(UiNode root) {
+        return new UiRuntime(scope -> root, () -> text -> new Size(text.length(), 10), 120, 80);
+    }
+
+    private static UiStyle computedStyle(UiNode node, CssStyleSheet sheet) {
+        try (UiRuntime runtime = mount(node.styleSheet(sheet))) {
+            return node.style();
+        }
+    }
+
     @Test
     void appliesMatchingRulesBySpecificityAndSourceOrder() {
-        CssStyleSheet sheet = new CssParser().parse("""
-            * { color: #010203; }
-            button { color: #111111; }
-            .primary { color: #222222; }
-            button.primary { color: #333333; }
-            #save { color: #444444; }
+        CssStyleSheet sheet = CssStyleSheet.parse("""
             button#save.primary { color: #555555; }
-            #save { background-color: #abcdef; }
+            #save { color: #444444; background-color: #abcdef; }
+            button.primary { color: #333333; }
+            .primary { color: #222222; }
+            button { color: #111111; }
+            * { color: #010203; }
             """);
-
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("button#save.primary").accept(builder);
-        UiStyle style = builder.build();
+        UiStyle style = computedStyle(Ui.button("Save").id("save").addClass("primary"), sheet);
 
         assertEquals(0xff555555, style.textColor());
         assertEquals(0xffabcdef, style.backgroundColor());
@@ -35,73 +46,299 @@ class CssStyleSheetTest {
 
     @Test
     void selectorGroupsUseTheStrongestSelectorThatActuallyMatches() {
-        CssStyleSheet sheet = new CssParser().parse("""
-            #save { color: #111111; }
+        CssStyleSheet sheet = CssStyleSheet.parse("""
+            #save { color: #111111; background-color: #333333; }
             .primary, #other { color: #222222; }
+            #save, .primary { background-color: #444444; }
             """);
+        UiStyle style = computedStyle(Ui.button("Save").id("save").addClass("primary"), sheet);
 
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("button#save.primary").accept(builder);
-
-        assertEquals(0xff111111, builder.build().textColor());
+        assertEquals(0xff111111, style.textColor());
+        assertEquals(0xff444444, style.backgroundColor());
     }
 
     @Test
-    void laterRulesWinWhenSpecificityTies() {
-        CssStyleSheet sheet = new CssParser().parse("""
-            .primary { color: #111111; }
-            .primary { color: #222222; }
-            """);
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("button.primary").accept(builder);
+    void laterRulesWinWhenSpecificityTiesAcrossDifferentIndexKeys() {
+        UiNode target = Ui.button("Save").addClass("primary");
+        UiNode root = Ui.column(target).styleType("panel").addClass("actions").styleSheet(CssStyleSheet.parse("""
+            panel .primary { color: #111111; background-color: #333333; }
+            .actions button { color: #222222; background-color: #444444; }
+            panel > .primary { background-color: #555555; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff222222, target.style().textColor());
+            assertEquals(0xff555555, target.style().backgroundColor());
+        }
+    }
 
-        assertEquals(0xff222222, builder.build().textColor());
+    @Test
+    void descendantsRetryEarlierAncestorsWhenTheNearestChildChainFails() {
+        UiNode target = Ui.button("Save").id("save");
+        UiNode nested = Ui.column(Ui.row(target)).styleType("panel");
+        UiNode direct = Ui.column(nested).styleType("panel");
+        UiNode root = Ui.column(direct).id("app").styleSheet(CssStyleSheet.parse("""
+            #app > panel button#save { background-color: #123456; }
+            #app > panel > button#save { background-color: #222222; }
+            #save { background-color: #333333; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff123456, target.style().backgroundColor());
+            root.id("other");
+            assertEquals(0xff333333, target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void localRootIncludesTheSheetOwnerAndStopsAtItsBoundary() {
+        UiNode target = Ui.button("Save").addClass("primary", "large");
+        UiNode scoped = Ui.column(target).styleSheet(CssStyleSheet.parse("""
+            :root { background-color: #111111; }
+            :root>button.primary.large { background-color: #222222; }
+            #outside button, #outside > :root, #outside :root > button { background-color: #333333; }
+            """));
+        UiNode sibling = Ui.button("Cancel").addClass("primary", "large");
+        UiNode outer = Ui.column(scoped, sibling).id("outside");
+        try (UiRuntime runtime = mount(outer)) {
+            assertEquals(0xff111111, scoped.style().backgroundColor());
+            assertEquals(0xff222222, target.style().backgroundColor());
+            assertNull(sibling.style().backgroundColor());
+            target.removeClass("large");
+            assertNull(target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void placeholderRulesMatchSeparatelyAndRespectCompoundStates() {
+        TextField input = Ui.textField();
+        UiNode root = Ui.column(input).styleSheet(CssStyleSheet.parse("""
+            input { color: #111111; }
+            input::placeholder { color: #222222; }
+            ::placeholder { color: #333333; }
+            :root:focus-within > input:focus:focus-visible::placeholder { color: #444444; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff222222, input.style().placeholderColor());
+            assertTrue(runtime.focus(input, true));
+            assertEquals(0xff444444, input.style().placeholderColor());
+            assertEquals(0xff111111, input.style().textColor());
+            assertTrue(runtime.focus(input, false));
+            assertEquals(0xff222222, input.style().placeholderColor());
+        }
+    }
+
+    @Test
+    void matchesAttributeOperatorsAndReactsToRemoval() {
+        UiNode target = Ui.row().attribute("tokens", "alpha beta gamma").attribute("lang", "en-US");
+        UiNode root = Ui.column(target).styleSheet(CssStyleSheet.parse("""
+            [tokens][tokens^='alpha'][tokens$=gamma][tokens*="a b"][tokens~=beta][lang|=en][lang='EN-us' i] {
+                background-color: #123456;
+            }
+            [tokens~=bet], [tokens*=""], [lang|=e] { color: #ff0000; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff123456, target.style().backgroundColor());
+            assertNull(target.style().textColor());
+            target.attribute("lang", null);
+            assertNull(target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void functionalPseudoClassesUseMaximumSpecificityOrZeroAndTrackNestedCombinators() {
+        UiNode target = Ui.button("Save").id("save").addClass("primary");
+        UiNode root = Ui.column(target).addClass("panel").styleSheet(CssStyleSheet.parse("""
+            .primary { background-color: #112233; }
+            :where(#save) { background-color: #ff0000; }
+            :is(#other, .panel > button):not(#forbidden, .hidden) { color: #223344; }
+            button#save.primary { color: #334455; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff112233, target.style().backgroundColor());
+            assertEquals(0xff223344, target.style().textColor());
+            target.addClass("hidden");
+            assertEquals(0xff334455, target.style().textColor());
+            target.removeClass("hidden");
+            root.removeClass("panel");
+            assertEquals(0xff334455, target.style().textColor());
+        }
+    }
+
+    @Test
+    void structuralSelectorsRecomputeOnReorderAndChildMutation() {
+        UiNode first = Ui.row(), second = Ui.column(), third = Ui.row();
+        UiNode root = Ui.column(first, second, third).styleSheet(CssStyleSheet.parse("""
+            :root > :first-child:empty { background-color: #010203; }
+            :root > :nth-child(even):nth-child(-n + 2) { background-color: #112233; }
+            :root > :last-child:nth-child(odd):nth-of-type(2n) { background-color: #445566; }
+            :root > :only-child { color: #778899; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff010203, first.style().backgroundColor());
+            assertEquals(0xff112233, second.style().backgroundColor());
+            assertEquals(0xff445566, third.style().backgroundColor());
+            first.add(Ui.row());
+            assertNull(first.style().backgroundColor());
+            root.replaceChildren(third, second, first);
+            assertEquals(0xff445566, first.style().backgroundColor());
+            assertEquals(0xff010203, third.style().backgroundColor());
+            root.replaceChildren(third);
+            assertEquals(0xff778899, third.style().textColor());
+        }
+    }
+
+    @Test
+    void siblingChainsRetryCandidatesAndObservePrecedingStateAndAttributeChanges() {
+        TextField source = Ui.textField().placeholder("Hint");
+        UiNode target = Ui.row().addClass("target");
+        UiNode root = Ui.column(source, Ui.row(), Ui.row(), target).styleSheet(CssStyleSheet.parse("""
+            :is(input:placeholder-shown) + row ~ .target { background-color: #123456; }
+            [flag] ~ .target { color: #abcdef; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xff123456, target.style().backgroundColor());
+            source.text("typed");
+            assertNull(target.style().backgroundColor());
+            source.attribute("flag", "");
+            assertEquals(0xffabcdef, target.style().textColor());
+            source.text("");
+            assertEquals(0xff123456, target.style().backgroundColor());
+            source.placeholder("");
+            assertNull(target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void scopedSiblingSelectorsCannotCrossTheSheetBoundary() {
+        UiNode target = Ui.row().styleSheet(CssStyleSheet.parse("""
+            .outside ~ :root, .outside + :root { background-color: #123456; }
+            """));
+        try (UiRuntime runtime = mount(Ui.column(Ui.row().addClass("outside"), target))) {
+            assertNull(target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void virtualAndChildPartsMatchOwnerWithoutLeakingOntoOtherNodes() {
+        UiNode label = Ui.row();
+        UiNode owner = Ui.column(label).parts("thumb").addClass("control");
+        label.part(owner, "label");
+        owner.styleSheet(CssStyleSheet.parse("""
+            .control::part(thumb) { background-color: #123456; }
+            .control::part(label) { background-color: #abcdef; }
+            """));
+        try (UiRuntime runtime = mount(owner)) {
+            assertNull(owner.style().backgroundColor());
+            assertEquals(0xff123456, owner.partStyle("thumb").backgroundColor());
+            assertEquals(0xffabcdef, label.style().backgroundColor());
+            owner.removeClass("control");
+            assertNull(owner.partStyle("thumb").backgroundColor());
+            assertNull(label.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void nestedMediaRulesUseViewportDimensionsAndKeepSourceOrderOnResize() {
+        UiNode target = Ui.row().styleSheet(CssStyleSheet.parse("""
+            row { background-color: #123456; }
+            @media screen and (min-width: 120px) {
+                row { background-color: #445566; }
+                @media (max-height: 80px), (height: 100px) {
+                    row { background-color: #abcdef; }
+                }
+            }
+            @media (width: 150px) and (height: 80px) { row { background-color: #fedcba; } }
+            """));
+        try (UiRuntime runtime = mount(target)) {
+            assertEquals(0xffabcdef, target.style().backgroundColor());
+            runtime.resize(119, 80);
+            assertEquals(0xff123456, target.style().backgroundColor());
+            runtime.resize(150, 81);
+            assertEquals(0xff445566, target.style().backgroundColor());
+            runtime.resize(150, 100);
+            assertEquals(0xffabcdef, target.style().backgroundColor());
+            runtime.resize(150, 80);
+            assertEquals(0xfffedcba, target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void mediaKeyframesOverrideEarlierDefinitionsOnlyInMatchingViewports() {
+        CssStyleSheet sheet = new CssParser().strict(true).parse("""
+            @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+            @media (max-width: 100px) {
+                @keyframes fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+            }
+            """);
+        UiNode target = Ui.row().styleSheet(sheet);
+        try (UiRuntime runtime = mount(target)) {
+            var original = sheet.keyframes("fade", target);
+            assertNotNull(original);
+            runtime.resize(100, 80);
+            var small = sheet.keyframes("fade", target);
+            assertNotNull(small);
+            assertNotSame(original, small);
+            runtime.resize(101, 80);
+            assertSame(original, sheet.keyframes("fade", target));
+        }
+    }
+
+    @Test
+    void malformedSelectorsAndUnsupportedRulesAreIsolatedWithinTheirBlock() {
+        UiStyle style = computedStyle(Ui.row(), CssStyleSheet.parse("""
+            @import 'ignored';
+            @unknown { row { color: #ff0000; } }
+            @media (width: invalid) { row { color: #ff0000; } }
+            @media (min-width: 100px) {
+                row, :unknown { color: #ff0000; }
+                row { background-color: #123456; }
+            }
+            } row { padding: 3px; }
+            """));
+        assertNull(style.textColor());
+        assertEquals(0xff123456, style.backgroundColor());
+        assertEquals(Length.px(3), style.layoutStyle().paddingLeft());
+        assertThrows(IllegalArgumentException.class,
+            () -> new CssParser().strict(true).parse("@media (width: invalid) { row { color: red; } }"));
     }
 
     @Test
     void preservesDeclarationOrderAcrossShorthandAndLonghand() {
-        CssStyleSheet sheet = new CssParser().parse("""
+        CssStyleSheet sheet = CssStyleSheet.parse("""
             button { padding: 1px 2px; padding-left: 9px; }
             button { padding-left: 7px; padding: 3px 4px; }
             """);
-
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("button").accept(builder);
-
-        assertEquals(Length.px(4), builder.build().layoutStyle().paddingLeft());
+        UiStyle style = computedStyle(Ui.button("Save"), sheet);
+        assertEquals(Length.px(4), style.layoutStyle().paddingLeft());
     }
 
     @Test
-    void unmatchedSelectorsLeaveBuilderDefaultsAlone() {
-        CssStyleSheet sheet = new CssParser().parse("button { color: #ffffff; }");
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("label").accept(builder);
-
-        assertNull(builder.build().textColor());
+    void unmatchedSelectorsLeaveDefaultsAlone() {
+        UiStyle style = computedStyle(Ui.row(), CssStyleSheet.parse("button { color: #ffffff; }"));
+        assertNull(style.textColor());
     }
 
     @Test
-    void starTargetMatchesOnlyUniversalRule() {
-        CssStyleSheet sheet = new CssParser().parse("* { color: #111111; } button { color: #222222; }");
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("*").accept(builder);
-
-        assertEquals(0xff111111, builder.build().textColor());
-        assertThrows(IllegalArgumentException.class, () -> sheet.styleFor(""));
+    void universalRuleMatchesNodesWithoutClassesOrIds() {
+        CssStyleSheet sheet = CssStyleSheet.parse("* { color: #111111; } button { color: #222222; }");
+        assertEquals(0xff111111, computedStyle(Ui.row(), sheet).textColor());
     }
 
     @Test
-    void rejectsMultipleIdsInSelectorsAndTargets() {
-        assertThrows(IllegalArgumentException.class,
-            () -> new CssParser().parse("button#first#second { color: #ffffff; }"));
-        CssStyleSheet sheet = new CssParser().parse("* { color: #ffffff; }");
-        assertThrows(IllegalArgumentException.class, () -> sheet.styleFor("button#first#second"));
+    void rejectsInvalidCompoundsCombinatorsGroupsAndPseudoElements() {
+        for (String selector : List.of("button#first#second", "button#", ".-", "panel >", "> button", "panel >> button",
+                "panel + ~ button", "button,", ",button", "button,,panel", "button:pressed", "input:placeholder",
+                "button::part()", ":is(button,)", "button[role*=]", ":nth-child(2n+-2)", ":not(::part(icon))",
+                "input::before", "input::placeholder:focus", "input::placeholder.foo", "input::placeholder button")) {
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> new CssParser().strict(true).parse("\n" + selector + " { color: #fff; }"), selector);
+            assertTrue(error.getMessage().contains("line 2, column 1"), error.getMessage());
+        }
     }
 
     @Test
     void reportsStrayClosingBraceAtSelectorStart() {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-            () -> new CssParser().parse("/* preface */\n}\nbutton { color: #ffffff; }"));
+            () -> new CssParser().strict(true).parse("/* preface */\n}\nbutton { color: #ffffff; }"));
 
         assertTrue(error.getMessage().contains("Unexpected '}'"));
         assertTrue(error.getMessage().contains("line 2, column 1"), error.getMessage());
@@ -110,12 +347,9 @@ class CssStyleSheetTest {
     @Test
     void parsesUtf8StyleSheetFromPath(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("theme.css");
-        Files.writeString(file, "button#save.primary { background-color: #123456; }");
-
-        UiStyle.Builder builder = UiStyle.builder();
-        new CssParser().parse(file).styleFor("button#save.primary").accept(builder);
-
-        assertEquals(0xff123456, builder.build().backgroundColor());
+        Files.writeString(file, "/* 保存 */ button#save.primary { background-color: #123456; }");
+        UiStyle style = computedStyle(Ui.button("Save").id("save").addClass("primary"), new CssParser().parse(file));
+        assertEquals(0xff123456, style.backgroundColor());
     }
 
     @Test
@@ -123,11 +357,8 @@ class CssStyleSheetTest {
         String css = "#target { width: 2px; height: 3px; }\n".repeat(1000)
             + "#target { width: 5px; }\n"
             + "* { width: 1px; height: 1px; }\n".repeat(1000);
-        CssStyleSheet sheet = new CssParser().parse(css);
-
-        UiStyle.Builder builder = UiStyle.builder();
-        sheet.styleFor("button#target").accept(builder);
-        assertEquals(5f, builder.build().layoutStyle().width().pixels());
-        assertEquals(3f, builder.build().layoutStyle().height().pixels());
+        UiStyle style = computedStyle(Ui.button("Save").id("target"), CssStyleSheet.parse(css));
+        assertEquals(5f, style.layoutStyle().width().pixels());
+        assertEquals(3f, style.layoutStyle().height().pixels());
     }
 }

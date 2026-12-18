@@ -118,7 +118,7 @@ class TextAreaTest {
         AtomicReference<String> clipboard = new AtomicReference<>("");
         TextArea area = new TextArea().text("abc\ndef").style(s -> s.size(200, 80));
         try (UiRuntime runtime = new UiRuntime(scope -> area, clipboardHost(clipboard), 200, 80)) {
-            int left = contentLeft(area), top = contentTop(area);
+            int left = area.contentBounds().left(), top = area.contentBounds().top();
             assertTrue(runtime.mouseDown(left + 10, top + 5, 0));
             assertTrue(runtime.mouseUp(left + 10, top + 5, 0));
             assertEquals(1, area.cursor());
@@ -146,19 +146,19 @@ class TextAreaTest {
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 40)) {
             assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(38, area.scrollY());
+            assertEquals(30, area.scrollY());
 
             assertTrue(runtime.mouseScroll(area.bounds().left() + 10, area.bounds().top() + 10, 0, 1));
-            assertEquals(18, area.scrollY());
+            assertEquals(10, area.scrollY());
             runtime.render(new RecordingCanvas());
-            assertEquals(18, area.scrollY(), "wheel scroll must survive a paint/layout pass");
+            assertEquals(10, area.scrollY(), "wheel scroll must survive a paint/layout pass");
 
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(38, area.scrollY());
+            assertEquals(30, area.scrollY());
 
             area.style(s -> s.size(120, 30));
             runtime.render(new RecordingCanvas());
-            assertEquals(38, area.scrollY(), "geometry changes keep a bounded scroll offset");
+            assertEquals(30, area.scrollY(), "geometry changes keep a bounded scroll offset");
             area.style(s -> s.size(120, 80));
             runtime.render(new RecordingCanvas());
             assertEquals(0, area.scrollY(), "geometry changes clamp offsets to the new range");
@@ -171,15 +171,15 @@ class TextAreaTest {
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 40)) {
             assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(53, area.scrollX());
+            assertEquals(81, area.scrollX());
 
             assertTrue(runtime.mouseScroll(area.bounds().left() + 10, area.bounds().top() + 10, 1, 0));
-            assertEquals(33, area.scrollX());
+            assertEquals(61, area.scrollX());
             runtime.render(new RecordingCanvas());
-            assertEquals(33, area.scrollX(), "wheel scroll must survive a paint/layout pass");
+            assertEquals(61, area.scrollX(), "wheel scroll must survive a paint/layout pass");
 
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(53, area.scrollX());
+            assertEquals(81, area.scrollX());
         }
     }
 
@@ -189,14 +189,14 @@ class TextAreaTest {
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 40)) {
             assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(53, area.scrollX());
+            assertEquals(81, area.scrollX());
 
             assertTrue(runtime.mouseScroll(area.bounds().left() + 10, area.bounds().top() + 10,
                 Double.MAX_VALUE, 0));
             assertEquals(0, area.scrollX());
             assertTrue(runtime.mouseScroll(area.bounds().left() + 10, area.bounds().top() + 10,
                 -Double.MAX_VALUE, 0));
-            assertEquals(53, area.scrollX());
+            assertEquals(81, area.scrollX());
         }
     }
 
@@ -220,12 +220,12 @@ class TextAreaTest {
         try (UiRuntime runtime = new UiRuntime(scope -> area, () -> measurer, 120, 40)) {
             assertTrue(runtime.keyDown(UiKey.TAB, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(53, area.scrollX());
+            assertEquals(81, area.scrollX());
 
             measurer.width = 20f;
             runtime.invalidateTextMetrics();
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(253, area.scrollX());
+            assertEquals(281, area.scrollX());
         }
     }
 
@@ -274,6 +274,32 @@ class TextAreaTest {
     }
 
     @Test
+    void hardLinesDetermineNaturalHeightAndRespondToEditingAndCss() {
+        TextArea area = Ui.textArea().text("one\ntwo");
+        UiNode root = Ui.column(area).style(s -> s.size(160, 120)).styleSheet(CssStyleSheet.parse("""
+            textarea.tall { line-height: 18px; padding: 2px 4px; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 160, 120)) {
+            assertEquals(20, area.bounds().height());
+            assertEquals(area.bounds(), area.contentBounds());
+            assertTrue(runtime.focus(area));
+            assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            runtime.layout();
+            assertEquals(30, area.bounds().height(), "a trailing empty line needs its own caret row");
+            area.addClass("tall");
+            runtime.layout();
+            assertEquals(58, area.bounds().height());
+            UiRect box = area.contentBounds();
+            assertTrue(runtime.mouseDown(box.left() + 10, box.top() + 19, 0));
+            assertEquals(5, area.cursor());
+            area.text("one");
+            runtime.layout();
+            assertEquals(22, area.bounds().height());
+        }
+    }
+
+    @Test
     void disabledTextAreaRejectsEditing() {
         TextArea area = new TextArea().text("one").disabled(true);
         try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
@@ -289,14 +315,6 @@ class TextAreaTest {
             @Override public String clipboardText() { return clipboard.get(); }
             @Override public void clipboardText(String value) { clipboard.set(value); }
         };
-    }
-
-    private static int contentLeft(TextArea area) {
-        return area.bounds().left() + 6;
-    }
-
-    private static int contentTop(TextArea area) {
-        return area.bounds().top() + 4;
     }
 
     private static final class MutableWidthMeasurer implements TextMeasurer {

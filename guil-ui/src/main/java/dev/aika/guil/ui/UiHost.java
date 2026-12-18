@@ -29,7 +29,7 @@ public interface UiHost {
     /** Monotonic time source used for UI animation such as caret blinking. */
     default long nanoTime() { return System.nanoTime(); }
 
-    /** Default theme for built-in controls. Override to supply custom colors or control painters. */
+    /** Unstyled by default. Override to opt into host colors, geometry or custom control painters. */
     default UiTheme theme() {
         return UiTheme.DEFAULT;
     }

@@ -65,6 +65,80 @@ public final class Tabs extends FluentNode<Tabs> {
     private static final int SCROLL_LEFT = -2;
     private static final int SCROLL_RIGHT = -3;
 
+    private static final class Header extends UiNode {
+        private final int index;
+
+        Header(Node row, List<UiNode> content, int index) {
+            super(row.alignItems(Align.CENTER).flexShrink(0), content, false);
+            attribute("role", "tab");
+            this.index = index;
+        }
+
+        @Override Integer backgroundColor(UiTheme theme, UiState state) {
+            if (style.backgroundColor() != null) return style.backgroundColor();
+            Tabs tabs = (Tabs) partOwner;
+            if (tabs.selection == index) return tabs.disabled ? theme.buttonDisabledBackground() : theme.controlBackground();
+            return !tabs.disabled && (cssStates() & CssData.HOVER) != 0 ? theme.buttonHoverBackground() : null;
+        }
+
+        @Override void paintSelf(PaintContext context) {
+            if (context.visibleBounds().isEmpty()) return;
+            TabPainter painter = context.theme().tabPainter();
+            if (painter == null) {
+                super.paintSelf(context);
+                return;
+            }
+            Tabs tabs = (Tabs) partOwner;
+            UiRect clip = context.visibleBounds();
+            PaintCanvas canvas = context.canvas();
+            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+            try {
+                painter.paint(tabs.tabContext(context, index, clip), index, index == tabs.selection);
+            } finally {
+                canvas.popClip();
+            }
+        }
+
+        @Override void paintOverlay(PaintContext context) {
+            Tabs tabs = (Tabs) partOwner;
+            UiTheme theme = context.theme();
+            if (index != tabs.selection || context.visibleBounds().isEmpty() || theme.tabPainter() != null) return;
+            UiStyle indicator = tabs.partStyle("indicator");
+            int accent = theme.accentColor();
+            if (indicator != UiStyle.DEFAULT || (accent >>> 24) != 0) {
+                int width = ControlPart.size(indicator, true, bounds.width(), bounds.width());
+                int height = ControlPart.size(indicator, false, bounds.height(), 2);
+                int left = bounds.left() + (bounds.width() - width) / 2;
+                UiRect bar = new UiRect(left, bounds.bottom() - height, left + width, bounds.bottom());
+                ControlPart.paint(context, indicator, bar, tabs.disabled && (accent >>> 24) != 0 ? theme.disabledTextColor() : accent);
+            }
+            if (runtime.focused() == tabs && !tabs.disabled) {
+                Integer outline = style.focusOutlineColor() != null ? style.focusOutlineColor() : tabs.style.focusOutlineColor();
+                int color = outline != null ? outline : theme.focusOutlineColor();
+                if ((color >>> 24) != 0) drawOutline(context.canvas(), bounds, context.visibleBounds(), color);
+            }
+        }
+    }
+
+    private static final class Icon extends UiNode {
+        Icon() { super(Node.leaf().flexShrink(0), List.of(), false); }
+
+        @Override void paintSelf(PaintContext context) {
+            super.paintSelf(context);
+            UiRect clip = context.visibleBounds().intersect(parent.visibleBounds);
+            if (clip.isEmpty()) return;
+            Tabs tabs = (Tabs) partOwner;
+            int index = ((Header) parent).index;
+            PaintCanvas canvas = context.canvas();
+            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+            try {
+                tabs.tabs[index].iconPainter().paint(tabs.tabContext(context, index, clip));
+            } finally {
+                canvas.popClip();
+            }
+        }
+    }
+
     /** Keep the labels in their original row so both text and hit testing use the same viewport. */
     private static final class HeaderRow extends UiNode {
         private UiRect viewport = UiRect.EMPTY;
@@ -77,14 +151,15 @@ public final class Tabs extends FluentNode<Tabs> {
         private boolean rtl;
 
         HeaderRow(Node[] layouts, UiNode[] headers) {
-            super(Node.row(layouts).gap(UiMetrics.DEFAULT.tabGap()).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
+            super(Node.row(layouts).overflowX(Overflow.HIDDEN), Arrays.asList(headers), false);
         }
 
         @Override
         void beforeChildBounds() {
             Layout row = layoutSnapshot();
             int overflow = Math.round(row.scrollWidth());
-            int inset = overflow > 0 ? Math.min(runtime.themeFor(parent).metrics().tabArrowWidth(), bounds.width() / 4) : 0;
+            int inset = overflow > 0 ? Math.min(ControlPart.size(parent.partStyle("arrow"), true, bounds.width(),
+                runtime.themeFor(parent).metrics().tabArrowWidth()), bounds.width() / 4) : 0;
             int width = bounds.width() - 2 * inset;
             int limit = overflow + 2 * inset;
             contentLeft = Math.round(row.scrollableOverflow().left());
@@ -156,6 +231,14 @@ public final class Tabs extends FluentNode<Tabs> {
         this.headers = parts.headers;
         this.contentArea = parts.contentArea;
         this.bodies = parts.bodies;
+        parts("indicator", "arrow");
+        headerRow.part(this, "list");
+        contentArea.part(this, "content");
+        for (int i = 0; i < headers.length; i++) {
+            UiNode header = headers[i].part(this, "tab");
+            if (tabs[i].iconPainter() != null) header.children.get(0).part(this, "icon");
+            header.children.get(header.children.size() - 1).part(this, "label");
+        }
         this.selection = -1;
         select(0, false);
     }
@@ -170,10 +253,9 @@ public final class Tabs extends FluentNode<Tabs> {
         for (int i = 0; i < copy.length; i++) {
             Tab tab = Objects.requireNonNull(copy[i], "tab must not be null");
             UiNode label = Labels.create(tab.label());
-            UiNode icon = tab.iconPainter() == null ? null : new UiNode(Node.leaf().flexShrink(0), List.of(), false);
+            UiNode icon = tab.iconPainter() == null ? null : new Icon();
             Node row = icon == null ? Node.row(label.layout) : Node.row(icon.layout, label.layout);
-            headers[i] = new UiNode(row.alignItems(Align.CENTER).flexShrink(0),
-                icon == null ? List.of(label) : List.of(icon, label), false);
+            headers[i] = new Header(row, icon == null ? List.of(label) : List.of(icon, label), i);
             contents[i] = tab.content();
         }
         UiNode.validateDetachedChildren(contents);
@@ -199,10 +281,12 @@ public final class Tabs extends FluentNode<Tabs> {
         UiMetrics prior = appliedMetrics;
         if (metrics.equals(prior)) return;
         if (prior == null || metrics.tabGap() != prior.tabGap()) {
-            headerRow.applyStyle(headerRow.style.toBuilder().gap(metrics.tabGap()).build());
+            UiStyle base = headerRow.baseStyle();
+            headerRow.applyStyle(base.toBuilder().gap(metrics.tabGap()).restoreDeclarations(base).build());
         }
         if (prior == null || metrics.tabContentGap() != prior.tabContentGap()) {
-            contentArea.applyStyle(contentArea.style.toBuilder().paddingTop(metrics.tabContentGap()).build());
+            UiStyle base = contentArea.baseStyle();
+            contentArea.applyStyle(base.toBuilder().paddingTop(metrics.tabContentGap()).restoreDeclarations(base).build());
         }
         boolean padding = prior == null || metrics.tabPaddingVertical() != prior.tabPaddingVertical()
             || metrics.tabPaddingHorizontal() != prior.tabPaddingHorizontal();
@@ -212,13 +296,15 @@ public final class Tabs extends FluentNode<Tabs> {
             boolean hasIcon = tabs[i].iconPainter() != null;
             if (!padding && !(icons && hasIcon)) continue;
             UiNode header = headers[i];
-            UiStyle.Builder style = header.style.toBuilder().padding(metrics.tabPaddingVertical(), metrics.tabPaddingHorizontal());
+            UiStyle base = header.baseStyle();
+            UiStyle.Builder style = base.toBuilder().padding(metrics.tabPaddingVertical(), metrics.tabPaddingHorizontal());
             if (hasIcon) {
                 UiNode icon = header.children.get(0);
-                icon.applyStyle(icon.style.toBuilder().size(size, size).build());
+                UiStyle iconBase = icon.baseStyle();
+                icon.applyStyle(iconBase.toBuilder().size(size, size).restoreDeclarations(iconBase).build());
                 style.gap(size == 0 ? 0 : metrics.tabIconGap());
             }
-            header.applyStyle(style.build());
+            header.applyStyle(style.restoreDeclarations(base).build());
         }
         appliedMetrics = metrics;
     }
@@ -286,9 +372,18 @@ public final class Tabs extends FluentNode<Tabs> {
         checkMutation();
         Objects.checkIndex(index, tabs.length);
         if (selection == index) return;
+        if (selection == -1) {
+            for (int i = 0; i < bodies.length; i++) {
+                if (i != index) bodies[i].visible(false);
+            }
+        } else {
+            headers[selection].attribute("aria-selected", null);
+            bodies[selection].visible(false);
+        }
         selection = index;
         headerRow.active = headers[index];
-        for (int i = 0; i < bodies.length; i++) bodies[i].visible(i == index);
+        headers[index].attribute("aria-selected", "true");
+        bodies[index].visible(true);
         if (!notify) return;
         if (runtime != null) runtime.feedback(UiHost.Feedback.TAB_SELECT, this);
         if (boundState != null) boundState.set(index);
@@ -300,7 +395,9 @@ public final class Tabs extends FluentNode<Tabs> {
         if (x < headerRow.viewport.left()) return SCROLL_LEFT;
         if (x >= headerRow.viewport.right()) return SCROLL_RIGHT;
         for (int i = 0; i < headers.length; i++) {
-            if (headers[i].bounds().contains(x, y)) return i;
+            UiNode header = headers[i];
+            if (header.isEffectivelyVisible() && !"none".equals(header.style.property("pointer-events", String.class))
+                    && header.containsPointer(hostX(x), hostY(y))) return i;
         }
         return NONE;
     }
@@ -354,68 +451,22 @@ public final class Tabs extends FluentNode<Tabs> {
     }
 
     @Override
-    void paintSelf(PaintContext context) {
-        super.paintSelf(context);
+    void paintOverlay(PaintContext context) {
         UiRect row = headerRow.bounds;
         UiRect viewport = headerRow.viewport;
         if (viewport.left() > row.left()) {
             paintArrow(context, SCROLL_LEFT, new UiRect(row.left(), row.top(), viewport.left(), row.bottom()));
             paintArrow(context, SCROLL_RIGHT, new UiRect(viewport.right(), row.top(), row.right(), row.bottom()));
         }
-        UiRect visible = context.visibleBounds().intersect(viewport);
-        if (visible.isEmpty()) return;
-        UiTheme theme = context.theme();
-        PaintCanvas canvas = context.canvas();
-        TabPainter painter = theme.tabPainter();
-        for (int i = 0; i < headers.length; i++) {
-            UiRect bounds = headers[i].bounds();
-            UiRect clipped = bounds.intersect(visible);
-            if (clipped.isEmpty()) continue;
-            boolean selected = i == selection;
-            boolean hovered = context.hovered() && clipped.contains(context.mouseX(), context.mouseY());
-            if (painter != null) {
-                canvas.pushClip(clipped.left(), clipped.top(), clipped.right(), clipped.bottom());
-                try {
-                    painter.paint(tabContext(context, i, hovered, bounds, clipped), i, selected);
-                } finally {
-                    canvas.popClip();
-                }
-            } else if (selected) {
-                int background = disabled ? theme.buttonDisabledBackground() : theme.controlBackground();
-                fillClipped(canvas, visible, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(), background);
-                int underline = disabled ? theme.disabledTextColor() : theme.accentColor();
-                int top = Math.max(bounds.top(), bounds.bottom() - 2);
-                fillClipped(canvas, visible, bounds.left(), top, bounds.right(), bounds.bottom(), underline);
-            } else if (hovered && !disabled) {
-                fillClipped(canvas, visible, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(),
-                    theme.buttonHoverBackground());
-            }
-            CustomPainter icon = tabs[i].iconPainter();
-            if (icon != null) {
-                UiRect slot = headers[i].children.get(0).bounds();
-                UiRect clip = slot.intersect(clipped);
-                if (clip.isEmpty()) continue;
-                canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-                try {
-                    icon.paint(tabContext(context, i, hovered, slot, clip));
-                } finally {
-                    canvas.popClip();
-                }
-            }
-        }
-        if (painter == null && context.focused() && !disabled) {
-            UiRect active = headers[selection].bounds();
-            int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : theme.focusOutlineColor();
-            drawOutline(canvas, active, active.intersect(visible), color);
-        }
     }
 
-    private PaintContext tabContext(PaintContext context, int index, boolean hovered, UiRect bounds, UiRect clip) {
-        boolean selected = index == selection;
-        return new PaintContext(context.canvas(), this, bounds, clip, hovered, selected && context.focused(),
-            index == pressedTarget && hovered && context.pressed(), context.disabled(), context.mouseX(), context.mouseY(),
-            context.textColor(), context.textShadow(), context.nanoTime(), context.theme(), context.opacity(),
-            selected && context.focusVisible());
+    private PaintContext tabContext(PaintContext context, int index, UiRect clip) {
+        boolean hovered = !disabled && (headers[index].cssStates() & CssData.HOVER) != 0;
+        boolean focused = index == selection && runtime.focused() == this;
+        return new PaintContext(context.canvas(), this, context.bounds(), clip, hovered, focused,
+            index == pressedTarget && hovered && (cssStates() & CssData.ACTIVE) != 0, disabled,
+            context.mouseX(), context.mouseY(), context.textColor(), context.textShadow(), context.nanoTime(),
+            context.theme(), context.opacity(), focused && runtime.focusVisible());
     }
 
     private void paintArrow(PaintContext context, int arrow, UiRect button) {
@@ -427,7 +478,10 @@ public final class Tabs extends FluentNode<Tabs> {
         boolean hovered = enabled && context.hovered() && clip.contains(context.mouseX(), context.mouseY());
         boolean pressed = hovered && context.pressed() && pressedTarget == arrow;
         boolean left = arrow == SCROLL_LEFT;
-        int color = enabled ? context.textColor() : theme.disabledTextColor();
+        UiStyle arrowStyle = partStyle("arrow");
+        if ("hidden".equals(arrowStyle.property("visibility", String.class))) return;
+        int color = arrowStyle.textColor() != null ? arrowStyle.textColor()
+            : enabled || context.disabled() || style.textColor() != null ? context.textColor() : theme.disabledTextColor();
         canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
         try {
             if (theme.tabArrowPainter() != null) {
@@ -439,7 +493,7 @@ public final class Tabs extends FluentNode<Tabs> {
             }
             int background = pressed ? theme.buttonPressedBackground()
                 : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
-            canvas.fillRect(clip.left(), clip.top(), clip.right(), clip.bottom(), background);
+            ControlPart.paint(context, arrowStyle, button, background);
             int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
             if (radius < 1) return;
             int x = button.left() + button.width() / 2;

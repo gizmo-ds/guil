@@ -216,7 +216,7 @@ class AnimationRuntimeTest {
     }
 
     @Test
-    void paintContextOpacityIsOneWhenCanvasDoesNotSupportTransforms() {
+    void paintContextOpacityStillMultipliesWhenCanvasDoesNotSupportTransforms() {
         var painted = new AtomicReference<Double>();
         CustomNode leaf = Ui.custom(ctx -> painted.set(ctx.opacity()))
             .style(s -> s.size(20, 20).flexShrink(0));
@@ -227,7 +227,7 @@ class AnimationRuntimeTest {
 
         try (UiRuntime runtime = new UiRuntime(scope -> parent, host, 100, 100)) {
             runtime.render(noTransforms);
-            assertEquals(1.0, painted.get(), 1e-9);
+            assertEquals(0.125, painted.get(), 1e-9);
             assertTrue(noTransforms.opacity.isEmpty());
         }
     }

@@ -4,6 +4,14 @@
 
 [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
+## Unstyled controls
+
+GUIL supplies layout, hit targets, keyboard navigation and state, not a skin. `UiTheme.DEFAULT` has a black text fallback and transparent decorative colors. An unstyled button can look like plain text; a slider can still accept input even if its track is invisible. The illustrations below show styled controls.
+
+When migrating, choose foreground and background together. Set spacing, sizes, borders and state feedback explicitly, including `:focus-visible`, disabled controls, selections and checked marks. If your host installs painters via `UiHost.theme()`, keep them for native controls or remove them where CSS should draw the surface. `runtime.styleSheet(null)` removes the global sheet, not local sheets, Java styles or painters.
+
+The [example stylesheet](../examples/shared/src/main/resources/guil-demo.css) is application code. Copy it into your own resources if desired, load its text once, then call `runtime.styleSheet(CssStyleSheet.parse(cssText))`. You can instead style a single subtree as in [CSS styles](#css-styles). No demo resource is required by the library.
+
 ## Connect a host
 
 Run `Settings.java` with `guil-ui` and `guil-layout` on the classpath. Frame 1 prints `Volume: 50`; clicking the checkbox prints `Muted`.
@@ -47,6 +55,8 @@ public class Settings implements PaintCanvas {
 
 - **Host & canvas:** Implement 5-arg `drawText` on [PaintCanvas](../guil-ui/src/main/java/dev/aika/guil/ui/PaintCanvas.java) (4-arg `drawText` / `drawSpan` omit shadow) and maintain a clip stack for windowed hosts — see [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java). Use the same font, scale, and logical coordinates for [UiHost](../guil-ui/src/main/java/dev/aika/guil/ui/UiHost.java), input, and drawing.
 - **Lifecycle:** Keep one `UiRuntime` on the UI thread. Call `resize(w, h)` or `viewport(x, y, w, h)` on resize, `render(canvas, mouseX, mouseY)` each frame, and `close()` on teardown.
+
+For font-aware hosts, use the same `TextSpan.fontFamily()`, `fontWeight()` and `italic()` when implementing `TextMeasurer.measure(TextSpan)`, `wrapLines(TextSpan, float)` and `PaintCanvas.drawSpan(...)`. The basic string methods do not choose fonts. For scaled glyphs and translated or scaled subtrees, implement `supportsTransforms()`, `pushTransform(...)` and `popTransform()`. To composite overlapping content as a group, implement `supportsOpacityLayers()`, `pushOpacityLayer(double)` and `popOpacityLayer()`; otherwise opacity is applied per primitive. Frame timing uses `UiHost.nanoTime()`.
 
 ## Lists and scrolling
 
@@ -123,20 +133,118 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 ## CSS styles
 
-Parse once and apply selectors explicitly via `styleFor`:
+Parse a sheet once and attach it to a subtree. Replace `settings` in the host example with `form` and pass the pointer coordinates to `runtime.render(canvas, mouseX, mouseY)` to see hover styles.
 
 ```java
-var sheet = new CssParser().parse("""
-    button { height: 22px; }
-    .primary { background-color: #345578; color: #ffffff; }
+var sheet = CssStyleSheet.parse("""
+    #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
+    input { border: 1px solid #637382; padding: 4px; }
+    checkbox::part(indicator) { border: 1px solid #637382; }
+    checkbox:checked::part(mark) { background: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); }
+    #profile.bright { --accent: #2266aa; }
+    panel > button { height: 22px; }
+    button.primary { background-color: var(--accent); color: #ffffff;
+        border-radius: 4px; transition: background-color 120ms ease; }
+    @media (max-width: 320px) { #profile { gap: 3px; } }
+    button.primary:hover { background-color: #487fa8; }
+    input::placeholder, textarea::placeholder { color: var(--hint, #94a8bd); }
     """);
-var actions = Ui.row(
-    Ui.button("Cancel").style(sheet.styleFor("button")),
-    Ui.button("Save").style(sheet.styleFor("button.primary"))
-).style(s -> s.gap(6));
+Element form = scope -> {
+    var name = scope.state("");
+    var bright = scope.state(false);
+    return Ui.column(
+        Ui.textField(name).placeholder("Name"),
+        Ui.checkbox("Bright", bright),
+        Ui.button("Clear").addClass("primary").onClick(() -> name.set(""))
+    ).styleType("panel").id("profile").bindClass("bright", bright)
+        .style("padding: 8px;").styleSheet(sheet);
+};
 ```
 
-Clear individual `UiStyle` color overrides by passing `null` (e.g. `hoverBackgroundColor(null)`), or call `noBackground()` to clear all four background states.
+- **Scope:** A node sheet matches that node and its descendants, not its siblings. Use `runtime.styleSheet(sheet)` to include the whole UI and overlays, or `runtime.styleSheet(null)` to remove the global sheet. Matching starts on mount; read `node.style()` on the mounted node for its computed `UiStyle`.
+- **Selectors:** `panel > button` requires a direct child; `panel button` also reaches buttons inside a row. Built-in types include `row`, `column`, `button`, `checkbox`, `input` (`TextField`) and `textarea` (`TextArea`). `styleType("panel")` replaces the column's selector type, not its layout. Change classes with `addClass`, `removeClass`, `toggleClass("bright", flag)` or a state binding as above. [Markdown blocks](markdown.md#themes) also have types, e.g. `markdown h1`.
+- **Interaction:** `:hover` matches the pointer target and its ancestors. Use `:active` while pressed, `:focus`, `:focus-visible`, `:focus-within`, `:enabled`, `:disabled` or `:checked` for other states. `input::placeholder` colors the empty field's hint, not typed text. Prefer color changes on hover: resizing the target can move it out from under the pointer.
+- **Variables:** Custom properties (`--accent`) inherit down the tree. Checking Bright changes the button's background without replacing the sheet. `var(--hint, #94a8bd)` uses the fallback for a missing or cyclic variable; fallbacks can nest, e.g. `var(--hint, var(--accent))`. A variable referencing another variable resolves where it is defined, before inheritance.
+- **Cascade:** Each property has its own winner. Among normal sheet rules, compare IDs, then classes and pseudo-classes, then types and pseudo-elements; later declarations win ties. A hover rule changing only the background leaves the button's height and text color intact. Component defaults from `defaultStyle(s -> s.height(20))` yield to the sheet. Inline CSS (`style(String)` with declarations only) and Java styles (`style(s -> s.height(24))` or `style(UiStyle)`) override normal sheet declarations. A sheet rule `button { height: 30px !important; }` beats even the Java height. Use `inherit`, `initial` or `unset` to request the parent value, initial value or normal inheritance behavior respectively.
+
+### Compose stylesheets and edit variables
+
+`CssStyleSheet.combine(base, overrides)` accepts compiled sheets in source order, either as arguments or as a list. Later sheets win ties under the usual cascade. Use `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` to switch the theme and global sheet together before the next layout. Mounted nodes and bindings survive the switch.
+
+Use `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` to update inline variables together while keeping other declarations. `null` removes the inline override. Changes take effect only if the callback returns normally. Read the resolved value with `panel.computedStyle().variable("--accent")`.
+
+### Computed styles and typed properties
+
+`node.computedStyle()` and `part.computedStyle()` return immutable snapshots. Use `values()` for the `UiStyle` and query canonical longhands such as `background-color` for provenance.
+
+- `origin("color")` identifies the winning local declaration (`COMPONENT_DEFAULT`, `STYLESHEET`, `INLINE`, `JAVA` or `NONE`). `specified("color")` checks for a sheet, inline or Java declaration, excluding component defaults.
+- `source("color")` reports how the value was obtained (`SPECIFIED`, `INHERITED` or `INITIAL`). For example, inline `color: inherit` on a child has origin `INLINE` and source `INHERITED`.
+- `sameValues(other)` compares values. `layoutDiffers(other)` checks box layout and registered layout properties. Text measurement also depends on font metrics.
+
+Variables need no registration. For a typed extension, register the same `CssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.node().computedStyle().get(accent)` in a painter to get the typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
+
+```java
+var accent = CssProperty.builder("accent-color", CssParser::parseColor)
+    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
+var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
+```
+
+### Form states
+
+`TextField`, `TextArea` and `NumberField` accept `readOnly(true)` or a bound `ReadOnlyState<Boolean>`. Users can select and copy text, and the application can still update it. Read-only number fields also ignore wheel steps and disable both step buttons. Editable controls match `:read-write`. Other nodes match `:read-only`.
+
+Use `validator(text -> !text.isBlank())` on a text editor to check the current text and later changes. `valid(boolean)` or `valid(state)` supplies an additional condition. Both conditions must pass when combined. Validation leaves the text intact. Editors without constraints, disabled editors and read-only editors match neither `:valid` nor `:invalid`. A number field and its inner editor share numeric validity.
+
+`checkbox.indeterminate(true)` displays a dash independently of `checked`. Both `:checked` and `:indeterminate` can match. User activation clears the mixed state, updates its bound `State<Boolean>` and toggles the checked value.
+
+Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes. Use `[aria-expanded="true"]` on dropdowns and collapsible sections to select open controls.
+
+### Control parts
+
+Put the owner's state before `::part(name)` and the part's own state after it. `slider:hover::part(thumb)` targets the thumb anywhere the slider is hovered. `slider::part(thumb):hover` targets just the hovered thumb.
+
+| Owner | Part names |
+| --- | --- |
+| `button` | `label` |
+| `checkbox` | `label`, `indicator`, `mark` |
+| `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
+| `scrollbar` | `track`, `thumb` |
+| `input` / `textarea` | `selection`, `caret` |
+| `number` | `input`, `decrement`, `increment` |
+| `dropdown` | `trigger`, `arrow`, `menu`, `option` |
+| `cycle-button` | `trigger`, `indicator` |
+| `collapsible` | `header`, `indicator`, `content` |
+| `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
+
+Each scroll axis has its own `scrollbar` selector and part state. `scrollView.scrollbarTrack(true)` and `scrollView.scrollbarThumb(true)` return the vertical handles. Pass `false` for horizontal.
+
+```css
+scrollbar::part(track) { background: #202830; }
+scrollbar::part(thumb) { background: #637382; }
+scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
+```
+
+Expose a child node with `child.part(owner, "label")` and read `child.style()`. For a region the owner draws, retain the `StylePart` returned by `owner.createPart("thumb")`. Multiple instances can share a CSS name and track state independently. Use `owner.stylePart("thumb")` for an existing named part.
+
+A painted part has no independent layout. `thumb.resolveBounds(area, 8, 12)` centers it in `area` using CSS sizing and the supplied natural dimensions. Share the same bounds calculation between drawing and `thumb.bounds(this::thumbBounds)` for automatic hover. For a nonrectangular region use `thumb.hitTest((x, y) -> ...)` in the owner's input coordinates. Manual `hovered(boolean)` requires a part without automatic hit testing.
+
+### CSS subset
+
+GUIL matches its own mounted UI tree, not HTML. No browser stylesheet, DOM or resource loader is involved.
+
+- **Matching:** Use `*`, type, ID, class, attribute tests, selector lists, descendant, `>`, `+` and `~` combinators. Set `node.attribute("data-kind", "save")` for `[data-kind="save"]`; pass `null` to remove it. `:root` matches the sheet’s scope root. `:is()` and `:not()` use the most specific argument; `:where()` adds no specificity. Structural tests include `:empty`, `:first-child`, `:only-child`, `:last-child`, `:nth-child(odd)` and `:nth-of-type(2n+1)`. `input:placeholder-shown` targets the field, unlike `input::placeholder`.
+- **Layout:** Flex, Grid and Block use [GUIL layout](layout.md). Examples include `flex: 1 1 0%`, `flex-flow: row wrap`, `place-items: center`, `repeat(2, minmax(0px, 1fr))` and logical sizes and edges such as `inline-size` and `padding-inline-start` in horizontal LTR/RTL layout. Lengths include `px`, `%`, `em`, `rem`, `ch`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()` and `clamp()` where the property allows them. `@media` checks viewport width/height in logical pixels, including `min-` and `max-`; use [responsive builders](#responsive-layout) to branch on a container instead.
+- **Paint:** Use named colors, `transparent`, hex, `rgb()` or `hsl()`. Hex alpha comes last: `#33669980` in CSS is `0x80336699` in Java. Use `background` with a color or `linear-gradient(...)`, per-side borders, `border-radius`, `outline` and `box-shadow` for surfaces. Text nodes support `font`, `line-height`, `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow`, `text-transform`, `text-decoration`, `text-align` and `text-shadow`. Actual fonts and glyph rendering depend on the host.
+- **Interaction:** `visibility: hidden` retains layout space; use `pointer-events: none` to let pointer input pass through. `cursor` supplies a host cursor request; `z-index` orders siblings for painting and picking.
+- **Motion:** `transition` and `@keyframes`/`animation` animate `opacity`, `background-color`, `translate`, uniform `scale` and supported `transform` combinations, not arbitrary layout properties or rotation. For example:
+
+```css
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
+```
+
+The parser recovers from invalid rules and declarations by default. To collect diagnostics, use `new CssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(cssText)` (one-based positions). Use `new CssParser().strict(true).parse(cssText)` to fail fast when checking your own stylesheet.
 
 ## Apply a theme
 
@@ -144,7 +252,6 @@ Copy the active theme with `toBuilder()` to preserve host painters:
 
 ```java
 var theme = runtime.theme().toBuilder()
-    .buttonHoverBackground(0xFF345578)
     .inputTextColor(0xFFF0F4F8)
     .invalidBorderColor(0xFFFF7755)
     .metrics(m -> m.scrollbarThickness(8)
@@ -174,7 +281,12 @@ runtime.theme(theme);
 - **Scope & metrics:** Use `panel.theme(theme)` for a subtree and `panel.theme(null)` to inherit (menus, tooltips, and anchored overlays follow their source node). `UiMetrics` holds layout and hit-testing dimensions (`scrollbarThickness`, `dropdownMenuInset`, `dropdownArrow*`, `cycleIndicator*`, `tab*`); color- or painter-only theme changes skip relayout.
 - **Editors & bars:** `textFieldSurfacePainter` and `textAreaSurfacePainter` keep text, selection, and caret (`painter(...)` on the control and `textFieldPainter` / `textAreaPainter` take full control). `inputTextColor` styles editor text and caret (`null` restores theme text color). `ProgressBar.fillColor()` and `NumberField.invalidBorderColor()` return explicit overrides (`null` = inherit/fallback, `0` = transparent).
 - **Indicators & tabs:** `dropdownArrowPainter` and `cycleIndicatorPainter` paint the indicator slot (`IndicatorLayout.INLINE` centers with the label; `END` pins to the trailing edge; read `((IndicatorButton) ctx.node()).indicatorBounds()` in button surface painters). `dropdownHighlightedTextColor` styles the keyboard-highlighted option. Add tab icons via `new Tabs.Tab("Grid", page, iconPainter)` and customize overflow arrows with `tabArrowPainter((ctx, left) -> ...)`.
-- **Custom nodes:** Use `Ui.custom(painter)` and update or clear it via `CustomNode.painter(...)`.
+
+### Painters
+
+- `node.surfacePainter(CustomPainter)` replaces the CSS background and border while preserving built-in content. Call `ctx.paintCssBox()` inside the callback to include the CSS surface in your drawing.
+- A full control painter replaces all built-in drawing of the control itself, including its surface. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content drawn after the surface. Use `ctx.paintCssBox(thumb, thumbBounds())` to paint a `StylePart` owned by `ctx.node()` in the supplied rectangle.
+- `node.overlayPainter(CustomPainter)` runs after the children. Use it for decorations that should appear above the subtree.
 
 ## Right-to-left layout
 
@@ -202,7 +314,7 @@ Run inside an input callback; Escape, clicking the backdrop, or calling `dialog.
 ```java
 var close = Ui.button("OK");
 var panel = Ui.column(Ui.text("Saved"), close)
-    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830));
+    .style(s -> s.padding(8).gap(4).backgroundColor(0xFF202830).textColor(0xFFFFFFFF));
 var dialog = runtime.showModal(panel, 24, 16)
     .backdrop(0x80000000).dismissOnBackdropClick(true);
 close.onClick(dialog::close);

@@ -78,7 +78,7 @@ class TextFieldTest {
         AtomicReference<UiNode> clipRef = new AtomicReference<>();
         UiHost host = () -> s -> new Size(s.codePointCount(0, s.length()) * 10, 10);
         UiRuntime runtime = new UiRuntime(scope -> {
-            TextField field = Ui.textField().text("abcdefghij");
+            TextField field = Ui.textField().text("abcdefghij").style(s -> s.minWidth(80));
             UiNode clip = Ui.column(field).style(style -> style.width(40).height(24).clip());
             fieldRef.set(field);
             clipRef.set(clip);
@@ -113,6 +113,34 @@ class TextFieldTest {
         assertEquals("abc", field.text());
         assertFalse(field.onCharTyped(Character.MIN_SURROGATE));
         assertEquals("abc", field.text());
+    }
+
+    @Test
+    void placeholderStateTracksTypedAndProgrammaticChangesInBothEditors() {
+        for (TextEditor<?> editor : java.util.List.<TextEditor<?>>of(Ui.textField(), Ui.textArea())) {
+            editor.styleSheet(CssStyleSheet.parse("""
+                :placeholder-shown { color: #123456; }
+                :placeholder-shown::placeholder { color: #abcdef; }
+                """));
+            try (UiRuntime runtime = new UiRuntime(scope -> editor, () -> text -> new Size(text.length() * 6, 10), 120, 60)) {
+                assertNull(editor.style().textColor());
+                editor.placeholder("Hint");
+                assertEquals(0xff123456, editor.style().textColor());
+                assertEquals(0xffabcdef, editor.style().placeholderColor());
+                assertTrue(runtime.focus(editor));
+                assertTrue(runtime.charTyped('x'));
+                assertNull(editor.style().textColor());
+                assertNull(editor.style().placeholderColor());
+                assertTrue(runtime.keyDown(UiKey.BACKSPACE, 0));
+                assertEquals(0xff123456, editor.style().textColor());
+                editor.text("xyz");
+                assertNull(editor.style().textColor());
+                editor.maxLength(0);
+                assertEquals(0xff123456, editor.style().textColor());
+                editor.placeholder("");
+                assertNull(editor.style().textColor());
+            }
+        }
     }
 
     @Test

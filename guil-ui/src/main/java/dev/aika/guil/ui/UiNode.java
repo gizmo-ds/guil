@@ -41,9 +41,17 @@ public class UiNode {
     private final List<StateBinding<?>> bindings = new ArrayList<>();
     private boolean inputEnabled = true;
     private boolean panelBackground;
+    CustomPainter surfacePainter;
+    CustomPainter overlayPainter;
 
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
+    UiStyle componentDefaults;
+    CssData css;
+    private String styleType;
+    private int interactionStates;
+    String partName;
+    UiNode partOwner;
     UiTheme themeOverride;
     UiRuntime runtime;
     private RuntimeScope elementScope;
@@ -57,6 +65,16 @@ public class UiNode {
     VisualGeometry geometry = VisualGeometry.IDENTITY;
     VisualGeometry localGeometry = VisualGeometry.IDENTITY;
     UiRect screenClip = UiRect.EMPTY;
+
+    /** Read-only selector identity for an inline run; never inserted into the layout tree. */
+    UiNode(UiNode owner, String inlineType) {
+        layout = owner.layout;
+        acceptsChildren = false;
+        children = List.of();
+        parent = owner;
+        styleType = inlineType;
+        runtime = owner.runtime;
+    }
 
     UiNode(Node layout, List<UiNode> initialChildren) {
         this(layout, initialChildren, true);
@@ -81,7 +99,8 @@ public class UiNode {
 
     static UiNode container(boolean row, UiNode... children) {
         Node[] layoutChildren = validateDetachedChildren(children);
-        return new UiNode(row ? Node.row(layoutChildren) : Node.column(layoutChildren), Arrays.asList(children), true);
+        return new UiNode(row ? Node.row(layoutChildren) : Node.column(layoutChildren), Arrays.asList(children), true)
+            .styleType(row ? "row" : "column");
     }
 
     static Node[] validateDetachedChildren(UiNode[] children) {
@@ -103,6 +122,13 @@ public class UiNode {
     public UiNode parent() { return parent; }
     public List<UiNode> children() { return List.copyOf(children); }
     public UiStyle style() { return style; }
+
+    /** Snapshot of resolved author values, before animation sampling and painter fallbacks. */
+    public ComputedStyle computedStyle() {
+        if (css == null || css.base == null) return new ComputedStyle(this, null);
+        if (css.computed == null) css.computed = new ComputedStyle(this, null);
+        return css.computed;
+    }
 
     /** Effective inline direction, inherited from ancestors, then {@link UiHost#defaultDirection()} (LTR when detached). */
     public Direction direction() {
@@ -161,14 +187,280 @@ public class UiNode {
         if (themeOverride == theme) return this;
         UiTheme previous = runtime == null ? null : runtime.themeFor(this);
         themeOverride = theme;
-        if (runtime != null && !previous.metrics().equals(runtime.themeFor(this).metrics())) runtime.themeChanged();
+        if (runtime != null && previous.layoutDiffers(runtime.themeFor(this))) runtime.themeChanged();
+        return this;
+    }
+
+    final CssData cssData() {
+        if (css == null) css = new CssData();
+        return css;
+    }
+
+    final String cssType() {
+        if (styleType != null) return styleType;
+        if (this instanceof Button) return "button";
+        if (this instanceof TextField) return "input";
+        if (this instanceof TextArea) return "textarea";
+        if (this instanceof TextNode || this instanceof HostTextNode) return "text";
+        if (this instanceof Checkbox) return "checkbox";
+        if (this instanceof Slider) return "slider";
+        if (this instanceof ScrollView) return "scroll";
+        if (this instanceof ProgressBar) return "progress";
+        if (this instanceof NumberField) return "number";
+        if (this instanceof Dropdown) return "dropdown";
+        if (this instanceof CycleButton) return "cycle-button";
+        if (this instanceof Tabs) return "tabs";
+        if (this instanceof Collapsible) return "collapsible";
+        if (this instanceof CustomNode) return "custom";
+        return "node";
+    }
+
+    final String cssId() { return css == null ? null : css.id; }
+    final Set<String> cssClasses() { return css == null ? Set.of() : css.classes; }
+    final int cssStates() {
+        int states = interactionStates | (isEnabled() && isInputEnabledInTree() ? CssData.ENABLED : CssData.DISABLED);
+        if (this instanceof TextEditor<?> editor && editor.placeholderShown()) states |= CssData.PLACEHOLDER_SHOWN;
+        if ((states & CssData.DISABLED) != 0) states &= ~(CssData.READ_WRITE | CssData.VALID | CssData.INVALID);
+        if ((states & CssData.READ_WRITE) == 0) states |= CssData.READ_ONLY;
+        return states;
+    }
+
+    final void cssState(int bit, boolean on) {
+        int previous = interactionStates;
+        interactionStates = on ? previous | bit : previous & ~bit;
+        if (previous != interactionStates) {
+            if ((bit & CssData.READ_WRITE) != 0) bit |= CssData.READ_ONLY;
+            CssStyleResolver.stateChanged(this, bit);
+        }
+    }
+
+    final void refreshCss() { if (runtime != null) CssStyleResolver.refresh(this); }
+    final UiStyle baseStyle() { return css == null || css.base == null ? style : css.base; }
+
+    private static void requireIdentifier(String name) {
+        if (!CssSelector.isIdentifier(name)) throw new IllegalArgumentException("Invalid CSS identifier: " + name);
+    }
+
+    /** Associates metadata with this node for attribute selectors. Null removes the attribute. */
+    public UiNode attribute(String name, String value) {
+        checkMutation();
+        requireIdentifier(name);
+        if (name.equals("id")) return id(value);
+        if (name.equals("class")) {
+            String[] tokens = value == null || value.isBlank() ? new String[0] : value.strip().split("\\s+");
+            for (String token : tokens) requireIdentifier(token);
+            cssData().classes = new HashSet<>(Arrays.asList(tokens));
+        } else {
+            if (Objects.equals(attribute(name), value)) return this;
+            CssData data = cssData();
+            if (data.attributes.isEmpty()) data.attributes = new HashMap<>();
+            if (value == null) data.attributes.remove(name);
+            else data.attributes.put(name, value);
+        }
+        CssStyleResolver.identityChanged(this);
+        return this;
+    }
+
+    public String attribute(String name) {
+        if (name.equals("id")) return cssId();
+        if (name.equals("class")) return cssClasses().isEmpty() ? null : String.join(" ", cssClasses());
+        return css == null ? null : css.attributes.get(name);
+    }
+
+    /** Publishes a real child (or an anchored overlay) under the owner's ::part name. */
+    public UiNode part(UiNode owner, String name) {
+        checkMutation();
+        requireIdentifier(name);
+        Objects.requireNonNull(owner);
+        for (UiNode p = owner; p != null; p = p.partOwner != null ? p.partOwner : p.parent) {
+            if (p == this) throw new IllegalArgumentException("Circular part owner");
+        }
+        if (runtime != null) CssStyleResolver.unlink(this);
+        partOwner = owner;
+        partName = name;
+        if (runtime != null) {
+            CssStyleResolver.link(this);
+            refreshCss();
+        }
+        return this;
+    }
+
+    /** Publishes painted parts that do not need their own layout nodes. */
+    public UiNode parts(String... names) {
+        checkMutation();
+        for (String name : names) requireIdentifier(name);
+        CssData data = cssData();
+        if (data.parts.isEmpty()) data.parts = new HashSet<>();
+        for (String name : names) data.parts.add(name);
+        refreshCss();
+        return this;
+    }
+
+    /** Registers a distinct virtual part. Keep the returned handle for repeated names. */
+    public StylePart createPart(String name) {
+        checkMutation();
+        requireIdentifier(name);
+        CssData data = cssData();
+        String key = data.parts.contains(name) ? name + ":" + data.parts.size() : name;
+        if (data.parts.isEmpty()) data.parts = new HashSet<>();
+        data.parts.add(key);
+        if (data.handles.isEmpty()) data.handles = new java.util.HashMap<>();
+        StylePart handle = new StylePart(this, name, key);
+        data.handles.put(key, handle);
+        refreshCss();
+        return handle;
+    }
+
+    /** Returns the first instance of a named painted part, including parts registered by controls. */
+    public StylePart stylePart(String name) {
+        if (css == null || !css.parts.contains(name)) throw new IllegalArgumentException("Unknown part: " + name);
+        if (css.handles.isEmpty()) css.handles = new java.util.HashMap<>();
+        StylePart part = css.handles.get(name);
+        if (part == null) {
+            part = new StylePart(this, name, name);
+            css.handles.put(name, part);
+            part.variables = CssStyleResolver.variables(css.variables, css.partRules.getOrDefault(name, Map.of()));
+        }
+        return part;
+    }
+
+    boolean activatesPart(StylePart part) { return part.hovered(); }
+    void preparePartHosts() { }
+    void updatePartPointer(boolean inside, double x, double y) {
+        if (css == null || css.handles.isEmpty()) return;
+        for (StylePart part : css.handles.values()) part.pointer(inside, x, y);
+    }
+
+    public UiStyle partStyle(String name) {
+        return css == null ? UiStyle.DEFAULT : css.partStyles.getOrDefault(name, UiStyle.DEFAULT);
+    }
+
+    final CssEffects.Frames keyframes(String name) {
+        for (CssData.Scope scope = css == null ? null : css.scope; scope != null; scope = scope.outer) {
+            CssEffects.Frames frames = scope.sheet.keyframes(name, this);
+            if (frames != null) return frames;
+        }
+        return null;
+    }
+
+    final boolean hasResponsiveCss() {
+        if (css != null && css.base != null) return true;
+        for (UiNode child : children) if (child.hasResponsiveCss()) return true;
+        return false;
+    }
+
+    /** Overrides the built-in CSS type; null restores the built-in type. */
+    public UiNode styleType(String type) {
+        checkMutation();
+        if (!Objects.equals(styleType, type)) {
+            if (type != null) requireIdentifier(type);
+            styleType = type;
+            if (parent != null && parent.css != null) parent.css.childIndex = null;
+            CssStyleResolver.identityChanged(this);
+        }
+        return this;
+    }
+
+    /** Sets the CSS ID; null clears it. */
+    public UiNode id(String id) {
+        checkMutation();
+        if (!Objects.equals(cssId(), id)) {
+            if (id != null) requireIdentifier(id);
+            cssData().id = id;
+            CssStyleResolver.identityChanged(this);
+        }
+        return this;
+    }
+
+    public UiNode addClass(String... names) {
+        checkMutation();
+        if (names.length == 0) return this;
+        for (String name : names) requireIdentifier(name);
+        CssData data = cssData();
+        if (data.classes.isEmpty()) data.classes = new HashSet<>();
+        boolean changed = false;
+        for (String name : names) changed |= data.classes.add(name);
+        if (changed) CssStyleResolver.identityChanged(this);
+        return this;
+    }
+
+    public UiNode removeClass(String name) {
+        checkMutation();
+        if (!cssClasses().isEmpty() && css.classes.remove(name)) CssStyleResolver.identityChanged(this);
+        return this;
+    }
+
+    public UiNode toggleClass(String name, boolean present) {
+        return present ? addClass(name) : removeClass(name);
+    }
+
+    public UiNode bindClass(String name, ReadOnlyState<Boolean> state) {
+        requireIdentifier(name);
+        bindReplacing("class:" + name, state, value -> toggleClass(name, Boolean.TRUE.equals(value)));
+        return this;
+    }
+
+    /** Adds a stylesheet scoped to this node and its descendants. Pass null to remove it. */
+    public UiNode styleSheet(CssStyleSheet sheet) {
+        checkMutation();
+        if ((css == null ? null : css.sheet) != sheet) {
+            cssData().sheet = sheet;
+            refreshCss();
+        }
+        return this;
+    }
+
+    /** Replaces the inline CSS declarations; an empty string clears them. */
+    public UiNode style(String declarations) {
+        checkMutation();
+        return style(new CssParser().parseDeclarations(declarations));
+    }
+
+    /** Replaces inline CSS, retaining the parser's typed extension declarations. */
+    public UiNode style(List<CssDeclaration> declarations) {
+        checkMutation();
+        CssData data = cssData();
+        var previous = data.inline;
+        data.inline = List.copyOf(declarations);
+        if (data.scope == null || hasExtensions(previous) || hasExtensions(data.inline)) refreshCss();
+        else CssStyleResolver.inlineChanged(this);
+        return this;
+    }
+
+    private static boolean hasExtensions(List<CssDeclaration> declarations) {
+        for (var declaration : declarations) if (declaration.property() != null) return true;
+        return false;
+    }
+
+    /** Edits inline custom properties as a single cascade mutation. Null removes a local binding. */
+    public UiNode variables(Consumer<VariableEditor> edit) {
+        checkMutation();
+        VariableEditor editor = new VariableEditor(css == null ? List.of() : css.inline);
+        edit.accept(editor);
+        if (editor.changed()) {
+            CssData data = cssData();
+            data.inline = List.copyOf(editor.declarations());
+            if (data.base == null || data.scope == null && data.inline.isEmpty()) refreshCss();
+            else CssStyleResolver.inlineChanged(this);
+        }
+        return this;
+    }
+
+    /** Sets component defaults before applying user styles. */
+    public UiNode defaultStyle(Consumer<UiStyle.Builder> editor) {
+        checkMutation();
+        UiStyle base = baseStyle();
+        UiStyle.Builder builder = (componentDefaults == null ? base : componentDefaults).toBuilder();
+        editor.accept(builder);
+        componentDefaults = builder.build();
+        applyStyle(builder.restoreDeclarations(base).build());
         return this;
     }
 
     public UiNode style(Consumer<UiStyle.Builder> editor) {
         Objects.requireNonNull(editor, "editor must not be null");
         checkMutation();
-        UiStyle.Builder builder = style.toBuilder();
+        UiStyle.Builder builder = baseStyle().toBuilder();
         editor.accept(builder);
         applyStyle(builder.build());
         return this;
@@ -183,7 +475,7 @@ public class UiNode {
 
     public UiNode clip() {
         checkMutation();
-        applyStyle(style.toBuilder().clip().build());
+        applyStyle(baseStyle().toBuilder().clip().build());
         return this;
     }
 
@@ -332,6 +624,20 @@ public class UiNode {
         return this;
     }
 
+    /** Replaces the built-in surface, keeping content and children. Null restores normal painting. */
+    public UiNode surfacePainter(CustomPainter painter) {
+        checkMutation();
+        surfacePainter = painter;
+        return this;
+    }
+
+    /** Draws above this node's children and control overlay. */
+    public UiNode overlayPainter(CustomPainter painter) {
+        checkMutation();
+        overlayPainter = painter;
+        return this;
+    }
+
     /** Returns this node's input setting. An ancestor can also disable input for this node. */
     public boolean inputEnabled() { return inputEnabled; }
 
@@ -344,6 +650,7 @@ public class UiNode {
         checkMutation();
         if (inputEnabled == enabled) return this;
         inputEnabled = enabled;
+        refreshCss();
         notifyAvailability();
         return this;
     }
@@ -358,7 +665,7 @@ public class UiNode {
         Objects.requireNonNull(updater, "updater must not be null");
         return bind(state, value -> {
             checkMutation();
-            UiStyle.Builder b = style.toBuilder();
+            UiStyle.Builder b = baseStyle().toBuilder();
             updater.accept(value, b);
             applyStyle(b.build());
         });
@@ -485,7 +792,12 @@ public class UiNode {
         checkMutation();
         if (this.disabled == disabled) return;
         this.disabled = disabled;
-        if (disabled) onDisabled();
+        CssStyleResolver.stateChanged(this, CssData.ENABLED | CssData.DISABLED | CssData.VALID | CssData.INVALID
+            | CssData.READ_ONLY | CssData.READ_WRITE);
+        if (disabled) {
+            if (css != null) for (StylePart part : css.handles.values()) part.clear();
+            onDisabled();
+        }
         notifyAvailability();
     }
 
@@ -605,6 +917,7 @@ public class UiNode {
             children.add(child);
             if (runtime != null) child.bind(runtime);
         }
+        CssStyleResolver.structureChanged(this);
         markDirty();
         return this;
     }
@@ -620,6 +933,7 @@ public class UiNode {
         child.parent = null;
         markDirty();
         if (runtime != null) child.unbind();
+        CssStyleResolver.structureChanged(this);
         return this;
     }
 
@@ -644,6 +958,7 @@ public class UiNode {
             if (!nextSet.contains(old)) { old.parent = null; removed.add(old); }
         }
         childContainerLayout().setChildren(layoutNodes);
+        if (css != null) css.childIndex = null;
         children.clear();
         for (UiNode child : nodes) {
             boolean newlyAttached = child.parent != this;
@@ -654,6 +969,7 @@ public class UiNode {
         markDirty();
         Throwable failure = null;
         for (UiNode old : removed) failure = UiRuntime.cleanup(failure, old::unbind);
+        CssStyleResolver.structureChanged(this);
         UiRuntime.rethrow(failure);
         return this;
     }
@@ -699,9 +1015,43 @@ public class UiNode {
     }
 
     void applyStyle(UiStyle next) {
-        style = Objects.requireNonNull(next, "style must not be null");
-        syncLayoutStyle();
-        markDirty();
+        if (css != null && css.base != null) {
+            css.base = next;
+            CssStyleResolver.recompute(this);
+        } else {
+            useStyle(next);
+            if (runtime != null) {
+                for (UiNode child : children) {
+                    if (child.css != null && child.css.base != null) CssStyleResolver.recompute(child);
+                }
+            }
+        }
+    }
+
+    final void useStyle(UiStyle next) {
+        UiStyle previous = style;
+        style = next;
+        if (previous == next) return;
+        if (css != null && css.base == null) {
+            for (StylePart part : css.handles.values()) part.computed = null;
+        }
+        onStyleChanged(previous);
+        if ((css == null || css.base == null) && hasInlineContent()) onComputedStyleChanged();
+        if (CssTypography.changed(previous, next)) {
+            onInvalidateTextMetrics();
+            markDirty();
+        }
+        if (runtime != null && (!Objects.equals(previous.property("z-index", Integer.class), next.property("z-index", Integer.class))
+                || !Objects.equals(previous.property("visibility", String.class), next.property("visibility", String.class))
+                || !Objects.equals(previous.property("pointer-events", String.class), next.property("pointer-events", String.class)))) {
+            runtime.markBoundsDirty();
+        }
+        if (!previous.layoutStyle().equals(next.layoutStyle())) {
+            syncLayoutStyle();
+            markDirty();
+        } else if (runtime != null && previous.clips() != next.clips()) {
+            runtime.markBoundsDirty();
+        }
     }
 
     void syncLayoutStyle() {
@@ -721,6 +1071,9 @@ public class UiNode {
         if (runtime != null) throw new IllegalArgumentException("A UiNode tree can only be mounted once");
         validateBindingsOwner(owner);
         runtime = owner;
+        if (this instanceof Checkbox checkbox && checkbox.checked()) interactionStates |= CssData.CHECKED;
+        CssStyleResolver.link(this);
+        CssStyleResolver.mount(this);
         if (visuals != null) owner.addVisualNode(this);
         onMount(owner);
         for (StateBinding<?> binding : List.copyOf(bindings)) {
@@ -750,7 +1103,11 @@ public class UiNode {
         geometry = VisualGeometry.IDENTITY;
         localGeometry = VisualGeometry.IDENTITY;
         failure = UiRuntime.cleanup(failure, () -> runtime.nodeDetached(this));
+        CssStyleResolver.unlink(this);
         runtime = null;
+        interactionStates &= ~(CssData.HOVER | CssData.ACTIVE | CssData.FOCUS | CssData.FOCUS_WITHIN | CssData.FOCUS_VISIBLE);
+        if (css != null) for (StylePart part : css.handles.values()) part.clear();
+        CssStyleResolver.detach(this);
         unbinding = false;
         RuntimeScope scope = elementScope;
         elementScope = null;
@@ -763,6 +1120,9 @@ public class UiNode {
     void applyMetrics(UiMetrics metrics) { }
     void onUnmount() { }
     void onInvalidateTextMetrics() { }
+    void onStyleChanged(UiStyle previous) { }
+    void onComputedStyleChanged() { }
+    boolean hasInlineContent() { return false; }
     void onGeometryReady() { }
 
     boolean isEffectivelyVisible() { return visible && layout.style().display() != Display.NONE; }
@@ -834,6 +1194,10 @@ public class UiNode {
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
+        if (surfacePainter != null) {
+            surfacePainter.paint(context);
+            return;
+        }
         if (panelBackground) {
             CustomPainter panel = context.theme().panelPainter();
             if (panel != null) {
@@ -847,22 +1211,15 @@ public class UiNode {
                 return;
             }
         }
-        Integer bg = paintedBackground(context);
-        if (bg != null) context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), bg);
-        if (style.borderColor() != null) {
-            Layout l = layout.layout();
-            drawBorderEdges(context.canvas(), context.bounds(), visible,
-                Math.round(l.border().top()), Math.round(l.border().right()),
-                Math.round(l.border().bottom()), Math.round(l.border().left()), style.borderColor());
-        }
+        CssBox.paint(context, style, context.bounds(), visible, paintedBackground(context));
     }
 
     void paintOverlay(PaintContext context) { }
 
     final void paintFocusOutline(PaintContext context) {
-        if (context.focused() && !context.disabled()) {
+        if (surfacePainter == null && context.focused() && !context.disabled()) {
             int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
-            drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), color);
+            if ((color >>> 24) != 0) drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), color);
         }
     }
 

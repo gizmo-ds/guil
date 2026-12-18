@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Node;
+import dev.aika.guil.Size;
 
 import java.util.List;
 
@@ -9,6 +10,7 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
     @Override
     ProgressBar self() { return this; }
 
+    private static final Size INTRINSIC = new Size(80, 8);
     private final double min;
     private final double max;
     private double value;
@@ -16,13 +18,14 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
     private CustomPainter painter;
 
     ProgressBar(double min, double max) {
-        super(Node.leaf().minWidth(80).height(8), List.of(), false);
+        super(Node.leaf(input -> INTRINSIC).height(INTRINSIC.height()), List.of(), false);
         if (!Double.isFinite(min) || !Double.isFinite(max) || min >= max) {
             throw new IllegalArgumentException("ProgressBar requires finite min < max");
         }
         this.min = min;
         this.max = max;
         this.value = min;
+        parts("track", "fill");
     }
 
     public double min() { return min; }
@@ -67,21 +70,20 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
     }
 
     @Override
-    Integer backgroundColor(UiTheme theme, UiState state) {
-        return style.backgroundColor() != null ? style.backgroundColor() : theme.controlBackground();
-    }
-
-    @Override
     void paintSelf(PaintContext context) {
         UiRect visible = context.visibleBounds();
         if (visible.isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().progressBarPainter();
         if (delegate != null) { delegate.paint(context); return; }
         super.paintSelf(context);
+        UiStyle trackStyle = partStyle("track");
+        UiStyle fillStyle = partStyle("fill");
+        int background = surfacePainter == null && style.backgroundColor() == null ? context.theme().controlBackground() : 0;
+        int fill = fillColor != null ? fillColor : context.theme().accentColor();
+        if (trackStyle == UiStyle.DEFAULT && fillStyle == UiStyle.DEFAULT && ((background | fill) >>> 24) == 0) return;
         UiRect content = contentBounds();
-        int width = (int) Math.round(content.width() * progress());
-        int left = isRtl() ? content.right() - width : content.left();
-        fillClipped(context.canvas(), visible, left, content.top(), left + width, content.bottom(),
-            fillColor != null ? fillColor : context.theme().accentColor());
+        UiRect track = ControlPart.center(trackStyle, content, content.width(), content.height());
+        ControlPart.paint(context, trackStyle, track, background);
+        ControlPart.fill(context, fillStyle, track, (int) Math.round(track.width() * progress()), isRtl(), fill);
     }
 }

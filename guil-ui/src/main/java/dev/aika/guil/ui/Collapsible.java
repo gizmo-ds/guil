@@ -14,14 +14,14 @@ import java.util.function.Function;
  * from layout, hit testing and focus traversal, so its state survives toggling. The header is a
  * regular {@link Button}, so it inherits primary-pointer activation, keyboard
  * {@link UiKey#ENTER}/{@link UiKey#SPACE}, focus handling, feedback and themed painting. A textual
- * indicator points toward the inline end when collapsed and down when expanded. The default state
+ * indicator, when styled, points toward the inline end when collapsed and down when expanded. The default state
  * is collapsed.</p>
  */
 public final class Collapsible extends FluentNode<Collapsible> {
     @Override
     Collapsible self() { return this; }
 
-    private record Parts(Button header, UiNode contentArea, TextNode indicator) { }
+    private record Parts(Button header, UiNode contentArea, IndicatorButton.Slot indicator) { }
 
     private final Button header;
     private final UiNode contentArea;
@@ -43,18 +43,20 @@ public final class Collapsible extends FluentNode<Collapsible> {
             List.of(parts.header, parts.contentArea), false);
         this.header = parts.header;
         this.contentArea = parts.contentArea;
-        this.indicator = parts.indicator;
-        this.header.onClick(this::toggle);
+        this.indicator = parts.indicator.glyph;
+        header.part(this, "header");
+        parts.indicator.part(this, "indicator");
+        contentArea.part(this, "content");
+        header.internalAction(this::toggle);
         applyExpanded(false);
     }
 
     private static Parts createParts(TextContent label, UiNode content) {
         Objects.requireNonNull(content, "content must not be null");
-        TextNode indicator = TextNode.plain("▸", false);
+        IndicatorButton.Slot indicator = new IndicatorButton.Slot("▸");
         UiNode title = Labels.create(label);
         Button header = new Button(new Node[]{indicator.layout, title.layout}, List.of(indicator, title), title, false);
-        UiNode contentArea = new UiNode(Node.column(content.layout).padding(4, 6, 6, 6),
-            List.of(content), false);
+        UiNode contentArea = new UiNode(Node.column(content.layout), List.of(content), false);
         return new Parts(header, contentArea, indicator);
     }
 
@@ -130,6 +132,8 @@ public final class Collapsible extends FluentNode<Collapsible> {
 
     private void applyExpanded(boolean value) {
         expanded = value;
+        attribute("open", value ? "" : null);
+        attribute("aria-expanded", Boolean.toString(value));
         indicator.text(indicatorText());
         contentArea.visible(value);
     }
@@ -159,7 +163,7 @@ public final class Collapsible extends FluentNode<Collapsible> {
     private void applyHeaderFocusStyle() {
         Integer focus = style.focusOutlineColor();
         if (!Objects.equals(header.style().focusOutlineColor(), focus)) {
-            header.style(builder -> builder.focusOutlineColor(focus));
+            header.defaultStyle(builder -> builder.focusOutlineColor(focus));
         }
     }
 }

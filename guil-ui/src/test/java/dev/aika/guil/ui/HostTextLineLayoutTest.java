@@ -101,7 +101,7 @@ class HostTextLineLayoutTest {
 
     @Test void hostHitCannotSplitSurrogatePairOrEscapeLine() {
         Metrics metrics = new Metrics();
-        TextEditing.Line row = new TextEditing.Line("a\n😀b\nc", 2, 5, metrics, false);
+        TextEditing.Line row = new TextEditing.Line("a\n😀b\nc", 2, 5, metrics, false, UiStyle.DEFAULT);
         assertEquals(2, row.indexAt(30));
         assertEquals(4, row.indexAt(60));
         assertEquals(5, row.indexAt(300));
@@ -125,6 +125,30 @@ class HostTextLineLayoutTest {
             metrics.calls = 0;
             runtime.render(CANVAS, 0, 0);
             assertEquals(2, metrics.calls);
+        }
+    }
+
+    @Test void fontSizeRescalesHostHitTestingScrollAndIntrinsicHeightTogether() {
+        Metrics metrics = new Metrics();
+        TextArea area = Ui.textArea().text("fi\nabcdef").style(s -> s.width(100));
+        UiNode root = Ui.column(area).style(s -> s.size(100, 100)).styleSheet(CssStyleSheet.parse("""
+            textarea.zoom { font-size: 20px; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, () -> metrics, 100, 100)) {
+            assertEquals(20, area.contentBounds().height());
+            area.addClass("zoom");
+            runtime.layout();
+            UiRect box = area.contentBounds();
+            assertEquals(40, box.height());
+            assertTrue(runtime.mouseDown(box.left() + 6, box.top() + 14, 0));
+            assertEquals(1, area.cursor(), "the first stop after f is at 3 natural pixels, 6 scaled");
+            assertTrue(runtime.mouseUp(box.left() + 6, box.top() + 14, 0));
+            assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
+            assertEquals(6 * metrics.advance * 2 - box.width() + 1, area.scrollX());
+            area.removeClass("zoom");
+            runtime.layout();
+            assertEquals(20, area.contentBounds().height());
+            assertEquals(6 * metrics.advance - box.width() + 1, area.scrollX());
         }
     }
 

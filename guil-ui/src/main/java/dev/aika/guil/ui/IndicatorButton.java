@@ -4,91 +4,124 @@ import dev.aika.guil.Align;
 import dev.aika.guil.Display;
 import dev.aika.guil.Length;
 import dev.aika.guil.Node;
-import dev.aika.guil.Size;
 
 import java.util.List;
 
-/** A shrinkable label followed by a fixed slot painted in the button's interaction state. */
+/** A shrinkable label followed by an optional indicator in the button's interaction state. */
 public abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, CycleButton.Trigger {
     private final String ltrGlyph;
     private final String rtlGlyph;
-    private final UiNode slot;
-    private String glyph;
-    private Size glyphSize;
-    private int appliedWidth;
-    private boolean appliedEnd;
+    private final Slot slot;
 
     IndicatorButton(String glyph) {
-        this(glyph, TextNode.plain("", false).align(TextHorizontalAlign.CENTER).style(s -> s.minWidth(0)),
-            new UiNode(Node.leaf().flexShrink(0), List.of(), false).inputEnabled(false));
+        this(glyph, TextNode.plain("", false).align(TextHorizontalAlign.CENTER).defaultStyle(s -> s.minWidth(0)),
+            new Slot(" " + glyph));
     }
 
-    private IndicatorButton(String glyph, TextNode label, UiNode slot) {
+    private IndicatorButton(String glyph, UiNode label, Slot slot) {
         super(new Node[]{label.layout, slot.layout}, List.of(label, slot), label, false);
         ltrGlyph = " " + glyph;
         rtlGlyph = glyph + " ";
         this.slot = slot;
     }
 
-    /**
-     * Unclipped indicator slot in the same untransformed space as {@link #bounds()}.
-     * Returns {@link UiRect#EMPTY} before layout or when the theme hides the slot.
-     */
+    final void attachParts(UiNode owner, String indicator) {
+        part(owner, "trigger");
+        slot.part(owner, indicator);
+    }
+
+    /** Unclipped indicator in layout coordinates, or {@link UiRect#EMPTY} before layout or when hidden. */
     public final UiRect indicatorBounds() {
-        return appliedWidth == 0 ? UiRect.EMPTY : slot.bounds();
+        return slot.isEffectivelyVisible() ? slot.bounds() : UiRect.EMPTY;
     }
 
     abstract int indicatorWidth(UiMetrics metrics);
     abstract IndicatorLayout indicatorLayout(UiMetrics metrics);
     abstract CustomPainter indicatorPainter(UiTheme theme);
 
-    @Override void onMount(UiRuntime owner) {
-        onInvalidateTextMetrics();
-        owner.trackThemeLayout(this);
+    private String glyph() { return isRtl() ? rtlGlyph : ltrGlyph; }
+
+    @Override void onMount(UiRuntime owner) { slot.glyph.text(glyph()); }
+
+    @Override void onAfterLayout() {
+        if (!slot.glyph.text().equals(glyph())) runtime.afterGeometry(this);
     }
 
-    @Override void onInvalidateTextMetrics() { glyphSize = null; }
+    @Override void onGeometryReady() { slot.glyph.text(glyph()); }
 
-    @Override void applyMetrics(UiMetrics metrics) {
-        int width = indicatorWidth(metrics);
-        boolean end = width != 0 && indicatorLayout(metrics) == IndicatorLayout.END;
-        String text = isRtl() ? rtlGlyph : ltrGlyph;
-        if (glyphSize != null && width == appliedWidth && end == appliedEnd && text.equals(glyph)) return;
-        Size size = width == 0 ? Size.ZERO : validateSize(runtime.textMeasurer().measure(text), "TextMeasurer");
-        if (end != appliedEnd) {
-            UiNode label = children.get(0);
-            label.applyStyle(label.style.toBuilder().flexGrow(end ? 1 : 0).build());
+    /** A real part so typography, transforms and clipping also apply to the glyph. */
+    static final class Slot extends UiNode {
+        final TextNode glyph;
+        private boolean styled;
+        private int appliedWidth;
+        private boolean appliedEnd;
+        private boolean painted;
+
+        Slot(String text) { this(TextNode.plain(text, false)); }
+
+        private Slot(TextNode glyph) {
+            super(Node.row(glyph.layout).center().flexShrink(0).display(Display.NONE), List.of(glyph), false);
+            this.glyph = glyph;
+            glyph.defaultStyle(s -> s.flexShrink(0));
+            inputEnabled(false);
         }
-        slot.applyStyle(slot.style.toBuilder().display(width == 0 ? Display.NONE : Display.FLEX)
-            .width(width < 0 ? size.width() : width)
-            .height(end ? Length.AUTO : Length.px(size.height()))
-            .alignSelf(end ? Align.STRETCH : Align.AUTO).build());
-        glyph = text;
-        glyphSize = size;
-        appliedWidth = width;
-        appliedEnd = end;
-    }
 
-    @Override void paintOverlay(PaintContext context) {
-        UiRect bounds = indicatorBounds();
-        // PaintContext and the retained clip are both in local layout coordinates.
-        UiRect clip = context.visibleBounds().intersect(slot.visibleBounds);
-        if (clip.isEmpty()) return;
-        PaintCanvas canvas = context.canvas();
-        CustomPainter painter = indicatorPainter(context.theme());
-        canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-        try {
-            if (painter == null) {
-                int x = bounds.left() + (bounds.width() - Math.round(glyphSize.width())) / 2;
-                int y = bounds.top() + (bounds.height() - Math.round(glyphSize.height())) / 2;
-                canvas.drawText(glyph, x, y, context.textColor(), context.textShadow());
-            } else {
-                painter.paint(new PaintContext(canvas, this, bounds, clip, context.hovered(), context.focused(),
-                    context.pressed(), context.disabled(), context.mouseX(), context.mouseY(), context.textColor(),
-                    context.textShadow(), context.nanoTime(), context.theme(), context.opacity(), context.focusVisible()));
+        @Override void onMount(UiRuntime owner) { owner.trackThemeLayout(this); }
+
+        @Override void onStyleChanged(UiStyle previous) {
+            // Inherited color alone must not introduce a glyph into an otherwise unstyled control.
+            UiStyle base = baseStyle();
+            boolean next = css != null && !css.declarations.isEmpty() || base.declares("color")
+                || base.declares("background-color") || base.declares("width") || base.declares("height");
+            if (next != styled) {
+                styled = next;
+                markDirty();
             }
-        } finally {
-            canvas.popClip();
+        }
+
+        @Override void applyMetrics(UiMetrics metrics) {
+            IndicatorButton trigger = parent instanceof IndicatorButton button ? button : null;
+            int width = trigger == null ? UiMetrics.AUTO_INDICATOR : trigger.indicatorWidth(metrics);
+            painted = trigger != null && trigger.indicatorPainter(runtime.themeFor(trigger)) != null;
+            if (width == UiMetrics.AUTO_INDICATOR) width = styled || painted ? -1 : 0;
+            boolean end = width != 0 && trigger != null && trigger.indicatorLayout(metrics) == IndicatorLayout.END;
+            if (width == appliedWidth && end == appliedEnd) return;
+            if (end != appliedEnd) {
+                UiNode label = parent.children.get(0);
+                UiStyle base = label.baseStyle();
+                label.applyStyle(base.toBuilder().flexGrow(end ? 1 : 0).restoreDeclarations(base).build());
+            }
+            UiStyle base = baseStyle();
+            applyStyle(base.toBuilder().display(width == 0 ? Display.NONE : Display.FLEX)
+                .width(width < 0 ? Length.AUTO : Length.px(width)).alignSelf(end ? Align.STRETCH : Align.AUTO)
+                .restoreDeclarations(base).build());
+            appliedWidth = width;
+            appliedEnd = end;
+        }
+
+        @Override UiRect clipChildrenTo(UiRect inheritedClip) {
+            // The retained text still supplies natural measurements for a host-painted slot.
+            return painted ? UiRect.EMPTY : super.clipChildrenTo(inheritedClip.intersect(bounds));
+        }
+
+        @Override void paintSelf(PaintContext context) {
+            super.paintSelf(context);
+            UiRect clip = context.visibleBounds();
+            if (!painted || clip.isEmpty()) return;
+            IndicatorButton button = (IndicatorButton) parent;
+            UiTheme theme = runtime.themeFor(button);
+            int state = button.cssStates();
+            boolean focused = runtime.focused() == button;
+            PaintCanvas canvas = context.canvas();
+            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+            try {
+                button.indicatorPainter(theme).paint(new PaintContext(canvas, button, bounds, clip,
+                    !button.disabled && (state & CssData.HOVER) != 0, focused, (state & CssData.ACTIVE) != 0,
+                    button.disabled, context.mouseX(), context.mouseY(), context.textColor(), context.textShadow(),
+                    context.nanoTime(), theme, context.opacity(), focused && runtime.focusVisible()));
+            } finally {
+                canvas.popClip();
+            }
         }
     }
 }

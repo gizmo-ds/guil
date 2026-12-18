@@ -161,9 +161,10 @@ class TextNodeSpanHitTest {
 
         try (UiRuntime runtime = new UiRuntime(scope -> page, HOST, 80, 40)) {
             // Line 0 (width 45 = 9 chars): "See " (0, 20px) + "guide" (1, 25px)
-            // Line 1: "link" (1, 20px) + " now" (2, 20px)
+            // Line 1: " link" (1, 25px) + " now" (2, 20px)
             assertEquals(TEXT, runtime.cursorAt(5, 5));
             assertEquals(POINTER, runtime.cursorAt(25, 5));
+            assertEquals(POINTER, runtime.cursorAt(44, 5));
             assertEquals(POINTER, runtime.cursorAt(5, 15));
             assertEquals(TEXT, runtime.cursorAt(25, 15));
             assertEquals(TEXT, runtime.cursorAt(42, 15));

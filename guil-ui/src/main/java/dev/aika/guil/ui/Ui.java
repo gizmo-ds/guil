@@ -25,7 +25,7 @@ public final class Ui {
         .gridColumn(GridPlacement.line(1), GridPlacement.line(2))
         .gridRow(GridPlacement.line(1), GridPlacement.line(2))
         .build();
-    private static final UiStyle DIVIDER_STYLE = UiStyle.builder().fillWidth().height(1).build();
+    private static final UiStyle DIVIDER_STYLE = UiStyle.builder().fillWidth().height(1).clearDeclarations().build();
 
     private Ui() { }
 
@@ -69,7 +69,7 @@ public final class Ui {
     /** Creates a grid container using the layout engine's automatic grid placement. */
     public static UiNode grid(UiNode... children) {
         return new UiNode(Node.column(UiNode.validateDetachedChildren(children)).display(Display.GRID),
-            Arrays.asList(children), true);
+            Arrays.asList(children), true).styleType("grid");
     }
 
     /** Layers children in one shared grid cell, sized to their maximum intrinsic width and height. */
@@ -80,28 +80,28 @@ public final class Ui {
             UiNode child = children[i];
             cells[i] = new UiNode(Node.grid(child.layout).style(STACK_CELL_STYLE), List.of(child));
         }
-        return grid(cells);
+        return grid(cells).styleType("stack");
     }
 
     /** Flexible empty space for use in a row or column. */
     public static UiNode spacer() {
-        return new UiNode(Node.leaf().flexGrow(1), List.of(), false);
+        return new UiNode(Node.leaf().flexGrow(1), List.of(), false).styleType("spacer");
     }
 
     /** Creates a fixed-size square spacer. */
     public static UiNode spacer(float size) {
-        return new UiNode(Node.leaf().size(size, size), List.of(), false);
+        return new UiNode(Node.leaf().size(size, size), List.of(), false).styleType("spacer");
     }
 
     /** Creates a one-pixel horizontal divider painted with the active theme's control border color. */
     public static CustomNode divider() {
         return custom(context -> {
             UiRect visible = context.visibleBounds();
-            if (!visible.isEmpty()) {
-                context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(),
-                    context.theme().controlBorder());
+            int border = context.theme().controlBorder();
+            if (!visible.isEmpty() && (border >>> 24) != 0 && context.node().style().backgroundColor() == null) {
+                context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), border);
             }
-        }).style(DIVIDER_STYLE);
+        }).style(DIVIDER_STYLE).styleType("divider");
     }
 
     public static TextNode text(String text) { return TextNode.plain(text, false); }
@@ -125,6 +125,14 @@ public final class Ui {
     }
 
     public static TextNode richText(RichText text) { return new TextNode(text, false); }
+
+    /** Renders a semantic inline tree with the built-in text layout. */
+    public static TextNode inlineText(InlineContent content) { return new TextNode(content); }
+
+    /** Delegates semantic text layout, painting and source hit testing to a native engine. */
+    public static HostTextNode hostText(InlineContent content, HostTextLayoutEngine engine) {
+        return new HostTextNode(content, engine);
+    }
 
     public static <T> TextNode richText(ReadOnlyState<T> state, Function<T, RichText> formatter) {
         return TextNode.rich(state, formatter, false);

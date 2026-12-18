@@ -1,6 +1,5 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.Layout;
 import dev.aika.guil.Node;
 
 /** A focusable single-line text input control supporting cursor movement, editing, and submission. */
@@ -11,18 +10,20 @@ public final class TextField extends TextEditor<TextField> {
     private int scrollOffset;
     private TextEditing.Line cachedLine;
 
-    TextField() {
-        super(Node.leaf().minWidth(80).height(20).padding(4, 6));
-    }
+    TextField() { this(Node.leaf()); }
+
+    TextField(Node layout) { super(layout); }
+
+    @Override int textWidth(TextMeasurer measurer) { return line(measurer).width(); }
 
     @Override String sanitizeText(String value) { return TextEditing.filterSingleLine(value); }
     @Override String sanitizePaste(String value) { return TextEditing.filterSingleLine(value); }
 
     @Override
     void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
-        String next = text.substring(0, start) + replacement + text.substring(end);
-        text = next;
-        finishCommit(next, start + replacement.length(), affinity);
+        boolean shown = placeholderShown();
+        text = text.substring(0, start) + replacement + text.substring(end);
+        finishCommit(shown, start + replacement.length(), affinity);
     }
 
     @Override
@@ -45,7 +46,7 @@ public final class TextField extends TextEditor<TextField> {
         TextEditing.Line row = line(measurer);
         updateScrollOffset(row, content.width(), row.offset(caret));
         double localX = (isRtl() ? content.right() - x : x - content.left()) + scrollOffset;
-        return row.hitTest(localX);
+        return row.hitTest(localX - row.alignment(content.width()));
     }
 
     @Override
@@ -89,7 +90,7 @@ public final class TextField extends TextEditor<TextField> {
     private TextEditing.Line line(TextMeasurer measurer) {
         boolean rtl = isRtl();
         if (cachedLine == null || cachedLine.text() != text || !cachedLine.matches(measurer, rtl)) {
-            cachedLine = new TextEditing.Line(text, 0, text.length(), measurer, rtl);
+            cachedLine = new TextEditing.Line(text, 0, text.length(), measurer, rtl, style);
         }
         return cachedLine;
     }
@@ -116,20 +117,18 @@ public final class TextField extends TextEditor<TextField> {
         UiTheme theme = context.theme();
         if (!paintEditorSurface(context, theme.textFieldPainter(), theme.textFieldSurfacePainter())) return;
 
-        Layout l = layout.layout();
         UiRect content = contentBounds();
         UiRect inner = content.intersect(visible);
         if (inner.isEmpty()) return;
 
         PaintCanvas canvas = context.canvas();
         TextMeasurer measurer = runtime.textMeasurer();
-        int padTop = Math.round(l.border().top() + l.padding().top());
-        int textY = bounds.top() + Math.max(padTop, (bounds.height() - Math.round(measurer.lineHeight())) / 2);
+        int textY = content.top() + Math.max(0, (content.height() - lineHeight(measurer)) / 2);
         TextEditing.Line row = line(measurer);
         int caretOffset = row.offset(caret);
         updateScrollOffset(row, content.width(), caretOffset);
         syncFocusBlink(context);
-        int color = context.disabled() ? theme.disabledTextColor() : context.textColor();
+        int scroll = scrollOffset - row.alignment(content.width());
 
         canvas.pushClip(inner.left(), inner.top(), inner.right(), inner.bottom());
         try {
@@ -137,15 +136,12 @@ public final class TextField extends TextEditor<TextField> {
                 paintPlaceholder(context, content, textY);
             } else {
                 if (cursor() != anchor.index()) {
-                    row.paintSelection(canvas, content, inner, scrollOffset, inner.top(), inner.bottom(),
-                        Math.min(cursor(), anchor.index()), Math.max(cursor(), anchor.index()), theme.accentColor());
+                    row.paintSelection(context, content, inner, scroll, inner.top(), inner.bottom(),
+                        Math.min(cursor(), anchor.index()), Math.max(cursor(), anchor.index()));
                 }
-                canvas.drawText(text, row.left(content, scrollOffset), textY, color, context.textShadow());
+                paintLine(context, row, content, scroll, textY);
             }
-            if (caretBlinkVisible(context)) {
-                int caretX = TextEditing.screenX(content, isRtl(), caretOffset, scrollOffset) - (isRtl() ? 1 : 0);
-                canvas.fillRect(caretX, inner.top(), caretX + 1, inner.bottom(), color);
-            }
+            paintCaret(context, content, inner, caretOffset, scroll, inner.top(), inner.bottom());
         } finally {
             canvas.popClip();
         }

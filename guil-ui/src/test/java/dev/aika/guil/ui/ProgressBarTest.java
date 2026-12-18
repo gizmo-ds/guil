@@ -11,6 +11,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgressBarTest {
     @Test
+    void styledTrackAndFillAreCenteredInTheContentBoxAndRespectRtl() {
+        ProgressBar bar = Ui.progressBar().value(.25).style(s -> s.size(100, 20).padding(2, 10));
+        bar.styleSheet(CssStyleSheet.parse("""
+            progress { direction: rtl; }
+            progress::part(track) { width: 50%; height: 10px; background: #123456; }
+            progress::part(fill) { height: 6px; color: #abcdef; background: currentColor; }
+            """));
+        List<UiRect> fills = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        PaintCanvas canvas = new PaintCanvas() {
+            @Override public void fillRect(int l, int t, int r, int b, int color) {
+                fills.add(new UiRect(l, t, r, b));
+                colors.add(color);
+            }
+            @Override public void drawText(String text, int x, int y, int color, boolean shadow) { }
+            @Override public void pushClip(int l, int t, int r, int b) { }
+            @Override public void popClip() { }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> bar, () -> text -> Size.ZERO, 100, 20)) {
+            runtime.render(canvas);
+            assertEquals(List.of(new UiRect(30, 5, 70, 15), new UiRect(60, 7, 70, 13)), fills);
+            assertEquals(List.of(0xff123456, 0xffabcdef), colors);
+        }
+    }
+
+    @Test
     void clearsExplicitFillColor() {
         ProgressBar bar = Ui.progressBar(0, 100);
         assertNull(bar.fillColor());

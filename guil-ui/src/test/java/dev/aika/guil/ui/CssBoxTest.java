@@ -1,0 +1,228 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Length;
+import dev.aika.guil.Size;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class CssBoxTest {
+    private static final int RED = 0xffff0000;
+    private static final int GREEN = 0xff00ff00;
+    private static final int BLUE = 0xff0000ff;
+
+    @Test
+    void sidesCompeteIndependentlyAndHiddenEdgesDoNotConsumeLayoutSpace() {
+        UiNode box = Ui.row().style("""
+            color: #00f; border-left-width: 2px !important; border: solid 1px currentColor;
+            border-color: #f00 currentColor #0f0; border-right: 4px hidden #123;
+            border-bottom-style: none; border-bottom-width: 3px;
+            """);
+        try (UiRuntime runtime = mount(box, 20, 10)) {
+            Canvas canvas = render(runtime);
+            var layout = box.style().layoutStyle();
+            assertEquals(Length.ZERO, layout.borderRight());
+            assertEquals(Length.ZERO, layout.borderBottom());
+            assertEquals(Length.px(2), layout.borderLeft());
+            assertEquals(RED, canvas.pixel(8, 0));
+            assertEquals(BLUE, canvas.pixel(1, 5));
+            assertEquals(0, canvas.pixel(2, 5));
+            assertEquals(0, canvas.pixel(19, 5));
+            assertEquals(0, canvas.pixel(8, 9));
+            box.style("border: none; border-top-style: solid; color: #0f0");
+            assertEquals(GREEN, render(runtime).pixel(8, 2));
+            assertEquals(Length.px(3), box.style().layoutStyle().borderTop());
+            box.style("border: 2px solid red; border-top-style: initial");
+            assertEquals(0, render(runtime).pixel(8, 0));
+            assertEquals(Length.ZERO, box.style().layoutStyle().borderTop());
+        }
+    }
+
+    @Test
+    void javaBorderColorCompetesWithImportantSideColorAndTransparentIsNotFallback() {
+        UiNode box = Ui.row().style(s -> s.border(2).borderColor(RED)).style("""
+            border-color: #0f0; border-top-color: #00f !important; border-right-color: transparent !important;
+            """);
+        try (UiRuntime runtime = mount(box, 16, 10)) {
+            Canvas canvas = render(runtime);
+            assertEquals(BLUE, canvas.pixel(8, 0));
+            assertEquals(0, canvas.pixel(15, 5));
+            assertEquals(RED, canvas.pixel(8, 9));
+            assertEquals(RED, canvas.pixel(1, 3));
+        }
+    }
+
+    @Test
+    void mixedStrokePatternsKeepGapsAndDoNotDoublePaintTranslucentCorners() {
+        UiNode box = Ui.row().style("border: 3px double #00ff0080; border-top: 1px dashed #f00; border-left: 1px dotted #00f");
+        try (UiRuntime runtime = mount(box, 20, 12)) {
+            Canvas canvas = render(runtime);
+            assertEquals(RED, canvas.pixel(6, 0));
+            assertEquals(0, canvas.pixel(10, 0));
+            assertEquals(BLUE, canvas.pixel(0, 4));
+            assertEquals(0, canvas.pixel(0, 5));
+            assertEquals(0x8000ff00, canvas.pixel(8, 11));
+            assertEquals(0, canvas.pixel(8, 10));
+            assertEquals(0x8000ff00, canvas.pixel(8, 9));
+            assertEquals(1, canvas.fills.stream().filter(f -> f.rect.contains(19, 11)).count());
+        }
+    }
+
+    @Test
+    void roundedCornersClipAllLayersAndCurrentColorFollowsInheritedText() {
+        UiNode box = Ui.row().style("background: currentColor; border-radius: 75% / 100%; border-bottom-right-radius: 0");
+        UiNode root = Ui.column(box).style("color: #00f");
+        box.style(s -> s.size(14, 10));
+        try (UiRuntime runtime = mount(root, 14, 10)) {
+            Canvas canvas = render(runtime);
+            assertEquals(0, canvas.pixel(0, 0));
+            assertEquals(0, canvas.pixel(13, 0));
+            assertEquals(BLUE, canvas.pixel(7, 0));
+            assertEquals(BLUE, canvas.pixel(13, 9));
+            root.style("color: #0f0");
+            assertEquals(GREEN, render(runtime).pixel(7, 5));
+        }
+    }
+
+    @Test
+    void gradientsUseUnclippedCoordinatesHardStopsAndPremultipliedAlpha() {
+        UiNode box = Ui.row().style("background: linear-gradient(to right, #f00 0% 50%, #00f 50%); color: #0f0");
+        try (UiRuntime runtime = mount(box, 10, 6)) {
+            Canvas canvas = render(runtime);
+            assertEquals(RED, canvas.pixel(4, 0));
+            assertEquals(BLUE, canvas.pixel(5, 5));
+            box.style("background-image: linear-gradient(90deg, currentColor, transparent); color: #0f0");
+            canvas = render(runtime);
+            assertEquals(0xf200ff00, canvas.pixel(0, 2));
+            assertEquals(0x7300ff00, canvas.pixel(5, 2));
+            box.style("background-image: linear-gradient(blue, red); background: #0f0");
+            assertEquals(GREEN, render(runtime).pixel(3, 3));
+        }
+    }
+
+    @Test
+    void gradientDoesNotRestartOrEmitOutsideVisiblePart() {
+        UiNode box = Ui.row().style("background: linear-gradient(to bottom, #00f 50%, #f00 50%)");
+        try (UiRuntime runtime = mount(box, 10, 10)) {
+            runtime.layout();
+            Canvas canvas = new Canvas();
+            UiRect visible = new UiRect(1, 4, 8, 10);
+            PaintContext context = new PaintContext(canvas, box, box.bounds(), visible, false, false, false, false,
+                0, 0, RED, false, 0, UiTheme.DEFAULT, 1, false);
+            CssBox.paint(context, box.style(), box.bounds(), visible, null);
+            assertEquals(BLUE, canvas.pixel(3, 4));
+            assertEquals(RED, canvas.pixel(3, 5));
+            assertTrue(canvas.fills.stream().allMatch(fill -> visible.contains(fill.rect)));
+        }
+    }
+
+    @Test
+    void shadowsAndOutlineOverflowTheBoxButNotItsAncestorAndDoNotAffectLayout() {
+        UiNode box = Ui.row().style(s -> s.size(10, 8)).style("""
+            outline: currentColor solid 1px; outline-offset: 1px; color: #0f0;
+            box-shadow: 4px 0 0 #f00, inset 2px 0 #00f;
+            """);
+        UiNode root = Ui.column(box).style(s -> s.padding(5).clip());
+        try (UiRuntime runtime = mount(root, 22, 18)) {
+            Canvas canvas = render(runtime);
+            assertEquals(new UiRect(5, 5, 15, 13), box.bounds());
+            assertEquals(GREEN, canvas.pixel(3, 8));
+            assertEquals(0, canvas.pixel(4, 8));
+            assertEquals(BLUE, canvas.pixel(6, 8));
+            assertEquals(0, canvas.pixel(10, 8));
+            assertEquals(RED, canvas.pixel(15, 8));
+            assertEquals(GREEN, canvas.pixel(16, 8));
+            assertEquals(RED, canvas.pixel(18, 8));
+            box.style("box-shadow: 0 0 4px 1px currentColor; color: #f00");
+            canvas = render(runtime);
+            assertEquals(0, canvas.pixel(10, 8));
+            assertTrue((canvas.pixel(15, 8) >>> 24) > (canvas.pixel(18, 8) >>> 24));
+            assertEquals(0xff0000, canvas.pixel(18, 8) & 0xffffff);
+            assertTrue(canvas.fills.stream().allMatch(f -> root.bounds().contains(f.rect)));
+        }
+    }
+
+    @Test
+    void strictParsingRejectsMalformedLayersRadiiAndNegativeWidths() {
+        CssParser parser = new CssParser().strict(true);
+        for (String invalid : List.of("border: -1px solid", "border-top: dashed solid", "border-radius: 2px /",
+            "border-radius: 1px / 2px / 3px", "box-shadow: 1px 1px -1px red", "box-shadow: 1px 2px,",
+            "background: linear-gradient(to top bottom, red, blue)", "background: linear-gradient(red)",
+            "background: red, linear-gradient(black, white)", "outline-offset: 5%")) {
+            assertThrows(IllegalArgumentException.class, () -> parser.parseDeclarations(invalid), invalid);
+        }
+    }
+
+    @Test
+    void surfaceOwnsTheBoxAndOverlayFollowsChildContent() {
+        var order = new ArrayList<String>();
+        UiNode child = Ui.custom(ctx -> order.add("child")).style(s -> s.size(5, 5));
+        UiNode root = Ui.custom(ctx -> order.add("content")).add(child).style("background: #ff000080")
+            .surfacePainter(ctx -> {
+                order.add("surface");
+                ctx.paintCssBox();
+            }).overlayPainter(ctx -> order.add("overlay"));
+        try (UiRuntime runtime = mount(root, 20, 10)) {
+            Canvas canvas = render(runtime);
+            assertEquals(List.of("surface", "content", "child", "overlay"), order);
+            assertEquals(List.of(new Fill(root.bounds(), 0x80ff0000)), canvas.fills);
+        }
+    }
+
+    @Test
+    void fullControlPainterSuppressesBothCssAndSurfaceCallback() {
+        Slider slider = Ui.slider(0, 1).style("background: red; border: solid 1px blue")
+            .surfacePainter(ctx -> fail("duplicate surface"))
+            .painter(ctx -> ctx.canvas().fillRect(1, 1, 2, 2, GREEN));
+        try (UiRuntime runtime = mount(slider, 20, 10)) {
+            assertEquals(List.of(new Fill(new UiRect(1, 1, 2, 2), GREEN)), render(runtime).fills);
+        }
+    }
+
+    private static UiRuntime mount(UiNode root, int width, int height) {
+        root.style(style -> style.size(width, height));
+        return new UiRuntime(scope -> root, () -> text -> Size.ZERO, width, height);
+    }
+
+    private static Canvas render(UiRuntime runtime) {
+        Canvas canvas = new Canvas();
+        runtime.render(canvas, 0, 0);
+        return canvas;
+    }
+
+    private record Fill(UiRect rect, int color) { }
+
+    private static final class Canvas implements PaintCanvas {
+        private final List<Fill> fills = new ArrayList<>();
+        private final ArrayDeque<UiRect> clips = new ArrayDeque<>();
+
+        int pixel(int x, int y) {
+            for (int i = fills.size() - 1; i >= 0; i--) {
+                Fill fill = fills.get(i);
+                if (fill.rect.contains(x, y)) return fill.color;
+            }
+            return 0;
+        }
+
+        @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
+            UiRect rect = new UiRect(left, top, right, bottom);
+            assertFalse(rect.isEmpty());
+            assertNotEquals(0, argb >>> 24);
+            if (!clips.isEmpty()) rect = clips.peek().intersect(rect);
+            if (!rect.isEmpty()) fills.add(new Fill(rect, argb));
+        }
+
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }
+
+        @Override public void pushClip(int left, int top, int right, int bottom) {
+            UiRect rect = new UiRect(left, top, right, bottom);
+            clips.push(clips.isEmpty() ? rect : clips.peek().intersect(rect));
+        }
+
+        @Override public void popClip() { clips.pop(); }
+    }
+}

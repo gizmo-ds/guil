@@ -11,6 +11,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ControlFeedbackTest {
     @Test
+    void sliderGestureUsesTheStyledTrackAndThumbIncludingPadding() {
+        Slider slider = Ui.slider(0, 100).style(s -> s.size(120, 30).padding(5, 10));
+        slider.styleSheet(CssStyleSheet.parse("""
+            slider::part(track) { width: 80%; height: 4px; }
+            slider::part(thumb) { width: 20px; height: 12px; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> slider, () -> text -> Size.ZERO, 120, 30)) {
+            assertEquals(new UiRect(20, 9, 40, 21), slider.thumbBounds());
+            assertTrue(runtime.mouseDown(45, 15, 0));
+            assertEquals(25, slider.value());
+            assertEquals(new UiRect(35, 9, 55, 21), slider.thumbBounds());
+            assertTrue(runtime.mouseDrag(90, 15, 0, 45, 0));
+            assertTrue(runtime.mouseUp(90, 15, 0));
+            assertEquals(100, slider.value());
+            assertEquals(100, slider.thumbBounds().right());
+        }
+    }
+
+    @Test
     void controlsEmitSemanticFeedbackAndSliderCommitsPointerAndKeyboardChanges() {
         List<UiHost.Feedback> feedback = new ArrayList<>();
         List<Double> changes = new ArrayList<>();

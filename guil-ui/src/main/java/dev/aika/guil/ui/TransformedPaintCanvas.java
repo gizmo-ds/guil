@@ -1,13 +1,24 @@
 package dev.aika.guil.ui;
 
-/** Keeps painter-supplied clips in the same coordinate system as drawing primitives. */
+/** Maps painter clips to viewport coordinates and applies opacity on primitive-only backends. */
 final class TransformedPaintCanvas implements PaintCanvas {
     private final PaintCanvas backend;
     private final VisualGeometry geometry;
+    private final double opacity;
 
     TransformedPaintCanvas(PaintCanvas backend, VisualGeometry geometry) {
+        this(backend, geometry, 1.0);
+    }
+
+    TransformedPaintCanvas(PaintCanvas backend, VisualGeometry geometry, double opacity) {
         this.backend = backend;
         this.geometry = geometry;
+        this.opacity = opacity;
+    }
+
+    private int color(int argb) {
+        if (opacity == 1.0) return argb;
+        return (int) Math.round((argb >>> 24) * opacity) << 24 | (argb & 0xffffff);
     }
 
     @Override
@@ -15,26 +26,31 @@ final class TransformedPaintCanvas implements PaintCanvas {
 
     @Override
     public void fillRect(int left, int top, int right, int bottom, int argb) {
-        backend.fillRect(left, top, right, bottom, argb);
+        backend.fillRect(left, top, right, bottom, color(argb));
     }
 
     @Override
     public void strokePolyline(double[] xy, int pointCount, double width, int argb) {
-        backend.strokePolyline(xy, pointCount, width, argb);
+        backend.strokePolyline(xy, pointCount, width, color(argb));
     }
 
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
-        backend.drawText(text, x, y, argb, shadow);
+        backend.drawText(text, x, y, color(argb), shadow);
     }
 
     @Override
     public void drawSpan(TextSpan span, int x, int y, int argb, boolean shadow) {
-        backend.drawSpan(span, x, y, argb, shadow);
+        if (opacity != 1.0 && span.color() != null) span = span.withColor(color(span.color()));
+        backend.drawSpan(span, x, y, color(argb), shadow);
     }
 
     @Override
     public void pushClip(int left, int top, int right, int bottom) {
+        if (geometry == VisualGeometry.IDENTITY) {
+            backend.pushClip(left, top, right, bottom);
+            return;
+        }
         UiRect screen = geometry.screenRect(new UiRect(left, top, right, bottom));
         backend.pushClip(screen.left(), screen.top(), screen.right(), screen.bottom());
     }

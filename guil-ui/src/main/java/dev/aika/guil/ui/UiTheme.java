@@ -3,15 +3,15 @@ package dev.aika.guil.ui;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/** Immutable theme providing colors, control painters and layout metrics. */
+/** Optional host colors, painters and geometry. The default theme provides no control skin. */
 public final class UiTheme {
     public static final UiTheme DEFAULT = builder().build();
 
     private final int textColor;
     private final Integer inputTextColor;
     private final boolean textShadow;
-    private final int disabledTextColor;
-    private final int focusOutlineColor;
+    private final Integer disabledTextColor;
+    private final Integer focusOutlineColor;
     private final int buttonBackground;
     private final int buttonHoverBackground;
     private final int buttonPressedBackground;
@@ -21,7 +21,7 @@ public final class UiTheme {
     private final Integer dropdownHighlightedTextColor;
     private final int controlBorder;
     private final int controlFocusedBorder;
-    private final int placeholderColor;
+    private final Integer placeholderColor;
     private final int invalidBorderColor;
     private final int scrollbarTrack;
     private final int scrollbarThumb;
@@ -87,12 +87,18 @@ public final class UiTheme {
     public Builder toBuilder() { return new Builder(this); }
 
     public UiMetrics metrics() { return metrics; }
+
+    boolean layoutDiffers(UiTheme other) {
+        return !metrics.equals(other.metrics)
+            || (dropdownArrowPainter == null) != (other.dropdownArrowPainter == null)
+            || (cycleIndicatorPainter == null) != (other.cycleIndicatorPainter == null);
+    }
     public int textColor() { return textColor; }
     /** Default text and caret color for text and number editors. Falls back to {@link #textColor()}. */
     public int inputTextColor() { return inputTextColor != null ? inputTextColor : textColor; }
     public boolean textShadow() { return textShadow; }
-    public int disabledTextColor() { return disabledTextColor; }
-    public int focusOutlineColor() { return focusOutlineColor; }
+    public int disabledTextColor() { return disabledTextColor != null ? disabledTextColor : textColor; }
+    public int focusOutlineColor() { return focusOutlineColor != null ? focusOutlineColor : textColor; }
     public int buttonBackground() { return buttonBackground; }
     public int buttonHoverBackground() { return buttonHoverBackground; }
     public int buttonPressedBackground() { return buttonPressedBackground; }
@@ -100,11 +106,12 @@ public final class UiTheme {
     public int accentColor() { return accentColor; }
     public int controlBackground() { return controlBackground; }
     public int dropdownHighlightedTextColor() {
-        return dropdownHighlightedTextColor != null ? dropdownHighlightedTextColor : controlBackground;
+        if (dropdownHighlightedTextColor != null) return dropdownHighlightedTextColor;
+        return (controlBackground >>> 24) == 0 ? textColor : controlBackground;
     }
     public int controlBorder() { return controlBorder; }
     public int controlFocusedBorder() { return controlFocusedBorder; }
-    public int placeholderColor() { return placeholderColor; }
+    public int placeholderColor() { return placeholderColor != null ? placeholderColor : textColor; }
     public int invalidBorderColor() { return invalidBorderColor; }
     public int scrollbarTrack() { return scrollbarTrack; }
     public int scrollbarThumb() { return scrollbarThumb; }
@@ -139,24 +146,24 @@ public final class UiTheme {
     public ScrollbarPainter scrollbarPainter() { return scrollbarPainter; }
 
     public static final class Builder {
-        private int textColor = 0xFFFFFFFF;
+        private int textColor = 0xFF000000;
         private Integer inputTextColor;
         private boolean textShadow;
-        private int disabledTextColor = 0xFFB7C0CA;
-        private int focusOutlineColor = 0xFFFFD166;
-        private int buttonBackground = 0xFF3C4654;
-        private int buttonHoverBackground = 0xFF4B5D73;
-        private int buttonPressedBackground = 0xFF263647;
-        private int buttonDisabledBackground = 0xFF37404A;
-        private int accentColor = 0xFF5B9BD5;
-        private int controlBackground = 0xFF242B35;
+        private Integer disabledTextColor;
+        private Integer focusOutlineColor;
+        private int buttonBackground;
+        private int buttonHoverBackground;
+        private int buttonPressedBackground;
+        private int buttonDisabledBackground;
+        private int accentColor;
+        private int controlBackground;
         private Integer dropdownHighlightedTextColor;
-        private int controlBorder = 0xFF526072;
-        private int controlFocusedBorder = 0xFFFFD166;
-        private int placeholderColor = 0xFF8C97A6;
-        private int invalidBorderColor = 0xFFE05252;
-        private int scrollbarTrack = 0x441A2029;
-        private int scrollbarThumb = 0xAA6A7A8E;
+        private int controlBorder;
+        private int controlFocusedBorder;
+        private Integer placeholderColor;
+        private int invalidBorderColor;
+        private int scrollbarTrack;
+        private int scrollbarThumb;
         private UiMetrics metrics = UiMetrics.DEFAULT;
         private CustomPainter buttonPainter;
         private CustomPainter checkboxPainter;
@@ -229,7 +236,7 @@ public final class UiTheme {
         public Builder buttonDisabledBackground(int argb) { this.buttonDisabledBackground = argb; return this; }
         public Builder accentColor(int argb) { this.accentColor = argb; return this; }
         public Builder controlBackground(int argb) { this.controlBackground = argb; return this; }
-        /** Sets the keyboard-highlighted option text color. Pass null to follow controlBackground again. */
+        /** Pass null to follow the control background, or text color if the background is transparent. */
         public Builder dropdownHighlightedTextColor(Integer argb) {
             this.dropdownHighlightedTextColor = argb;
             return this;

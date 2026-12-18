@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TabsTest {
+    private static final UiTheme PADDED = UiTheme.builder().metrics(m -> m.tabPadding(6, 10).tabGap(2)).build();
+
     private static UiHost host() {
         return () -> text -> new Size(text.length() * 6f, 10f);
     }
@@ -49,6 +51,10 @@ class TabsTest {
         }, host(), 300, 200)) {
             Tabs tabs = ref.get();
             assertEquals(0, tabs.selectedIndex());
+            UiNode firstTab = tabs.children().get(0).children().get(0);
+            assertEquals(firstTab.children().get(0).bounds(), firstTab.bounds());
+            assertEquals(firstTab.bounds().right(), tabs.children().get(0).children().get(1).bounds().left());
+            assertEquals(firstTab.bounds().bottom(), first.bounds().top());
             assertFalse(first.bounds().isEmpty());
             assertTrue(second.bounds().isEmpty());
             int firstLayoutHeight = tabs.bounds().height();
@@ -100,6 +106,7 @@ class TabsTest {
         Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
             new Tabs.Tab("Role", fixed(10, 10)), new Tabs.Tab("Status", fixed(10, 10)))
             .style(s -> s.widthPercent(100)).onChange(changes::add);
+        tabs.theme(PADDED);
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, host, 130, 100)) {
             List<UiNode> headers = tabs.children().get(0).children();
             UiNode first = headers.get(0);
@@ -147,6 +154,7 @@ class TabsTest {
         List<Integer> changes = new ArrayList<>();
         Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
             new Tabs.Tab("Role", fixed(10, 10))).onChange(changes::add);
+        tabs.theme(PADDED);
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, host, 110, 100)) {
             List<UiNode> headers = tabs.children().get(0).children();
             for (int index : List.of(0, 2)) {
@@ -361,7 +369,7 @@ class TabsTest {
                 new Tabs.Tab("Two", fixed(10, 10)),
                 new Tabs.Tab("Three", fixed(10, 10)));
             ref.set(tabs);
-            tabs.style(s -> s.minWidth(150));
+            tabs.theme(PADDED).style(s -> s.minWidth(150));
             UiNode clipped = new UiNode(Node.column(tabs.layout).size(60, 100), List.of(tabs), true);
             clipped.style(style -> style.clip(true));
             return clipped;

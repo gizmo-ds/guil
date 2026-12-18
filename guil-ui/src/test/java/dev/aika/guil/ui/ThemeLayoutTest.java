@@ -47,14 +47,13 @@ class ThemeLayoutTest {
         assertEquals(0, UiMetrics.DEFAULT.dropdownMenuInset());
         assertEquals(2, edited.metrics().dropdownMenuInset());
         assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownMenuInset(-1).build());
-        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownArrowWidth(-2).build());
-        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().cycleIndicatorWidth(-2).build());
+        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownArrowWidth(-3).build());
+        assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().cycleIndicatorWidth(-3).build());
         assertThrows(NullPointerException.class, () -> shared.toBuilder().dropdownArrowLayout(null).build());
     }
 
     @Test
-    void tabGapDefaultsToTwoAndCopiesNonNegativeValues() {
-        assertEquals(2, UiTheme.builder().build().metrics().tabGap());
+    void tabGapCopiesNonNegativeValues() {
         assertEquals(0, themeWithGap(0).metrics().tabGap());
         assertEquals(9, themeWithGap(9).toBuilder().build().metrics().tabGap());
         assertThrows(IllegalArgumentException.class, () -> themeWithGap(-1));
@@ -69,7 +68,7 @@ class ThemeLayoutTest {
             tabs.selectedIndex(1);
             editor.text("draft");
             runtime.layout();
-            assertEquals(2, gap(tabs));
+            assertEquals(0, gap(tabs));
             runtime.theme(themeWithGap(8));
             runtime.layout();
             assertEquals(8, gap(tabs));
@@ -84,7 +83,7 @@ class ThemeLayoutTest {
             assertEquals(12, gap(tabs));
             runtime.theme(UiTheme.DEFAULT);
             runtime.layout();
-            assertEquals(2, gap(tabs));
+            assertEquals(0, gap(tabs));
             assertSame(tabs, parent.children().get(0));
             assertEquals(1, tabs.selectedIndex());
             assertSame(editor, tabs.children().get(1).children().get(1).children().get(0));
@@ -138,7 +137,7 @@ class ThemeLayoutTest {
             assertEquals(11, gap(tabs));
         }
         try (UiRuntime runtime = mount(tabs, UiTheme.DEFAULT)) {
-            assertEquals(2, gap(tabs));
+            assertEquals(0, gap(tabs));
         }
     }
 }

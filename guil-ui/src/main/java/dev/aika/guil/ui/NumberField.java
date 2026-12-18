@@ -36,9 +36,6 @@ public final class NumberField extends FluentNode<NumberField> {
     @Override
     NumberField self() { return this; }
 
-    private static final int STEP_BUTTON_WIDTH = 18;
-    private static final int FIELD_HEIGHT = 20;
-
     private final double min;
     private final double max;
     private final TextField field;
@@ -57,10 +54,7 @@ public final class NumberField extends FluentNode<NumberField> {
     }
 
     private NumberField(double min, double max, Parts parts) {
-        super(Node.row(parts.field.layout, parts.decrementButton.layout, parts.incrementButton.layout)
-                .center()
-                .gap(2)
-                .height(FIELD_HEIGHT),
+        super(Node.row(parts.field.layout, parts.decrementButton.layout, parts.incrementButton.layout),
             List.of(parts.field, parts.decrementButton, parts.incrementButton), false);
         if (!Double.isFinite(min) || !Double.isFinite(max) || max < min) {
             throw new IllegalArgumentException("NumberField requires finite min <= max");
@@ -72,7 +66,12 @@ public final class NumberField extends FluentNode<NumberField> {
         this.incrementButton = parts.incrementButton;
         this.value = min;
 
+        field.part(this, "input");
+        decrementButton.part(this, "decrement");
+        incrementButton.part(this, "increment");
         field.text(formatValue(value));
+        cssState(CssData.READ_WRITE, true);
+        setValid(true);
         field.onChange(this::onTextEdited);
         field.onSubmit(this::commitText);
         decrementButton.onClick(() -> adjust(-1));
@@ -80,12 +79,7 @@ public final class NumberField extends FluentNode<NumberField> {
     }
 
     private static Parts createParts() {
-        TextField field = new TextField();
-        Button decrement = new Button("−");
-        decrement.style(style -> style.width(STEP_BUTTON_WIDTH).height(FIELD_HEIGHT).padding(0));
-        Button increment = new Button("+");
-        increment.style(style -> style.width(STEP_BUTTON_WIDTH).height(FIELD_HEIGHT).padding(0));
-        return new Parts(field, decrement, increment);
+        return new Parts(new TextField(Node.leaf().flexGrow(1).minWidth(0)), new Button("−"), new Button("+"));
     }
 
     public double min() { return min; }
@@ -168,17 +162,33 @@ public final class NumberField extends FluentNode<NumberField> {
 
     public boolean disabled() { return disabled; }
 
+    public boolean readOnly() { return field.readOnly(); }
+
+    public NumberField readOnly(boolean value) {
+        checkMutation();
+        field.readOnly(value);
+        cssState(CssData.READ_WRITE, !value);
+        updateValidityStates();
+        applyDisabledToChildren(disabled);
+        return this;
+    }
+
+    public NumberField readOnly(ReadOnlyState<Boolean> state) {
+        bindReplacing("readOnly", state, value -> readOnly(Boolean.TRUE.equals(value)));
+        return this;
+    }
+
     private void applyDisabledToChildren(boolean disabled) {
         field.disabled(disabled);
-        decrementButton.disabled(disabled);
-        incrementButton.disabled(disabled);
+        decrementButton.disabled(disabled || readOnly());
+        incrementButton.disabled(disabled || readOnly());
     }
 
     @Override boolean isScrollable() { return true; }
 
     @Override
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) {
-        if (disabled || !Double.isFinite(deltaY) || deltaY == 0.0 || !hasFocusWithin()) return false;
+        if (disabled || readOnly() || !Double.isFinite(deltaY) || deltaY == 0.0 || !hasFocusWithin()) return false;
         if (adjust(deltaY > 0.0 ? 1 : -1) && runtime != null) {
             runtime.feedback(UiHost.Feedback.SLIDER_STEP, this);
         }
@@ -193,7 +203,9 @@ public final class NumberField extends FluentNode<NumberField> {
 
     @Override
     void paintOverlay(PaintContext context) {
-        if (valid) return;
+        if (valid || readOnly() || disabled) return;
+        int color = invalidBorderColor != null ? invalidBorderColor : context.theme().invalidBorderColor();
+        if ((color >>> 24) == 0) return;
         // The editor may carry its own paint transform; map its local bounds through that geometry
         // so the outline lands on the painted editor rather than on the untransformed layout rect.
         // Use the package-private visible rect: the public accessor already maps through geometry.
@@ -202,12 +214,11 @@ public final class NumberField extends FluentNode<NumberField> {
         UiRect visible = geometry == VisualGeometry.IDENTITY
             ? field.visibleBounds : geometry.screenRect(field.visibleBounds);
         if (visible.isEmpty()) return;
-        drawOutline(context.canvas(), bounds, visible,
-            invalidBorderColor != null ? invalidBorderColor : context.theme().invalidBorderColor());
+        drawOutline(context.canvas(), bounds, visible, color);
     }
 
     private boolean adjust(double direction) {
-        if (disabled) return false;
+        if (disabled || readOnly()) return false;
         return applyUserValue(steppedValue(direction));
     }
 
@@ -243,6 +254,7 @@ public final class NumberField extends FluentNode<NumberField> {
     }
 
     private void commitText(String text) {
+        if (readOnly()) return;
         Double parsed = parseFinite(text);
         if (parsed != null && parsed >= min && parsed <= max) {
             commitParsedValue(parsed);
@@ -262,8 +274,14 @@ public final class NumberField extends FluentNode<NumberField> {
     }
 
     private void setValid(boolean valid) {
-        // Validity only changes the paint overlay; layout does not depend on it.
         this.valid = valid;
+        field.valid(valid);
+        updateValidityStates();
+    }
+
+    private void updateValidityStates() {
+        cssState(CssData.VALID, !readOnly() && valid);
+        cssState(CssData.INVALID, !readOnly() && !valid);
     }
 
     private double clamp(double raw) {

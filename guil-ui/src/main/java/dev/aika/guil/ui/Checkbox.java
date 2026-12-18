@@ -18,6 +18,8 @@ public final class Checkbox extends FluentNode<Checkbox> {
     private final UiNode boxNode;
     private UiNode labelNode;
     private boolean checked;
+    private boolean indeterminate;
+    private State<Boolean> boundIndeterminate;
     private State<Boolean> boundState;
     private Consumer<Boolean> onChange;
     private CustomPainter painter;
@@ -31,20 +33,48 @@ public final class Checkbox extends FluentNode<Checkbox> {
     }
 
     private Checkbox(UiNode boxNode, UiNode labelNode) {
-        super(Node.row(boxNode.layout, labelNode.layout).gap(6).alignItems(Align.CENTER).padding(2, 4),
-            List.of(boxNode, labelNode), false);
+        super(Node.row(boxNode.layout, labelNode.layout).alignItems(Align.CENTER), List.of(boxNode, labelNode), false);
         this.boxNode = boxNode;
-        this.labelNode = labelNode;
+        this.labelNode = labelNode.part(this, "label");
+        parts("indicator", "mark");
+    }
+
+    @Override
+    void onInvalidateTextMetrics() {
+        // Reserve the indicator's CSS box in the row, without painting it as a second child surface.
+        var indicator = partStyle("indicator").layoutStyle();
+        var slot = indicator.toBuilder().border(0);
+        if (indicator.width().isAuto()) slot.width(BOX_SIZE);
+        if (indicator.height().isAuto()) slot.height(BOX_SIZE);
+        boxNode.applyStyle(UiStyle.fromLayout(slot.build()));
     }
 
     public boolean checked() { return checked; }
 
+    public boolean indeterminate() { return indeterminate; }
+
+    /** The mixed indicator is independent of the checked value until user activation. */
+    public Checkbox indeterminate(boolean value) {
+        checkMutation();
+        indeterminate = value;
+        cssState(CssData.INDETERMINATE, value);
+        return this;
+    }
+
+    public Checkbox indeterminate(State<Boolean> state) {
+        bindReplacing("indeterminate", state, value -> indeterminate(Boolean.TRUE.equals(value)));
+        boundIndeterminate = state;
+        return this;
+    }
+
     /** Unclipped indicator box in the same untransformed space as {@link #bounds()}. */
-    public UiRect indicatorBounds() { return boxNode.bounds(); }
+    public UiRect indicatorBounds() { return boxNode.isEffectivelyVisible() ? boxNode.bounds() : UiRect.EMPTY; }
 
     public Checkbox checked(boolean checked) {
         checkMutation();
+        if (this.checked == checked) return this;
         this.checked = checked;
+        cssState(CssData.CHECKED, checked);
         return this;
     }
 
@@ -94,7 +124,11 @@ public final class Checkbox extends FluentNode<Checkbox> {
     private void toggle() {
         if (disabled) return;
         boolean next = !checked;
-        checked = next;
+        if (indeterminate) {
+            indeterminate(false);
+            if (boundIndeterminate != null) boundIndeterminate.set(false);
+        }
+        checked(next);
         if (boundState != null) boundState.set(next);
         if (runtime != null) runtime.feedback(UiHost.Feedback.CHECKBOX_TOGGLE, this);
         if (onChange != null) onChange.accept(next);
@@ -123,20 +157,24 @@ public final class Checkbox extends FluentNode<Checkbox> {
 
     @Override
     void paintSelf(PaintContext context) {
-        super.paintSelf(context);
         if (context.visibleBounds().isEmpty()) return;
         CustomPainter delegate = painter != null ? painter : context.theme().checkboxPainter();
         if (delegate != null) { delegate.paint(context); return; }
-        UiRect box = boxNode.visibleBounds;
-        if (!box.isEmpty()) {
-            UiTheme theme = context.theme();
-            PaintCanvas canvas = context.canvas();
-            canvas.fillRect(box.left(), box.top(), box.right(), box.bottom(), theme.controlBackground());
-            drawOutline(canvas, indicatorBounds(), box,
-                context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder());
-            if (checked && box.width() > 4 && box.height() > 4) {
-                canvas.fillRect(box.left() + 2, box.top() + 2, box.right() - 2, box.bottom() - 2,
-                    context.disabled() ? theme.disabledTextColor() : theme.accentColor());
+        super.paintSelf(context);
+        UiStyle indicator = partStyle("indicator");
+        UiTheme theme = context.theme();
+        UiRect box = indicatorBounds();
+        ControlPart.paint(context, indicator, box, theme.controlBackground());
+        int border = context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder();
+        if (indicator == UiStyle.DEFAULT && (border >>> 24) != 0 && !box.isEmpty()) {
+            drawOutline(context.canvas(), box, context.visibleBounds().intersect(box), border);
+        }
+        if ((checked || indeterminate) && !box.isEmpty()) {
+            UiStyle mark = partStyle("mark");
+            int color = mark.textColor() != null ? mark.textColor() : theme.accentColor();
+            if (mark != UiStyle.DEFAULT || (color >>> 24) != 0) {
+                UiRect rect = ControlPart.center(mark, box, box.width() - 4, indeterminate ? 2 : box.height() - 4);
+                ControlPart.paint(context, mark, rect, color);
             }
         }
         paintFocusOutline(context);

@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Align;
+import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.Justify;
 import dev.aika.guil.Overflow;
@@ -15,6 +16,255 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UiRuntimeTest {
+    @Test
+    void zIndexReordersPaintHoverCursorAndPressWithoutChangingTabOrder() {
+        List<Integer> clicks = new ArrayList<>();
+        UiNode first = Ui.custom().focusable(true).onClick(() -> clicks.add(1))
+            .style(s -> s.absolute().left(0).top(0).size(40, 20)).id("first");
+        UiNode second = Ui.custom().focusable(true).onClick(() -> clicks.add(2))
+            .style(s -> s.absolute().left(0).top(0).size(40, 20)).id("second");
+        UiNode root = Ui.column(first, second).style(s -> s.relative().size(40, 20))
+            .styleSheet(CssStyleSheet.parse("""
+                #first { background: #a00; cursor: grab; }
+                #second { background: #00b; cursor: text; }
+                #first:hover { background: #f00; }
+                #second:hover { background: #00f; }
+                .raised { z-index: 5; }
+                .lowered { z-index: -3; }
+                """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 40, 20)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 4, 5);
+            assertEquals(List.of(0xffaa0000, 0xff0000ff), canvas.fillColors);
+            assertSame(second, runtime.hitTest(4, 5));
+            assertEquals(CursorShape.TEXT, runtime.cursorAt(4, 5));
+
+            first.addClass("raised");
+            assertSame(first, runtime.hitTest(4, 5));
+            assertEquals(CursorShape.GRAB, runtime.cursorAt(4, 5));
+            canvas.clearPaint();
+            runtime.render(canvas, 4, 5);
+            assertEquals(List.of(0xff0000bb, 0xffff0000), canvas.fillColors);
+            assertTrue(runtime.mouseDown(4, 5, 0));
+            assertTrue(runtime.mouseUp(4, 5, 0));
+            assertTrue(runtime.keyDown(UiKey.TAB));
+            assertSame(second, runtime.focused());
+
+            first.removeClass("raised");
+            assertSame(second, runtime.hitTest(4, 5), "a tie restores source order");
+            assertTrue(runtime.mouseDown(4, 5, 0));
+            assertTrue(runtime.mouseUp(4, 5, 0));
+            assertEquals(List.of(1, 2), clicks);
+            second.addClass("lowered");
+            assertSame(first, runtime.hitTest(4, 5));
+        }
+    }
+
+    @Test
+    void visibilityHidesOnlyTheComputedBoxesAndDoesNotCollapseLayout() {
+        Button hidden = Ui.button().style(s -> s.size(30, 12).backgroundColor(0xff00aa00));
+        Button shown = Ui.button().style(s -> s.size(30, 12).backgroundColor(0xff0000aa))
+            .style("visibility: visible");
+        UiNode parent = Ui.column(hidden, shown).style(s -> s.size(30, 24).backgroundColor(0xffaa0000));
+        try (UiRuntime runtime = new UiRuntime(scope -> parent, new RecordingHost(), 30, 24)) {
+            assertTrue(runtime.mouseDown(4, 5, 0));
+            assertSame(hidden, runtime.focused());
+            parent.style("visibility: hidden");
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 4, 5);
+            assertNull(runtime.focused());
+            assertFalse(runtime.mouseUp(4, 5, 0));
+            assertEquals(List.of(0xff0000aa), canvas.fillColors);
+            assertEquals(new UiRect(0, 0, 30, 12), hidden.bounds());
+            assertTrue(hidden.visibleBounds().isEmpty());
+            assertNull(runtime.hitTest(4, 5));
+            assertFalse(runtime.focusAndReveal(hidden));
+            assertSame(shown, runtime.hitTest(4, 18));
+            assertTrue(runtime.keyDown(UiKey.TAB));
+            assertSame(shown, runtime.focused());
+            parent.style("");
+            assertSame(hidden, runtime.hitTest(4, 5));
+        }
+    }
+
+    @Test
+    void pointerEventsCanBeRestoredInsideAnOverlayAndDoNotDisableKeyboardInput() {
+        AtomicInteger clicks = new AtomicInteger();
+        Button base = Ui.button().style(s -> s.size(60, 20));
+        Button item = Ui.button().onClick(clicks::incrementAndGet).style(s -> s.size(30, 20));
+        UiNode menu = Ui.row(item).style(s -> s.size(60, 20)).style("cursor: grab");
+        try (UiRuntime runtime = new UiRuntime(scope -> base, new RecordingHost(), 60, 20);
+             UiOverlay ignored = runtime.showOverlay(menu, 0, 0)) {
+            assertTrue(runtime.mouseDown(2, 2, 0));
+            assertSame(item, runtime.focused());
+            menu.style("pointer-events: none; cursor: grab");
+            assertFalse(runtime.mouseUp(2, 2, 0));
+            assertEquals(0, clicks.get());
+            assertSame(base, runtime.hitTest(2, 2));
+            assertEquals(CursorShape.POINTER, runtime.cursorAt(2, 2));
+            assertTrue(runtime.keyDown(UiKey.ENTER));
+            assertEquals(1, clicks.get());
+
+            item.style("pointer-events: auto");
+            assertSame(item, runtime.hitTest(2, 2));
+            assertEquals(CursorShape.GRAB, runtime.cursorAt(2, 2));
+            assertSame(base, runtime.hitTest(42, 2));
+            item.style("pointer-events: auto; cursor: auto");
+            assertEquals(CursorShape.POINTER, runtime.cursorAt(2, 2));
+            item.style("pointer-events: auto; cursor: not-allowed");
+            assertEquals(CursorShape.DISABLED, runtime.cursorAt(2, 2));
+            assertTrue(runtime.mouseDown(2, 2, 0));
+            assertTrue(runtime.mouseUp(2, 2, 0));
+            assertEquals(2, clicks.get());
+        }
+    }
+
+    @Test
+    void viewportAndHostDirectionRefreshScopedRulesAndOverlayUnitsBeforeInput() {
+        AtomicReference<Direction> direction = new AtomicReference<>(Direction.LTR);
+        RecordingHost host = new RecordingHost() {
+            @Override public Direction defaultDirection() { return direction.get(); }
+        };
+        CssStyleSheet sheet = CssStyleSheet.parse("""
+            .responsive { width: 50vw; height: 20px; padding-inline-start: 7px; }
+            @media (min-width: 150px) { .responsive { width: 75vw; cursor: grab; } }
+            """);
+        UiNode nested = Ui.row().addClass("responsive").styleSheet(sheet);
+        UiNode overlay = Ui.row().addClass("responsive").styleSheet(sheet);
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(nested), host, 100, 60);
+             UiOverlay ignored = runtime.showOverlay(overlay, 0, 30)) {
+            runtime.layout();
+            assertEquals(50, nested.bounds().width());
+            assertEquals(50, overlay.bounds().width());
+            assertEquals(7f, nested.layoutSnapshot().padding().left());
+            runtime.resize(200, 60);
+            assertSame(nested, runtime.hitTest(149, 2));
+            assertEquals(CursorShape.GRAB, runtime.cursorAt(149, 32));
+            assertEquals(150, overlay.bounds().width());
+            direction.set(Direction.RTL);
+            runtime.invalidateDirection();
+            runtime.layout();
+            for (UiNode node : List.of(nested, overlay)) {
+                assertEquals(0f, node.layoutSnapshot().padding().left());
+                assertEquals(7f, node.layoutSnapshot().padding().right());
+            }
+            runtime.resize(80, 60);
+            runtime.layout();
+            assertEquals(40, nested.bounds().width());
+            assertEquals(40, overlay.bounds().width());
+        }
+    }
+
+    @Test
+    void opacityOnPrimitiveCanvasTintsTextSpansAndStrokesExactlyOnce() {
+        List<Integer> strokes = new ArrayList<>();
+        RecordingCanvas canvas = new RecordingCanvas() {
+            @Override public void strokePolyline(double[] xy, int count, double width, int argb) { strokes.add(argb); }
+        };
+        CustomNode item = Ui.custom(ctx -> {
+            assertEquals(0.25, ctx.opacity());
+            ctx.canvas().fillRect(0, 0, 10, 10, 0x80112233);
+            ctx.canvas().drawText("plain", 0, 0, 0xff112233);
+            ctx.canvas().drawSpan(TextSpan.colored("color", 0x80445566), 0, 0, 0xff000000);
+            ctx.canvas().drawSpan(TextSpan.of("fallback"), 0, 0, 0xff778899);
+            ctx.canvas().strokePolyline(new double[] {0, 0, 10, 10}, 2, 1, 0xffaabbcc);
+        }).style(s -> s.size(20, 20)).style("opacity: 0.5");
+        UiNode parent = Ui.column(item).style("opacity: 0.5");
+        UiNode sibling = Ui.row().style(s -> s.size(20, 20).backgroundColor(0xffabcdef));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(parent, sibling), new RecordingHost(), 40, 40)) {
+            runtime.render(canvas);
+            assertEquals(List.of(0x20112233, 0xffabcdef), canvas.fillColors);
+            assertEquals(List.of(0x40112233, 0x20445566, 0x40778899), canvas.textColors);
+            assertEquals(List.of(0x40aabbcc), strokes);
+            parent.style("opacity: 0");
+            canvas.clearPaint();
+            runtime.render(canvas);
+            assertEquals(List.of(0xffabcdef), canvas.fillColors);
+            assertTrue(canvas.textColors.isEmpty());
+            assertSame(item, runtime.hitTest(1, 1), "opacity alone never disables input");
+        }
+    }
+
+    @Test
+    void switchingBackendsKeepsTheCssClockButOnlyUsesSupportedGeometry() {
+        long[] now = { 0L };
+        RecordingHost host = new RecordingHost() {
+            @Override public long nanoTime() { return now[0]; }
+        };
+        UiNode target = Ui.row().style(s -> s.size(20, 20).backgroundColor(0xff112233))
+            .styleSheet(CssStyleSheet.parse("""
+                @keyframes slide {
+                    from { opacity: 0; transform: translateX(0px); }
+                    to { opacity: 1; transform: translateX(40px); }
+                }
+                row { animation: slide 100ms linear forwards; cursor: grab; }
+                """));
+        RecordingCanvas simple = new RecordingCanvas();
+        List<Double> alphas = new ArrayList<>();
+        RecordingCanvas transformed = new RecordingCanvas() {
+            @Override public boolean supportsTransforms() { return true; }
+            @Override public void pushTransform(double x, double y, double scale, double alpha) { alphas.add(alpha); }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> target, host, 80, 20)) {
+            runtime.render(simple);
+            assertTrue(simple.fills.isEmpty());
+            assertSame(target, runtime.hitTest(1, 1));
+            now[0] = 50_000_000L;
+            runtime.render(transformed);
+            assertEquals(List.of(0.5), alphas);
+            assertEquals(List.of(0xff112233), transformed.fillColors);
+            assertNull(runtime.hitTest(1, 1));
+            assertEquals(CursorShape.GRAB, runtime.cursorAt(21, 1));
+            runtime.render(simple);
+            assertEquals(List.of(0x80112233), simple.fillColors);
+            assertSame(target, runtime.hitTest(1, 1));
+            assertNull(runtime.hitTest(21, 1));
+        }
+    }
+
+    @Test
+    void opacityLayersEncloseDescendantsAndRestoreTheBackendAfterFailure() {
+        List<String> operations = new ArrayList<>();
+        RecordingCanvas canvas = new RecordingCanvas() {
+            @Override public boolean supportsOpacityLayers() { return true; }
+            @Override public void pushOpacityLayer(double opacity) { operations.add("begin " + opacity); }
+            @Override public void popOpacityLayer() { operations.add("end"); }
+            @Override public void fillRect(int l, int t, int r, int b, int argb) { operations.add(Integer.toHexString(argb)); }
+        };
+        CustomNode child = Ui.custom().style(s -> s.size(20, 20).backgroundColor(0xff112233)).style("opacity: .25");
+        UiNode root = Ui.column(child).style(s -> s.size(20, 20).backgroundColor(0xff445566)).style("opacity: .5");
+        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 20, 20)) {
+            List<String> expected = List.of("begin 0.5", "ff445566", "begin 0.25", "ff112233", "end", "end");
+            runtime.render(canvas);
+            assertEquals(expected, operations);
+            operations.clear();
+            child.painter(ctx -> { throw new IllegalStateException("paint"); });
+            assertThrows(IllegalStateException.class, () -> runtime.render(canvas));
+            assertEquals(expected, operations);
+        }
+    }
+
+    @Test
+    void unstyledButtonsUseHostForegroundForFeedbackWithoutPaintingAStateSkin() {
+        int foreground = 0xff234567;
+        Button button = Ui.button("go").style(s -> s.size(40, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> button, new RecordingHost(), 40, 20)) {
+            runtime.theme(UiTheme.builder().textColor(foreground).build());
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 2, 2);
+            assertTrue(canvas.fills.isEmpty());
+            assertEquals(List.of(foreground), canvas.textColors);
+            assertTrue(runtime.keyDown(UiKey.TAB));
+            runtime.render(canvas, 2, 2);
+            assertTrue(canvas.fillColors.contains(foreground));
+            button.disabled(true);
+            canvas.clearPaint();
+            runtime.render(canvas, 2, 2);
+            assertTrue(canvas.fills.isEmpty());
+            assertEquals(List.of(foreground), canvas.textColors);
+        }
+    }
+
     @Test
     void absoluteDescendantPaintsAndReceivesInputAtItsContainingBlockPosition() {
         AtomicInteger clicks = new AtomicInteger();
@@ -297,8 +547,10 @@ class UiRuntimeTest {
     }
 
     @Test
-    void explicitlySelectedStylesReachLayoutAndCustomPainting() {
-        CssStyleSheet sheet = new CssParser().register("fill-color", CssParser::parseColor).parse("""
+    void matchingRulesReachLayoutAndCustomPainting() {
+        CssProperty<Integer> fillColor = CssProperty.builder("fill-color", CssParser::parseColor)
+            .initial(0).affects(CssProperty.Impact.PAINT).build();
+        CssStyleSheet sheet = new CssParser().register(fillColor).parse("""
             .health-bar { width: 80px; height: 6px; background-color: #333; fill-color: #8c4; }
             .health-bar.low { fill-color: #d44; }
             """);
@@ -307,7 +559,7 @@ class UiRuntimeTest {
             int fill = context.node().style().property("fill-color", Integer.class);
             context.canvas().fillRect(bounds.left(), bounds.top(), bounds.left() + bounds.width() / 2,
                 bounds.bottom(), fill);
-        }).style(sheet.styleFor(".health-bar.low"));
+        }).addClass("health-bar", "low").styleSheet(sheet);
 
         try (UiRuntime runtime = new UiRuntime(scope -> bar, new RecordingHost(), 100, 20)) {
             RecordingCanvas canvas = new RecordingCanvas();
@@ -352,8 +604,8 @@ class UiRuntimeTest {
         AtomicInteger firstClicks = new AtomicInteger();
         AtomicInteger secondClicks = new AtomicInteger();
         UiRuntime runtime = new UiRuntime(scope -> Ui.row(
-            Ui.button("First").onClick(firstClicks::incrementAndGet),
-            Ui.button("Second").onClick(secondClicks::incrementAndGet)
+            Ui.button("First").style(s -> s.backgroundColor(0xff112233)).onClick(firstClicks::incrementAndGet),
+            Ui.button("Second").style(s -> s.backgroundColor(0xff445566)).onClick(secondClicks::incrementAndGet)
         ).style(style -> style.gap(2)), host, 100, 30);
         RecordingCanvas canvas = new RecordingCanvas();
         runtime.render(canvas, 0, 0);
@@ -402,7 +654,7 @@ class UiRuntimeTest {
     void unclippedOverflowRemainsPaintedAndHittableButClipSuppressesIt() {
         AtomicInteger clicks = new AtomicInteger();
         Button overflowing = Ui.button("overflow").onClick(clicks::incrementAndGet)
-            .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18));
+            .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18).backgroundColor(0xff112233));
         UiNode inputParent = Ui.custom().onInput(new CustomInputHandler() {})
             .style(style -> style.size(10, 20)).add(overflowing);
         UiRuntime unclipped = new UiRuntime(scope -> inputParent, new RecordingHost(), 60, 30);
@@ -415,7 +667,7 @@ class UiRuntimeTest {
         unclipped.close();
 
         Button clippedButton = Ui.button("overflow").onClick(clicks::incrementAndGet)
-            .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18));
+            .style(style -> style.layout(layout -> layout.absolute().left(20).top(0)).size(20, 18).backgroundColor(0xff112233));
         UiRuntime clipped = new UiRuntime(scope -> Ui.column(clippedButton)
             .style(style -> style.size(10, 20).clip()), new RecordingHost(), 60, 30);
         RecordingCanvas clippedCanvas = new RecordingCanvas();
@@ -430,7 +682,7 @@ class UiRuntimeTest {
     void hiddenOverflowClipsPaintingVisibleBoundsAndPointerHits() {
         AtomicInteger clicks = new AtomicInteger();
         Button button = Ui.button("wide").onClick(clicks::incrementAndGet)
-            .style(style -> style.width(150).height(20).flexShrink(0));
+            .style(style -> style.width(150).height(20).flexShrink(0).backgroundColor(0xff112233));
         UiNode row = Ui.row(button).style(style -> style.width(80).height(30).overflow(Overflow.HIDDEN));
         try (UiRuntime runtime = new UiRuntime(scope -> row, new RecordingHost(), 250, 60)) {
             RecordingCanvas canvas = new RecordingCanvas();
@@ -439,6 +691,7 @@ class UiRuntimeTest {
             assertEquals(new UiRect(0, 0, 80, 30), row.visibleBounds(),
                 "a clipped element is not clipped by its own overflow");
             assertEquals(new UiRect(0, 0, 80, 20), button.visibleBounds());
+            assertTrue(canvas.fills.contains(new Clip(0, 0, 80, 20)));
             assertFalse(canvas.fills.stream().anyMatch(rect -> rect.right() > 80),
                 "descendants paint only inside the overflow clip");
 
@@ -480,7 +733,7 @@ class UiRuntimeTest {
         for (boolean clipX : new boolean[]{true, false}) {
             AtomicInteger clicks = new AtomicInteger();
             Button button = Ui.button("overflow").onClick(clicks::incrementAndGet)
-                .style(style -> style.size(40, 40).flexShrink(0));
+                .style(style -> style.size(40, 40).flexShrink(0).backgroundColor(0xff112233));
             UiNode container = Ui.row(button).style(style -> style.size(20, 20).border(2)
                 .overflow(clipX ? Overflow.CLIP : Overflow.VISIBLE, clipX ? Overflow.VISIBLE : Overflow.CLIP));
 
@@ -510,30 +763,55 @@ class UiRuntimeTest {
     void focusHoverPressedAndDisabledAppearancesAreIndependentAndVisible() {
         Button button = Ui.button("focus me");
         UiRuntime runtime = new UiRuntime(scope -> button, new RecordingHost(), 80, 24);
+        UiTheme theme = UiTheme.builder().buttonBackground(0xff112233).buttonHoverBackground(0xff223344)
+            .buttonPressedBackground(0xff334455).buttonDisabledBackground(0xff445566)
+            .focusOutlineColor(0xff556677).disabledTextColor(0xff667788).build();
+        runtime.theme(theme);
         RecordingCanvas canvas = new RecordingCanvas();
 
         runtime.render(canvas, 100, 100);
-        assertEquals(UiTheme.DEFAULT.buttonBackground(), canvas.fillColors.get(0));
+        assertEquals(theme.buttonBackground(), canvas.fillColors.get(0));
         assertTrue(runtime.keyDown(UiKey.TAB, 0));
 
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
-        assertEquals(UiTheme.DEFAULT.buttonHoverBackground(), canvas.fillColors.get(0));
-        assertTrue(canvas.fillColors.contains(UiTheme.DEFAULT.focusOutlineColor()), "focus remains visible while hovered");
+        assertEquals(theme.buttonHoverBackground(), canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(theme.focusOutlineColor()), "focus remains visible while hovered");
 
         assertTrue(runtime.mouseDown(1, 1, 0));
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
-        assertEquals(UiTheme.DEFAULT.buttonPressedBackground(), canvas.fillColors.get(0));
-        assertTrue(canvas.fillColors.contains(UiTheme.DEFAULT.focusOutlineColor()), "focus remains visible while pressed");
+        assertEquals(theme.buttonPressedBackground(), canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(theme.focusOutlineColor()), "focus remains visible while pressed");
         runtime.mouseUp(1, 1, 0);
 
         button.disabled(true);
         canvas.clearPaint();
         runtime.render(canvas, 1, 1);
-        assertEquals(UiTheme.DEFAULT.buttonDisabledBackground(), canvas.fillColors.get(0));
-        assertEquals(UiTheme.DEFAULT.disabledTextColor(), canvas.textColors.get(0));
+        assertEquals(theme.buttonDisabledBackground(), canvas.fillColors.get(0));
+        assertEquals(theme.disabledTextColor(), canvas.textColors.get(0));
         runtime.close();
+    }
+
+    @Test
+    void explicitButtonColorsWinOverInteractiveThemeFallbacks() {
+        int foreground = 0xff123456, background = 0xffabcdef;
+        Button button = Ui.button("Styled").style(s -> s.size(80, 24).textColor(foreground).backgroundColor(background));
+        try (UiRuntime runtime = new UiRuntime(scope -> button, new RecordingHost(), 80, 24)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas, 1, 1);
+            assertEquals(background, canvas.fillColors.get(0));
+            assertTrue(runtime.mouseDown(1, 1, 0));
+            canvas.clearPaint();
+            runtime.render(canvas, 1, 1);
+            assertEquals(background, canvas.fillColors.get(0));
+            runtime.mouseUp(1, 1, 0);
+            button.disabled(true);
+            canvas.clearPaint();
+            runtime.render(canvas, 1, 1);
+            assertEquals(background, canvas.fillColors.get(0));
+            assertEquals(foreground, canvas.textColors.get(0));
+        }
     }
 
     @Test
@@ -695,7 +973,8 @@ class UiRuntimeTest {
     @Test
     void disabledControlsAndFailedPaintNeverConsumeStaleInput() {
         AtomicInteger clicks = new AtomicInteger();
-        Button disabled = Ui.button("off").disabled(true).onClick(clicks::incrementAndGet);
+        Button disabled = Ui.button("off").disabled(true).onClick(clicks::incrementAndGet)
+            .style(s -> s.backgroundColor(0xff112233));
         UiRuntime runtime = new UiRuntime(scope -> disabled, new RecordingHost(), 40, 20);
         RecordingCanvas canvas = new RecordingCanvas();
         runtime.render(canvas, 0, 0);

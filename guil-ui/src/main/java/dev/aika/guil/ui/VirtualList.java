@@ -173,7 +173,7 @@ final class VirtualList<T, K> extends ScrollView {
                 wrapper = (UiNode) existing[1];
                 Length desiredMargin = Length.px(rowMargin);
                 if (!wrapper.style.layoutStyle().marginBottom().equals(desiredMargin)) {
-                    wrapper.style(wrapper.style.toBuilder().margin(Length.ZERO, Length.ZERO, desiredMargin, Length.ZERO).build());
+                    wrapper.style(wrapper.baseStyle().toBuilder().margin(Length.ZERO, Length.ZERO, desiredMargin, Length.ZERO).build());
                 }
             }
             nextRetained.put(itemKey, existing);
@@ -195,8 +195,7 @@ final class VirtualList<T, K> extends ScrollView {
         Length.Kind kind = gap.kind();
         float resolved;
         if (kind == Length.Kind.PX) resolved = gap.pixels();
-        else if (kind == Length.Kind.PERCENT) resolved = contentInlineSize() * gap.percent() / 100f;
-        else if (kind == Length.Kind.CALC) resolved = gap.pixels() + contentInlineSize() * gap.percent() / 100f;
+        else if (kind == Length.Kind.PERCENT || kind == Length.Kind.CALC) resolved = gap.resolve(contentInlineSize());
         else resolved = 0f;
         return rowHeight + Math.max(0f, resolved);
     }

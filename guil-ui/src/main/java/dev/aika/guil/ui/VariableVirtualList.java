@@ -185,7 +185,7 @@ public final class VariableVirtualList<T, K> extends ScrollView {
         Length length = style.layoutStyle().gapY();
         return switch (length.kind()) {
             case PX -> Math.max(0, length.pixels());
-            case PERCENT, CALC -> Math.max(0, length.pixels() + measuredWidth * length.percent() / 100f);
+            case PERCENT, CALC -> Math.max(0, length.resolve(measuredWidth));
             default -> 0;
         };
     }

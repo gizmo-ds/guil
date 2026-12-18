@@ -67,9 +67,25 @@ public interface PaintCanvas {
     default void paintSubtree(UiNode node, Runnable paint) { paint.run(); }
 
     /**
+     * Whether this backend can composite a subtree as a single translucent image. Without
+     * layers, opacity is applied per primitive, via transforms or the runtime's ARGB fallback.
+     */
+    default boolean supportsOpacityLayers() { return false; }
+
+    /**
+     * Starts a transparent group for the node, its descendants and foreground, preserving
+     * the current transform and viewport clip. Groups can nest. The runtime calls this only
+     * when {@link #supportsOpacityLayers()} is true and {@code 0 < opacity < 1}.
+     */
+    default void pushOpacityLayer(double opacity) { throw new UnsupportedOperationException(); }
+
+    /** Composites the group once at its requested opacity and restores the parent drawing state. */
+    default void popOpacityLayer() { throw new UnsupportedOperationException(); }
+
+    /**
      * Whether this backend supports translation, uniform scaling and cumulative opacity.
-     * Visual effects are skipped on backends that return false. Layout-aware
-     * text scaling requires this support because the glyphs must match the measured size.
+     * Without this support, geometry transforms are skipped. Layout-aware text scaling
+     * requires this support because the glyphs must match the measured size.
      */
     default boolean supportsTransforms() { return false; }
 

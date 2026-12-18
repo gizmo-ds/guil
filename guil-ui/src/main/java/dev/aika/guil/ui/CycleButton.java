@@ -32,6 +32,7 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
         this.labels = new ArrayList<>(options.size());
         for (T option : options) labels.add(Objects.requireNonNull(label.apply(option), "label must not be null"));
         this.button = button;
+        button.attachParts(this, "indicator");
         button.internalAction(this::advance);
         selectedIndex(0);
     }
@@ -87,8 +88,15 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
         return this;
     }
 
-    public CycleButton<T> disabled(boolean disabled) { button.disabled(disabled); return this; }
-    public CycleButton<T> disabled(ReadOnlyState<Boolean> state) { button.disabled(state); return this; }
+    public CycleButton<T> disabled(boolean disabled) {
+        setDisabled(disabled);
+        button.disabled(disabled);
+        return this;
+    }
+    public CycleButton<T> disabled(ReadOnlyState<Boolean> state) {
+        bindReplacing("disabled", state, value -> disabled(Boolean.TRUE.equals(value)));
+        return this;
+    }
     public boolean disabled() { return button.disabled(); }
 
     private void advance() {

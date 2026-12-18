@@ -11,13 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RtlControlsTest {
     private static final UiHost HOST = () -> text -> new Size(text.length() * 6, 10);
+    private static final int ACCENT = 0xff3377cc;
 
     private static final class Canvas implements PaintCanvas {
         final List<UiRect> accents = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
 
         @Override public void fillRect(int l, int t, int r, int b, int color) {
-            if (color == UiTheme.DEFAULT.accentColor()) accents.add(new UiRect(l, t, r, b));
+            if (color == ACCENT) accents.add(new UiRect(l, t, r, b));
         }
         @Override public void drawText(String text, int x, int y, int color, boolean shadow) { labels.add(text); }
         @Override public void pushClip(int l, int t, int r, int b) { }
@@ -37,6 +38,7 @@ class RtlControlsTest {
         Slider slider = Ui.slider(0, 100).value(25);
         ProgressBar bar = Ui.progressBar(0, 100).value(25).style(s -> s.padding(0, 4));
         UiNode root = Ui.column(slider, bar).style(s -> s.width(108).direction(Direction.RTL));
+        root.theme(UiTheme.builder().accentColor(ACCENT).build());
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 10, 5, 108, 50)) {
             Canvas canvas = new Canvas();
             runtime.render(canvas);
@@ -80,8 +82,8 @@ class RtlControlsTest {
 
     @Test
     void compositeRowsMirrorOnceAndKeepTheirActions() {
-        Checkbox box = Ui.checkbox("Check");
-        NumberField number = Ui.numberField(0, 10).value(5);
+        Checkbox box = Ui.checkbox("Check").style(s -> s.gap(4));
+        NumberField number = Ui.numberField(0, 10).value(5).style(s -> s.gap(2));
         Button button = Ui.button(Ui.text("A"), Ui.text("B")).onClick(() -> box.checked(false));
         UiNode root = Ui.column(box, number, button).style(s -> s.width(200).direction(Direction.RTL));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 200, 100)) {
@@ -104,7 +106,9 @@ class RtlControlsTest {
     void indicatorsFollowDirectionChangesAndDropdownAlignsItsWiderMenuToTheTrigger() {
         Dropdown<String> dropdown = Ui.dropdown("A", "A much wider item");
         CycleButton<String> cycle = Ui.cycleButton("B", "C");
-        UiTheme theme = UiTheme.builder().metrics(m -> m.dropdownArrowLayout(IndicatorLayout.END)).build();
+        dropdown.button().style(s -> s.padding(4, 8));
+        UiTheme theme = UiTheme.builder().metrics(m -> m.dropdownArrowWidth(-1).cycleIndicatorWidth(-1)
+            .dropdownArrowLayout(IndicatorLayout.END)).build();
         UiNode root = Ui.column(dropdown, cycle).style(s -> s.width(240).padding(0, 70).direction(Direction.RTL)).theme(theme);
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 10, 0, 240, 140)) {
             Canvas canvas = new Canvas();
@@ -135,7 +139,8 @@ class RtlControlsTest {
         Collapsible section = Ui.collapsible("More", Ui.text("Body"));
         UiNode root = Ui.column(section).style(s -> s.direction(Direction.RTL));
         UiNode header = section.children().get(0);
-        TextNode indicator = (TextNode) header.children().get(0);
+        section.styleSheet(CssStyleSheet.parse("collapsible::part(indicator) { color: #333; }"));
+        TextNode indicator = (TextNode) header.children().get(0).children().get(0);
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 180, 80)) {
             assertEquals("◂", indicator.text());
             assertEquals(header.children().get(1).bounds().right(), indicator.bounds().left());
@@ -155,6 +160,7 @@ class RtlControlsTest {
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("1"), ctx -> { }), new Tabs.Tab("Two", Ui.text("2")),
             new Tabs.Tab("Three", Ui.text("3")), new Tabs.Tab("Four", Ui.text("4")))
             .style(s -> s.direction(Direction.RTL).width(120));
+        tabs.theme(UiTheme.builder().metrics(m -> m.tabPadding(6, 10).tabGap(2).tabIconGap(4)).build());
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, HOST, 120, 80)) {
             List<UiNode> headers = tabs.children().get(0).children();
             UiNode first = headers.get(0), last = headers.get(3);

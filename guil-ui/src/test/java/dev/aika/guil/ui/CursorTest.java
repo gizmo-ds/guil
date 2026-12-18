@@ -92,6 +92,7 @@ class CursorTest {
     void onlyTabLabelsAndAvailableArrowsPoint() {
         Tabs tabs = Ui.tabs(new Tabs.Tab("Route", Ui.row()), new Tabs.Tab("Config", Ui.row()),
             new Tabs.Tab("Role", Ui.row()), new Tabs.Tab("Status", Ui.row())).style(s -> s.widthPercent(100));
+        tabs.theme(UiTheme.builder().metrics(m -> m.tabPadding(6, 10).tabGap(2)).build());
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, HOST, 130, 100)) {
             UiRect first = tabs.children().get(0).children().get(0).bounds();
             assertEquals(DEFAULT, runtime.cursorAt(2, 5));

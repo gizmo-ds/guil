@@ -25,7 +25,7 @@ final class Labels {
 
     static UiNode update(UiNode parent, UiNode current, TextContent label) {
         if (current == null || current.parent != parent) {
-            UiNode next = create(label);
+            UiNode next = create(label).part(parent, "label");
             parent.add(next);
             return next;
         }
@@ -39,7 +39,8 @@ final class Labels {
             if (label instanceof HostText host) return text.text(host);
             next = Ui.richText((RichText) label).align(text.align()).wrap(text.wrap()).scale(text.scale());
         }
-        next.style(current.style());
+        next.style(current.baseStyle());
+        if (current.partOwner != null) next.part(current.partOwner, current.partName);
         var children = new ArrayList<>(parent.children);
         children.set(children.indexOf(current), next);
         parent.replaceChildrenInternal(children);

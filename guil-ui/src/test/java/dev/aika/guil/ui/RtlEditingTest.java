@@ -14,7 +14,7 @@ class RtlEditingTest {
 
     @Test
     void fieldAlignsPlaceholderAndMirrorsSelectionAndClicks() {
-        TextField field = Ui.textField().placeholder("שם").style(s -> s.direction(Direction.RTL));
+        TextField field = Ui.textField().placeholder("שם").style(s -> s.width(160).direction(Direction.RTL));
         try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 160, 40)) {
             Canvas canvas = new Canvas();
             runtime.keyDown(UiKey.TAB, 0);
@@ -116,7 +116,7 @@ class RtlEditingTest {
         int accent = 0xFF123456;
         RichText hint = RichText.builder().append("שם").append("A", accent).append("B").build();
         for (TextEditor<?> editor : List.<TextEditor<?>>of(Ui.textField(), Ui.textArea())) {
-            editor.placeholder(hint).style(s -> s.direction(Direction.RTL));
+            editor.placeholder(hint).style(s -> s.width(160).direction(Direction.RTL));
             try (UiRuntime runtime = new UiRuntime(scope -> editor, HOST, 160, 60)) {
                 Canvas rich = new Canvas();
                 runtime.render(rich);
@@ -134,13 +134,16 @@ class RtlEditingTest {
                         ctx.canvas().drawText("N", box.right() - 10, box.top(), ctx.textColor(), ctx.textShadow());
                     }
                 };
+                editor.styleSheet(CssStyleSheet.parse(":placeholder-shown { background-color: #234567; }"));
                 editor.placeholder(nativeHint);
                 assertSame(nativeHint, editor.placeholder());
+                assertEquals(0xff234567, editor.style().backgroundColor());
                 Canvas nativeCanvas = new Canvas();
                 runtime.render(nativeCanvas);
                 assertEquals(List.of(right - 10), nativeCanvas.origins);
                 assertEquals(List.of(fallback), nativeCanvas.colors);
                 editor.text("abc");
+                assertNull(editor.style().backgroundColor());
                 Canvas typed = new Canvas();
                 runtime.render(typed);
                 assertEquals(List.of(right - 30), typed.origins);
@@ -148,15 +151,50 @@ class RtlEditingTest {
         }
     }
 
+    @Test
+    void alignedTransformedTextKeepsSourceOffsetsAndStyledSelectionAndCaret() {
+        for (TextEditor<?> editor : List.<TextEditor<?>>of(Ui.textField(), Ui.textArea())) {
+            editor.text("aßb").style(s -> s.size(160, 40)).styleSheet(CssStyleSheet.parse("""
+                input, textarea { text-transform: uppercase; text-align: right; letter-spacing: 2px; }
+                ::part(selection) { background-color: #2468ac; }
+                ::part(caret) { background-color: #fedcba; }
+                """));
+            try (UiRuntime runtime = new UiRuntime(scope -> editor, HOST, 160, 40)) {
+                int right = editor.contentBounds().right();
+                int y = editor.contentBounds().top() + 2;
+                assertTrue(runtime.mouseDown(right - 36, y, 0));
+                assertTrue(runtime.mouseUp(right - 36, y, 0));
+                assertEquals(1, editor.cursor());
+                assertTrue(runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT));
+                assertEquals(2, editor.cursor());
+                Canvas selected = new Canvas();
+                runtime.render(selected);
+                assertEquals(List.of("A", "S", "S", "B"), selected.texts);
+                assertEquals(List.of(right - 48, right - 36, right - 24, right - 12), selected.origins);
+                assertEquals(List.of(right - 36, right - 12), selected.spans.get(selected.inks.indexOf(0xff2468ac)));
+                assertEquals(List.of(right - 12, right - 11), selected.spans.get(selected.inks.indexOf(0xfffedcba)));
+                assertTrue(runtime.keyDown(UiKey.X, KeyModifiers.CONTROL));
+                assertEquals("ß", runtime.clipboardText());
+                assertEquals("ab", editor.text());
+            }
+        }
+    }
+
     private static final class Canvas implements PaintCanvas {
         final List<Integer> origins = new ArrayList<>();
+        final List<String> texts = new ArrayList<>();
+        final List<Integer> inks = new ArrayList<>();
         final List<List<Integer>> spans = new ArrayList<>();
         final List<Integer> colors = new ArrayList<>();
         @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
             origins.add(x);
+            texts.add(text);
             colors.add(color);
         }
-        @Override public void fillRect(int l, int t, int r, int b, int color) { spans.add(List.of(l, r)); }
+        @Override public void fillRect(int l, int t, int r, int b, int color) {
+            spans.add(List.of(l, r));
+            inks.add(color);
+        }
         @Override public void pushClip(int l, int t, int r, int b) { }
         @Override public void popClip() { }
     }
