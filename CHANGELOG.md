@@ -11,8 +11,9 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 ### Added
 
 - The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
-- Hosts can select fonts from `TextSpan.fontFamily()` and `fontWeight()` and implement `PaintCanvas` opacity layers for group compositing.
-
+- Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
+- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`), `surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)`, and custom painted `StylePart` handles (`createPart`, `stylePart`).
+- Hosts can select fonts from `TextSpan.fontFamily()` and `fontWeight()`, implement `PaintCanvas` opacity layers for group compositing, and provide native rich-text layout via `HostTextLayoutEngine`, `InlineContent` and `ResolvedText` (with `onRunClick`).
 - The optional [`guil-markdown`](docs/markdown.md) module parses and renders Markdown as GUIL nodes, including on-demand virtualized block rendering (`Markdown.renderVirtual(...)` and `MarkdownRenderer.renderVirtual(...)` with `estimateBlockHeight` and `BlockId` hooks).
 - Right-to-left (RTL) layout and UI support spans controls, scrolling, text editing, anchored overlays and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`) and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
 - [Responsive layout](docs/ui.md#responsive-layout) builders `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height) rebuild subtrees when available size changes.
@@ -31,8 +32,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Breaking changes
 
-- [CSS styles](docs/ui.md#css-styles) now resolve per property on mounted nodes. Attach sheets with `styleSheet(...)` instead of looking up styles by selector string. Use pseudo-classes for state colors and `::placeholder` for editor hints. Sheets support inherited variables and semantic Markdown selectors.
-- Controls, Markdown and the graph editor no longer ship a default skin. Set foreground and surface colors together, style control parts and states, and supply any custom painters explicitly. See [migration](docs/ui.md#unstyled-controls).
+- [CSS styles](docs/ui.md#css-styles) now resolve per property on mounted nodes. Attach sheets with `styleSheet(...)` instead of `styleFor(...)`. `UiStyle` removes `hoverBackgroundColor`, `pressedBackgroundColor`, `disabledBackgroundColor` and `disabledTextColor` — use pseudo-classes for state colors and `::placeholder` for editor hints. `CssParser.register` now takes a `CssProperty<?>` and `parseDeclarations(String)` returns `List<CssDeclaration>`. Sheets support inherited variables and semantic Markdown selectors.
+- Controls, Markdown and the graph editor no longer ship a default skin. Set foreground and surface colors together, style control parts and states, and supply any custom painters explicitly. `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` now return nullable `Integer` / `Boolean` (`null` to inherit). See [migration](docs/ui.md#unstyled-controls).
 - CSS parsing now recovers from invalid input by default. Use `new CssParser().strict(true)` to fail fast. CSS hex alpha comes **last** (`#RRGGBBAA`); Java colors remain `0xAARRGGBB`.
 - `TextEditor.placeholder()`, `NodeType.title()`, `Port.label()` and `Parameter.label()` return `TextContent`. Pass these values directly to `Ui.text` or `Ui.button`. String inputs remain supported.
 - `TextHorizontalAlign` adds `LEFT` and `RIGHT`. Before recompiling, update `switch` expressions that cover only the original three values to handle both new constants or add a `default` branch. `HostTextNode` still passes only `START` (left), `CENTER`, or `END` (right) to `HostText.paint`.

@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
@@ -198,7 +198,7 @@ Use `validator(text -> !text.isBlank())` on a text editor to check the current t
 
 `checkbox.indeterminate(true)` displays a dash independently of `checked`. Both `:checked` and `:indeterminate` can match. User activation clears the mixed state, updates its bound `State<Boolean>` and toggles the checked value.
 
-Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes. Use `[aria-expanded="true"]` on dropdowns and collapsible sections to select open controls.
+Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes, with `[aria-selected="true"]` on the selected item and `[data-highlighted]` on the keyboard-highlighted dropdown option. Use `[aria-expanded="true"]` on dropdowns and collapsible sections to select open controls.
 
 ### Control parts
 

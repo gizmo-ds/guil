@@ -60,9 +60,9 @@ var theme = GraphTheme.builder()
 Element themed = GraphEditor.builder(graph).theme(theme).build();
 ```
 
-CSS 可选中 `graph-editor`、`graph-canvas` 和 `graph-node`。每张卡片提供 `::part(header)`、`::part(title)`、`::part(toggle)`、`::part(body)`、`::part(parameters)`、`::part(port)` 和 `::part(label)`。例如，`graph-node::part(header) { background: #304860; color: white; }` 设置标题栏，`graph-port[direction="input"]` 选中输入端口。未设置时，`GraphTheme.titleColor()` 和 `labelColor()` 返回 `null`，表示继承。
+CSS 可选中 `graph-editor`、`graph-canvas`、`graph-node` 和 `graph-port`。每张卡片提供 `::part(header)`、`::part(title)`、`::part(toggle)`、`::part(body)`、`::part(parameters)`、`::part(port)` 和 `::part(label)`。例如，`graph-node::part(header) { background: #304860; color: white; }` 设置标题栏，`graph-port[direction="input"]` 选中输入端口（节点还提供 `[collapsed="true"]`，端口提供 `[connected="true"]`）。未设置时，`GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 返回 `null`，表示继承。
 
-- `canvasPainter` 同时替换画布背景和网格。图原点位于 `ctx.bounds()` 左上角加上 `view.panX()`、`view.panY()` 的位置。在这里将世界距离乘以 `view.zoom()`。节点绘制已经应用变换。
+- `canvasPainter` 在所有连线下方绘制画布。图原点位于 `ctx.bounds()` 左上角加上 `view.panX()`、`view.panY()` 的位置。在这里将世界距离乘以 `view.zoom()`。节点绘制已经应用变换。
 - `nodePainter`、`headerPainter`、`parametersPainter`、`togglePainter` 分别替换对应区域的绘制。标题背景覆盖整行，折叠按钮自行绘制箭头和焦点提示。各回调都能读取最新节点快照和折叠状态。用 `bounds()` 定位，用 `visibleBounds()` 限制绘制量。修改图的操作放在输入回调中。
 - `runtime.cursorAt(x, y)` 在标题拖动区返回 `GRAB`，拖动期间返回 `GRABBING`，折叠按钮单独返回 `POINTER`。自绘折叠按钮时，可通过 `GraphPaintContext.focusVisible()` 决定是否显示键盘焦点框。
 - `titleColor`、`labelColor` 和 `textShadow` 控制节点文字。`GraphMetrics` 决定实际布局，包括边框占位、命中区域和间距。内嵌控件沿用 `UiTheme`。

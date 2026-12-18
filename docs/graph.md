@@ -60,9 +60,9 @@ var theme = GraphTheme.builder()
 Element themed = GraphEditor.builder(graph).theme(theme).build();
 ```
 
-For CSS, target `graph-editor`, `graph-canvas` and `graph-node`. Each card exposes `::part(header)`, `::part(title)`, `::part(toggle)`, `::part(body)`, `::part(parameters)`, `::part(port)` and `::part(label)`. For example, `graph-node::part(header) { background: #304860; color: white; }` styles the header; `graph-port[direction="input"]` selects input sockets. Unset `GraphTheme.titleColor()` and `labelColor()` return `null` to inherit.
+For CSS, target `graph-editor`, `graph-canvas`, `graph-node` and `graph-port`. Each card exposes `::part(header)`, `::part(title)`, `::part(toggle)`, `::part(body)`, `::part(parameters)`, `::part(port)` and `::part(label)`. For example, `graph-node::part(header) { background: #304860; color: white; }` styles the header; `graph-port[direction="input"]` selects input sockets (nodes also expose `[collapsed="true"]` and ports `[connected="true"]`). Unset `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` return `null` to inherit.
 
-- `canvasPainter` replaces both background and grid. The graph origin is at `ctx.bounds()`’s top left plus `view.panX()` and `view.panY()`. Multiply world distances by `view.zoom()` here. Card painters already have the transform applied.
+- `canvasPainter` paints the canvas underneath all wires. The graph origin is at `ctx.bounds()`’s top left plus `view.panX()` and `view.panY()`. Multiply world distances by `view.zoom()` here. Card painters already have the transform applied.
 - `nodePainter`, `headerPainter`, `parametersPainter` and `togglePainter` replace individual surfaces. The header spans the full row. The toggle painter draws its own arrow and focus indication. Each receives the current node snapshot and collapsed state. Paint within `bounds()` using `visibleBounds()` to limit work. Keep graph edits in input handlers.
 - `runtime.cursorAt(x, y)` reports `GRAB` over the draggable title, `GRABBING` during a drag and `POINTER` over the separate toggle. Use `GraphPaintContext.focusVisible()` for a keyboard focus ring in a custom toggle painter.
 - `titleColor`, `labelColor` and `textShadow` style the card text. `GraphMetrics` controls actual layout, including border space, hit areas and spacing. Embedded controls keep their `UiTheme`.

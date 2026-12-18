@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 无预设样式的控件
 
@@ -198,7 +198,7 @@ var palette = new CssParser().register(accent).parse("panel { accent-color: #72d
 
 `checkbox.indeterminate(true)` 显示横线，且不改变 `checked`。`:checked` 和 `:indeterminate` 可以同时匹配。用户激活复选框时会清除混合状态，更新绑定的 `State<Boolean>`，并切换选中状态。
 
-切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`。用 `[aria-expanded="true"]` 可选中已展开的下拉框与折叠区。
+切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可选中已展开的下拉框与折叠区。
 
 ### 控件部件
 
