@@ -90,7 +90,7 @@ public final class NodeType {
     public static final class Builder {
         private final String id;
         private TextContent title;
-        private int color = 0xFF50B8DA;
+        private int color;
         private BiConsumer<Graph.Node, PaintContext> icon;
         private CollapseMode collapseMode = CollapseMode.PORTS;
         private final Map<String, Port> ports = new LinkedHashMap<>();

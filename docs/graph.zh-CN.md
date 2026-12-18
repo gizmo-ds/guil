@@ -43,13 +43,14 @@ var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 
 ![浅色凹凸面板和带描边的直角连线](images/graph-theme.svg)
 
-将上例的 `GraphEditor.create(graph)` 换成下面的 `themed`。同一张图可以挂载到不同主题的编辑器中，未设置的选项保持默认外观。
+将上例的 `GraphEditor.create(graph)` 换成下面的 `themed`。编辑器提供几何布局与交互，不自带插图中的皮肤。同一张图可挂载到不同编辑器，分别指定颜色或绘制器。内嵌控件可单独应用 [UI 样式](ui.zh-CN.md#css-样式)。
 
 ```java
 var wire = WireStyle.builder().path(WirePath.ORTHOGONAL)
     .width(2).outline(1, 0xFF202020).build();
 var theme = GraphTheme.builder()
     .metrics(GraphMetrics.builder().nodeWidth(224).socketSize(18).build())
+    .titleColor(0xFFFFFFFF).labelColor(0xFFE7EDF4)
     .canvasPainter((ctx, view) -> {
         var r = ctx.visibleBounds();
         ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom(), 0xFF383838);
@@ -58,6 +59,8 @@ var theme = GraphTheme.builder()
     .build();
 Element themed = GraphEditor.builder(graph).theme(theme).build();
 ```
+
+CSS 可选中 `graph-editor`、`graph-canvas` 和 `graph-node`。每张卡片提供 `::part(header)`、`::part(title)`、`::part(toggle)`、`::part(body)`、`::part(parameters)`、`::part(port)` 和 `::part(label)`。例如，`graph-node::part(header) { background: #304860; color: white; }` 设置标题栏，`graph-port[direction="input"]` 选中输入端口。未设置时，`GraphTheme.titleColor()` 和 `labelColor()` 返回 `null`，表示继承。
 
 - `canvasPainter` 同时替换画布背景和网格。图原点位于 `ctx.bounds()` 左上角加上 `view.panX()`、`view.panY()` 的位置。在这里将世界距离乘以 `view.zoom()`。节点绘制已经应用变换。
 - `nodePainter`、`headerPainter`、`parametersPainter`、`togglePainter` 分别替换对应区域的绘制。标题背景覆盖整行，折叠按钮自行绘制箭头和焦点提示。各回调都能读取最新节点快照和折叠状态。用 `bounds()` 定位，用 `visibleBounds()` 限制绘制量。修改图的操作放在输入回调中。
@@ -99,7 +102,7 @@ Element editor = GraphEditor.builder(graph)
         graph.remove(ctx.node().id());
     })))
     .onPortContextMenu(ctx -> ctx.showMenu(scope -> Ui.text(ctx.port().port())
-        .style(s -> s.padding(6).backgroundColor(0xFF202733))))
+        .style(s -> s.padding(6).backgroundColor(0xFF202733).textColor(0xFFFFFFFF))))
     .onInput(new GraphInput() {
         @Override public boolean onMouseDown(GraphEditor.Context ctx, int button) {
             return button == 2;

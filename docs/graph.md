@@ -43,13 +43,14 @@ Open **UI → Themed Graph** to see the same demo with [BeveledGraphTheme.java](
 
 ![Light beveled panels with outlined orthogonal wires](images/graph-theme.svg)
 
-Use `themed` in place of `GraphEditor.create(graph)` above. Each editor can use a different theme for the same graph. Unset options retain the default appearance.
+Use `themed` in place of `GraphEditor.create(graph)` above. The editor supplies geometry and interaction, not the skin in these illustrations. Set colors or painters explicitly for each editor, even when editors share a graph. Style embedded controls separately with [UI styles](ui.md#css-styles).
 
 ```java
 var wire = WireStyle.builder().path(WirePath.ORTHOGONAL)
     .width(2).outline(1, 0xFF202020).build();
 var theme = GraphTheme.builder()
     .metrics(GraphMetrics.builder().nodeWidth(224).socketSize(18).build())
+    .titleColor(0xFFFFFFFF).labelColor(0xFFE7EDF4)
     .canvasPainter((ctx, view) -> {
         var r = ctx.visibleBounds();
         ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom(), 0xFF383838);
@@ -58,6 +59,8 @@ var theme = GraphTheme.builder()
     .build();
 Element themed = GraphEditor.builder(graph).theme(theme).build();
 ```
+
+For CSS, target `graph-editor`, `graph-canvas` and `graph-node`. Each card exposes `::part(header)`, `::part(title)`, `::part(toggle)`, `::part(body)`, `::part(parameters)`, `::part(port)` and `::part(label)`. For example, `graph-node::part(header) { background: #304860; color: white; }` styles the header; `graph-port[direction="input"]` selects input sockets. Unset `GraphTheme.titleColor()` and `labelColor()` return `null` to inherit.
 
 - `canvasPainter` replaces both background and grid. The graph origin is at `ctx.bounds()`’s top left plus `view.panX()` and `view.panY()`. Multiply world distances by `view.zoom()` here. Card painters already have the transform applied.
 - `nodePainter`, `headerPainter`, `parametersPainter` and `togglePainter` replace individual surfaces. The header spans the full row. The toggle painter draws its own arrow and focus indication. Each receives the current node snapshot and collapsed state. Paint within `bounds()` using `visibleBounds()` to limit work. Keep graph edits in input handlers.
@@ -99,7 +102,7 @@ Element editor = GraphEditor.builder(graph)
         graph.remove(ctx.node().id());
     })))
     .onPortContextMenu(ctx -> ctx.showMenu(scope -> Ui.text(ctx.port().port())
-        .style(s -> s.padding(6).backgroundColor(0xFF202733))))
+        .style(s -> s.padding(6).backgroundColor(0xFF202733).textColor(0xFFFFFFFF))))
     .onInput(new GraphInput() {
         @Override public boolean onMouseDown(GraphEditor.Context ctx, int button) {
             return button == 2;

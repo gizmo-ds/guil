@@ -76,9 +76,9 @@ public final class GraphMetrics {
     public static final class Builder {
         private int nodeWidth = 212, editorWidth = 120, headerHeight = 24;
         private int socketSize = 16, toggleWidth = 24, iconSize = 16;
-        private int iconGap = 4, rowGap = 4, collapsedRowGap = 1, columnGap = 4, borderWidth = 1, accentWidth = 3;
-        private int headerPaddingX = 7, headerPaddingY = 4, portPaddingX = 8, portPaddingY = 5, socketInset = 2;
-        private int collapsedPortPaddingY = 2, parameterPaddingX = 8, parameterPaddingY = 6;
+        private int iconGap = 4, rowGap = 4, collapsedRowGap = 1, columnGap = 4, borderWidth, accentWidth = 3;
+        private int headerPaddingX, headerPaddingY, portPaddingX, portPaddingY, socketInset;
+        private int collapsedPortPaddingY, parameterPaddingX, parameterPaddingY;
 
         private Builder() { }
 

@@ -157,7 +157,7 @@ class GraphEditorTest {
             int oldX = x(output), oldY = y(output);
             var expanded = canvas.lines.get(0);
             click(ui, toggle);
-            assertEquals(source.children().get(0).bounds().height() + 2, source.bounds().height());
+            assertEquals(source.children().get(0).bounds(), source.bounds());
             assertTrue(output.visibleBounds().isEmpty());
             assertTrue(socket(source, true).visibleBounds().isEmpty());
             assertTrue(editors.get(2).visibleBounds().isEmpty());

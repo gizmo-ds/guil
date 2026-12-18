@@ -3,6 +3,7 @@ package dev.aika.guil.graph;
 import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
+import dev.aika.guil.ui.CssStyleSheet;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.HostText;
 import dev.aika.guil.ui.PaintContext;
@@ -38,6 +39,103 @@ class GraphThemeTest {
 
     private UiRuntime open(Element element) {
         return new UiRuntime(element, () -> text -> new Size(6 * text.length(), 10), 37, 29, 800, 420);
+    }
+
+    @Test
+    void bareCardDrawsOnlyTheDisclosureMarkAndInheritsForeground() {
+        var bare = new Graph();
+        bare.add(NodeType.builder("Bare").build(), 0, 0);
+        var fills = new ArrayList<UiRect>();
+        var colors = new ArrayList<Integer>();
+        var titles = new ArrayList<String>();
+        var recorder = new Canvas() {
+            @Override public void fillRect(int l, int t, int r, int b, int color) {
+                if ((color >>> 24) != 0) {
+                    fills.add(new UiRect(l, t, r, b));
+                    colors.add(color);
+                }
+            }
+            @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
+                titles.add(text);
+                assertEquals(0xFF123456, color);
+            }
+        };
+        try (var ui = open(GraphEditor.create(bare))) {
+            ui.root().style(s -> s.textColor(0xFF123456));
+            ui.render(recorder);
+            var row = world(ui).children().get(0).children().get(0);
+            var mark = row.children().get(1).children().get(0).bounds();
+            assertEquals(List.of("Bare"), titles);
+            assertFalse(fills.isEmpty());
+            for (var fill : fills) assertEquals(fill, fill.intersect(mark));
+            for (int color : colors) assertEquals(0xFF123456, color);
+        }
+    }
+
+    @Test
+    void graphPartsOverrideMetricsAndUserPaletteAndKeepWorkingAfterCollapse() {
+        var theme = GraphTheme.builder().metrics(METRICS).titleColor(0xFF123456).build();
+        var fills = new ArrayList<Integer>();
+        var textColors = new HashMap<String, Integer>();
+        var recorder = new Canvas() {
+            @Override public void fillRect(int l, int t, int r, int b, int color) { fills.add(color); }
+            @Override public void drawText(String text, int x, int y, int color, boolean shadow) { textColors.put(text, color); }
+        };
+        try (var ui = open(GraphEditor.builder(graph).theme(theme).build())) {
+            ui.root().styleSheet(CssStyleSheet.parse("""
+                graph-canvas { background-color: #102030; }
+                graph-node { width: 300px; }
+                graph-node::part(header) { background-color: #112233; }
+                graph-node::part(title) { color: #223344; }
+                graph-node::part(toggle) { width: 36px; background-color: #334455; }
+                graph-node::part(body) { background-color: #445566; }
+                graph-node::part(port) { width: 20px; background-color: #556677; }
+                graph-node[collapsed]::part(header) { background-color: #778899; }
+                """));
+            ui.render(recorder);
+            var card = world(ui).children().get(0);
+            var toggle = card.children().get(0).children().get(1);
+            assertEquals(300, card.bounds().width());
+            assertEquals(36, toggle.bounds().width());
+            assertEquals(20, socket(card, false).bounds().width());
+            assertEquals(0xFF223344, textColors.get("Source"));
+            assertTrue(fills.containsAll(List.of(0xFF102030, 0xFF112233, 0xFF334455, 0xFF445566, 0xFF556677)));
+            click(ui, toggle);
+            fills.clear();
+            ui.render(recorder);
+            assertTrue(fills.contains(0xFF778899));
+            assertFalse(fills.contains(0xFF556677));
+            click(ui, toggle);
+            ui.render(recorder);
+            assertTrue(fills.contains(0xFF556677));
+        }
+    }
+
+    @Test
+    void portConnectionStylesRevertToDeclaredPortColorsAfterDisconnect() {
+        var colored = new Graph();
+        var number = new PortType("number", 0xFF457812);
+        var first = colored.add(NodeType.builder("Source").output("out", number).build(), 0, 0);
+        var second = colored.add(NodeType.builder("Target").input("in", number).build(), 300, 0);
+        var edge = new Graph.Edge(colored.node(first).port("out"), colored.node(second).port("in"));
+        var fills = new ArrayList<Integer>();
+        var recorder = new Canvas() {
+            @Override public void fillRect(int l, int t, int r, int b, int color) {
+                if (color == number.color() || color == 0xFF654321) fills.add(color);
+            }
+        };
+        try (var ui = open(GraphEditor.create(colored))) {
+            ui.root().styleSheet(CssStyleSheet.parse("""
+                graph-port[direction=input][connected] { background-color: #654321; }
+                """));
+            colored.connect(edge.output(), edge.input());
+            ui.render(recorder);
+            assertEquals(List.of(number.color(), 0xFF654321), fills);
+            colored.disconnect(edge);
+            fills.clear();
+            ui.render(recorder);
+            assertEquals(List.of(number.color(), number.color()), fills);
+        }
     }
 
     @Test
@@ -190,7 +288,7 @@ class GraphThemeTest {
     }
 
     @Test
-    void themeReplacesBuiltInPaintAndPreservesTheEdgeOnAbortedRewires() {
+    void customPaintAndTextColorsPreserveTheEdgeOnAbortedRewires() {
         var fills = new ArrayList<Integer>();
         var textColors = new HashMap<String, Integer>();
         var recorder = new Canvas() {
@@ -200,15 +298,13 @@ class GraphThemeTest {
         var theme = GraphTheme.builder().wire(ELBOW).titleColor(88).labelColor(89)
             .canvasPainter((ctx, view) -> { }).nodePainter((ctx, n, folded) -> { })
             .headerPainter((ctx, n, folded) -> { }).parametersPainter((ctx, n, folded) -> { })
-            .togglePainter((ctx, n, folded) -> { }).build();
+            .togglePainter((ctx, n, folded) -> { }).portPainter((ctx, port, connected) -> { }).build();
         var in = graph.node(graph.add(target, 330, 40)).port("in");
         graph.connect(out, in);
         var original = graph.snapshot();
         try (var ui = open(GraphEditor.builder(graph).theme(theme).build())) {
             ui.render(recorder);
-            for (int color : new int[]{0xFF10151E, 0xFF263141, 0xFF202733, 0xFF1A212C, 0x16000000}) {
-                assertFalse(fills.contains(color));
-            }
+            assertTrue(fills.stream().noneMatch(color -> (color >>> 24) != 0));
             assertEquals(88, textColors.get("Source"));
             assertEquals(89, textColors.get("in"));
             var card = world(ui).children().get(1);

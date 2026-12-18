@@ -3,8 +3,8 @@ package dev.aika.guil.graph;
 import java.util.Objects;
 
 /**
- * Immutable appearance of a graph view. A null painter keeps the built-in rendering for that
- * surface. Embedded controls and menus still use their own UI theme. Painters may be shared
+ * Immutable appearance of a graph view. By default surfaces are unstyled and text inherits
+ * its color. Embedded controls and menus still use their own UI theme. Painters may be shared
  * across mounts and must not change the graph.
  */
 public final class GraphTheme {
@@ -31,8 +31,8 @@ public final class GraphTheme {
     private final CanvasPainter canvas;
     private final NodePainter node, header, parameters, toggle;
     private final PortPainter port;
-    private final int titleColor, labelColor;
-    private final boolean textShadow;
+    private final Integer titleColor, labelColor;
+    private final Boolean textShadow;
     private final GraphMetrics metrics;
     private final WireStyle wire, previewWire;
 
@@ -60,9 +60,12 @@ public final class GraphTheme {
     public NodePainter parametersPainter() { return parameters; }
     public NodePainter togglePainter() { return toggle; }
     public PortPainter portPainter() { return port; }
-    public int titleColor() { return titleColor; }
-    public int labelColor() { return labelColor; }
-    public boolean textShadow() { return textShadow; }
+    /** Null inherits the enclosing text color. */
+    public Integer titleColor() { return titleColor; }
+    /** Null inherits the enclosing text color. */
+    public Integer labelColor() { return labelColor; }
+    /** Null inherits the enclosing text shadow. */
+    public Boolean textShadow() { return textShadow; }
     public GraphMetrics metrics() { return metrics; }
     public WireStyle wire() { return wire; }
     public WireStyle previewWire() { return previewWire == null ? wire : previewWire; }
@@ -71,8 +74,8 @@ public final class GraphTheme {
         private CanvasPainter canvas;
         private NodePainter node, header, parameters, toggle;
         private PortPainter port;
-        private int titleColor = 0xFFF6F9FF, labelColor = 0xFFD7E1ED;
-        private boolean textShadow;
+        private Integer titleColor, labelColor;
+        private Boolean textShadow;
         private GraphMetrics metrics = GraphMetrics.DEFAULT;
         private WireStyle wire = WireStyle.DEFAULT, previewWire;
 
@@ -93,7 +96,7 @@ public final class GraphTheme {
             previewWire = theme.previewWire;
         }
 
-        /** Replaces both the background and grid, underneath all wires. */
+        /** Paints the canvas underneath all wires. */
         public Builder canvasPainter(CanvasPainter painter) { canvas = painter; return this; }
         /** Replaces the card background and border. */
         public Builder nodePainter(NodePainter painter) { node = painter; return this; }

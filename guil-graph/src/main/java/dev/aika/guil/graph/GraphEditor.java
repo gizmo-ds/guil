@@ -35,12 +35,12 @@ public final class GraphEditor {
     private final Graph graph;
     private final Options options;
     private final GraphTheme theme;
-    private final CustomNode viewport = Ui.custom().style(s -> s.relative().fill().clip());
+    private final CustomNode viewport = Ui.custom().styleType("graph-canvas").defaultStyle(s -> s.relative().fill().clip());
     private Context menuOwner;
     private Surface lastClick;
     private long clickTime;
     private double clickX, clickY;
-    private final UiNode world = Ui.column().style(s -> s.absolute().inset(0)).transformOrigin(0, 0);
+    private final UiNode world = Ui.column().styleType("graph-world").defaultStyle(s -> s.absolute().inset(0)).transformOrigin(0, 0);
     private final Map<Long, Card> cards = new HashMap<>();
     private final Map<Endpoint, Socket> sockets = new HashMap<>();
     private final Map<UiNode, Endpoint> targets = new HashMap<>();
@@ -53,7 +53,6 @@ public final class GraphEditor {
         this.graph = graph;
         this.options = options;
         theme = options.theme();
-        if (theme.canvasPainter() == null) viewport.style(s -> s.backgroundColor(0xFF10151E));
     }
 
     /** Mounts a new independent view each time. Give the containing layout a definite size. */
@@ -90,7 +89,7 @@ public final class GraphEditor {
         public Element build() {
             Options options = new Options(canvas, node, port, input, theme);
             return scope -> Ui.switchOn(scope.state(graph), g -> child -> new GraphEditor(g, options).mount(child))
-                .style(s -> s.fill().minSize(0, 0));
+                .styleType("graph-editor").defaultStyle(s -> s.fill().minSize(0, 0));
         }
     }
 
@@ -141,7 +140,8 @@ public final class GraphEditor {
     }
 
     private UiNode mount(UiScope scope) {
-        viewport.add(Ui.custom(CustomPainter.clipped(this::paint)).style(s -> s.absolute().inset(0)), world);
+        viewport.add(Ui.custom(CustomPainter.clipped(this::paint)).styleType("graph-wires")
+            .defaultStyle(s -> s.absolute().inset(0)), world);
         new Surface(Part.CANVAS, null, null).attach(viewport);
         viewport.onDrag(0, (x, y, dx, dy) -> transform(panX + dx, panY + dy, zoom));
         scope.onDispose(() -> { if (menuOwner != null) menuOwner.closeMenu(); });
@@ -199,6 +199,7 @@ public final class GraphEditor {
                 if (in != null) in.connected = true;
             }
             for (Socket socket : sockets.values()) {
+                socket.node.attribute("connected", socket.connected ? "true" : null);
                 if (socket.port.input()) socket.card.connected(socket.port.id(), socket.connected);
             }
         }
@@ -396,12 +397,20 @@ public final class GraphEditor {
     private final class Socket {
         final NodeCard card;
         final Port port;
-        final CustomNode node = Ui.custom(CustomPainter.clipped(this::paint));
+        final CustomNode node = Ui.custom();
         boolean connected;
 
         Socket(NodeCard card, Port port) {
             this.card = card;
             this.port = port;
+            if (port.type().painter() != null) {
+                node.painter(CustomPainter.clipped(port.type().painter()));
+            } else if (theme.portPainter() != null) {
+                node.painter(CustomPainter.clipped(ctx ->
+                    theme.portPainter().paint(GraphPaintContext.from(ctx), port, connected)));
+            } else {
+                node.defaultStyle(s -> s.backgroundColor(port.type().color()));
+            }
         }
 
         double anchorX() {
@@ -412,37 +421,12 @@ public final class GraphEditor {
         double anchorY() {
             return centerY(card.titleOnly() ? card.root.bounds() : node.bounds());
         }
-
-        void paint(PaintContext ctx) {
-            if (port.type().painter() != null) {
-                port.type().painter().paint(ctx);
-            } else if (theme.portPainter() != null) {
-                theme.portPainter().paint(GraphPaintContext.from(ctx), port, connected);
-            } else {
-                UiRect r = ctx.bounds();
-                int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2;
-                if (ctx.hovered()) ctx.canvas().fillRect(x - 6, y - 6, x + 6, y + 6, 0xFFFFFFFF);
-                ctx.canvas().fillRect(x - 4, y - 4, x + 4, y + 4, port.type().color());
-            }
-        }
-    }
-
-    private void paintGrid(PaintContext ctx) {
-        UiRect r = ctx.bounds();
-        double grid = 32 * zoom;
-        for (double x = r.left() + panX % grid; x < r.right(); x += grid) {
-            int left = (int) Math.round(x);
-            ctx.canvas().fillRect(left, r.top(), left + 1, r.bottom(), 0xFF263141);
-        }
-        for (double y = r.top() + panY % grid; y < r.bottom(); y += grid) {
-            int top = (int) Math.round(y);
-            ctx.canvas().fillRect(r.left(), top, r.right(), top + 1, 0xFF263141);
-        }
     }
 
     private void paint(PaintContext ctx) {
-        if (theme.canvasPainter() == null) paintGrid(ctx);
-        else theme.canvasPainter().paint(GraphPaintContext.from(ctx), new GraphTheme.Viewport(panX, panY, zoom));
+        if (theme.canvasPainter() != null) {
+            theme.canvasPainter().paint(GraphPaintContext.from(ctx), new GraphTheme.Viewport(panX, panY, zoom));
+        }
         for (Edge edge : snapshot.edges()) {
             Socket source = sockets.get(edge.output()), target = sockets.get(edge.input());
             if (source == null || target == null) continue; // A user-supplied editor failed to mount.
