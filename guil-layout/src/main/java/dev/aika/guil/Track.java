@@ -73,6 +73,12 @@ public final class Track {
         return new Track(MinKind.PERCENT, len, MaxKind.PERCENT, len, 0.0f, false, false, false);
     }
 
+    /** Fixed track whose calculated length is resolved against the grid container. */
+    public static Track calc(Length length) {
+        if (!length.isCalc()) throw new IllegalArgumentException("Expected a calculated length: " + length);
+        return new Track(MinKind.PERCENT, length, MaxKind.PERCENT, length, 0.0f, false, false, false);
+    }
+
     public static Track auto() {
         return AUTO;
     }

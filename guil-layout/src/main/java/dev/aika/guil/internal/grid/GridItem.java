@@ -84,7 +84,7 @@ public final class GridItem {
 
     boolean participatesInBaselineAlignment() {
         MutableStyle style = node.style;
-        boolean cyclicHeight = (style.height.isPercent() || style.height.isCalc() && style.height.percent() != 0.0f)
+        boolean cyclicHeight = (style.height.isPercent() || style.height.isCalc() && style.height.dependsOnPercentage())
             && (crossesIntrinsicRow || crossesFlexibleRow);
         return alignSelf == Align.BASELINE && !style.marginTop.isAuto() && !style.marginBottom.isAuto() && !cyclicHeight;
     }

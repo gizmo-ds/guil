@@ -28,7 +28,7 @@ public final class SizingKeywords {
         }
         if (kind == Length.Kind.FIT_CONTENT_CALC) {
             return Float.isNaN(percentBasis) ? null
-                : AvailableSpace.available(Math.max(0.0f, length.pixels() + percentBasis * (length.percent() / 100.0f)));
+                : AvailableSpace.available(Math.max(0.0f, length.resolve(percentBasis)));
         }
         return null;
     }

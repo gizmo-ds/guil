@@ -76,8 +76,7 @@ public final class FloatMath {
         if (k == Length.Kind.PX) return len.pixels();
         if (k == Length.Kind.AUTO) return Float.NaN;
         if (Float.isNaN(context)) return Float.NaN;
-        if (k == Length.Kind.PERCENT) return context * (len.percent() / 100.0f);
-        if (k == Length.Kind.CALC) return len.pixels() + context * (len.percent() / 100.0f);
+        if (k == Length.Kind.PERCENT || k == Length.Kind.CALC) return len.resolve(context);
         return Float.NaN;
     }
 
