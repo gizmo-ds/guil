@@ -45,6 +45,8 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
+**控件不自带皮肤。** GUIL 负责布局、焦点和输入，不会自动加载样式表。下方计数器使用宿主绘制文字。若要给按钮加背景，请在渲染前应用自己的 [CSS](docs/ui.zh-CN.md#css-样式)。[演示样式表](examples/shared/src/main/resources/guil-demo.css)仅供示例使用，不随 `guil-ui` 提供。
+
 `host`（`UiHost`）负责文本测量，`canvas`（`PaintCanvas`）负责绘制，详见[接入宿主](docs/ui.zh-CN.md#接入宿主)。
 
 ```java
@@ -67,7 +69,7 @@ runtime.render(canvas);
 ## 运行示例
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`，在标题界面点击 **GUIL Example**。
-- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`（可用 `JAVA_TOOL_OPTIONS=-Duser.language=ar` 预览 RTL）。
+- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run`（勾选或取消 **Light mode** 可切换深浅主题；用 `JAVA_TOOL_OPTIONS=-Duser.language=ar` 预览 RTL）。
 - [Web](examples/web) — `./gradlew :examples:web:webSite`（TeaVM WebAssembly 输出位于 `examples/web/build/site`）。
 
 ## 兼容性与基准测试

@@ -1,8 +1,8 @@
 package dev.aika.guil.examples.fabric;
 
+import dev.aika.guil.examples.shared.DemoStyles;
 import dev.aika.guil.minecraft.fabric.MinecraftScreen;
 import dev.aika.guil.ui.Element;
-import dev.aika.guil.ui.UiTheme;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -29,8 +29,10 @@ class DemoScreen extends MinecraftScreen {
     }
 
     @Override
-    protected UiTheme theme() {
-        return UiTheme.DEFAULT;
+    protected void init() {
+        super.init();
+        runtime().theme(runtime().theme().toBuilder().invalidBorderColor(0xffe05252).build());
+        runtime().styleSheet(DemoStyles.SHEET);
     }
 
     @Override

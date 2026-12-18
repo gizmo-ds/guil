@@ -274,6 +274,7 @@
 
   </main>
 
+  <script id="guil-css" type="text/plain"></script>
   <script type="module">
     const status = document.getElementById("status");
     const canvas = document.getElementById("demo");
@@ -355,7 +356,9 @@
 
       const { load } = await import("./wasm-gc/demo.wasm-runtime.js");
       status.textContent = "Initializing demo…";
-      const teavm = await load("./wasm-gc/demo.wasm");
+      const [teavm, styles] = await Promise.all([load("./wasm-gc/demo.wasm"), fetch("./guil-demo.css")]);
+      if (!styles.ok) throw new Error(`Could not load guil-demo.css (${styles.status})`);
+      document.getElementById("guil-css").textContent = await styles.text();
       await teavm.exports.main([]);
       example.disabled = false;
       status.textContent = "Ready";

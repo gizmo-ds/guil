@@ -43,6 +43,7 @@ val webSite by tasks.registering(Sync::class) {
 
     into(layout.buildDirectory.dir("site"))
     from("src/main/web")
+    from("../shared/src/main/resources")
     from(layout.buildDirectory.dir("generated/teavm/wasm-gc")) {
         into("wasm-gc")
     }

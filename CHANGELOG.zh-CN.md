@@ -10,6 +10,9 @@
 
 ### 新增
 
+- [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
+- 宿主可依据 `TextSpan.fontFamily()` 和 `fontWeight()` 选择字体，并通过 `PaintCanvas` 透明度图层整体合成子树。
+
 - 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 将 Markdown 解析并渲染为 GUIL 节点，支持按需虚拟化渲染文档块（`Markdown.renderVirtual(...)`、`MarkdownRenderer.renderVirtual(...)` 及 `estimateBlockHeight` / `BlockId` 钩子）。
 - RTL（从右向左）布局与界面支持涵盖内置控件、滚动、文本编辑、锚定弹层和 `guil-markdown`，提供宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本行几何与视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
 - [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器 `Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）可在可用尺寸变化时重建子树。
@@ -28,6 +31,9 @@
 
 ### 破坏性变更
 
+- [CSS 样式](docs/ui.zh-CN.md#css-样式)改为在已挂载节点上按属性层叠。用 `styleSheet(...)` 挂载样式表，不再按选择器字符串查找样式。状态颜色改用伪类，占位文字改用 `::placeholder`。样式表支持可继承变量和 Markdown 语义选择器。
+- 控件、Markdown 和节点编辑器不再自带默认皮肤。请同时设置前景与背景，为部件和交互状态指定样式，需要自定义绘制时显式提供绘制器。见[迁移说明](docs/ui.zh-CN.md#无预设样式的控件)。
+- CSS 解析器默认从错误中恢复；需要遇错即停时使用 `new CssParser().strict(true)`。CSS 十六进制颜色的透明度在**末尾**（`#RRGGBBAA`），Java 颜色仍用 `0xAARRGGBB`。
 - `TextEditor.placeholder()`、`NodeType.title()`、`Port.label()`、`Parameter.label()` 均返回 `TextContent`，可直接传给 `Ui.text` 或 `Ui.button`。仍支持传入字符串。
 - `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`。仅覆盖原有三个值的 `switch` 表达式需在重新编译前补齐两个新值或添加 `default` 分支。`HostTextNode` 调用 `HostText.paint` 时仍只传入 `START`（左对齐）、`CENTER`（居中）或 `END`（右对齐）。
 - `UiTheme.textAreaPainter()` 改为整框替换（与 `textFieldPainter()` 对齐）；仅替换背景与边框请改用 `textAreaSurfacePainter()`。

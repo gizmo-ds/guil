@@ -1,12 +1,13 @@
 package dev.aika.guil.examples.java2d;
 
-import dev.aika.guil.Align;
+import dev.aika.guil.examples.shared.DemoStyles;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
+import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiRect;
@@ -14,10 +15,12 @@ import dev.aika.guil.ui.UiRuntime;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.ComponentAdapter;
@@ -26,31 +29,52 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.TextLayout;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Draws a GUIL tree into a Swing component and forwards pointer and keyboard input to it. */
 final class DemoPanel extends JPanel implements PaintCanvas {
-    private static final int BACKGROUND = 0xFF0D1117;
-    private static final int SURFACE = 0xFF161D27;
-    private static final int ACCENT = 0xFF5B9BD5;
-
     private final Java2dText host = new Java2dText();
     private final List<Shape> clipStack = new ArrayList<>();
+    private final ArrayDeque<Graphics2D> transforms = new ArrayDeque<>();
+    private final List<OpacityLayer> layers = new ArrayList<>();
+    private int layerDepth;
+    private AffineTransform viewport;
     private final ComponentAdapter resizeListener;
-    private final UiRuntime runtime;
+    final UiRuntime runtime;
 
     private Graphics2D graphics;
     private double mouseX = Double.NaN;
     private double mouseY = Double.NaN;
 
     DemoPanel() {
-        setBackground(new Color(BACKGROUND, true));
+        this(scope -> {
+            State<Integer> count = scope.state(0);
+            var light = scope.state(false);
+            return Ui.column(
+                Ui.row(
+                    Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
+                    Ui.text(count, value -> "Count: " + value),
+                    Ui.checkbox("Light mode", light)
+                ).addClass("controls"),
+                Ui.textField(scope.state("Hello שלום 123 world")).placeholder("Type here to test text input"),
+                Ui.custom(CustomPainter.clipped(context -> paintShape(context, 48 + count.get() * 8.0)))
+                    .addClass("preview")
+            ).addClass("desktop").bindClass("light", light).style(style -> style.fill());
+        });
+    }
+
+    DemoPanel(Element content) {
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
 
-        runtime = new UiRuntime(buildRoot(), host, 800, 500);
+        runtime = new UiRuntime(content, host, 800, 500);
+        runtime.styleSheet(DemoStyles.SHEET);
 
         resizeListener = new ComponentAdapter() {
             @Override
@@ -154,31 +178,15 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         runtime.close();
     }
 
-    private Element buildRoot() {
-        return scope -> {
-            State<Integer> count = scope.state(0);
-            return Ui.column(
-                Ui.row(
-                    Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
-                    Ui.text(count, value -> "Count: " + value)
-                ).style(style -> style.gap(10).alignItems(Align.CENTER)),
-                Ui.textField(scope.state("Hello שלום 123 world")).placeholder("Type here to test text input")
-                    .style(style -> style.height(28)),
-                Ui.custom(CustomPainter.clipped(context -> paintShape(context, count)))
-                    .style(style -> style.grow(1).fillHeight().backgroundColor(SURFACE))
-            ).style(style -> style.padding(16).gap(12).fill().backgroundColor(BACKGROUND));
-        };
-    }
-
-    private void paintShape(PaintContext context, State<Integer> count) {
+    private static void paintShape(PaintContext context, double size) {
         Graphics2D g = (Graphics2D) context.canvas().unwrap(Graphics2D.class).create();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             UiRect bounds = context.bounds();
-            int diameter = Math.min(Math.min(bounds.width(), bounds.height()), 48 + count.get() * 8);
+            int diameter = Math.min(Math.min(bounds.width(), bounds.height()), (int) size);
             int x = bounds.left() + (bounds.width() - diameter) / 2;
             int y = bounds.top() + (bounds.height() - diameter) / 2;
-            g.setColor(new Color(ACCENT, true));
+            g.setColor(new Color(context.textColor(), true));
             g.fill(new Ellipse2D.Double(x, y, diameter, diameter));
         } finally {
             g.dispose();
@@ -195,6 +203,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         super.paintComponent(source);
         Graphics2D g = (Graphics2D) source.create();
         graphics = g;
+        viewport = g.getTransform();
         try {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
@@ -228,7 +237,16 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
         if (text.isEmpty()) return;
-        var layout = host.layoutLine(text, host.defaultDirection()).layout();
+        drawLayout(host.layoutLine(text, host.defaultDirection()).layout(), x, y, argb, shadow);
+    }
+
+    @Override
+    public void drawSpan(TextSpan span, int x, int y, int fallbackArgb, boolean shadow) {
+        if (span.text().isEmpty()) return;
+        drawLayout(host.layoutSpan(span), x, y, span.color() != null ? span.color() : fallbackArgb, shadow);
+    }
+
+    private void drawLayout(TextLayout layout, int x, int y, int argb, boolean shadow) {
         float baseline = y + layout.getAscent();
         if (shadow) {
             graphics.setColor(new Color(argb & 0xFF000000, true));
@@ -241,11 +259,95 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     @Override
     public void pushClip(int left, int top, int right, int bottom) {
         clipStack.add(graphics.getClip());
+        // PaintCanvas clips are already mapped to the viewport by the runtime.
+        AffineTransform current = graphics.getTransform();
+        graphics.setTransform(viewport);
         graphics.clipRect(left, top, right - left, bottom - top);
+        graphics.setTransform(current);
     }
 
     @Override
     public void popClip() {
         graphics.setClip(clipStack.remove(clipStack.size() - 1));
+    }
+
+    @Override public boolean supportsTransforms() { return true; }
+
+    @Override
+    public void pushTransform(double translateX, double translateY, double scale, double opacity) {
+        transforms.push(graphics);
+        graphics = (Graphics2D) graphics.create();
+        graphics.translate(translateX, translateY);
+        graphics.scale(scale, scale);
+        if (opacity != 1) {
+            AlphaComposite parent = (AlphaComposite) graphics.getComposite();
+            graphics.setComposite(parent.derive((float) (opacity * parent.getAlpha())));
+        }
+    }
+
+    @Override
+    public void popTransform() {
+        graphics.dispose();
+        graphics = transforms.pop();
+    }
+
+    @Override public boolean supportsOpacityLayers() { return true; }
+
+    // Reuse the device-pixel buffer at each nesting depth; never retain a parent Graphics2D across frames.
+    private static final class OpacityLayer {
+        BufferedImage image;
+        Rectangle bounds;
+        Graphics2D parent;
+        AffineTransform parentViewport;
+        float alpha;
+    }
+
+    @Override
+    public void pushOpacityLayer(double opacity) {
+        if (layerDepth == layers.size()) layers.add(new OpacityLayer());
+        OpacityLayer layer = layers.get(layerDepth++);
+        layer.parent = graphics;
+        layer.parentViewport = viewport;
+        layer.alpha = (float) opacity;
+        Shape clip = graphics.getClip();
+        AffineTransform current = graphics.getTransform();
+        Rectangle bounds = viewport.createTransformedShape(new Rectangle(getWidth(), getHeight())).getBounds();
+        if (clip != null) bounds = bounds.intersection(current.createTransformedShape(clip).getBounds());
+        layer.bounds = bounds;
+        int width = Math.max(1, bounds.width), height = Math.max(1, bounds.height);
+        if (layer.image == null || layer.image.getWidth() < width || layer.image.getHeight() < height) {
+            layer.image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
+        }
+        graphics = layer.image.createGraphics();
+        graphics.setComposite(AlphaComposite.Clear);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setComposite(AlphaComposite.SrcOver);
+        graphics.setRenderingHints(layer.parent.getRenderingHints());
+        graphics.translate(-bounds.x, -bounds.y);
+        viewport = graphics.getTransform();
+        viewport.concatenate(layer.parentViewport);
+        graphics.transform(current);
+        graphics.setClip(clip);
+    }
+
+    @Override
+    public void popOpacityLayer() {
+        graphics.dispose();
+        OpacityLayer layer = layers.get(--layerDepth);
+        graphics = layer.parent;
+        layer.parent = null;
+        viewport = layer.parentViewport;
+        Rectangle r = layer.bounds;
+        if (r.isEmpty()) return;
+        Graphics2D target = (Graphics2D) graphics.create();
+        try {
+            // The offscreen image already includes the full transform, including HiDPI scaling.
+            target.setTransform(new AffineTransform());
+            target.setComposite(AlphaComposite.SrcOver.derive(layer.alpha));
+            target.drawImage(layer.image, r.x, r.y, r.x + r.width, r.y + r.height,
+                0, 0, r.width, r.height, null);
+        } finally {
+            target.dispose();
+        }
     }
 }

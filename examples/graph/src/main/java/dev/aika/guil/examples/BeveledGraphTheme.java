@@ -1,6 +1,5 @@
 package dev.aika.guil.examples;
 
-import dev.aika.guil.graph.GraphMetrics;
 import dev.aika.guil.graph.GraphPaintContext;
 import dev.aika.guil.graph.GraphTheme;
 import dev.aika.guil.graph.WirePath;
@@ -20,8 +19,8 @@ public final class BeveledGraphTheme {
     public static GraphTheme create() {
         var wire = WireStyle.builder().path(WirePath.ORTHOGONAL).width(2).outline(1, INK).build();
         return GraphTheme.builder()
-            .metrics(GraphMetrics.builder().borderWidth(3).accentWidth(0).headerHeight(26).build())
-            .titleColor(INK).labelColor(0xFF373B42)
+            .metrics(GraphDemo.METRICS.toBuilder().borderWidth(3).accentWidth(0).headerHeight(26).build())
+            .titleColor(INK).labelColor(0xFF373B42).textShadow(false)
             .canvasPainter(BeveledGraphTheme::grid)
             .nodePainter((ctx, node, folded) -> bevel(ctx.canvas(), ctx.bounds(), PAPER, false))
             .headerPainter((ctx, node, folded) -> {

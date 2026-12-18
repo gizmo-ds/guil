@@ -1,0 +1,145 @@
+package dev.aika.guil.examples.java2d;
+
+import dev.aika.guil.examples.shared.DemoScenes;
+import dev.aika.guil.ui.Button;
+import dev.aika.guil.ui.Checkbox;
+import dev.aika.guil.ui.CustomNode;
+import dev.aika.guil.ui.TextNode;
+import dev.aika.guil.ui.Ui;
+import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiNode;
+import org.junit.jupiter.api.Test;
+
+import javax.swing.SwingUtilities;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class DemoPanelTest {
+    @Test
+    void liveDemoSwitchesCssVariablesForNativeAndPortableDrawing() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            DemoPanel panel = new DemoPanel();
+            try {
+                panel.setSize(800, 500);
+                var dark = paint(panel, 1);
+                UiNode root = panel.runtime.root();
+                var preview = find(root, CustomNode.class).bounds();
+                int x = (preview.left() + preview.right()) / 2;
+                int y = (preview.top() + preview.bottom()) / 2;
+                assertNotEquals(dark.getRGB(1, 1), dark.getRGB(x, y));
+                assertTrue(panel.runtime.focus(find(root, Checkbox.class)));
+                assertTrue(panel.runtime.keyDown(UiKey.SPACE));
+                var light = paint(panel, 1);
+                assertNotEquals(dark.getRGB(1, 1), light.getRGB(1, 1));
+                assertNotEquals(dark.getRGB(x, y), light.getRGB(x, y));
+                assertEquals(find(root, CustomNode.class).style().textColor().intValue(), light.getRGB(x, y));
+                assertEquals(preview, find(root, CustomNode.class).bounds());
+                assertTrue(panel.runtime.keyDown(UiKey.SPACE));
+                var restored = paint(panel, 1);
+                assertEquals(dark.getRGB(1, 1), restored.getRGB(1, 1));
+                assertEquals(dark.getRGB(x, y), restored.getRGB(x, y));
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void nestedSubtreesCompositeOnceAndKeepViewportClipAtDoubleDensity() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            // Red and half-transparent blue blend within the group before it composites onto white.
+            var blue = Ui.column().style("width: 30px; height: 20px; background: blue; opacity: .5");
+            var group = Ui.column(blue).style("width: 50px; height: 40px; background: red; opacity: .5; transform: translateX(20px)");
+            var clip = Ui.column(group).style(s -> s.size(55, 40).clip());
+            DemoPanel panel = new DemoPanel(scope -> Ui.column(clip).style(s -> s.fill().backgroundColor(0xffffffff)));
+            try {
+                panel.setSize(800, 500);
+                var image = paint(panel, 2);
+                assertEquals(Color.WHITE.getRGB(), image.getRGB(35, 10));
+                var mixed = new Color(image.getRGB(50, 10));
+                assertEquals(191, mixed.getRed(), 1);
+                assertEquals(127, mixed.getGreen(), 1);
+                assertEquals(191, mixed.getBlue(), 1);
+                assertEquals(0xffff7f7f, image.getRGB(105, 10));
+                assertEquals(Color.WHITE.getRGB(), image.getRGB(115, 10));
+                blue.visible(false);
+                assertEquals(0xffff7f7f, paint(panel, 2).getRGB(50, 10));
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void webSceneReflowsWithItsViewportAndStillAcceptsKeyboardInput() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            DemoPanel panel = new DemoPanel(scope -> DemoScenes.counter(scope).addClass("web"));
+            try {
+                panel.setSize(800, 500);
+                paint(panel, 1);
+                var button = find(panel.runtime.root(), Button.class);
+                var wide = button.bounds();
+                panel.runtime.resize(320, 240);
+                paint(panel, 1);
+                assertEquals(wide.width(), button.bounds().width());
+                assertEquals(160, (button.bounds().left() + button.bounds().right()) / 2.0, 0.5);
+                assertTrue(panel.runtime.focus(button));
+                assertTrue(panel.runtime.keyDown(UiKey.ENTER));
+                assertEquals("Count: 1", find(panel.runtime.root(), TextNode.class).text());
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void dropdownMenuRetainsSkinAcrossOverlayAndReleasesItWhenRemoved() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var choices = Ui.dropdown("First", "Second");
+            DemoPanel panel = new DemoPanel(scope -> Ui.column(choices).style(s -> s.fill()));
+            try {
+                panel.setSize(800, 500);
+                paint(panel, 1);
+                assertFalse(choices.button().indicatorBounds().isEmpty());
+                assertTrue(panel.runtime.focus(choices.button()));
+                assertTrue(panel.runtime.keyDown(UiKey.ENTER));
+                paint(panel, 1);
+                var menu = panel.runtime.focused();
+                assertTrue(choices.isOpen());
+                assertNotNull(menu.style().backgroundColor());
+                assertTrue(panel.runtime.keyDown(UiKey.DOWN));
+                var rows = menu.children();
+                assertNotEquals(rows.get(0).style().backgroundColor(), rows.get(1).style().backgroundColor());
+                panel.runtime.styleSheet(null);
+                assertNull(menu.style().backgroundColor());
+                assertTrue(panel.runtime.keyDown(UiKey.ENTER));
+                assertEquals("Second", choices.selected());
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    private static <T extends UiNode> T find(UiNode root, Class<T> type) {
+        if (type.isInstance(root)) return type.cast(root);
+        for (var child : root.children()) {
+            T result = find(child, type);
+            if (result != null) return result;
+        }
+        return null;
+    }
+
+    private static BufferedImage paint(DemoPanel panel, int scale) {
+        var image = new BufferedImage(panel.getWidth() * scale, panel.getHeight() * scale, BufferedImage.TYPE_INT_ARGB);
+        var g = image.createGraphics();
+        try {
+            g.scale(scale, scale);
+            panel.paint(g);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+}

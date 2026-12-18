@@ -1,5 +1,6 @@
 package dev.aika.guil.examples.fabric;
 
+import dev.aika.guil.examples.shared.DemoStyles;
 import dev.aika.guil.minecraft.fabric.MinecraftContainerScreen;
 import dev.aika.guil.ui.Button;
 import dev.aika.guil.ui.Element;
@@ -38,13 +39,14 @@ final class EmiExclusionDemoScreen extends MinecraftContainerScreen<InventoryMen
                 panel.visible(panelShown);
                 toggle.label(panelShown ? "Hide panel" : "Show panel");
             });
-            return Ui.column(panel, toggle).style(style -> style.fill()).clip();
+            return Ui.column(panel, toggle).addClass("native").style(style -> style.fill()).clip();
         };
     }
 
     @Override
     protected void init() {
         super.init();
+        runtime().styleSheet(DemoStyles.SHEET);
         int panelX = leftPos + imageWidth + 6;
         int panelWidth = Math.max(0, Math.min(108, width - panelX - 4));
         boolean hasRoom = panelWidth >= 72;

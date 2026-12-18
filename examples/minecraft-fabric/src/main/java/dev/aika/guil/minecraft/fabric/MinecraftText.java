@@ -4,9 +4,11 @@ import dev.aika.guil.Size;
 import dev.aika.guil.ui.HostText;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.TextHorizontalAlign;
+import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.UiRect;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
@@ -22,6 +24,14 @@ public record MinecraftText(Font font, Component component) implements HostText 
     public MinecraftText {
         Objects.requireNonNull(font, "font must not be null");
         Objects.requireNonNull(component, "component must not be null");
+    }
+
+    static FormattedCharSequence styled(Font font, TextSpan span) {
+        String text = span.text();
+        if (MinecraftTextLine.needsShaping(text, font.isBidirectional())) text = font.bidirectionalShaping(text);
+        Style style = Style.EMPTY.withBold(span.bold()).withItalic(span.italic())
+            .withUnderlined(span.underline()).withStrikethrough(span.strikethrough());
+        return FormattedCharSequence.forward(text, style);
     }
 
     @Override

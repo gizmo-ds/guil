@@ -1,6 +1,8 @@
 package dev.aika.guil.examples.web;
 
 import dev.aika.guil.examples.shared.DemoScenes;
+import dev.aika.guil.ui.CssStyleSheet;
+import dev.aika.guil.ui.CursorShape;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.UiRuntime;
 import org.teavm.jso.browser.Window;
@@ -11,11 +13,14 @@ import org.teavm.jso.dom.html.HTMLSelectElement;
 public final class WebDemo {
     private final HTMLCanvasElement canvas;
     private final CanvasSurface surface;
+    private final CssStyleSheet sheet;
     private final BrowserInput input;
     private UiRuntime runtime;
+    private CursorShape cursor;
 
-    private WebDemo(HTMLCanvasElement canvas) {
+    private WebDemo(HTMLCanvasElement canvas, CssStyleSheet sheet) {
         this.canvas = canvas;
+        this.sheet = sheet;
         surface = new CanvasSurface(canvas);
         input = new BrowserInput(canvas, () -> runtime);
     }
@@ -24,7 +29,7 @@ public final class WebDemo {
         HTMLDocument document = HTMLDocument.current();
         HTMLCanvasElement canvas = (HTMLCanvasElement) document.getElementById("demo");
         HTMLSelectElement selector = (HTMLSelectElement) document.getElementById("example");
-        WebDemo demo = new WebDemo(canvas);
+        WebDemo demo = new WebDemo(canvas, CssStyleSheet.parse(document.getElementById("guil-css").getTextContent()));
         demo.show(selector.getValue());
         selector.addEventListener("change", event -> demo.show(selector.getValue()));
         demo.renderFrame();
@@ -38,6 +43,8 @@ public final class WebDemo {
             default -> DemoScenes::counter;
         };
         UiRuntime next = new UiRuntime(scene, () -> surface, canvas.getClientWidth(), canvas.getClientHeight());
+        next.root().addClass("web");
+        next.styleSheet(sheet);
         if (runtime != null) runtime.close();
         runtime = next;
 
@@ -65,6 +72,20 @@ public final class WebDemo {
             surface.prepareFrame(width, height);
             runtime.resize(width, height);
             runtime.render(surface, input.mouseX(), input.mouseY());
+            CursorShape next = runtime.cursorAt(input.mouseX(), input.mouseY());
+            if (next != cursor) {
+                cursor = next;
+                canvas.getStyle().setProperty("cursor", switch (cursor) {
+                    case POINTER -> "pointer";
+                    case GRAB -> "grab";
+                    case GRABBING -> "grabbing";
+                    case TEXT -> "text";
+                    case RESIZE_EW -> "ew-resize";
+                    case RESIZE_NS -> "ns-resize";
+                    case DISABLED -> "not-allowed";
+                    default -> "default";
+                });
+            }
         }
         Window.requestAnimationFrame(time -> renderFrame());
     }

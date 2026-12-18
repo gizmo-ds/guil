@@ -45,6 +45,8 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
+**Controls are unstyled.** GUIL handles layout, focus and input, but does not load a skin. The counter below uses the host’s text rendering. To give the button a surface, install your own [CSS](docs/ui.md#css-styles) before rendering. The [demo sheet](examples/shared/src/main/resources/guil-demo.css) belongs to the examples, not `guil-ui`.
+
 Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing — see [Connect a host](docs/ui.md#connect-a-host).
 
 ```java
@@ -67,7 +69,7 @@ runtime.render(canvas);
 ## Run the examples
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`, then choose **GUIL Example** on the title screen.
-- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run` (use `JAVA_TOOL_OPTIONS=-Duser.language=ar` to preview RTL).
+- [Java2D](examples/java2d) — `./gradlew :examples:java2d:run` (toggle **Light mode** to switch themes; use `JAVA_TOOL_OPTIONS=-Duser.language=ar` to preview RTL).
 - [Web](examples/web) — `./gradlew :examples:web:webSite` (builds TeaVM WebAssembly output to `examples/web/build/site`).
 
 ## Compatibility and benchmarks

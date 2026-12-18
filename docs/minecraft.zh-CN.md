@@ -6,7 +6,7 @@
 
 [Fabric 示例](../examples/minecraft-fabric)面向 Minecraft Java 1.20.1，使用 Mojang 映射。[客户端适配器](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric)随示例提供。把适配器复制到模组中，再按[安装说明](../README.zh-CN.md#安装)添加 `guil-ui` 依赖。
 
-> 当前示例和适配器面向 `guil-ui` 0.4.0。使用旧版本时，请从对应的 Git 标签复制适配器。
+> 请从与 `guil-ui` 版本匹配的 Git 标签复制适配器。截图展示的是示例外观，不是 `UiTheme.DEFAULT`。如果只复制适配器，请自行提供 [CSS 或绘制器](ui.zh-CN.md#无预设样式的控件)，并选择能在游戏背景上清晰显示的文字颜色。
 
 ## 运行示例
 

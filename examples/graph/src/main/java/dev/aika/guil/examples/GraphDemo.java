@@ -2,6 +2,8 @@ package dev.aika.guil.examples;
 
 import dev.aika.guil.graph.Graph;
 import dev.aika.guil.graph.GraphEditor;
+import dev.aika.guil.graph.GraphMetrics;
+import dev.aika.guil.graph.GraphPaintContext;
 import dev.aika.guil.graph.GraphTheme;
 import dev.aika.guil.graph.NodeType;
 import dev.aika.guil.graph.NodeType.Parameter;
@@ -12,14 +14,47 @@ import dev.aika.guil.ui.UiScope;
 
 /** The application owns both the meaning of the ports and the threshold calculation. */
 public final class GraphDemo {
+    static final GraphMetrics METRICS = GraphMetrics.builder()
+        .borderWidth(1).headerPaddingX(7).headerPaddingY(4)
+        .portPaddingX(8).portPaddingY(5).socketInset(2).collapsedPortPaddingY(2)
+        .parameterPaddingX(8).parameterPaddingY(6).build();
+
+    private static final GraphTheme THEME = GraphTheme.builder().metrics(METRICS).textShadow(false)
+        .canvasPainter(GraphDemo::grid)
+        .headerPainter((ctx, node, folded) -> {
+            var r = ctx.bounds();
+            int color = node.type().color();
+            ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom(), 0x33000000 | (color & 0x00FFFFFF));
+            ctx.canvas().fillRect(r.left(), r.top(), r.left() + METRICS.accentWidth(), r.bottom(), color);
+        })
+        .portPainter((ctx, port, connected) -> {
+            var r = ctx.bounds();
+            int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2;
+            if (ctx.hovered()) ctx.canvas().fillRect(x - 6, y - 6, x + 6, y + 6, 0xFFFFFFFF);
+            ctx.canvas().fillRect(x - 4, y - 4, x + 4, y + 4, port.type().color());
+        }).build();
+
     private GraphDemo() { }
 
     public static UiNode create(UiScope scope) {
-        return create(scope, GraphTheme.DEFAULT);
+        return create(scope, THEME).addClass("graph-demo");
     }
 
     public static UiNode themed(UiScope scope) {
         return create(scope, BeveledGraphTheme.create());
+    }
+
+    private static void grid(GraphPaintContext ctx, GraphTheme.Viewport view) {
+        var r = ctx.visibleBounds();
+        double step = 32 * view.zoom();
+        for (double x = ctx.bounds().left() + view.panX() % step; x < r.right(); x += step) {
+            int left = (int) Math.round(x);
+            ctx.canvas().fillRect(left, r.top(), left + 1, r.bottom(), 0xFF263141);
+        }
+        for (double y = ctx.bounds().top() + view.panY() % step; y < r.bottom(); y += step) {
+            int top = (int) Math.round(y);
+            ctx.canvas().fillRect(r.left(), top, r.right(), top + 1, 0xFF263141);
+        }
     }
 
     private static UiNode create(UiScope scope, GraphTheme theme) {
@@ -35,7 +70,7 @@ public final class GraphDemo {
         var value = new Parameter<>("Value", 75.0, s -> ui -> Ui.numberField(0, 100, s));
         var fallback = new Parameter<>("Local", 10.0, s -> ui -> Ui.numberField(0, 100, s));
         var limit = new Parameter<>("Limit", 50.0, s -> ui -> Ui.slider(0, 100, s).step(1));
-        var source = NodeType.builder("number").title("Number").parameter(value).output("out", number)
+        var source = NodeType.builder("number").title("Number").color(0xFF50B8DA).parameter(value).output("out", number)
             .icon((node, ctx) -> {
                 var r = ctx.bounds();
                 double level = node.value(value);

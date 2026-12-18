@@ -2,6 +2,7 @@ package dev.aika.guil.minecraft.fabric;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.aika.guil.ui.PaintCanvas;
+import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.UiRect;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -50,7 +51,7 @@ public final class MinecraftCanvas implements PaintCanvas {
 
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
-        int color = textColor(argb);
+        int color = applyOpacity(argb);
         if ((color >>> 24) < 4) return;
         // Vanilla shapes String draws automatically only when the game language is RTL.
         if (!font.isBidirectional() && MinecraftTextLine.needsShaping(text, false)) {
@@ -59,9 +60,14 @@ public final class MinecraftCanvas implements PaintCanvas {
         graphics.drawString(font, text, x, y, color, shadow);
     }
 
+    @Override
+    public void drawSpan(TextSpan span, int x, int y, int fallbackArgb, boolean shadow) {
+        drawText(MinecraftText.styled(font, span), x, y, span.color() != null ? span.color() : fallbackArgb, shadow);
+    }
+
     /** Draws a pre-ordered vanilla text run, preserving its styles. */
     public void drawText(FormattedCharSequence text, int x, int y, int argb, boolean shadow) {
-        int color = textColor(argb);
+        int color = applyOpacity(argb);
         if ((color >>> 24) >= 4) graphics.drawString(font, text, x, y, color, shadow);
     }
 
@@ -124,12 +130,6 @@ public final class MinecraftCanvas implements PaintCanvas {
         if (!opacityStack.isEmpty()) {
             opacity = opacityStack.pop();
         }
-    }
-
-    private int textColor(int argb) {
-        // Vanilla Font interprets alpha below 4 as an implicit opaque color.
-        if ((argb >>> 24) < 4) argb |= 0xFF000000;
-        return applyOpacity(argb);
     }
 
     private int applyOpacity(int argb) {

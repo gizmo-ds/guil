@@ -4,6 +4,7 @@ import dev.aika.guil.Direction;
 import dev.aika.guil.Size;
 import dev.aika.guil.ui.TextLineLayout;
 import dev.aika.guil.ui.TextMeasurer;
+import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiTheme;
@@ -40,6 +41,11 @@ public record MinecraftUiHost(Minecraft minecraft, UiTheme theme) implements UiH
                 String drawn = MinecraftTextLine.needsShaping(text, font.isBidirectional())
                     ? font.bidirectionalShaping(text) : text;
                 return new Size(font.width(drawn), font.lineHeight);
+            }
+
+            @Override public Size measure(TextSpan span) {
+                var font = minecraft.font;
+                return new Size(font.width(MinecraftText.styled(font, span)), font.lineHeight);
             }
 
             @Override public TextLineLayout layoutLine(String text, Direction direction) {

@@ -6,6 +6,7 @@ import dev.aika.guil.ui.TextAffinity;
 import dev.aika.guil.ui.TextCaret;
 import dev.aika.guil.ui.TextMeasurer;
 import dev.aika.guil.ui.TextSelectionRange;
+import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.VisualTextLineLayout;
 
@@ -17,6 +18,7 @@ import java.awt.font.TextHitInfo;
 import java.awt.font.TextLayout;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,6 +29,7 @@ final class Java2dText implements UiHost, TextMeasurer {
         ? Direction.LTR : Direction.RTL;
     private final Font font = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
     private final FontRenderContext context = new FontRenderContext(null, true, true);
+    private final Map<String, String> families = new HashMap<>();
     private final float height = font.getLineMetrics("Ag", context).getHeight();
 
     @Override public Direction defaultDirection() { return direction; }
@@ -36,6 +39,56 @@ final class Java2dText implements UiHost, TextMeasurer {
     @Override
     public Size measure(String text) {
         return new Size(layoutLine(text, direction).width(), height);
+    }
+
+    @Override
+    public Size measure(TextSpan span) {
+        if (span.text().isEmpty()) return new Size(0, height);
+        TextLayout layout = layoutSpan(span);
+        return new Size(layout.getAdvance(), layout.getAscent() + layout.getDescent() + layout.getLeading());
+    }
+
+    TextLayout layoutSpan(TextSpan span) {
+        if (span.fontFamily() == null && span.fontWeight() == 400 && !span.italic()
+                && !span.underline() && !span.strikethrough()) {
+            return layoutLine(span.text(), direction).layout();
+        }
+        var attributes = new HashMap<TextAttribute, Object>();
+        attributes.put(TextAttribute.FAMILY, span.fontFamily() == null ? Font.SANS_SERIF
+            : families.computeIfAbsent(span.fontFamily(), Java2dText::family));
+        attributes.put(TextAttribute.SIZE, font.getSize2D());
+        attributes.put(TextAttribute.RUN_DIRECTION, direction == Direction.RTL);
+        attributes.put(TextAttribute.WEIGHT, weight(span.fontWeight()));
+        if (span.italic()) attributes.put(TextAttribute.POSTURE, TextAttribute.POSTURE_OBLIQUE);
+        if (span.underline()) attributes.put(TextAttribute.UNDERLINE, TextAttribute.UNDERLINE_ON);
+        if (span.strikethrough()) attributes.put(TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON);
+        return new TextLayout(span.text(), attributes, context);
+    }
+
+    private static String family(String families) {
+        for (String candidate : families.split(",")) {
+            String name = candidate.strip().replace("\"", "").replace("'", "");
+            switch (name.toLowerCase(Locale.ROOT)) {
+                case "sans-serif", "system-ui": return Font.SANS_SERIF;
+                case "serif": return Font.SERIF;
+                case "monospace": return Font.MONOSPACED;
+                default:
+                    Font match = new Font(name, Font.PLAIN, 14);
+                    if (!match.getFamily().equals(Font.DIALOG)) return match.getFamily();
+            }
+        }
+        return Font.SANS_SERIF;
+    }
+
+    private static float weight(int value) {
+        if (value < 300) return TextAttribute.WEIGHT_EXTRA_LIGHT;
+        if (value < 400) return TextAttribute.WEIGHT_LIGHT;
+        if (value < 500) return TextAttribute.WEIGHT_REGULAR;
+        if (value < 600) return TextAttribute.WEIGHT_SEMIBOLD;
+        if (value < 700) return TextAttribute.WEIGHT_DEMIBOLD;
+        if (value < 800) return TextAttribute.WEIGHT_BOLD;
+        if (value < 900) return TextAttribute.WEIGHT_EXTRABOLD;
+        return TextAttribute.WEIGHT_ULTRABOLD;
     }
 
     @Override

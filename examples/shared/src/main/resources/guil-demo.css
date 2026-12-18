@@ -1,0 +1,119 @@
+/* Example application skin. The library does not install this stylesheet. */
+:root {
+    --page: #0d1117;
+    --surface: #161d27;
+    --field: #242b35;
+    --text: #fff;
+    --muted: #b7c0ca;
+    --placeholder: #8c97a6;
+    --line: #526072;
+    --accent: #5b9bd5;
+    --focus: #ffd166;
+    --button: #3c4654;
+    --hover: #4b5d73;
+    --pressed: #263647;
+    --disabled: #37404a;
+    color: var(--text);
+}
+
+.light {
+    --page: #eef3fa;
+    --surface: white;
+    --field: #f6f9fd;
+    --text: #172236;
+    --muted: #45566c;
+    --placeholder: #5f7087;
+    --line: #8196ae;
+    --accent: #2065a6;
+    --focus: #944200;
+    --button: #d1e4fa;
+    --hover: #b4d4f6;
+    --pressed: #9bc3ee;
+    --disabled: #dce4ed;
+    color: var(--text);
+}
+
+button {
+    padding: 4px 8px;
+    background: var(--button);
+    cursor: pointer;
+}
+button:hover { background: var(--hover); }
+button:active { background: var(--pressed); }
+button:disabled { background: var(--disabled); color: var(--muted); cursor: not-allowed; }
+button, slider, checkbox, tabs, graph-toggle { focus-outline-color: var(--focus); }
+
+checkbox { padding: 2px 4px; gap: 6px; cursor: pointer; }
+checkbox::part(indicator) {
+    width: 12px;
+    height: 12px;
+    background: var(--field);
+    border: 1px solid var(--line);
+}
+checkbox::part(mark) { background: var(--accent); }
+checkbox:focus::part(indicator) { border-color: var(--focus); }
+checkbox:disabled, input:disabled, textarea:disabled { color: var(--muted); }
+checkbox:disabled::part(mark), slider:disabled::part(fill) { background: var(--muted); }
+
+slider, progress { min-width: 80px; }
+slider::part(track), progress::part(track) { background: var(--field); }
+slider::part(fill), progress::part(fill) { background: var(--accent); }
+slider::part(thumb) { background: var(--hover); }
+slider:active::part(thumb) { background: var(--pressed); }
+slider:disabled::part(thumb) { background: var(--disabled); }
+scrollbar::part(track) { background: #1a202944; }
+scrollbar::part(thumb) { background: #6a7a8eaa; }
+
+input, textarea {
+    padding: 3px 5px;
+    background: var(--field);
+    border: 1px solid var(--line);
+    cursor: text;
+}
+input { min-width: 80px; height: 20px; }
+textarea { min-width: 160px; height: 60px; }
+input:focus, textarea:focus { border-color: var(--focus); }
+input::placeholder, textarea::placeholder { color: var(--placeholder); }
+input::part(selection), textarea::part(selection) { background-color: var(--accent); }
+input::part(caret), textarea::part(caret) { background-color: var(--text); }
+number { width: 120px; height: 20px; gap: 2px; align-items: center; }
+number::part(increment), number::part(decrement) { width: 18px; height: 20px; padding: 0; }
+number::part(input) { min-width: 0; }
+
+dropdown::part(arrow), cycle-button::part(indicator), collapsible::part(indicator) { color: var(--text); }
+dropdown::part(menu) { background: var(--field); }
+button[data-highlighted] { background: var(--focus); color: var(--field); }
+button[data-highlighted]:hover { background: var(--hover); }
+button[data-highlighted]:active { background: var(--pressed); }
+collapsible::part(content) { padding: 4px 6px 6px; }
+tabs::part(list) { gap: 2px; }
+tabs::part(tab) { gap: 4px; padding: 6px 10px; }
+tabs::part(content) { padding-top: 6px; }
+tabs::part(indicator) { height: 2px; background: var(--accent); }
+tabs::part(arrow) { background: var(--field); color: var(--text); }
+tabs::part(tab):hover { background: var(--hover); }
+tabs [role="tab"][aria-selected="true"] { background: var(--field); }
+
+.web { background: var(--field); }
+
+/* Java2D draws the circle with its native Graphics2D, using the CSS foreground. */
+.desktop { padding: 16px; gap: 12px; background: var(--page); }
+.desktop .controls { align-items: center; gap: 10px; }
+.desktop input { height: 28px; }
+.desktop .preview {
+    flex-grow: 1;
+    height: 100%;
+    color: var(--accent);
+    background: var(--surface);
+}
+
+/* The alternate bevel theme uses native painters instead. */
+.graph-demo graph-canvas { background: #10151e; }
+.graph-demo graph-node { background: #202733; border: 1px solid #465365; }
+.graph-demo graph-handle { padding-left: 10px; }
+.graph-demo graph-title { color: #f6f9ff; }
+.graph-demo graph-label { color: #d7e1ed; }
+.graph-demo graph-toggle { background: #00000016; color: #f6f9ff; }
+.graph-demo graph-toggle:hover { background: #ffffff26; }
+.graph-demo graph-toggle:active { background: #00000040; }
+.graph-demo graph-parameters { background: #1a212c; border-color: #465365; }

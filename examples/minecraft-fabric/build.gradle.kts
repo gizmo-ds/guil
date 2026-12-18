@@ -12,7 +12,11 @@ repositories {
     }
 }
 
-sourceSets.main { java.srcDir("../graph/src/main/java") }
+sourceSets.main {
+    java.srcDir("../graph/src/main/java")
+    java.srcDir("../shared/src/main/java")
+    resources.srcDir("../shared/src/main/resources")
+}
 
 dependencies {
     minecraft("com.mojang:minecraft:1.20.1")
