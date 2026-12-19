@@ -226,9 +226,10 @@ public final class Slider extends FluentNode<Slider> {
             UiRect thumb = thumbBounds(content, track);
             int center = thumb.left() + thumb.width() / 2;
             boolean rtl = isRtl();
-            ControlPart.paint(context, trackStyle, track, theme.controlBackground());
-            ControlPart.fill(context, fillStyle, track, rtl ? track.right() - center : center - track.left(), rtl, theme.accentColor());
-            ControlPart.paint(context, thumbStyle, thumb, thumbColor);
+            ControlPart.paint(context, this, "track", trackStyle, track, theme.controlBackground());
+            ControlPart.fill(context, this, "fill", fillStyle, track,
+                rtl ? track.right() - center : center - track.left(), rtl, theme.accentColor());
+            ControlPart.paint(context, this, "thumb", thumbStyle, thumb, thumbColor);
         }
         paintFocusOutline(context);
     }

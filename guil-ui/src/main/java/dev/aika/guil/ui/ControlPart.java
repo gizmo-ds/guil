@@ -32,21 +32,23 @@ final class ControlPart {
         return new UiRect(left, top, left + width, top + height);
     }
 
-    static void fill(PaintContext context, UiStyle part, UiRect track, int length, boolean rtl, int color) {
+    static void fill(PaintContext context, UiNode owner, String key, UiStyle part, UiRect track,
+                     int length, boolean rtl, int color) {
         if (length <= 0 || part == UiStyle.DEFAULT && (color >>> 24) == 0) return;
         int width = size(part, true, length, length);
         int height = size(part, false, track.height(), track.height());
         int left = rtl ? track.right() - width : track.left();
         int top = track.top() + (track.height() - height) / 2;
-        paint(context, part, new UiRect(left, top, left + width, top + height), color);
+        paint(context, owner, key, part, new UiRect(left, top, left + width, top + height), color);
     }
 
-    static void paint(PaintContext context, UiStyle part, UiRect bounds, int fallback) {
+    static void paint(PaintContext context, UiNode owner, String key, UiStyle part, UiRect bounds, int fallback) {
         if (bounds.isEmpty() || (part == UiStyle.DEFAULT && (fallback >>> 24) == 0)
                 || part.layoutStyle().display() == Display.NONE || "hidden".equals(part.property("visibility", String.class))) return;
         UiRect clip = context.visibleBounds();
         Integer background = part.backgroundColor();
         if (background == null && (fallback >>> 24) != 0) background = fallback;
-        CssBox.paint(context, part, bounds, clip.contains(bounds) ? bounds : clip.intersect(bounds), background);
+        Visual effect = CssEffects.part(owner, key, context.nanoTime(), bounds);
+        CssBox.paintPart(context, part, bounds, clip.contains(bounds) ? bounds : clip.intersect(bounds), background, effect);
     }
 }

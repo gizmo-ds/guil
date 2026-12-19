@@ -296,17 +296,12 @@ final class CssEffects {
         if (data.partEffects != null && data.partEffects.isEmpty()) data.partEffects = null;
     }
 
-    // Virtual parts have no layout node. Resolve percentages against their actual painted box.
-    static Visual part(PaintContext context, UiStyle style, UiRect bounds) {
-        CssData data = context.node().css;
-        if (data != null && data.partEffects != null) {
-            for (CssTimeline timeline : data.partEffects.values()) {
-                if (timeline.style() != style) continue;
-                timeline.sample(context.nanoTime(), bounds, .5, .5);
-                return timeline.visual;
-            }
-        }
-        return Visual.EMPTY;
+    // A child can paint its owner's part, and several instances can share a CSS name and style.
+    static Visual part(UiNode owner, String key, long now, UiRect bounds) {
+        CssData data = owner.css;
+        if (data == null || data.partEffects == null) return Visual.EMPTY;
+        CssTimeline timeline = data.partEffects.get(key);
+        return timeline == null ? Visual.EMPTY : timeline.samplePart(now, bounds);
     }
 
     private static boolean hasEffects(UiStyle style) {

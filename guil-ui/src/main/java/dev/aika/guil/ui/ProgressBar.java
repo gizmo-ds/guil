@@ -83,7 +83,7 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
         if (trackStyle == UiStyle.DEFAULT && fillStyle == UiStyle.DEFAULT && ((background | fill) >>> 24) == 0) return;
         UiRect content = contentBounds();
         UiRect track = ControlPart.center(trackStyle, content, content.width(), content.height());
-        ControlPart.paint(context, trackStyle, track, background);
-        ControlPart.fill(context, fillStyle, track, (int) Math.round(track.width() * progress()), isRtl(), fill);
+        ControlPart.paint(context, this, "track", trackStyle, track, background);
+        ControlPart.fill(context, this, "fill", fillStyle, track, (int) Math.round(track.width() * progress()), isRtl(), fill);
     }
 }

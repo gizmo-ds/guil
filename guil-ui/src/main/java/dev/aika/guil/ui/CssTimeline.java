@@ -140,7 +140,12 @@ final class CssTimeline {
         sample(now, node.bounds, node.visuals.originX, node.visuals.originY);
     }
 
-    void sample(long now, UiRect bounds, double originX, double originY) {
+    Visual samplePart(long now, UiRect bounds) {
+        sample(now, bounds, VisualGeometry.PART_PIVOT, VisualGeometry.PART_PIVOT);
+        return visual;
+    }
+
+    private void sample(long now, UiRect bounds, double originX, double originY) {
         if (bounds.equals(sampledBounds) && sampledOriginX == originX && sampledOriginY == originY
                 && (!running || sampledTime == now)) return;
         sampledBounds = bounds;

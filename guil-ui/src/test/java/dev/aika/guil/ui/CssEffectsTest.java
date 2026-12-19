@@ -187,6 +187,39 @@ class CssEffectsTest {
     }
 
     @Test
+    void virtualThumbScalesAroundItsOwnCssOriginThroughoutATransition() {
+        Slider slider = Ui.slider(0, 10).value(5);
+        slider.style(s -> s.size(100, 20));
+        var sheet = new CssParser().strict(true).parse("""
+            slider::part(thumb) { width: 12px; height: 10px; background: red; transform: scale(2); }
+            slider.corner::part(thumb) { transform-origin: left top; }
+            slider.offset::part(thumb) { transform-origin: 25% 2px; transform: scale(3);
+                                         transition: transform 100ms linear; }
+            """);
+        try (var runtime = new UiRuntime(scope -> Ui.column(slider).styleSheet(sheet), clock, 160, 80)) {
+            render(runtime, 0);
+            UiRect thumb = slider.thumbBounds();
+            assertTrue(thumb.left() > 0 && thumb.top() > 0);
+            assertEquals(2, canvas.zoom);
+            assertEquals(-(thumb.left() + 6), canvas.x);
+            assertEquals(-(thumb.top() + 5), canvas.y);
+
+            slider.addClass("corner");
+            render(runtime, 0);
+            assertEquals(-thumb.left(), canvas.x);
+            assertEquals(-thumb.top(), canvas.y);
+
+            slider.removeClass("corner");
+            slider.addClass("offset");
+            render(runtime, 50);
+            assertEquals(2.5, canvas.zoom);
+            assertEquals(-1.5 * (thumb.left() + 3), canvas.x);
+            assertEquals(-1.5 * (thumb.top() + 2), canvas.y);
+            assertEquals(0xffff0000, canvas.color);
+        }
+    }
+
+    @Test
     void malformedFramesAndTimeValuesAreDiagnosed() {
         var parser = new CssParser().strict(true);
         assertThrows(IllegalArgumentException.class, () -> parser.parse("#tile { transition: opacity -1s; }"));

@@ -229,6 +229,8 @@ scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
 
 直接绘制的部件不独立参与布局。`thumb.resolveBounds(area, 8, 12)` 根据 CSS 尺寸和传入的自然尺寸将部件居中放在 `area` 内。用 `thumb.bounds(this::thumbBounds)` 自动检测悬停，让绘制和命中检测共用同一套边界计算。非矩形区域可用 `thumb.hitTest((x, y) -> ...)`，坐标系与所属控件的输入回调一致。仅在未启用自动命中检测时才能手动调用 `hovered(boolean)`。
 
+用 `ctx.paintCssBox(thumb, bounds)` 绘制部件当前的动画帧。每个实例都有独立的时间线。`transform-origin` 默认为 `bounds` 的中心，百分比按部件自身的宽高计算，而不是所属控件的宽高。
+
 ### CSS 支持范围
 
 GUIL 匹配的是已挂载的 UI 节点树，不是 HTML。它不使用浏览器默认样式表、DOM 或浏览器资源加载器。

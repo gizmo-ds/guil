@@ -105,6 +105,50 @@ class CssBoxTest {
     }
 
     @Test
+    void repeatedPartsWithSharedStyleKeepIndependentTransitionsAndPaint() {
+        UiNode owner = Ui.row().style(s -> s.size(40, 10));
+        StylePart first = owner.createPart("item");
+        StylePart second = owner.createPart("item");
+        first.hovered(true);
+        owner.styleSheet(CssStyleSheet.parse("""
+            :root::part(item) { background: red; opacity: 1; transition: opacity 100ms linear; }
+            :root::part(item):hover { opacity: 0; }
+            """));
+        UiHost clock = new UiHost() {
+            @Override public long nanoTime() { return 0; }
+            @Override public TextMeasurer textMeasurer() { return text -> Size.ZERO; }
+        };
+        try (UiRuntime runtime = new UiRuntime(scope -> owner, clock, 40, 10)) {
+            runtime.layout();
+            first.hovered(false);
+            // Intern identical target styles while only the first part is fading in.
+            owner.css.partStyles.put(first.key, second.style());
+            CssEffects.updateParts(owner, owner.css);
+            Canvas canvas = new Canvas();
+            PaintContext context = new PaintContext(canvas, owner, owner.bounds(), owner.bounds(), false, false,
+                false, false, 0, 0, RED, false, 50_000_000L, UiTheme.DEFAULT, 1, false);
+            UiRect left = new UiRect(0, 0, 20, 10), right = new UiRect(20, 0, 40, 10);
+            assertEquals(.5, first.visual(context, left).alpha(), 1e-8);
+            assertEquals(1, second.visual(context, right).alpha());
+            context.paintCssBox(first, left);
+            context.paintCssBox(second, right);
+            assertEquals(0x80ff0000, canvas.pixel(5, 5));
+            assertEquals(RED, canvas.pixel(25, 5));
+        }
+    }
+
+    @Test
+    void tabHeaderPaintsTheIndicatorUsingTheTabsTimeline() {
+        Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.row()));
+        tabs.styleSheet(CssStyleSheet.parse(":root::part(indicator) { background: red; opacity: .5; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, () -> text -> new Size(30, 10), 100, 40)) {
+            Canvas canvas = render(runtime);
+            UiRect header = tabs.children().get(0).children().get(0).bounds();
+            assertEquals(0x80ff0000, canvas.pixel(header.left() + 1, header.bottom() - 1));
+        }
+    }
+
+    @Test
     void gradientDoesNotRestartOrEmitOutsideVisiblePart() {
         UiNode box = Ui.row().style("background: linear-gradient(to bottom, #00f 50%, #f00 50%)");
         try (UiRuntime runtime = mount(box, 10, 10)) {

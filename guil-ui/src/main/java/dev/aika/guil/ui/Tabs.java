@@ -110,7 +110,8 @@ public final class Tabs extends FluentNode<Tabs> {
                 int height = ControlPart.size(indicator, false, bounds.height(), 2);
                 int left = bounds.left() + (bounds.width() - width) / 2;
                 UiRect bar = new UiRect(left, bounds.bottom() - height, left + width, bounds.bottom());
-                ControlPart.paint(context, indicator, bar, tabs.disabled && (accent >>> 24) != 0 ? theme.disabledTextColor() : accent);
+                ControlPart.paint(context, tabs, "indicator", indicator, bar,
+                    tabs.disabled && (accent >>> 24) != 0 ? theme.disabledTextColor() : accent);
             }
             if (runtime.focused() == tabs && !tabs.disabled) {
                 Integer outline = style.focusOutlineColor() != null ? style.focusOutlineColor() : tabs.style.focusOutlineColor();
@@ -493,7 +494,7 @@ public final class Tabs extends FluentNode<Tabs> {
             }
             int background = pressed ? theme.buttonPressedBackground()
                 : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
-            ControlPart.paint(context, arrowStyle, button, background);
+            ControlPart.paint(context, this, "arrow", arrowStyle, button, background);
             int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
             if (radius < 1) return;
             int x = button.left() + button.width() / 2;

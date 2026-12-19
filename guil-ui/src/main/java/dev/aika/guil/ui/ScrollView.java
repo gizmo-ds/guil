@@ -448,15 +448,16 @@ public class ScrollView extends FluentNode<ScrollView> {
         for (int pass = 0; pass < 2; pass++) {
             boolean vertical = pass == 0;
             if (fillScrollbar(vertical, sb) <= 0f) continue;
-            UiStyle trackStyle = bar(vertical).track.style();
-            UiStyle thumbStyle = bar(vertical).thumb.style();
+            Bar bar = bar(vertical);
+            UiStyle trackStyle = bar.track.style();
+            UiStyle thumbStyle = bar.thumb.style();
             if (painter == null && trackStyle == UiStyle.DEFAULT && thumbStyle == UiStyle.DEFAULT
                     && ((theme.scrollbarTrack() | theme.scrollbarThumb()) >>> 24) == 0) continue;
             UiRect track = new UiRect(sb[0], sb[1], sb[2], sb[3]);
             UiRect thumb = new UiRect(sb[4], sb[5], sb[6], sb[7]);
             if (painter == null) {
-                ControlPart.paint(context, trackStyle, track, theme.scrollbarTrack());
-                ControlPart.paint(context, thumbStyle, thumb, theme.scrollbarThumb());
+                ControlPart.paint(context, bar.track.owner(), bar.track.key, trackStyle, track, theme.scrollbarTrack());
+                ControlPart.paint(context, bar.thumb.owner(), bar.thumb.key, thumbStyle, thumb, theme.scrollbarThumb());
                 continue;
             }
             UiRect clip = track.intersect(visible);

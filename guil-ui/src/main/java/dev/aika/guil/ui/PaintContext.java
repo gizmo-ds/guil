@@ -37,7 +37,8 @@ public record PaintContext(
     }
 
     public void paintCssBox(StylePart part, UiRect area) {
-        if (part.owner() != node) throw new IllegalArgumentException("Part belongs to another node");
-        ControlPart.paint(this, part.style(), area, 0);
+        UiNode owner = part.owner();
+        if (owner != node) throw new IllegalArgumentException("Part belongs to another node");
+        ControlPart.paint(this, owner, part.key, part.style(), area, 0);
     }
 }

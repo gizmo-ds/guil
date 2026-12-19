@@ -164,7 +164,7 @@ public final class Checkbox extends FluentNode<Checkbox> {
         UiStyle indicator = partStyle("indicator");
         UiTheme theme = context.theme();
         UiRect box = indicatorBounds();
-        ControlPart.paint(context, indicator, box, theme.controlBackground());
+        ControlPart.paint(context, this, "indicator", indicator, box, theme.controlBackground());
         int border = context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder();
         if (indicator == UiStyle.DEFAULT && (border >>> 24) != 0 && !box.isEmpty()) {
             drawOutline(context.canvas(), box, context.visibleBounds().intersect(box), border);
@@ -174,7 +174,7 @@ public final class Checkbox extends FluentNode<Checkbox> {
             int color = mark.textColor() != null ? mark.textColor() : theme.accentColor();
             if (mark != UiStyle.DEFAULT || (color >>> 24) != 0) {
                 UiRect rect = ControlPart.center(mark, box, box.width() - 4, indeterminate ? 2 : box.height() - 4);
-                ControlPart.paint(context, mark, rect, color);
+                ControlPart.paint(context, this, "mark", mark, rect, color);
             }
         }
         paintFocusOutline(context);

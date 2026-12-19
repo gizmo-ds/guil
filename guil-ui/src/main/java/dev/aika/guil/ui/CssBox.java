@@ -286,23 +286,25 @@ final class CssBox {
     }
 
     static void paint(PaintContext context, UiStyle style, UiRect bounds, UiRect visible, Integer background) {
-        Visual effect = style == context.node().style() ? Visual.EMPTY : CssEffects.part(context, style, bounds);
-        if (effect == Visual.EMPTY) {
-            BoxPainter.paint(context, style, bounds, visible, background);
-            return;
-        }
+        BoxPainter.paint(context, style, bounds, visible, background);
+    }
+
+    static void paintPart(PaintContext context, UiStyle style, UiRect bounds, UiRect visible, Integer background,
+                          Visual effect) {
         if (effect.alpha() == 0) return;
         if (effect.backgroundColor() != null) background = effect.backgroundColor();
+        boolean moved = effect.x() != 0 || effect.y() != 0 || effect.zoom() != 1;
+        if (!moved && effect.alpha() == 1) {
+            paint(context, style, bounds, visible, background);
+            return;
+        }
         PaintCanvas backend = TransformedPaintCanvas.backend(context.canvas());
         boolean layer = effect.alpha() != 1 && backend.supportsOpacityLayers();
-        boolean transform = backend.supportsTransforms() && (effect.x() != 0 || effect.y() != 0
-            || effect.zoom() != 1 || !layer && effect.alpha() != 1);
+        boolean transform = backend.supportsTransforms() && (moved || !layer);
         if (transform) {
-            double x = effect.x() + (bounds.left() + bounds.width() * .5) * (1 - effect.zoom());
-            double y = effect.y() + (bounds.top() + bounds.height() * .5) * (1 - effect.zoom());
-            var geometry = new VisualGeometry(x, y, effect.zoom());
+            var geometry = VisualGeometry.part(bounds, effect);
             visible = bounds.intersect(geometry.localClip(context.visibleBounds()));
-            backend.pushTransform(x, y, effect.zoom(), layer ? 1 : effect.alpha());
+            backend.pushTransform(geometry.x, geometry.y, geometry.scale, layer ? 1 : effect.alpha());
         } else if (!layer && effect.alpha() != 1) {
             var tinted = new TransformedPaintCanvas(context.canvas(), VisualGeometry.IDENTITY, effect.alpha());
             context = new PaintContext(tinted, context.node(), context.bounds(), context.visibleBounds(), context.hovered(),
@@ -313,7 +315,7 @@ final class CssBox {
         try {
             if (layer) backend.pushOpacityLayer(effect.alpha());
             try {
-                BoxPainter.paint(context, style, bounds, visible, background);
+                paint(context, style, bounds, visible, background);
             } finally {
                 if (layer) backend.popOpacityLayer();
             }

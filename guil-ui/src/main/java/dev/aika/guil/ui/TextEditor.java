@@ -460,7 +460,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
         boolean rtl = isRtl();
         int x = TextEditing.screenX(content, rtl, offset, scroll) - (rtl ? 1 : 0);
         if (offset - scroll == content.width()) x += rtl ? 1 : -1;
-        TextEditing.highlight(context, partStyle("caret"), clip, x, top, x + 1, bottom, context.textColor());
+        TextEditing.highlight(context, this, "caret", partStyle("caret"), clip, x, top, x + 1, bottom, context.textColor());
     }
 
     @Override CursorShape defaultCursor(double x, double y) { return CursorShape.TEXT; }

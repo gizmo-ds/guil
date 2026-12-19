@@ -6,11 +6,12 @@ import java.util.List;
 
 /** Shared code-point aware text editing helpers used by text controls. */
 final class TextEditing {
-    static void highlight(PaintContext context, UiStyle part, UiRect clip, int left, int top, int right, int bottom, int color) {
+    static void highlight(PaintContext context, UiNode owner, String key, UiStyle part, UiRect clip,
+                          int left, int top, int right, int bottom, int color) {
         if (part == UiStyle.DEFAULT) {
             UiNode.fillClipped(context.canvas(), clip, left, top, right, bottom, color);
         } else {
-            ControlPart.paint(context, part, new UiRect(left, top, right, bottom).intersect(clip), color);
+            ControlPart.paint(context, owner, key, part, new UiRect(left, top, right, bottom).intersect(clip), color);
         }
     }
 
@@ -94,7 +95,8 @@ final class TextEditing {
 
         void paintSelection(PaintContext context, UiRect content, UiRect clip, int scroll, int top, int bottom,
                             int from, int to) {
-            UiStyle part = context.node().partStyle("selection");
+            UiNode owner = context.node();
+            UiStyle part = owner.partStyle("selection");
             int color = context.theme().accentColor();
             if ((color >>> 24) == 0) {
                 int foreground = context.textColor();
@@ -103,13 +105,13 @@ final class TextEditing {
             if (visual()) {
                 int origin = left(content, scroll);
                 for (TextSelectionRange range : ranges(from, to)) {
-                    highlight(context, part, clip, origin + Math.round(range.left() * scale), top,
+                    highlight(context, owner, "selection", part, clip, origin + Math.round(range.left() * scale), top,
                         origin + Math.round(range.right() * scale), bottom, color);
                 }
             } else {
                 int x1 = screenX(content, rtl, offset(from), scroll);
                 int x2 = screenX(content, rtl, offset(to), scroll);
-                highlight(context, part, clip, Math.min(x1, x2), top, Math.max(x1, x2), bottom, color);
+                highlight(context, owner, "selection", part, clip, Math.min(x1, x2), top, Math.max(x1, x2), bottom, color);
             }
         }
 

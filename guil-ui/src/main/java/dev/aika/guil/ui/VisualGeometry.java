@@ -2,6 +2,8 @@ package dev.aika.guil.ui;
 
 final class VisualGeometry {
     static final VisualGeometry IDENTITY = new VisualGeometry(0, 0, 1);
+    // Part visuals already include the CSS origin offset relative to this pivot.
+    static final double PART_PIVOT = .5;
 
     final double x;
     final double y;
@@ -17,10 +19,17 @@ final class VisualGeometry {
     }
 
     static VisualGeometry local(UiRect bounds, NodeVisuals visuals) {
-        Visual visual = visuals.displayed;
+        return local(bounds, visuals.displayed, visuals.originX, visuals.originY);
+    }
+
+    static VisualGeometry part(UiRect bounds, Visual effect) {
+        return local(bounds, effect, PART_PIVOT, PART_PIVOT);
+    }
+
+    private static VisualGeometry local(UiRect bounds, Visual visual, double originX, double originY) {
         if (visual.x() == 0 && visual.y() == 0 && visual.zoom() == 1) return IDENTITY;
-        double pivotX = bounds.left() + bounds.width() * visuals.originX;
-        double pivotY = bounds.top() + bounds.height() * visuals.originY;
+        double pivotX = bounds.left() + bounds.width() * originX;
+        double pivotY = bounds.top() + bounds.height() * originY;
         double offset = 1 - visual.zoom();
         return new VisualGeometry(visual.x() + pivotX * offset, visual.y() + pivotY * offset, visual.zoom());
     }

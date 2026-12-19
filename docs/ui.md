@@ -229,6 +229,8 @@ Expose a child node with `child.part(owner, "label")` and read `child.style()`. 
 
 A painted part has no independent layout. `thumb.resolveBounds(area, 8, 12)` centers it in `area` using CSS sizing and the supplied natural dimensions. Share the same bounds calculation between drawing and `thumb.bounds(this::thumbBounds)` for automatic hover. For a nonrectangular region use `thumb.hitTest((x, y) -> ...)` in the owner's input coordinates. Manual `hovered(boolean)` requires a part without automatic hit testing.
 
+Use `ctx.paintCssBox(thumb, bounds)` to paint a part with its current animation. Each instance has its own timeline. `transform-origin` defaults to the center of `bounds`; percentages use the part's dimensions, not the owner's.
+
 ### CSS subset
 
 GUIL matches its own mounted UI tree, not HTML. No browser stylesheet, DOM or resource loader is involved.

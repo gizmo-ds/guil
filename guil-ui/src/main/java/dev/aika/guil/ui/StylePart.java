@@ -37,7 +37,7 @@ public final class StylePart {
         return ControlPart.center(style(), area, width, height);
     }
     public Visual visual(PaintContext context, UiRect bounds) {
-        return CssEffects.part(context, style(), bounds);
+        return CssEffects.part(owner, key, context.nanoTime(), bounds);
     }
     /** Automatic hit testing uses the same layout coordinates as the owner's input callbacks. */
     public StylePart bounds(Supplier<UiRect> bounds) {
