@@ -22,6 +22,7 @@ final class CssData {
     Set<String> classes = Set.of();
     CssStyleSheet sheet;
     List<CssDeclaration> inline = List.of();
+    boolean inlineViewport;
     UiStyle base;
     ComputedStyle computed;
     Map<String, StylePart> handles = Map.of();
@@ -35,6 +36,10 @@ final class CssData {
     Map<String, CssDeclaration> placeholder = Map.of();
     boolean inheritsExplicitly;
     Map<CssDeclaration, CssDeclaration.Decoded> decoded;
+
+    boolean usesViewport() {
+        return inlineViewport || sheet != null && sheet.usesViewport();
+    }
 
     /** Shared down the subtree until another sheet is introduced. */
     static final class Scope {

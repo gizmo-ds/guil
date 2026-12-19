@@ -31,7 +31,12 @@ final class CssUnits {
     static boolean rtl() { return CURRENT.get().rtl; }
 
     private static final Pattern RELATIVE = Pattern.compile("[0-9](?:rem|em|ch|vw|vh|vmin|vmax)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VIEWPORT = Pattern.compile("[0-9]v(?:w|h|min|max)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIMENSION = Pattern.compile("([+-]?(?:[0-9]*\\.)?[0-9]+(?:e[+-]?[0-9]+)?)([a-z]+|%)?");
+
+    static boolean usesViewport(String value) {
+        return (value.indexOf('v') >= 0 || value.indexOf('V') >= 0) && VIEWPORT.matcher(value).find();
+    }
 
     static boolean contextual(String name, String value) {
         return CssLayout.logical(name) || name.equals("font") || name.equals("font-size")

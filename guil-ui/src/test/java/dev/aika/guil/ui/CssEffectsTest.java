@@ -134,6 +134,20 @@ class CssEffectsTest {
     }
 
     @Test
+    void viewportUnitsInKeyframesResizeWithoutRestartingPlayback() {
+        try (var runtime = mount("""
+            @keyframes move { from { translate: 0; } to { translate: 50vw; } }
+            #tile { animation: move 1s linear; }
+            """)) {
+            render(runtime, 500);
+            assertEquals(50, canvas.x);
+            runtime.resize(320, 100);
+            render(runtime, 500);
+            assertEquals(80, canvas.x);
+        }
+    }
+
+    @Test
     void concurrentAnimationsFillMissingEndpointsAndReleaseTheUnderlyingStyle() {
         try (var runtime = mount("""
             @keyframes blink { 25%, 75% { opacity: .2; } }

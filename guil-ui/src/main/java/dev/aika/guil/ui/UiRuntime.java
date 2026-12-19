@@ -30,6 +30,8 @@ public final class UiRuntime implements AutoCloseable {
     private Direction defaultDirection;
     private UiTheme theme;
     CssStyleSheet styleSheet;
+    // Mounted local sources only; the global sheet applies to every layer separately.
+    int viewportCssNodes;
     private final CssPath hoverPath = new CssPath(CssData.HOVER);
     private final CssPath focusPath = new CssPath(CssData.FOCUS_WITHIN);
     private UiNode active;
@@ -237,6 +239,10 @@ public final class UiRuntime implements AutoCloseable {
         checkOverlayMutation();
         if (styleSheet == sheet) return;
         styleSheet = sheet;
+        refreshAllCss();
+    }
+
+    private void refreshAllCss() {
         CssStyleResolver.refresh(root, false);
         for (int i = 0; i < overlays.size(); i++) CssStyleResolver.refresh(overlays.get(i).root, false);
     }
@@ -416,16 +422,13 @@ public final class UiRuntime implements AutoCloseable {
         viewport = next;
         if (resized) {
             markLayoutDirty();
-            refreshResponsiveCss();
+            if (styleSheet != null && styleSheet.usesViewport()) refreshAllCss();
+            else if (viewportCssNodes != 0) {
+                root.refreshViewportCss();
+                for (UiOverlay overlay : overlays) overlay.root.refreshViewportCss();
+            }
             clearCapture();
         } else markBoundsDirty();
-    }
-
-    private void refreshResponsiveCss() {
-        if (root.hasResponsiveCss()) root.refreshCss();
-        for (UiOverlay overlay : overlays) {
-            if (overlay.root.hasResponsiveCss()) overlay.root.refreshCss();
-        }
     }
 
     private static UiRect viewportRect(int x, int y, int width, int height) {
@@ -495,7 +498,8 @@ public final class UiRuntime implements AutoCloseable {
         Direction next = readDefaultDirection();
         if (next == defaultDirection) return;
         defaultDirection = next;
-        refreshResponsiveCss();
+        root.refreshDirectionCss();
+        for (UiOverlay overlay : overlays) overlay.root.refreshDirectionCss();
         invalidateTextMetrics();
     }
 

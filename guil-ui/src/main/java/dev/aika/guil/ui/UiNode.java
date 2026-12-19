@@ -343,10 +343,21 @@ public class UiNode {
         return null;
     }
 
-    final boolean hasResponsiveCss() {
-        if (css != null && css.base != null) return true;
-        for (UiNode child : children) if (child.hasResponsiveCss()) return true;
-        return false;
+    final void refreshViewportCss() {
+        if (css != null && css.usesViewport()) refreshCss();
+        else for (UiNode child : children) child.refreshViewportCss();
+    }
+
+    final void refreshDirectionCss() {
+        if (css != null && css.base != null) {
+            if (css.rtl != isRtl()) refreshCss();
+            return;
+        }
+        for (UiNode child : children) child.refreshDirectionCss();
+    }
+
+    private void updateViewportDependency(boolean previous) {
+        if (runtime != null && previous != css.usesViewport()) runtime.viewportCssNodes += previous ? -1 : 1;
     }
 
     /** Overrides the built-in CSS type; null restores the built-in type. */
@@ -404,7 +415,10 @@ public class UiNode {
     public UiNode styleSheet(CssStyleSheet sheet) {
         checkMutation();
         if ((css == null ? null : css.sheet) != sheet) {
-            cssData().sheet = sheet;
+            CssData data = cssData();
+            boolean previous = data.usesViewport();
+            data.sheet = sheet;
+            updateViewportDependency(previous);
             refreshCss();
         }
         return this;
@@ -421,10 +435,17 @@ public class UiNode {
         checkMutation();
         CssData data = cssData();
         var previous = data.inline;
-        data.inline = List.copyOf(declarations);
+        replaceInline(declarations);
         if (data.scope == null || hasExtensions(previous) || hasExtensions(data.inline)) refreshCss();
         else CssStyleResolver.inlineChanged(this);
         return this;
+    }
+
+    private void replaceInline(List<CssDeclaration> declarations) {
+        boolean previous = css.usesViewport();
+        css.inline = List.copyOf(declarations);
+        css.inlineViewport = CssDeclaration.usesViewport(css.inline);
+        updateViewportDependency(previous);
     }
 
     private static boolean hasExtensions(List<CssDeclaration> declarations) {
@@ -439,7 +460,7 @@ public class UiNode {
         edit.accept(editor);
         if (editor.changed()) {
             CssData data = cssData();
-            data.inline = List.copyOf(editor.declarations());
+            replaceInline(editor.declarations());
             if (data.base == null || data.scope == null && data.inline.isEmpty()) refreshCss();
             else CssStyleResolver.inlineChanged(this);
         }
@@ -1071,6 +1092,7 @@ public class UiNode {
         if (runtime != null) throw new IllegalArgumentException("A UiNode tree can only be mounted once");
         validateBindingsOwner(owner);
         runtime = owner;
+        if (css != null && css.usesViewport()) owner.viewportCssNodes++;
         if (this instanceof Checkbox checkbox && checkbox.checked()) interactionStates |= CssData.CHECKED;
         CssStyleResolver.link(this);
         CssStyleResolver.mount(this);
@@ -1104,6 +1126,7 @@ public class UiNode {
         localGeometry = VisualGeometry.IDENTITY;
         failure = UiRuntime.cleanup(failure, () -> runtime.nodeDetached(this));
         CssStyleResolver.unlink(this);
+        if (css != null && css.usesViewport()) runtime.viewportCssNodes--;
         runtime = null;
         interactionStates &= ~(CssData.HOVER | CssData.ACTIVE | CssData.FOCUS | CssData.FOCUS_WITHIN | CssData.FOCUS_VISIBLE);
         if (css != null) for (StylePart part : css.handles.values()) part.clear();

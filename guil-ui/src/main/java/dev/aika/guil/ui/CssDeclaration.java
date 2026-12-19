@@ -8,6 +8,7 @@ import java.util.Map;
 public final class CssDeclaration {
     private final String name;
     private final boolean important;
+    private final boolean viewport;
     private final CssProperty<?> property;
     private final String keyword;
     private final UiStyle literal;
@@ -26,6 +27,7 @@ public final class CssDeclaration {
         boolean contextual = parsed != null && property == null && CssUnits.contextual(name, value.tail);
         literal = contextual ? null : parsed;
         expression = variable || references || contextual ? value : null;
+        viewport = expression != null && expression.usesViewport();
         if (references) {
             List<String> names = new ArrayList<>();
             value.collectNames(names);
@@ -40,6 +42,11 @@ public final class CssDeclaration {
     public boolean important() { return important; }
     /** The registered extension, or null for a built-in property or CSS variable. */
     public CssProperty<?> property() { return property; }
+
+    static boolean usesViewport(List<CssDeclaration> declarations) {
+        for (var declaration : declarations) if (declaration.viewport) return true;
+        return false;
+    }
 
     boolean dynamic() { return expression != null && !name.startsWith("--"); }
     List<String> dependencies() { return dependencies; }
@@ -94,6 +101,14 @@ public final class CssDeclaration {
     record Expression(List<Reference> references, String tail) {
         // Bound output, not dependency-chain length: repeated substitutions can grow exponentially.
         private static final int MAX_EXPANSION = 1 << 20;
+
+        boolean usesViewport() {
+            if (CssUnits.usesViewport(tail)) return true;
+            for (Reference ref : references) {
+                if (CssUnits.usesViewport(ref.prefix) || ref.fallback != null && ref.fallback.usesViewport()) return true;
+            }
+            return false;
+        }
 
         void collectNames(List<String> names) {
             for (Reference ref : references) {

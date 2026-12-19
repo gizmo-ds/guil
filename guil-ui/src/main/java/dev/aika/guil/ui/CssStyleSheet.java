@@ -24,7 +24,7 @@ public final class CssStyleSheet {
     private boolean placeholders;
     private boolean parts;
     private boolean siblings;
-    private boolean media;
+    private boolean viewport;
     private int ruleCount;
     private int partStates;
     private int ownerStates;
@@ -59,7 +59,7 @@ public final class CssStyleSheet {
             placeholders |= sheet.placeholders;
             parts |= sheet.parts;
             siblings |= sheet.siblings;
-            media |= sheet.media;
+            viewport |= sheet.viewport;
         }
         properties = List.copyOf(registered.values());
     }
@@ -107,7 +107,7 @@ public final class CssStyleSheet {
                         case "@media" -> {
                             if (depth >= 64) throw source.error("Too many nested media queries");
                             Predicate<UiRect> query = mediaQuery(argument);
-                            media = true;
+                            viewport = true;
                             order = readRules(parser, source, condition == null ? query : condition.and(query), depth + 1, order);
                         }
                         case "@keyframes" -> {
@@ -115,6 +115,10 @@ public final class CssStyleSheet {
                             String body = source.readUntil("}");
                             if (!source.take('}')) throw source.error("Unclosed @keyframes");
                             CssEffects.Frames frames = CssEffects.parseFrames(parser, body);
+                            for (var stop : frames.stops()) {
+                                if (viewport) break;
+                                viewport = CssDeclaration.usesViewport(stop.declarations());
+                            }
                             animations.computeIfAbsent(argument, key -> new ArrayList<>()).add(new Keyframes(condition, frames));
                         }
                         default -> throw source.error("Unsupported at-rule: " + header);
@@ -122,6 +126,7 @@ public final class CssStyleSheet {
                 } else {
                     List<CssSelector> selectors = CssSelector.readList(header, source, start);
                     List<CssDeclaration> declarations = parser.readDeclarations(source, true);
+                    if (!viewport) viewport = CssDeclaration.usesViewport(declarations);
                     for (CssSelector selector : selectors) {
                         bucket(selector.subject()).add(new Rule(selector, declarations, order, condition));
                         states |= selector.states();
@@ -191,7 +196,7 @@ public final class CssStyleSheet {
     }
 
     boolean siblings() { return siblings; }
-    boolean media() { return media; }
+    boolean usesViewport() { return viewport; }
     boolean parts() { return parts; }
 
     // Each selector has exactly one index entry, even when several of its classes match.

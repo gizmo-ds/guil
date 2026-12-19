@@ -262,6 +262,20 @@ class CssStyleSheetTest {
     }
 
     @Test
+    void globalViewportRulesUpdateMainTreeAndOverlay() {
+        UiNode main = Ui.row();
+        UiNode popup = Ui.row();
+        try (UiRuntime runtime = mount(main); UiOverlay ignored = runtime.showOverlay(popup, 0, 0)) {
+            runtime.styleSheet(CssStyleSheet.parse("@media (min-width: 150px) { row { background-color: red; } }"));
+            assertNull(main.style().backgroundColor());
+            assertNull(popup.style().backgroundColor());
+            runtime.resize(150, 80);
+            assertEquals(0xffff0000, main.style().backgroundColor());
+            assertEquals(0xffff0000, popup.style().backgroundColor());
+        }
+    }
+
+    @Test
     void mediaKeyframesOverrideEarlierDefinitionsOnlyInMatchingViewports() {
         CssStyleSheet sheet = new CssParser().strict(true).parse("""
             @keyframes fade { from { opacity: 0; } to { opacity: 1; } }

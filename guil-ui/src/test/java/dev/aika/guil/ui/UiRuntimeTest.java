@@ -4,6 +4,7 @@ import dev.aika.guil.Align;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Display;
 import dev.aika.guil.Justify;
+ import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
@@ -116,6 +117,84 @@ class UiRuntimeTest {
             assertTrue(runtime.mouseDown(2, 2, 0));
             assertTrue(runtime.mouseUp(2, 2, 0));
             assertEquals(2, clicks.get());
+        }
+    }
+
+     private static final class StyleProbe extends UiNode {
+        int computations;
+
+        StyleProbe() { super(Node.column(), List.of()); }
+
+        @Override void onComputedStyleChanged() { computations++; }
+    }
+
+    @Test
+    void staticResizeRelayoutsWithoutRematchingButDirectionStillUpdatesLogicalPadding() {
+        AtomicReference<Direction> direction = new AtomicReference<>(Direction.LTR);
+        RecordingHost host = new RecordingHost() {
+            @Override public Direction defaultDirection() { return direction.get(); }
+        };
+        StyleProbe child = new StyleProbe();
+        UiNode root = Ui.column(child.addClass("item")).style(s -> s.fill()).styleSheet(CssStyleSheet.parse(
+            ".item { width: 50%; height: 20px; padding-inline-start: 7px; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 60)) {
+            runtime.layout();
+            assertEquals(50, child.bounds().width());
+            assertEquals(7f, child.layoutSnapshot().padding().left());
+            int before = child.computations;
+            runtime.resize(200, 60);
+            runtime.layout();
+            assertEquals(100, child.bounds().width());
+            assertEquals(before, child.computations);
+
+            direction.set(Direction.RTL);
+            runtime.invalidateDirection();
+            runtime.layout();
+            assertEquals(0f, child.layoutSnapshot().padding().left());
+            assertEquals(7f, child.layoutSnapshot().padding().right());
+        }
+    }
+
+    @Test
+    void combinedSheetsAndInlineVariableFallbackTrackViewportWithoutMediaRules() {
+        UiNode scoped = Ui.row().addClass("item").styleSheet(CssStyleSheet.combine(
+            CssStyleSheet.parse(".item { height: 10px; }"),
+            CssStyleSheet.parse(".item { width: 50vw; }")));
+        UiNode inline = Ui.row().style("width: var(--missing, 25vw); height: 10px");
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(scoped), new RecordingHost(), 100, 60);
+             UiOverlay ignored = runtime.showOverlay(inline, 0, 30)) {
+            runtime.layout();
+            assertEquals(50, scoped.bounds().width());
+            assertEquals(25, inline.bounds().width());
+            runtime.resize(200, 60);
+            runtime.layout();
+            assertEquals(100, scoped.bounds().width());
+            assertEquals(50, inline.bounds().width());
+        }
+    }
+
+    @Test
+    void editingVariablesAddsAndRemovesViewportDependency() {
+        StyleProbe child = new StyleProbe();
+        child.style("width: var(--size, 12px); height: 10px");
+        UiNode root = Ui.column(child);
+        try (UiRuntime runtime = new UiRuntime(scope -> root, new RecordingHost(), 100, 60)) {
+            runtime.layout();
+            assertEquals(12, child.bounds().width());
+            root.variables(v -> v.set("--size", "50vw"));
+            runtime.layout();
+            assertEquals(50, child.bounds().width());
+            runtime.resize(200, 60);
+            runtime.layout();
+            assertEquals(100, child.bounds().width());
+
+            root.variables(v -> v.set("--size", null));
+            runtime.layout();
+            int before = child.computations;
+            runtime.resize(160, 60);
+            runtime.layout();
+            assertEquals(12, child.bounds().width());
+            assertEquals(before, child.computations);
         }
     }
 
