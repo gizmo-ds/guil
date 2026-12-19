@@ -19,7 +19,7 @@ public final class CssStyleSheet {
     private final Collection<CssProperty<?>> properties;
     private final Map<String, List<Keyframes>> animations = new HashMap<>();
     private int states;
-    private int ancestorStates;
+    private final CssStateIndex stateIndex = new CssStateIndex();
     private boolean combinators;
     private boolean placeholders;
     private boolean parts;
@@ -27,7 +27,6 @@ public final class CssStyleSheet {
     private boolean viewport;
     private int ruleCount;
     private int partStates;
-    private int ownerStates;
 
     /** Concatenates compiled sheets in author source order, without reparsing declarations. */
     public static CssStyleSheet combine(CssStyleSheet... sheets) {
@@ -52,8 +51,7 @@ public final class CssStyleSheet {
             sheet.animations.forEach((name, frames) -> animations.computeIfAbsent(name, key -> new ArrayList<>()).addAll(frames));
             ruleCount += sheet.ruleCount;
             states |= sheet.states;
-            ancestorStates |= sheet.ancestorStates;
-            ownerStates |= sheet.ownerStates;
+            stateIndex.addAll(sheet.stateIndex);
             partStates |= sheet.partStates;
             combinators |= sheet.combinators;
             placeholders |= sheet.placeholders;
@@ -130,13 +128,12 @@ public final class CssStyleSheet {
                     for (CssSelector selector : selectors) {
                         bucket(selector.subject()).add(new Rule(selector, declarations, order, condition));
                         states |= selector.states();
-                        ancestorStates |= selector.ancestorStates();
+                        stateIndex.add(selector, condition);
                         combinators |= selector.combinators();
                         siblings |= selector.siblings();
                         if ("::placeholder".equals(selector.part())) placeholders = true;
                         else if (selector.part() != null) {
                             parts = true;
-                            ownerStates |= selector.states();
                             partStates |= selector.partStates() | selector.excludedPartStates();
                         }
                     }
@@ -191,7 +188,7 @@ public final class CssStyleSheet {
         return null;
     }
 
-    private static boolean applies(Predicate<UiRect> condition, UiNode node) {
+    static boolean applies(Predicate<UiRect> condition, UiNode node) {
         return condition == null || node.runtime != null && condition.test(node.runtime.viewport());
     }
 
@@ -210,8 +207,9 @@ public final class CssStyleSheet {
     Collection<CssProperty<?>> properties() { return properties; }
     int states() { return states; }
     int partStates() { return partStates; }
-    int ownerStates() { return ownerStates; }
-    int ancestorStates() { return ancestorStates; }
+    int stateImpact(UiNode node, UiNode root, int bits) {
+        return (states & bits) == 0 ? 0 : stateIndex.impact(node, root, bits);
+    }
     boolean combinators() { return combinators; }
     boolean placeholders() { return placeholders; }
 

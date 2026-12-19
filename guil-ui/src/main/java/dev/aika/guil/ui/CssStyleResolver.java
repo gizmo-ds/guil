@@ -151,14 +151,34 @@ final class CssStyleResolver {
         CssData.Scope owner = node.partOwner == null || node.partOwner.css == null ? null : node.partOwner.css.scope;
         boolean projected = owner != null && (owner.partStates & bit) != 0;
         if (!projected && (scope == null || ((scope.states | scope.partStates & (CssData.ENABLED | CssData.DISABLED)) & bit) == 0)) return;
-        if (scope != null && (scope.ancestorStates & bit) != 0) {
-            refresh(scope.siblings && node != scope.root && node.parent != null ? node.parent : node);
-            return;
+        int impact = 0;
+        for (var s = scope; s != null; s = s.outer) impact |= s.sheet.stateImpact(node, s.root, bit);
+        if ((impact & CssStateIndex.SUBTREE) != 0) refresh(node);
+        else if (projected || (impact & CssStateIndex.LOCAL) != 0
+                || !node.css.parts.isEmpty() && (bit & (CssData.ENABLED | CssData.DISABLED)) != 0) {
+            refreshLocalState(node, bit, (impact & CssStateIndex.OWNER) != 0);
         }
+        if ((impact & CssStateIndex.SIBLINGS) != 0 && node.parent != null) refreshFollowing(node, impact);
+    }
+
+    private static void refreshFollowing(UiNode node, int impact) {
+        var siblings = node.parent.children;
+        int first = CssChildIndex.of(node.parent).index(node) + 1;
+        boolean all = (impact & (CssStateIndex.FOLLOWING | CssStateIndex.FOLLOWING_TREE)) != 0;
+        int end = all ? siblings.size() : Math.min(first + 1, siblings.size());
+        for (int i = first; i < end; i++) {
+            UiNode sibling = siblings.get(i);
+            if (sibling.runtime == null) continue;
+            if ((impact & CssStateIndex.FOLLOWING_TREE) != 0 || i == first && (impact & CssStateIndex.NEXT_TREE) != 0) {
+                refresh(sibling);
+            } else refreshLocalState(sibling, 0, false);
+        }
+    }
+
+    private static void refreshLocalState(UiNode node, int bit, boolean ownerState) {
         var previous = node.css.declarations;
         var placeholder = node.css.placeholder;
         match(node);
-        boolean ownerState = scope != null && (scope.ownerStates & bit) != 0;
         boolean painted = !node.css.parts.isEmpty() && (ownerState || (bit & (CssData.ENABLED | CssData.DISABLED)) != 0);
         if (painted) node.css.partRules = Map.of();
         if (painted || !previous.equals(node.css.declarations) || !placeholder.equals(node.css.placeholder)) recompute(node);

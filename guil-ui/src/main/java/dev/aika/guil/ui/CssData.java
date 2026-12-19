@@ -48,8 +48,6 @@ final class CssData {
         final CssStyleSheet sheet;
         final int states;
         final int partStates;
-        final int ownerStates;
-        final int ancestorStates;
         final boolean combinators;
         final boolean placeholders;
         final boolean siblings;
@@ -61,8 +59,6 @@ final class CssData {
             this.sheet = sheet;
             states = sheet.states() | (outer == null ? 0 : outer.states);
             partStates = sheet.partStates() | (outer == null ? 0 : outer.partStates);
-            ownerStates = sheet.ownerStates() | (outer == null ? 0 : outer.ownerStates);
-            ancestorStates = sheet.ancestorStates() | (outer == null ? 0 : outer.ancestorStates);
             combinators = sheet.combinators() || outer != null && outer.combinators;
             placeholders = sheet.placeholders() || outer != null && outer.placeholders;
             siblings = sheet.siblings() || outer != null && outer.siblings;

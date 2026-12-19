@@ -6,24 +6,28 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Compounds link from the subject back to earlier siblings and ancestors. */
-record CssSelector(Compound subject, int ids, int classes, int types, int states, int ancestorStates,
+record CssSelector(Compound subject, int ids, int classes, int types, int states,
                    boolean combinators, boolean siblings, String part, int partStates, int excludedPartStates) {
     boolean matchesPart(int states) {
         return (states & partStates) == partStates && (states & excludedPartStates) == 0;
     }
-    private interface Test {
+    interface Test {
         boolean matches(UiNode node, UiNode scope);
     }
 
     record Compound(String type, String id, List<String> classes, int required, List<Test> tests,
                     Compound previous, char combinator) {
-        boolean matches(UiNode node, UiNode scope) {
+        boolean matchesIdentity(UiNode node) {
             if (type != null && !type.equals(node.cssType())) return false;
             if (id != null && !id.equals(node.cssId())) return false;
-            if (required != 0 && (node.cssStates() & required) != required) return false;
             for (int i = 0; i < classes.size(); i++) {
                 if (!node.cssClasses().contains(classes.get(i))) return false;
             }
+            return true;
+        }
+
+        boolean matches(UiNode node, UiNode scope) {
+            if (!matchesIdentity(node) || required != 0 && (node.cssStates() & required) != required) return false;
             for (int i = 0; i < tests.size(); i++) {
                 if (!tests.get(i).matches(node, scope)) return false;
             }
@@ -72,7 +76,7 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
         }
     }
 
-    private record Alternatives(List<CssSelector> options, boolean negate) implements Test {
+    record Alternatives(List<CssSelector> options, boolean negate) implements Test {
         public boolean matches(UiNode node, UiNode scope) {
             for (int i = 0; i < options.size(); i++) {
                 if (options.get(i).matches(node, scope)) return !negate;
@@ -179,7 +183,7 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
 
         CssSelector selector(int depth) {
             int ids = 0, classes = 0, types = 0;
-            int ancestorStates = 0;
+            int dependencies = 0;
             boolean siblings = false, combinators = false;
             String part = null;
             int partStates = 0, excludedPartStates = 0;
@@ -190,7 +194,7 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                 String type = null, id = null;
                 List<String> names = null;
                 List<Test> tests = null;
-                int required = 0, dependencies = 0;
+                int required = 0;
                 if (!take('*') && offset < text.length() && identifierStart(text.charAt(offset))) {
                     type = identifier();
                     types++;
@@ -245,7 +249,6 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                             for (CssSelector option : options) {
                                 if (option.strongerThan(max)) max = option;
                                 dependencies |= option.states;
-                                ancestorStates |= option.ancestorStates;
                                 siblings |= option.siblings;
                                 combinators |= option.combinators;
                             }
@@ -287,8 +290,8 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                 boolean space = skipWhitespace();
                 dependencies |= required;
                 if (offset == text.length() || text.charAt(offset) == ',' || depth != 0 && text.charAt(offset) == ')') {
-                    return new CssSelector(compound, ids, classes, types, dependencies | ancestorStates,
-                        ancestorStates, combinators, siblings, part, partStates, excludedPartStates);
+                    return new CssSelector(compound, ids, classes, types, dependencies,
+                        combinators, siblings, part, partStates, excludedPartStates);
                 }
                 if (part != null) throw error("Pseudo-element must end the selector");
                 if (take('>') || take('+') || take('~')) {
@@ -298,7 +301,6 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                 } else if (space) combinator = ' ';
                 else throw error("Expected a combinator or ','");
                 combinators = true;
-                ancestorStates |= dependencies;
                 previous = compound;
             }
         }

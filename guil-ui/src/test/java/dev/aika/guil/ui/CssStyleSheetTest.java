@@ -208,6 +208,29 @@ class CssStyleSheetTest {
     }
 
     @Test
+    void combinedSheetsTrackNestedStateAcrossChildAndSiblingCombinators() {
+        UiNode label = Ui.row().addClass("label");
+        UiNode badge = Ui.row().addClass("badge");
+        UiNode card = Ui.column(label, badge).id("card");
+        UiNode next = Ui.row().addClass("next");
+        UiNode root = Ui.column(card, next).styleSheet(CssStyleSheet.combine(
+            CssStyleSheet.parse(":is(#card:hover > .label) + .badge { color: red; }"),
+            CssStyleSheet.parse("@media (min-width: 100px) { #card:hover + .next { color: blue; } }")));
+        try (UiRuntime runtime = mount(root)) {
+            card.cssState(CssData.HOVER, true);
+            assertEquals(0xffff0000, badge.style().textColor());
+            assertEquals(0xff0000ff, next.style().textColor());
+            card.cssState(CssData.HOVER, false);
+            assertNull(badge.style().textColor());
+            assertNull(next.style().textColor());
+            runtime.resize(80, 60);
+            card.cssState(CssData.HOVER, true);
+            assertEquals(0xffff0000, badge.style().textColor());
+            assertNull(next.style().textColor());
+        }
+    }
+
+    @Test
     void scopedSiblingSelectorsCannotCrossTheSheetBoundary() {
         UiNode target = Ui.row().styleSheet(CssStyleSheet.parse("""
             .outside ~ :root, .outside + :root { background-color: #123456; }
