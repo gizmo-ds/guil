@@ -66,6 +66,8 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ## 主题
 
+派生主题时，传入 `null` 可清除颜色、背景色或单元格宽度限制，例如 `theme.toBuilder().codeColor(null).tableCellMaxWidth(null).build()`。
+
 插图展示的是应用了样式的文档。渲染器不会安装配色方案或样式表。请根据页面背景选择前景色，按需为标题、代码、链接和表格设置外观。
 
 用 `MarkdownTheme.builder()` 定制样式，或用 `theme.toBuilder()` 基于已有主题派生。

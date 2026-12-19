@@ -42,6 +42,19 @@ class GraphThemeTest {
     }
 
     @Test
+    void derivedThemeCanRestoreInheritedTextStyles() {
+        var original = GraphTheme.builder().titleColor(0).labelColor(0xFF123456).textShadow(false).metrics(METRICS).build();
+        var inherited = original.toBuilder().titleColor(null).labelColor(null).textShadow(null).build();
+        assertNull(inherited.titleColor());
+        assertNull(inherited.labelColor());
+        assertNull(inherited.textShadow());
+        assertSame(METRICS, inherited.metrics());
+        assertEquals(0, original.titleColor());
+        assertEquals(0xFF123456, original.labelColor());
+        assertEquals(Boolean.FALSE, original.textShadow());
+    }
+
+    @Test
     void bareCardDrawsOnlyTheDisclosureMarkAndInheritsForeground() {
         var bare = new Graph();
         bare.add(NodeType.builder("Bare").build(), 0, 0);

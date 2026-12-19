@@ -29,6 +29,19 @@ class MarkdownThemeTest {
         assertEquals(original.tableBorderColor(), copy.tableBorderColor());
         assertEquals(original.tableHeaderBackground(), copy.tableHeaderBackground());
         assertEquals(original.tableCellMaxWidth(), copy.tableCellMaxWidth());
+
+        var cleared = copy.toBuilder().headingColor(null).linkColor(null).codeColor(null).codeBackground(null)
+            .quoteBarColor(null).tableBorderColor(null).tableHeaderBackground(null).tableCellMaxWidth(null).build();
+        assertNull(cleared.headingColor());
+        assertNull(cleared.linkColor());
+        assertNull(cleared.codeColor());
+        assertNull(cleared.codeBackground());
+        assertNull(cleared.quoteBarColor());
+        assertNull(cleared.tableBorderColor());
+        assertNull(cleared.tableHeaderBackground());
+        assertNull(cleared.tableCellMaxWidth());
+        assertEquals(8, cleared.tableCellPaddingX());
+        assertEquals(180f, copy.tableCellMaxWidth());
     }
 
     @Test

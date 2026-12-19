@@ -228,8 +228,10 @@ public final class UiTheme {
         /** Sets the editor default below explicit text styles. Pass null to follow the theme text color. */
         public Builder inputTextColor(Integer argb) { this.inputTextColor = argb; return this; }
         public Builder textShadow(boolean shadow) { this.textShadow = shadow; return this; }
-        public Builder disabledTextColor(int argb) { this.disabledTextColor = argb; return this; }
-        public Builder focusOutlineColor(int argb) { this.focusOutlineColor = argb; return this; }
+        /** Pass null to follow the theme text color. */
+        public Builder disabledTextColor(Integer argb) { this.disabledTextColor = argb; return this; }
+        /** Pass null to follow the theme text color. */
+        public Builder focusOutlineColor(Integer argb) { this.focusOutlineColor = argb; return this; }
         public Builder buttonBackground(int argb) { this.buttonBackground = argb; return this; }
         public Builder buttonHoverBackground(int argb) { this.buttonHoverBackground = argb; return this; }
         public Builder buttonPressedBackground(int argb) { this.buttonPressedBackground = argb; return this; }
@@ -243,7 +245,8 @@ public final class UiTheme {
         }
         public Builder controlBorder(int argb) { this.controlBorder = argb; return this; }
         public Builder controlFocusedBorder(int argb) { this.controlFocusedBorder = argb; return this; }
-        public Builder placeholderColor(int argb) { this.placeholderColor = argb; return this; }
+        /** Pass null to follow the theme text color. */
+        public Builder placeholderColor(Integer argb) { this.placeholderColor = argb; return this; }
         public Builder invalidBorderColor(int argb) { this.invalidBorderColor = argb; return this; }
         public Builder scrollbarTrack(int argb) { this.scrollbarTrack = argb; return this; }
         public Builder scrollbarThumb(int argb) { this.scrollbarThumb = argb; return this; }

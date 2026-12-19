@@ -257,6 +257,8 @@ button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
 
 ## 应用主题
 
+给 `inputTextColor`、`disabledTextColor`、`focusOutlineColor` 或 `placeholderColor` 传 `null` 可恢复跟随 `textColor`。`dropdownHighlightedTextColor(null)` 优先跟随控件背景，背景透明时才回退到 `textColor`。颜色值 `0` 表示显式透明。
+
 用 `toBuilder()` 复制当前主题以保留宿主的其他绘制器：
 
 ```java

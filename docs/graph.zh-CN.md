@@ -65,7 +65,7 @@ CSS 可选中 `graph-editor`、`graph-canvas`、`graph-node` 和 `graph-port`。
 - `canvasPainter` 在所有连线下方绘制画布。图原点位于 `ctx.bounds()` 左上角加上 `view.panX()`、`view.panY()` 的位置。在这里将世界距离乘以 `view.zoom()`。节点绘制已经应用变换。
 - `nodePainter`、`headerPainter`、`parametersPainter`、`togglePainter` 分别替换对应区域的绘制。标题背景覆盖整行，折叠按钮自行绘制箭头和焦点提示。各回调都能读取最新节点快照和折叠状态。用 `bounds()` 定位，用 `visibleBounds()` 限制绘制量。修改图的操作放在输入回调中。
 - `runtime.cursorAt(x, y)` 在标题拖动区返回 `GRAB`，拖动期间返回 `GRABBING`，折叠按钮单独返回 `POINTER`。自绘折叠按钮时，可通过 `GraphPaintContext.focusVisible()` 决定是否显示键盘焦点框。
-- `titleColor`、`labelColor` 和 `textShadow` 控制节点文字。`GraphMetrics` 决定实际布局，包括边框占位、命中区域和间距。内嵌控件沿用 `UiTheme`。
+- `titleColor`、`labelColor` 和 `textShadow` 控制节点文字。传入 `null` 恢复继承，例如 `theme.toBuilder().textShadow(null).build()`。`GraphMetrics` 决定实际布局，包括边框占位、命中区域和间距。内嵌控件沿用 `UiTheme`。
 - `portPainter` 接收端口声明及是否有连线。`PortType` 显式指定的绘制回调优先。
 - 默认使用 `BEZIER` 曲线。`ORTHOGONAL` 绘制直角线，不自动避让节点。线宽及每侧描边厚度随缩放变化，内线至少占一个逻辑像素。颜色默认取输出端口，预览时取起拖端口。省略 `previewWire` 时预览沿用 `wire`。
 

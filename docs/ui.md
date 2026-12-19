@@ -257,6 +257,8 @@ The parser recovers from invalid rules and declarations by default. To collect d
 
 ## Apply a theme
 
+Pass `null` to `inputTextColor`, `disabledTextColor`, `focusOutlineColor` or `placeholderColor` to follow `textColor` again. `dropdownHighlightedTextColor(null)` follows the control background unless it is transparent, then falls back to `textColor`. A color of `0` explicitly sets transparency.
+
 Copy the active theme with `toBuilder()` to preserve host painters:
 
 ```java

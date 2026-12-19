@@ -802,6 +802,22 @@ class ThemePaintersTest {
     }
 
     @Test
+    void clearedColorsFollowSubsequentThemeTextChanges() {
+        UiTheme original = UiTheme.builder().textColor(0xFF112233).disabledTextColor(0)
+            .focusOutlineColor(0xFF445566).placeholderColor(0xFF778899).build();
+        UiTheme cleared = original.toBuilder().disabledTextColor(null).focusOutlineColor(null).placeholderColor(null).build();
+        UiTheme updated = cleared.toBuilder().textColor(0xFFABCDEF).build();
+        for (UiTheme theme : List.of(cleared, updated)) {
+            assertEquals(theme.textColor(), theme.disabledTextColor());
+            assertEquals(theme.textColor(), theme.focusOutlineColor());
+            assertEquals(theme.textColor(), theme.placeholderColor());
+        }
+        assertEquals(0, original.disabledTextColor());
+        assertEquals(0xFF445566, original.focusOutlineColor());
+        assertEquals(0xFF778899, original.placeholderColor());
+    }
+
+    @Test
     void inputColorFollowsTextUntilOverriddenAndRespectsLocalAndInheritedStyles() {
         int body = 0xFF222222, input = 0xFFEEEEEE, explicit = 0xFF998877;
         UiTheme base = UiTheme.DEFAULT.toBuilder().textColor(body).build();

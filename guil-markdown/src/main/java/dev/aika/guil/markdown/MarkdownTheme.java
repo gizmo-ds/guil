@@ -75,6 +75,7 @@ public final class MarkdownTheme {
         return level - 1;
     }
 
+    /** Pass null to a color or background setter to remove its theme override. */
     public static final class Builder {
         private float blockGap;
         private final float[] headingScales, headingGaps;
@@ -127,11 +128,11 @@ public final class MarkdownTheme {
             headingGaps[headingIndex(level)] = gap;
             return this;
         }
-        public Builder headingColor(int argb) { headingColor = argb; return this; }
-        public Builder linkColor(int argb) { linkColor = argb; return this; }
-        public Builder codeColor(int argb) { codeColor = argb; return this; }
-        public Builder codeBackground(int argb) { codeBackground = argb; return this; }
-        public Builder quoteBarColor(int argb) { quoteBarColor = argb; return this; }
+        public Builder headingColor(Integer argb) { headingColor = argb; return this; }
+        public Builder linkColor(Integer argb) { linkColor = argb; return this; }
+        public Builder codeColor(Integer argb) { codeColor = argb; return this; }
+        public Builder codeBackground(Integer argb) { codeBackground = argb; return this; }
+        public Builder quoteBarColor(Integer argb) { quoteBarColor = argb; return this; }
         /** Marker for ordinary unordered items. Defaults to •. */
         public Builder bulletMarker(String marker) { bulletMarker = marker; return this; }
         /** Task markers in unchecked, checked order. Defaults to ☐ and ☑. */
@@ -140,15 +141,17 @@ public final class MarkdownTheme {
             checkedMarker = checked;
             return this;
         }
-        public Builder tableBorderColor(int argb) { tableBorderColor = argb; return this; }
-        public Builder tableHeaderBackground(int argb) { tableHeaderBackground = argb; return this; }
+        public Builder tableBorderColor(Integer argb) { tableBorderColor = argb; return this; }
+        public Builder tableHeaderBackground(Integer argb) { tableHeaderBackground = argb; return this; }
         public Builder tableCellPadding(float vertical, float horizontal) {
             tableCellPaddingY = vertical;
             tableCellPaddingX = horizontal;
             return this;
         }
         /** Positive finite width including padding and borders, leaving at least one content pixel. */
-        public Builder tableCellMaxWidth(float width) { tableCellMaxWidth = width; return this; }
+        public Builder tableCellMaxWidth(float width) { return tableCellMaxWidth(Float.valueOf(width)); }
+        /** Pass null to remove the width limit. */
+        public Builder tableCellMaxWidth(Float width) { tableCellMaxWidth = width; return this; }
         public MarkdownTheme build() { return new MarkdownTheme(this); }
     }
 }

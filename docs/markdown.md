@@ -66,6 +66,8 @@ Set `markdown table { border-color: #444; }` to draw the outer edges and cell di
 
 ## Themes
 
+When deriving a theme, pass `null` to remove a color, background or cell width override, e.g. `theme.toBuilder().codeColor(null).tableCellMaxWidth(null).build()`.
+
 The illustrations show styled documents. The renderer does not install a palette or a stylesheet. Choose a foreground for your page background and explicitly style headings, code, links and table surfaces where needed.
 
 Customize appearance with `MarkdownTheme.builder()` or derive from an existing theme via `theme.toBuilder()`.

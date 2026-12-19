@@ -108,9 +108,12 @@ public final class GraphTheme {
         public Builder togglePainter(NodePainter painter) { toggle = painter; return this; }
         /** Used for sockets without an explicit {@link NodeType.PortType#painter()}. */
         public Builder portPainter(PortPainter painter) { port = painter; return this; }
-        public Builder titleColor(int argb) { titleColor = argb; return this; }
-        public Builder labelColor(int argb) { labelColor = argb; return this; }
-        public Builder textShadow(boolean shadow) { textShadow = shadow; return this; }
+        /** Pass null to inherit the title color. */
+        public Builder titleColor(Integer argb) { titleColor = argb; return this; }
+        /** Pass null to inherit the label color. */
+        public Builder labelColor(Integer argb) { labelColor = argb; return this; }
+        /** Pass null to inherit the text shadow, or false to disable it. */
+        public Builder textShadow(Boolean shadow) { textShadow = shadow; return this; }
         public Builder metrics(GraphMetrics metrics) { this.metrics = Objects.requireNonNull(metrics); return this; }
         public Builder wire(WireStyle style) { wire = Objects.requireNonNull(style); return this; }
         /** Pass null to follow the normal wire style again. */
