@@ -25,7 +25,7 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
         this.min = min;
         this.max = max;
         this.value = min;
-        parts("track", "fill");
+        registerParts("track", "fill");
     }
 
     public double min() { return min; }

@@ -34,7 +34,7 @@ public final class Slider extends FluentNode<Slider> {
         this.min = min;
         this.max = max;
         this.value = min;
-        parts("track", "fill");
+        registerParts("track", "fill");
         createPart("thumb").bounds(this::thumbBounds);
     }
 

@@ -10,8 +10,8 @@ class CssPartsTest {
 
     @Test
     void hostAttributesAndStatesRestyleVirtualAndRealParts() {
-        UiNode control = Ui.column().styleType("control").parts("thumb").attribute("data-variant", "danger");
-        UiNode label = Ui.text("label").part(control, "label");
+        UiNode control = Ui.column().styleType("control").registerParts("thumb").attribute("data-variant", "danger");
+        UiNode label = Ui.text("label").partOf(control, "label");
         control.add(label).styleSheet(new CssParser().strict(true).parse("""
             control { --tone: #123456; }
             control:hover { --tone: #abcdef; }
@@ -71,7 +71,7 @@ class CssPartsTest {
             :root::part(menu) { background-color: var(--surface); }
             .open::part(menu) { color: white; }
             """));
-        UiNode menu = Ui.column().part(owner, "menu");
+        UiNode menu = Ui.column().partOf(owner, "menu");
         try (UiRuntime runtime = new UiRuntime(scope -> owner, HOST, 100, 100)) {
             try (UiOverlay overlay = runtime.showOverlay(menu, 0, 0)) {
                 assertEquals(0xff445566, menu.style().backgroundColor());

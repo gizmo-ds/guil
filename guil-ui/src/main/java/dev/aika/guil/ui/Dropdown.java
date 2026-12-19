@@ -212,7 +212,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         Option(TextContent label, int index) {
             super(label);
             this.index = index;
-            part(Dropdown.this, "option");
+            partOf(Dropdown.this, "option");
             attribute("role", "option");
             if (index == selectedIndex) attribute("aria-selected", "true");
             defaultStyle(s -> s.flexShrink(0));
@@ -257,7 +257,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
         Menu(Button[] items) {
             super(false, true, items);
-            part(Dropdown.this, "menu");
+            partOf(Dropdown.this, "menu");
             defaultStyle(s -> s.width(Length.maxContent()));
         }
 

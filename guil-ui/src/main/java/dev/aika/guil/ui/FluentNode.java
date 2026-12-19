@@ -17,8 +17,8 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     abstract S self();
 
     @Override public S attribute(String name, String value) { super.attribute(name, value); return self(); }
-    @Override public S part(UiNode owner, String name) { super.part(owner, name); return self(); }
-    @Override public S parts(String... names) { super.parts(names); return self(); }
+    @Override public S partOf(UiNode owner, String name) { super.partOf(owner, name); return self(); }
+    @Override public S registerParts(String... names) { super.registerParts(names); return self(); }
 
     @Override public S id(String id) { super.id(id); return self(); }
     @Override public S styleType(String type) { super.styleType(type); return self(); }

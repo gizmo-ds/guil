@@ -26,8 +26,8 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
     }
 
     final void attachParts(UiNode owner, String indicator) {
-        part(owner, "trigger");
-        slot.part(owner, indicator);
+        partOf(owner, "trigger");
+        slot.partOf(owner, indicator);
     }
 
     /** Unclipped indicator in layout coordinates, or {@link UiRect#EMPTY} before layout or when hidden. */

@@ -225,7 +225,14 @@ scrollbar::part(thumb) { background: #637382; }
 scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
 ```
 
-Expose a child node with `child.part(owner, "label")` and read `child.style()`. For a region the owner draws, retain the `StylePart` returned by `owner.createPart("thumb")`. Multiple instances can share a CSS name and track state independently. Use `owner.stylePart("thumb")` for an existing named part.
+Expose a real child or overlay with `child.partOf(owner, "label")` and read `child.style()`. This does not change the layout parent.
+
+For virtual parts painted by the owner:
+
+- `owner.registerParts("track", "fill")` registers names once and returns the owner for chaining.
+- `owner.createPart("thumb")` creates a distinct instance on every call. Keep the returned `StylePart` for repeated names.
+- `owner.partHandle("thumb")` returns the first registered instance and throws for an unknown name.
+- `owner.partStyle("thumb")` reads the style without creating a handle. Unknown or unstyled parts return `UiStyle.DEFAULT`.
 
 A painted part has no independent layout. `thumb.resolveBounds(area, 8, 12)` centers it in `area` using CSS sizing and the supplied natural dimensions. Share the same bounds calculation between drawing and `thumb.bounds(this::thumbBounds)` for automatic hover. For a nonrectangular region use `thumb.hitTest((x, y) -> ...)` in the owner's input coordinates. Manual `hovered(boolean)` requires a part without automatic hit testing.
 

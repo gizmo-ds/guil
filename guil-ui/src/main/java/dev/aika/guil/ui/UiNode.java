@@ -267,8 +267,8 @@ public class UiNode {
         return css == null ? null : css.attributes.get(name);
     }
 
-    /** Publishes a real child (or an anchored overlay) under the owner's ::part name. */
-    public UiNode part(UiNode owner, String name) {
+    /** Exposes this real node as the owner's {@code ::part(name)} without changing its layout parent. */
+    public UiNode partOf(UiNode owner, String name) {
         checkMutation();
         requireIdentifier(name);
         Objects.requireNonNull(owner);
@@ -285,8 +285,8 @@ public class UiNode {
         return this;
     }
 
-    /** Publishes painted parts that do not need their own layout nodes. */
-    public UiNode parts(String... names) {
+    /** Registers virtual parts painted by this node. Repeated names do not create additional instances. */
+    public UiNode registerParts(String... names) {
         checkMutation();
         for (String name : names) requireIdentifier(name);
         CssData data = cssData();
@@ -311,8 +311,8 @@ public class UiNode {
         return handle;
     }
 
-    /** Returns the first instance of a named painted part, including parts registered by controls. */
-    public StylePart stylePart(String name) {
+    /** Returns the first registered virtual part with this name. Throws if the name is unknown. */
+    public StylePart partHandle(String name) {
         if (css == null || !css.parts.contains(name)) throw new IllegalArgumentException("Unknown part: " + name);
         if (css.handles.isEmpty()) css.handles = new java.util.HashMap<>();
         StylePart part = css.handles.get(name);
@@ -331,6 +331,7 @@ public class UiNode {
         for (StylePart part : css.handles.values()) part.pointer(inside, x, y);
     }
 
+    /** Reads a virtual part's style without creating a handle. Unknown or unstyled parts return {@link UiStyle#DEFAULT}. */
     public UiStyle partStyle(String name) {
         return css == null ? UiStyle.DEFAULT : css.partStyles.getOrDefault(name, UiStyle.DEFAULT);
     }

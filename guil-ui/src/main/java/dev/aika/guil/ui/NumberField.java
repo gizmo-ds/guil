@@ -66,9 +66,9 @@ public final class NumberField extends FluentNode<NumberField> {
         this.incrementButton = parts.incrementButton;
         this.value = min;
 
-        field.part(this, "input");
-        decrementButton.part(this, "decrement");
-        incrementButton.part(this, "increment");
+        field.partOf(this, "input");
+        decrementButton.partOf(this, "decrement");
+        incrementButton.partOf(this, "increment");
         field.text(formatValue(value));
         cssState(CssData.READ_WRITE, true);
         setValid(true);

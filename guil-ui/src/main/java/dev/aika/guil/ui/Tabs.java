@@ -232,13 +232,13 @@ public final class Tabs extends FluentNode<Tabs> {
         this.headers = parts.headers;
         this.contentArea = parts.contentArea;
         this.bodies = parts.bodies;
-        parts("indicator", "arrow");
-        headerRow.part(this, "list");
-        contentArea.part(this, "content");
+        registerParts("indicator", "arrow");
+        headerRow.partOf(this, "list");
+        contentArea.partOf(this, "content");
         for (int i = 0; i < headers.length; i++) {
-            UiNode header = headers[i].part(this, "tab");
-            if (tabs[i].iconPainter() != null) header.children.get(0).part(this, "icon");
-            header.children.get(header.children.size() - 1).part(this, "label");
+            UiNode header = headers[i].partOf(this, "tab");
+            if (tabs[i].iconPainter() != null) header.children.get(0).partOf(this, "icon");
+            header.children.get(header.children.size() - 1).partOf(this, "label");
         }
         this.selection = -1;
         select(0, false);

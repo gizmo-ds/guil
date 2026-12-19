@@ -35,8 +35,8 @@ public final class Checkbox extends FluentNode<Checkbox> {
     private Checkbox(UiNode boxNode, UiNode labelNode) {
         super(Node.row(boxNode.layout, labelNode.layout).alignItems(Align.CENTER), List.of(boxNode, labelNode), false);
         this.boxNode = boxNode;
-        this.labelNode = labelNode.part(this, "label");
-        parts("indicator", "mark");
+        this.labelNode = labelNode.partOf(this, "label");
+        registerParts("indicator", "mark");
     }
 
     @Override

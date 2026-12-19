@@ -44,7 +44,7 @@ final class NodeCard {
         // Paint the whole row, but keep dragging and button activation on separate children.
         var titleRow = Ui.custom().surfacePainter(painter(theme.headerPainter())).styleType("graph-header")
             .defaultStyle(s -> s.flexDirection(FlexDirection.ROW).alignItems(Align.STRETCH).minHeight(metrics.headerHeight()));
-        titleRow.part(root, "header");
+        titleRow.partOf(root, "header");
         header = Ui.custom().styleType("graph-handle").defaultStyle(s -> {
             s.grow(1).minWidth(0).flexDirection(FlexDirection.ROW).alignItems(Align.CENTER)
                 .gap(metrics.iconGap()).padding(metrics.headerPaddingY(), metrics.headerPaddingX());
@@ -60,18 +60,18 @@ final class NodeCard {
             .defaultStyle(s -> {
                 s.minWidth(0).textColor(theme.titleColor());
                 if (theme.textShadow() != null) s.textShadow(theme.textShadow());
-            }).part(root, "title"));
+            }).partOf(root, "title"));
         var chevron = Ui.custom().styleType("graph-chevron").defaultStyle(s -> s.size(9, 9));
         var toggle = Ui.button(chevron).styleType("graph-toggle")
             .defaultStyle(s -> s.width(metrics.toggleWidth()).flexShrink(0).padding(0).textColor(theme.titleColor()))
             .painter(painter(theme.togglePainter())).onClick(this::toggle);
-        toggle.part(root, "toggle");
+        toggle.partOf(root, "toggle");
         if (theme.togglePainter() == null) chevron.painter(CustomPainter.clipped(this::paintChevron));
         titleRow.add(header, toggle);
 
-        ports = Ui.column().styleType("graph-body").part(root, "body")
+        ports = Ui.column().styleType("graph-body").partOf(root, "body")
             .defaultStyle(s -> s.padding(metrics.portPaddingY(), 0).gap(metrics.rowGap())).visible(false);
-        parameters = Ui.custom().surfacePainter(painter(theme.parametersPainter())).styleType("graph-parameters").part(root, "parameters")
+        parameters = Ui.custom().surfacePainter(painter(theme.parametersPainter())).styleType("graph-parameters").partOf(root, "parameters")
             .defaultStyle(s -> s.flexDirection(FlexDirection.COLUMN).alignItems(Align.STRETCH).gap(metrics.rowGap())
                 .padding(metrics.parameterPaddingY(), metrics.parameterPaddingX())
                 .border(metrics.borderWidth(), 0, 0, 0)).visible(false);
@@ -84,7 +84,7 @@ final class NodeCard {
     }
 
     void addPort(String id, TextContent label, boolean input, CustomNode socket, UiNode editor) {
-        socket.styleType("graph-port").part(root, "port").attribute("direction", input ? "input" : "output")
+        socket.styleType("graph-port").partOf(root, "port").attribute("direction", input ? "input" : "output")
             .defaultStyle(s -> s.size(metrics.socketSize(), metrics.socketSize()).flexShrink(0));
         int inset = metrics.socketInset(), padding = metrics.portPaddingX();
         UiNode row = Ui.row().styleType("graph-port-row").defaultStyle(s -> s.alignItems(Align.CENTER).gap(metrics.columnGap())
@@ -122,7 +122,7 @@ final class NodeCard {
 
     private UiNode caption(TextContent label, boolean left) {
         return Ui.text(label, true, left ? TextHorizontalAlign.START : TextHorizontalAlign.END)
-            .styleType("graph-label").part(root, "label")
+            .styleType("graph-label").partOf(root, "label")
             .defaultStyle(s -> {
                 s.grow(1).minWidth(0).textColor(theme.labelColor());
                 if (theme.textShadow() != null) s.textShadow(theme.textShadow());

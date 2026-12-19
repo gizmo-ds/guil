@@ -41,7 +41,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     TextEditor(Node layout) {
         super(layout, List.of(), false);
         layout.measure(this::measureContent);
-        parts("selection", "caret");
+        registerParts("selection", "caret");
         cssState(CssData.READ_WRITE, true);
     }
 

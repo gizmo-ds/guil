@@ -37,7 +37,7 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
     Button(Node[] layoutChildren, List<UiNode> content, UiNode labelNode, boolean acceptsChildren) {
         super(Node.row(layoutChildren).center(), content, acceptsChildren);
         this.labelNode = labelNode;
-        if (labelNode != null) labelNode.part(this, "label");
+        if (labelNode != null) labelNode.partOf(this, "label");
     }
 
     /** Installs the composite control's behavior before the replaceable click listener. */

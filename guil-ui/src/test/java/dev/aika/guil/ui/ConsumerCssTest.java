@@ -145,7 +145,7 @@ class ConsumerCssTest {
             :root::part(thumb):active { background-color: #445566; }
             """));
         try (UiRuntime runtime = new UiRuntime(scope -> slider, HOST, 100, 20)) {
-            StylePart thumb = slider.stylePart("thumb");
+            StylePart thumb = slider.partHandle("thumb");
             runtime.mouseMove(5, 10);
             assertNull(thumb.style().backgroundColor());
             runtime.mouseMove(50, 10);
@@ -192,7 +192,7 @@ class ConsumerCssTest {
     @Test
     void realPartHoverMatchesThePartRatherThanItsOwner() {
         UiNode owner = Ui.row();
-        UiNode label = Ui.row().style(s -> s.size(40, 20)).part(owner, "label");
+        UiNode label = Ui.row().style(s -> s.size(40, 20)).partOf(owner, "label");
         owner.add(label).styleSheet(CssStyleSheet.parse("""
             :root::part(label):hover { color: #123456; }
             """));

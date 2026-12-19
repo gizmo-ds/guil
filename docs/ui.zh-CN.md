@@ -225,7 +225,14 @@ scrollbar::part(thumb) { background: #637382; }
 scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
 ```
 
-用 `child.part(owner, "label")` 公开子节点，通过 `child.style()` 读取样式。对于所属控件直接绘制的区域，请保存 `owner.createPart("thumb")` 返回的 `StylePart`。同名部件可以有多个实例，各自维护状态。用 `owner.stylePart("thumb")` 获取已有的具名部件。
+用 `child.partOf(owner, "label")` 将真实子节点或浮层公开为 `owner` 的部件，通过 `child.style()` 读取样式。此操作不会改变布局父节点。
+
+对于 `owner` 直接绘制的虚拟部件：
+
+- `owner.registerParts("track", "fill")` 按名称批量注册，重复名称只注册一次，返回 `owner` 以便链式调用。
+- `owner.createPart("thumb")` 每次都创建独立实例。同名部件有多个实例时，请分别保存返回的 `StylePart`。
+- `owner.partHandle("thumb")` 返回该名称下第一个已注册实例的句柄，名称未知时抛出异常。
+- `owner.partStyle("thumb")` 直接读取样式，不创建句柄。名称未知或未设置样式时返回 `UiStyle.DEFAULT`。
 
 直接绘制的部件不独立参与布局。`thumb.resolveBounds(area, 8, 12)` 根据 CSS 尺寸和传入的自然尺寸将部件居中放在 `area` 内。用 `thumb.bounds(this::thumbBounds)` 自动检测悬停，让绘制和命中检测共用同一套边界计算。非矩形区域可用 `thumb.hitTest((x, y) -> ...)`，坐标系与所属控件的输入回调一致。仅在未启用自动命中检测时才能手动调用 `hovered(boolean)`。
 

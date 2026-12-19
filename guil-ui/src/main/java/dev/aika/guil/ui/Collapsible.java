@@ -44,9 +44,9 @@ public final class Collapsible extends FluentNode<Collapsible> {
         this.header = parts.header;
         this.contentArea = parts.contentArea;
         this.indicator = parts.indicator.glyph;
-        header.part(this, "header");
-        parts.indicator.part(this, "indicator");
-        contentArea.part(this, "content");
+        header.partOf(this, "header");
+        parts.indicator.partOf(this, "indicator");
+        contentArea.partOf(this, "content");
         header.internalAction(this::toggle);
         applyExpanded(false);
     }

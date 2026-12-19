@@ -243,8 +243,8 @@ class CssStyleSheetTest {
     @Test
     void virtualAndChildPartsMatchOwnerWithoutLeakingOntoOtherNodes() {
         UiNode label = Ui.row();
-        UiNode owner = Ui.column(label).parts("thumb").addClass("control");
-        label.part(owner, "label");
+        UiNode owner = Ui.column(label).registerParts("thumb").addClass("control");
+        label.partOf(owner, "label");
         owner.styleSheet(CssStyleSheet.parse("""
             .control::part(thumb) { background-color: #123456; }
             .control::part(label) { background-color: #abcdef; }
