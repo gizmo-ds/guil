@@ -62,6 +62,8 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 列宽默认按内容自适应，超出容器时横向滚动。设置 `tableCellMaxWidth` 让长文本换行，用 `tableCellPadding(vertical, horizontal)` 设置内边距，也可通过 CSS 选中 `th` 和 `td`。未指定对齐的列（`---`）使用 `START`（RTL 下靠右），显式 `:---` / `---:` 保持物理 `LEFT` / `RIGHT`。
 
+用 `markdown table { border-color: #444; }` 绘制外框和单元格分隔线。即使未指定颜色，`table-grid` 也会为每条线预留 1px。设置 `border-width: 0` 可取消外框及其留白，设置 `gap: 0` 可取消分隔线及其留白。
+
 ## 主题
 
 插图展示的是应用了样式的文档。渲染器不会安装配色方案或样式表。请根据页面背景选择前景色，按需为标题、代码、链接和表格设置外观。
@@ -100,6 +102,8 @@ content.styleSheet(CssStyleSheet.parse("""
     markdown a > strong { text-decoration: underline; }
     markdown h1 { color: var(--accent); }
     markdown blockquote { background-color: #243041; }
+    markdown table { border-color: #444; }
+    markdown table-grid { gap: 1px; border-width: 1px; }
     """));
 ```
 

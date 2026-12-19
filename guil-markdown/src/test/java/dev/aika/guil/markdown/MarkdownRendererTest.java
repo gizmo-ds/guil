@@ -91,7 +91,7 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
-    void defaultBlocksAndVirtualRowsAddNoVisualSpacing() {
+    void defaultBlocksAndVirtualRowsReserveOnlyTableRuleSpace() {
         var doc = Markdown.parse("Paragraph\n\n## Heading\n\n- Item\n\n```\nLine\n```\n\n| Header |\n| --- |\n| Cell |");
         var page = Markdown.render(doc);
         var virtual = Markdown.renderVirtual(doc).style(s -> s.fill());
@@ -99,10 +99,11 @@ class MarkdownRendererTest implements PaintCanvas {
             try (var runtime = new UiRuntime(scope -> root, host, 180, 120)) {
                 textX.clear();
                 runtime.render(this);
-                assertEquals(6 * 9, root == virtual ? virtual.contentHeight() : page.bounds().height());
+                // Six text lines, two table edges and one row divider.
+                assertEquals(6 * 9 + 3, root == virtual ? virtual.contentHeight() : page.bounds().height());
                 assertEquals(5, textX.get("Item"));
                 assertEquals(0, textX.get("Line"));
-                assertEquals(0, textX.get("Cell"));
+                assertEquals(1, textX.get("Cell"));
                 assertTrue(fills.isEmpty());
             }
         }
@@ -681,6 +682,44 @@ class MarkdownRendererTest implements PaintCanvas {
                 assertTrue(runtime.mouseScroll(10, 8, 0, 1));
                 assertEquals(0, view.scrollY());
                 assertEquals(offset, inner.scrollX());
+            }
+        }
+    }
+
+    @Test
+    void defaultThemePaintsTableRulesFromCssAlone() {
+        var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT);
+        var doc = Markdown.parse("A | B\n--- | ---\nC | D");
+        for (UiNode page : List.of(renderer.render(doc), renderer.renderVirtual(doc))) {
+            page.style(s -> s.fill());
+            try (var runtime = new UiRuntime(scope -> page, host, 120, 100)) {
+                fills.clear();
+                runtime.render(this);
+                assertTrue(fills.isEmpty());
+                page.styleSheet(CssStyleSheet.parse("markdown table { border-color: #444; }"));
+                runtime.render(this);
+                assertEquals(6, fills.stream().filter(color -> color == 0xFF444444).count());
+            }
+        }
+    }
+
+    @Test
+    void tableGridCssControlsOuterAndInnerRulesIndependently() {
+        var page = Markdown.render("A | B\n--- | ---\nC | D");
+        var grid = page.children().get(0).children().get(0);
+        var cells = grid.children();
+        try (var runtime = new UiRuntime(scope -> page, host, 120, 100)) {
+            record Rules(int gap, int border, int count) {}
+            for (var rules : List.of(new Rules(0, 3, 4), new Rules(2, 0, 2), new Rules(0, 0, 0))) {
+                page.styleSheet(CssStyleSheet.parse("""
+                    markdown table { border-color: #444; }
+                    markdown table-grid { gap: %dpx; border-width: %dpx; }
+                    """.formatted(rules.gap(), rules.border())));
+                fills.clear();
+                runtime.render(this);
+                assertEquals(rules.border(), cells.get(0).bounds().left() - grid.bounds().left());
+                assertEquals(rules.gap(), cells.get(1).bounds().left() - cells.get(0).bounds().right());
+                assertEquals(rules.count(), fills.stream().filter(color -> color == 0xFF444444).count());
             }
         }
     }

@@ -62,6 +62,8 @@ Key limits compared to CommonMark / GFM:
 
 Columns size to content by default, with horizontal scrolling for wide tables. Set `tableCellMaxWidth` to wrap long cells and `tableCellPadding(vertical, horizontal)` for spacing, or target `th` and `td` in CSS. Unspecified columns (`---`) align to `START` (right in RTL), while `:---` and `---:` stay physically `LEFT` and `RIGHT`.
 
+Set `markdown table { border-color: #444; }` to draw the outer edges and cell dividers. `table-grid` reserves 1px for each even without a color. Set `border-width: 0` to remove the outer space or `gap: 0` to remove the dividers and their space.
+
 ## Themes
 
 The illustrations show styled documents. The renderer does not install a palette or a stylesheet. Choose a foreground for your page background and explicitly style headings, code, links and table surfaces where needed.
@@ -100,6 +102,8 @@ content.styleSheet(CssStyleSheet.parse("""
     markdown a > strong { text-decoration: underline; }
     markdown h1 { color: var(--accent); }
     markdown blockquote { background-color: #243041; }
+    markdown table { border-color: #444; }
+    markdown table-grid { gap: 1px; border-width: 1px; }
     """));
 ```
 

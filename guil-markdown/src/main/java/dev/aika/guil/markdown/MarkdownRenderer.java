@@ -251,15 +251,11 @@ public class MarkdownRenderer {
                 cells[index++] = tableCell(row.get(column).content(), table.alignments().get(column), header);
             }
         }
-        boolean rules = theme.tableBorderColor() != null;
-        UiNode grid = rules ? Ui.custom(context -> paintTableLines(context, width, rowCount, cells)).add(cells)
-            : Ui.grid(cells);
-        grid.styleType("table-grid").defaultStyle(s -> {
-            s.display(Display.GRID).columnTracks(columns).width(Length.maxContent()).flexShrink(0);
-            if (rules) s.gap(TABLE_LINE_WIDTH).border(TABLE_LINE_WIDTH);
-        });
+        UiNode grid = Ui.custom(context -> paintTableLines(context, width, rowCount, cells)).add(cells)
+            .styleType("table-grid").defaultStyle(s -> s.display(Display.GRID).columnTracks(columns)
+                .width(Length.maxContent()).flexShrink(0).gap(TABLE_LINE_WIDTH).border(TABLE_LINE_WIDTH));
         ScrollView view = horizontalBlock(grid).styleType("table");
-        if (rules) view.defaultStyle(s -> s.borderColor(theme.tableBorderColor()));
+        if (theme.tableBorderColor() != null) view.defaultStyle(s -> s.borderColor(theme.tableBorderColor()));
         return view;
     }
 
@@ -268,8 +264,9 @@ public class MarkdownRenderer {
         Integer color = context.node().parent().style().borderColor();
         if (color == null) return;
         UiRect area = context.bounds();
-        int left = area.left() + TABLE_LINE_WIDTH, right = area.right() - TABLE_LINE_WIDTH;
-        int top = area.top() + TABLE_LINE_WIDTH, bottom = area.bottom() - TABLE_LINE_WIDTH;
+        var border = context.node().layoutSnapshot().border();
+        int left = area.left() + Math.round(border.left()), right = area.right() - Math.round(border.right());
+        int top = area.top() + Math.round(border.top()), bottom = area.bottom() - Math.round(border.bottom());
         if (left >= right || top >= bottom) return;
         UiRect visible = context.visibleBounds();
         PaintCanvas canvas = context.canvas();
@@ -279,13 +276,14 @@ public class MarkdownRenderer {
         fillClipped(canvas, visible, right, area.top(), area.right(), area.bottom(), color);
         for (int row = 0; row < rows - 1; row++) {
             int y = cells[row * columns].bounds().bottom();
-            fillClipped(canvas, visible, left, y, right, y + TABLE_LINE_WIDTH, color);
+            fillClipped(canvas, visible, left, y, right, cells[(row + 1) * columns].bounds().top(), color);
         }
         boolean rtl = context.node().isRtl();
         for (int col = 0; col < columns - 1; col++) {
             UiRect cell = cells[col].bounds();
-            int x = rtl ? cell.left() - TABLE_LINE_WIDTH : cell.right();
-            fillClipped(canvas, visible, x, top, x + TABLE_LINE_WIDTH, bottom, color);
+            UiRect next = cells[col + 1].bounds();
+            fillClipped(canvas, visible, rtl ? next.right() : cell.right(), top,
+                rtl ? cell.left() : next.left(), bottom, color);
         }
     }
 
@@ -312,8 +310,7 @@ public class MarkdownRenderer {
         return cell.defaultStyle(s -> {
             if (x > 0 || y > 0) s.padding(y, x);
             if (theme.tableCellMaxWidth() != null) {
-                float borders = theme.tableBorderColor() == null ? 0 : 2 * TABLE_LINE_WIDTH;
-                s.maxWidth(Math.max(2 * x + 1, theme.tableCellMaxWidth() - borders));
+                s.maxWidth(Math.max(2 * x + 1, theme.tableCellMaxWidth() - 2 * TABLE_LINE_WIDTH));
             }
             if (header && theme.tableHeaderBackground() != null) s.backgroundColor(theme.tableHeaderBackground());
         });
