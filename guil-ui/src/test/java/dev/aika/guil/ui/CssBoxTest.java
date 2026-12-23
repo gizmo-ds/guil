@@ -57,6 +57,21 @@ class CssBoxTest {
     }
 
     @Test
+    void unpaintedBorderStillInsetsShadowsAndAllowsIndividualEdges() {
+        UiNode box = Ui.row().style(s -> s.border(2)).style("background: blue; box-shadow: inset 2px 0 red");
+        try (UiRuntime runtime = mount(box, 16, 10)) {
+            Canvas canvas = render(runtime);
+            assertEquals(BLUE, canvas.pixel(0, 5));
+            assertEquals(RED, canvas.pixel(2, 5));
+            assertEquals(BLUE, canvas.pixel(4, 5));
+            box.style("color: #0f0; border-color: transparent; border-left-color: currentColor");
+            canvas = render(runtime);
+            assertEquals(GREEN, canvas.pixel(0, 5));
+            assertEquals(0, canvas.pixel(15, 5));
+        }
+    }
+
+    @Test
     void mixedStrokePatternsKeepGapsAndDoNotDoublePaintTranslucentCorners() {
         UiNode box = Ui.row().style("border: 3px double #00ff0080; border-top: 1px dashed #f00; border-left: 1px dotted #00f");
         try (UiRuntime runtime = mount(box, 20, 12)) {

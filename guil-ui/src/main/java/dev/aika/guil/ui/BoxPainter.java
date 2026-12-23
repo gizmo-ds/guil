@@ -18,9 +18,10 @@ final class BoxPainter {
         boolean hasOutline = outline != null && !outline.hidden();
         boolean hasShadows = shadows != null && !shadows.layers().isEmpty();
         var layout = style.layoutStyle();
-        boolean border = layout.borderTop() != Length.ZERO || layout.borderLeft() != Length.ZERO
+        boolean hasWidths = layout.borderTop() != Length.ZERO || layout.borderLeft() != Length.ZERO
             || layout.borderBottom() != Length.ZERO || layout.borderRight() != Length.ZERO;
-        if (!border && !hasOutline && !hasShadows && (image == null || image.layers().isEmpty())) {
+        Stroke border = hasWidths ? border(style, current) : null;
+        if (border == null && !hasOutline && !hasShadows && (image == null || image.layers().isEmpty())) {
             if ((fill >>> 24) == 0) return;
             if (!hasRadius(style)) {
                 context.canvas().fillRect(visible.left(), visible.top(), visible.right(), visible.bottom(), fill);
@@ -39,21 +40,19 @@ final class BoxPainter {
         if (image != null) {
             for (int i = image.layers().size() - 1; i >= 0; i--) image.layers().get(i).paint(canvas, box, visible, current);
         }
-        if (border || hasShadows) {
+        if (border != null || hasShadows) {
+            // Even an unpainted border insets the shadow's clipping box.
             Edges widths = Edges.ZERO;
-            if (border && ownBox) {
+            if (hasWidths && ownBox) {
                 var edges = context.node().layoutSnapshot().border();
                 widths = new Edges(Math.round(edges.top()), Math.round(edges.right()), Math.round(edges.bottom()), Math.round(edges.left()));
-            } else if (border) {
+            } else if (hasWidths) {
                 widths = new Edges(width(layout.borderTop(), bounds), width(layout.borderRight(), bounds),
                     width(layout.borderBottom(), bounds), width(layout.borderLeft(), bounds));
             }
             BoxShape inner = widths.inset(box);
             if (hasShadows) shadows(canvas, inner, visible, shadows, true, current);
-            if (border && !widths.empty()) {
-                stroke(canvas, box, inner, visible, widths, new Stroke(edge(style, 0, current), edge(style, 1, current),
-                    edge(style, 2, current), edge(style, 3, current)));
-            }
+            if (border != null && !widths.empty()) stroke(canvas, box, inner, visible, widths, border);
         }
         if (hasOutline) {
             Length value = style.property("outline-width", Length.class);
@@ -97,6 +96,13 @@ final class BoxPainter {
         BoxShape inset(BoxShape shape) { return shape.inset(top, right, bottom, left); }
     }
 
+    private static Stroke border(UiStyle style, int current) {
+        Pen top = edge(style, 0, current), right = edge(style, 1, current);
+        Pen bottom = edge(style, 2, current), left = edge(style, 3, current);
+        if (!top.visible() && !right.visible() && !bottom.visible() && !left.visible()) return null;
+        return new Stroke(top, right, bottom, left);
+    }
+
     private static Pen edge(UiStyle style, int i, int current) {
         Line line = style.property(STYLES.get(i), Line.class);
         Ink color = style.property(COLORS.get(i), Ink.class);
@@ -109,6 +115,7 @@ final class BoxPainter {
     private record Pen(Line line, int color) {
         static final Pen NONE = new Pen(Line.NONE, 0);
 
+        boolean visible() { return !line.hidden() && (color >>> 24) != 0; }
         boolean layered() { return line == Line.DOUBLE || line == Line.GROOVE || line == Line.RIDGE; }
 
         int cut(int width, int band) {
@@ -121,7 +128,7 @@ final class BoxPainter {
         }
 
         int shade(boolean leading, int band, int width) {
-            if (line.hidden() || (color >>> 24) == 0 || line == Line.DOUBLE && width >= 3 && band == 1) return 0;
+            if (!visible() || line == Line.DOUBLE && width >= 3 && band == 1) return 0;
             boolean dark = switch (line) {
                 case INSET -> leading;
                 case OUTSET -> !leading;
