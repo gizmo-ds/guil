@@ -130,6 +130,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 - For `Dropdown` / `CycleButton` options, use `Ui.dropdownContent` or `Ui.cycleButtonContent`, or update by index (`dropdown.label(0, "Auto")`). Call `runtime.invalidateTextMetrics()` after a font reload to resize open menus.
 - `TextField` and `TextArea` accept `String` or `TextContent` placeholders. `placeholder()` returns `TextContent`.
 - `Ui.text(content)` creates an unwrapped node for either kind of `TextContent`. Use `Ui.text(content, true, TextHorizontalAlign.END)` for wrapping and end alignment.
+- `TextNode` and `HostTextNode` use a positive, finite `float` for text scale, e.g. `node.scale(1.25f)`. This changes both layout and glyph size.
 
 ## CSS styles
 

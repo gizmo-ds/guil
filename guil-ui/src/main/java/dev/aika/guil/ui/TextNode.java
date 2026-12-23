@@ -116,11 +116,11 @@ public final class TextNode extends TextLeaf<TextNode> {
      * <p>Painting a scaled node requires a {@link PaintCanvas} that advertises
      * {@link PaintCanvas#supportsTransforms()}.
      */
-    public TextNode scale(double scale) {
+    public TextNode scale(float scale) {
         checkMutation();
-        float value = TextScale.validate(scale);
-        if (this.scale == value) return this;
-        this.scale = value;
+        TextScale.validate(scale);
+        if (this.scale == scale) return this;
+        this.scale = scale;
         invalidate();
         return this;
     }

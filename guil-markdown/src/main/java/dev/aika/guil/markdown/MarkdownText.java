@@ -12,7 +12,7 @@ import static dev.aika.guil.markdown.MarkdownInline.*;
 public final class MarkdownText {
     private final InlineContent content;
     private final int headingLevel;
-    private final double scale;
+    private final float scale;
     private final String[] targets;
 
     MarkdownText(List<MarkdownInline> source, int level, MarkdownTheme theme) {
@@ -28,7 +28,7 @@ public final class MarkdownText {
     public InlineContent content() { return content; }
     /** Zero outside headings. */
     public int headingLevel() { return headingLevel; }
-    public double scale() { return scale; }
+    public float scale() { return scale; }
     /** Null outside links. Image resources and links embedded in alt text never become targets. */
     public String linkTarget(int runIndex) { return targets[runIndex]; }
 

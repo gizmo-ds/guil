@@ -6,12 +6,10 @@ import dev.aika.guil.Size;
 final class TextScale {
     private TextScale() { }
 
-    static float validate(double scale) {
-        float value = (float) scale;
-        if (!Float.isFinite(value) || value <= 0f) {
-            throw new IllegalArgumentException("Text scale must be positive, finite, and representable as a float");
+    static void validate(float scale) {
+        if (!Float.isFinite(scale) || scale <= 0f) {
+            throw new IllegalArgumentException("Text scale must be positive and finite");
         }
-        return value;
     }
 
     static float wrapWidth(MeasureInput input, float scale) {

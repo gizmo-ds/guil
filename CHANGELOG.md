@@ -37,6 +37,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - CSS parsing now recovers from invalid input by default. Use `new CssParser().strict(true)` to fail fast. CSS hex alpha comes **last** (`#RRGGBBAA`); Java colors remain `0xAARRGGBB`.
 - `TextEditor.placeholder()`, `NodeType.title()`, `Port.label()` and `Parameter.label()` return `TextContent`. Pass these values directly to `Ui.text` or `Ui.button`. String inputs remain supported.
 - `TextHorizontalAlign` adds `LEFT` and `RIGHT`. Before recompiling, update `switch` expressions that cover only the original three values to handle both new constants or add a `default` branch. `HostTextNode` still passes only `START` (left), `CENTER`, or `END` (right) to `HostText.paint`.
+- `TextNode.scale` and `HostTextNode.scale` now take `float` values; use `scale(1.25f)` instead of `scale(1.25)`.
 - `UiTheme.textAreaPainter()` now replaces full `TextArea` rendering like `textFieldPainter()`; use `textAreaSurfacePainter()` to paint only the background and border.
 
 ## [0.4.0] - 2026-12-14

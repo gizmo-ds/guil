@@ -37,11 +37,11 @@ class TextScaleTest {
 
     @Test
     void scaledTextDrivesRowSiblingPosition() {
-        assertRowMetrics(0.5, 15, 4);
-        assertRowMetrics(2.0, 60, 16);
+        assertRowMetrics(0.5f, 15, 4);
+        assertRowMetrics(2.0f, 60, 16);
     }
 
-    private static void assertRowMetrics(double scale, int width, int height) {
+    private static void assertRowMetrics(float scale, int width, int height) {
         TextNode text = Ui.text("abc").scale(scale);
         UiNode sibling = Ui.text("x");
         UiNode root = Ui.row(text, sibling).style(style -> style.alignItems(Align.START));
@@ -70,13 +70,13 @@ class TextScaleTest {
             assertEquals(16, sibling.bounds().top());
             int before = measurements.get();
 
-            node.scale(0.5);
+            node.scale(0.5f);
             runtime.render(canvas);
             assertEquals(4, node.bounds().height());
             assertEquals(4, sibling.bounds().top());
             assertTrue(measurements.get() > before, "scale changes must invalidate text metrics");
 
-            node.scale(1.0);
+            node.scale(1.0f);
             runtime.render(canvas);
             assertEquals(16, node.bounds().height());
         }
@@ -84,7 +84,7 @@ class TextScaleTest {
 
     @Test
     void scaledWrappingDividesAvailableWidthBeforeWrapping() {
-        TextNode shrunk = Ui.multilineText("abcd").scale(0.5).style(style -> style.width(20));
+        TextNode shrunk = Ui.multilineText("abcd").scale(0.5f).style(style -> style.width(20));
         try (UiRuntime runtime = new UiRuntime(scope -> shrunk, host(TEN_PER_CHAR), 20, 40)) {
             TransformCanvas canvas = new TransformCanvas();
             runtime.render(canvas);
@@ -92,7 +92,7 @@ class TextScaleTest {
             assertEquals(4, shrunk.bounds().height());
         }
 
-        TextNode grown = Ui.multilineText("abcd").scale(2.0).style(style -> style.width(20));
+        TextNode grown = Ui.multilineText("abcd").scale(2.0f).style(style -> style.width(20));
         try (UiRuntime runtime = new UiRuntime(scope -> grown, host(TEN_PER_CHAR), 20, 80)) {
             TransformCanvas canvas = new TransformCanvas();
             runtime.render(canvas);
@@ -103,7 +103,7 @@ class TextScaleTest {
 
     @Test
     void scaledTextPaintsFromContentOriginAndPreservesStyleInsets() {
-        TextNode node = Ui.text("ab").scale(0.5)
+        TextNode node = Ui.text("ab").scale(0.5f)
             .style(style -> style.padding(2, 3, 4, 5).border(1));
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 40, 40)) {
             TransformCanvas canvas = new TransformCanvas();
@@ -120,7 +120,7 @@ class TextScaleTest {
 
     @Test
     void scaledOverflowClipsInLayoutSpace() {
-        TextNode node = Ui.text("abcdef").scale(0.5).style(style -> style.width(4).height(8));
+        TextNode node = Ui.text("abcdef").scale(0.5f).style(style -> style.width(4).height(8));
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 4, 8)) {
             TransformCanvas canvas = new TransformCanvas();
             runtime.render(canvas);
@@ -131,7 +131,7 @@ class TextScaleTest {
 
     @Test
     void scaledTextComposesWithNodeVisualTransform() {
-        UiNode node = Ui.text("ab").scale(0.5).visual(visual -> visual.scale(1.5));
+        UiNode node = Ui.text("ab").scale(0.5f).visual(visual -> visual.scale(1.5));
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 40, 40)) {
             TransformCanvas canvas = new TransformCanvas();
             runtime.render(canvas);
@@ -145,7 +145,7 @@ class TextScaleTest {
 
     @Test
     void scaledTextComposesWithTransformedAncestor() {
-        TextNode text = Ui.text("ab").scale(0.5);
+        TextNode text = Ui.text("ab").scale(0.5f);
         UiNode root = Ui.column(Ui.spacer(10), text)
             .style(style -> style.width(40).height(40).alignItems(Align.START))
             .visual(visual -> visual.scale(1.5));
@@ -161,7 +161,7 @@ class TextScaleTest {
 
     @Test
     void scaledAlignmentUsesScaledContentWidth() {
-        TextNode node = Ui.text("ab").align(TextHorizontalAlign.END).scale(0.5)
+        TextNode node = Ui.text("ab").align(TextHorizontalAlign.END).scale(0.5f)
             .style(style -> style.width(20));
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 20, 20)) {
             TransformCanvas canvas = new TransformCanvas();
@@ -177,7 +177,7 @@ class TextScaleTest {
                 .append(TextSpan.of("ab"))
                 .append(TextSpan.of("cd").withBold(true))
                 .build())
-            .scale(0.5);
+            .scale(0.5f);
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 40, 20)) {
             TransformCanvas canvas = new TransformCanvas();
             runtime.render(canvas);
@@ -195,7 +195,7 @@ class TextScaleTest {
         try (UiRuntime runtime = new UiRuntime(scope -> {
             State<Integer> count = scope.state(1);
             state.set(count);
-            TextNode text = Ui.text(count, value -> "a".repeat(value)).scale(2.0);
+            TextNode text = Ui.text(count, value -> "a".repeat(value)).scale(2.0f);
             node.set(text);
             return text;
         }, host(TEN_PER_CHAR), 80, 40)) {
@@ -215,16 +215,16 @@ class TextScaleTest {
     void scaleValidationRejectsNonPositiveAndNonFiniteValues() {
         TextNode text = Ui.text("x");
         HostTextNode hostText = Ui.hostText(fixedHostText(10, 8));
-        double[] invalid = {0.0, -0.5, Double.NaN, Double.POSITIVE_INFINITY,
-            Double.NEGATIVE_INFINITY, Double.MAX_VALUE};
-        for (double value : invalid) {
+        float[] invalid = {0.0f, -0.5f, Float.NaN, Float.POSITIVE_INFINITY,
+            Float.NEGATIVE_INFINITY, (float) Double.MAX_VALUE};
+        for (float value : invalid) {
             assertThrows(IllegalArgumentException.class, () -> text.scale(value));
             assertThrows(IllegalArgumentException.class, () -> hostText.scale(value));
         }
         assertEquals(1.0f, text.scale());
         assertEquals(1.0f, hostText.scale());
 
-        text.scale(0.75);
+        text.scale(0.75f);
         hostText.scale(2);
         assertEquals(0.75f, text.scale());
         assertEquals(2.0f, hostText.scale());
@@ -232,14 +232,14 @@ class TextScaleTest {
 
     @Test
     void scaledTextRequiresTransformCapableCanvas() {
-        TextNode text = Ui.text("ab").scale(2.0);
+        TextNode text = Ui.text("ab").scale(2.0f);
         try (UiRuntime runtime = new UiRuntime(scope -> text, host(TEN_PER_CHAR), 40, 40)) {
             IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> runtime.render(new EmptyCanvas()));
             assertTrue(error.getMessage().contains("supportsTransforms"));
         }
 
-        HostTextNode hostText = Ui.hostText(fixedHostText(10, 8)).scale(2.0);
+        HostTextNode hostText = Ui.hostText(fixedHostText(10, 8)).scale(2.0f);
         try (UiRuntime runtime = new UiRuntime(scope -> hostText, host(TEN_PER_CHAR), 40, 40)) {
             assertThrows(IllegalStateException.class, () -> runtime.render(new EmptyCanvas()));
         }
@@ -266,7 +266,7 @@ class TextScaleTest {
                 context.canvas().popClip();
             }
         };
-        HostTextNode node = Ui.hostText(content).wrap(true).scale(0.5)
+        HostTextNode node = Ui.hostText(content).wrap(true).scale(0.5f)
             .style(style -> style.width(20));
 
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 20, 20)) {
@@ -298,7 +298,7 @@ class TextScaleTest {
                 paintedWidth.set(bounds.width());
             }
         };
-        HostTextNode node = Ui.hostText(content).wrap(true).scale(1.5).style(style -> style.width(20));
+        HostTextNode node = Ui.hostText(content).wrap(true).scale(1.5f).style(style -> style.width(20));
         try (UiRuntime runtime = new UiRuntime(scope -> node, host(TEN_PER_CHAR), 20, 20)) {
             runtime.render(new TransformCanvas());
             assertEquals(20f / 1.5f, measuredWidth.get().floatValue());
@@ -316,7 +316,7 @@ class TextScaleTest {
             State<String> value = scope.state("one");
             state.set(value);
             HostTextNode hostText = Ui.hostText(value, current -> current.equals("one") ? one : two)
-                .wrap(true).scale(0.5).style(style -> style.width(20));
+                .wrap(true).scale(0.5f).style(style -> style.width(20));
             node.set(hostText);
             return hostText;
         }, host(TEN_PER_CHAR), 20, 40)) {

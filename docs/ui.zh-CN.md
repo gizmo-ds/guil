@@ -130,6 +130,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 - `Dropdown` / `CycleButton` 可用 `Ui.dropdownContent`、`Ui.cycleButtonContent` 或按索引更新（如 `dropdown.label(0, "自动")`）。字体重载后调用 `runtime.invalidateTextMetrics()`，已打开的菜单会同步调整尺寸。
 - `TextField` 和 `TextArea` 的占位文字支持 `String` 或 `TextContent`，`placeholder()` 返回 `TextContent`。
 - `Ui.text(content)` 为两种 `TextContent` 创建默认不换行的节点。需要换行并按末端对齐时用 `Ui.text(content, true, TextHorizontalAlign.END)`。
+- `TextNode` 和 `HostTextNode` 的文字缩放系数为正且有限的 `float`，例如 `node.scale(1.25f)`，同时影响布局和字形大小。
 
 ## CSS 样式
 
