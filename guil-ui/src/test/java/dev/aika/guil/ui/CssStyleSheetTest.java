@@ -8,8 +8,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -26,6 +28,47 @@ class CssStyleSheetTest {
         try (UiRuntime runtime = mount(node.styleSheet(sheet))) {
             return node.style();
         }
+    }
+
+    @Test
+    void sheetGettersDistinguishGlobalAndLocalSheetsFromTheCascade() {
+        var global = CssStyleSheet.parse("button { color: red; }");
+        var local = CssStyleSheet.parse("button { color: blue; }");
+        var button = Ui.button("Save");
+        var root = Ui.column(button).styleSheet(local);
+        try (UiRuntime runtime = mount(root)) {
+            assertNull(runtime.styleSheet());
+            runtime.applyTheme(runtime.theme(), global);
+            assertSame(global, runtime.styleSheet());
+            assertSame(local, root.styleSheet());
+            assertNull(button.styleSheet());
+            assertEquals(0xff0000ff, button.style().textColor());
+            root.styleSheet(null);
+            assertNull(root.styleSheet());
+            assertSame(global, runtime.styleSheet());
+            assertEquals(0xffff0000, button.style().textColor());
+            runtime.styleSheet(null);
+            assertNull(runtime.styleSheet());
+        }
+    }
+
+    @Test
+    void cssIdentityTracksAttributeWritesAndRestoresTheBuiltInType() {
+        var node = Ui.button("Save").styleType("action").attribute("id", "save")
+            .attribute("class", "primary primary pending");
+        assertEquals("action", node.styleType());
+        assertEquals("save", node.id());
+        assertTrue(node.hasClass("primary"));
+        var snapshot = node.classes();
+        assertThrows(UnsupportedOperationException.class, () -> snapshot.remove("primary"));
+        node.styleType(null).id(null).removeClass("pending").toggleClass("primary", false).addClass("ready");
+        assertEquals("button", node.styleType());
+        assertNull(node.id());
+        assertFalse(node.hasClass("primary"));
+        assertEquals(Set.of("ready"), node.classes());
+        assertEquals(Set.of("primary", "pending"), snapshot);
+        node.attribute("class", null);
+        assertTrue(node.classes().isEmpty());
     }
 
     @Test

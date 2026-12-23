@@ -361,6 +361,9 @@ public class UiNode {
         if (runtime != null && previous != css.usesViewport()) runtime.viewportCssNodes += previous ? -1 : 1;
     }
 
+    /** Returns the effective CSS type, defaulting to the built-in type. */
+    public String styleType() { return cssType(); }
+
     /** Overrides the built-in CSS type; null restores the built-in type. */
     public UiNode styleType(String type) {
         checkMutation();
@@ -373,6 +376,9 @@ public class UiNode {
         return this;
     }
 
+    /** Returns the CSS ID, or null if unset. */
+    public String id() { return cssId(); }
+
     /** Sets the CSS ID; null clears it. */
     public UiNode id(String id) {
         checkMutation();
@@ -383,6 +389,12 @@ public class UiNode {
         }
         return this;
     }
+
+    /** Returns whether this node has the named CSS class. */
+    public boolean hasClass(String name) { return name != null && cssClasses().contains(name); }
+
+    /** Returns an immutable snapshot of this node's CSS classes. */
+    public Set<String> classes() { return Set.copyOf(cssClasses()); }
 
     public UiNode addClass(String... names) {
         checkMutation();
@@ -411,6 +423,9 @@ public class UiNode {
         bindReplacing("class:" + name, state, value -> toggleClass(name, Boolean.TRUE.equals(value)));
         return this;
     }
+
+    /** Returns the stylesheet attached directly to this node, or null if unset. */
+    public CssStyleSheet styleSheet() { return css == null ? null : css.sheet; }
 
     /** Adds a stylesheet scoped to this node and its descendants. Pass null to remove it. */
     public UiNode styleSheet(CssStyleSheet sheet) {

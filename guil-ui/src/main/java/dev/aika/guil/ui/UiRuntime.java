@@ -234,6 +234,9 @@ public final class UiRuntime implements AutoCloseable {
         if (capture != null && isSameOrDescendant(capture, overlay.root)) clearCapture();
     }
 
+    /** Returns the global stylesheet or {@code null} if unset, excluding node-scoped stylesheets. */
+    public CssStyleSheet styleSheet() { checkThread(); return styleSheet; }
+
     /** Replaces the global stylesheet on the main tree and every overlay. Null removes it. */
     public void styleSheet(CssStyleSheet sheet) {
         checkOverlayMutation();
