@@ -89,6 +89,66 @@ class GraphEditorTest {
     }
 
     @Test
+    void snapshotObserversSeeEditorsInSubscriptionOrderAndRetainHistoricalValues() {
+        List<Graph.Snapshot> history = new ArrayList<>();
+        List<String> observed = new ArrayList<>();
+        try (UiRuntime first = open()) {
+            graph.onChange(snapshot -> {
+                history.add(snapshot);
+                observed.add(values.get(0).get());
+                observed.add(values.get(2).get());
+                assertThrows(IllegalStateException.class, () -> graph.move(b, 1, 1));
+                throw new IllegalStateException("observer");
+            });
+            try (UiRuntime second = open()) {
+                assertThrows(IllegalStateException.class, () -> graph.set(a, local, "changed"));
+                assertEquals(List.of("changed", "base"), observed);
+                assertEquals("changed", values.get(2).get());
+                assertThrows(IllegalStateException.class, () -> graph.move(a, 60, 40));
+                assertEquals(20, history.get(0).nodes().get(a).x());
+                assertEquals(60, history.get(1).nodes().get(a).x());
+                for (var ui : List.of(first, second)) {
+                    ui.layout();
+                    assertEquals(97, world(ui).children().get(0).bounds().left());
+                }
+            }
+        }
+    }
+
+    @Test
+    void nextMoveRecoversCardsMissingAfterAParameterEditorFailedToMount() {
+        int[] attempts = {0};
+        var parameter = new Parameter<>("p", "initial", state -> scope -> {
+            if (attempts[0]++ == 0) throw new IllegalStateException("editor");
+            return Ui.textField(state);
+        });
+        var extra = NodeType.builder("extra").parameter(parameter).build();
+        try (var ui = open()) {
+            assertThrows(IllegalStateException.class, () -> graph.add(extra, 100, 150));
+            assertEquals(2, world(ui).children().size());
+            graph.move(a, 25, 35);
+            ui.layout();
+            var cards = world(ui).children();
+            assertEquals(3, cards.size());
+            assertEquals(62, cards.get(0).bounds().left());
+            assertEquals(137, cards.get(2).bounds().left());
+        }
+    }
+
+    @Test
+    void observerMayCloseAnEditorBeforeItsTurnWithoutInterruptingOtherViews() {
+        UiRuntime[] closing = new UiRuntime[1];
+        graph.onChange(snapshot -> closing[0].close());
+        try (var first = open(); var second = open()) {
+            closing[0] = first;
+            graph.set(a, local, "current");
+            assertEquals(2, disposed);
+            assertEquals("current", values.get(2).get());
+        }
+        assertEquals(4, disposed);
+    }
+
+    @Test
     void focusAndLocalValueSurviveOnlyWhereAppropriate() {
         try (UiRuntime ui = open()) {
             UiNode card = world(ui).children().get(0);

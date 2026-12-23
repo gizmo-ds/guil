@@ -56,7 +56,7 @@ public final class Graph {
     private final ConnectionPolicy policy;
     private final Map<Long, Node> nodes = new LinkedHashMap<>();
     private final Set<Edge> edges = new LinkedHashSet<>();
-    private final List<Consumer<Snapshot>> listeners = new ArrayList<>();
+    private final List<Subscription> listeners = new ArrayList<>();
     private long nextId = 1;
     private boolean busy;
 
@@ -67,8 +67,26 @@ public final class Graph {
 
     /** Subscribes to committed changes. Run the returned action to unsubscribe. Do not edit during callbacks. */
     public Runnable onChange(Consumer<Snapshot> listener) {
-        listeners.add(Objects.requireNonNull(listener));
-        return () -> listeners.remove(listener);
+        return onChange(listener, null);
+    }
+
+    // Editors can consume replacements directly, in the same order as snapshot listeners.
+    Runnable onChange(Consumer<Snapshot> listener, Consumer<Node> replacement) {
+        Subscription subscription = new Subscription(Objects.requireNonNull(listener), replacement);
+        listeners.add(subscription);
+        return subscription;
+    }
+
+    private final class Subscription implements Runnable {
+        final Consumer<Snapshot> listener;
+        final Consumer<Node> replacement;
+
+        Subscription(Consumer<Snapshot> listener, Consumer<Node> replacement) {
+            this.listener = listener;
+            this.replacement = replacement;
+        }
+
+        @Override public void run() { listeners.remove(this); }
     }
 
     public long add(NodeType type, double x, double y) {
@@ -77,7 +95,7 @@ public final class Graph {
         for (Parameter<?> p : type.parameters()) values.put(p.id(), p.initial());
         long id = nextId++;
         nodes.put(id, new Node(id, type, x, y, values));
-        changed();
+        changed(null);
         return id;
     }
 
@@ -85,8 +103,7 @@ public final class Graph {
         Node n = node(id);
         if (n.x() == x && n.y() == y) return;
         checkMutable();
-        nodes.put(id, new Node(id, n.type(), x, y, n.values()));
-        changed();
+        replace(new Node(id, n.type(), x, y, n.values()));
     }
 
     /** Updates a parameter value. {@code key} must be the exact {@link Parameter} instance declared on the node's type. */
@@ -96,22 +113,26 @@ public final class Graph {
         checkMutable();
         Map<String, Object> values = new LinkedHashMap<>(n.values());
         values.put(key.id(), Objects.requireNonNull(value));
-        nodes.put(id, new Node(id, n.type(), n.x(), n.y(), values));
-        changed();
+        replace(new Node(id, n.type(), n.x(), n.y(), values));
+    }
+
+    private void replace(Node node) {
+        nodes.put(node.id(), node);
+        changed(node);
     }
 
     public boolean remove(long id) {
         checkMutable();
         if (nodes.remove(id) == null) return false;
         edges.removeIf(e -> e.output().node() == id || e.input().node() == id);
-        changed();
+        changed(null);
         return true;
     }
 
     public boolean disconnect(Edge edge) {
         checkMutable();
         if (!edges.remove(edge)) return false;
-        changed();
+        changed(null);
         return true;
     }
 
@@ -133,7 +154,7 @@ public final class Graph {
         } finally { busy = false; }
         edges.remove(old);
         edges.add(candidate);
-        changed();
+        changed(null);
         return true;
     }
 
@@ -141,16 +162,22 @@ public final class Graph {
         if (busy) throw new IllegalStateException("Graph mutation during policy or change callback");
     }
 
-    private void changed() {
+    private void changed(Node replacement) {
         if (listeners.isEmpty()) return;
-        Snapshot state = snapshot();
+        Snapshot state = null;
         busy = true;
         try {
             // A failed observer must not leave other mounted editors on an older revision.
             RuntimeException failure = null;
-            for (Consumer<Snapshot> listener : List.copyOf(listeners)) {
-                try { listener.accept(state); }
-                catch (RuntimeException ex) {
+            for (Subscription subscription : List.copyOf(listeners)) {
+                try {
+                    if (replacement != null && subscription.replacement != null) {
+                        subscription.replacement.accept(replacement);
+                    } else {
+                        if (state == null) state = snapshot();
+                        subscription.listener.accept(state);
+                    }
+                } catch (RuntimeException ex) {
                     if (failure == null) failure = ex;
                     else if (failure != ex) failure.addSuppressed(ex);
                 }
