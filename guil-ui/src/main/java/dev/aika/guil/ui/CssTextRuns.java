@@ -12,11 +12,19 @@ final class CssTextRuns {
     private final float scale;
     private final List<TextSpan> spans;
 
-    CssTextRuns(TextNode node, ResolvedText resolved, TextMeasurer measurer, float scale) {
+    CssTextRuns(TextNode node, List<TextSpan> source, TextMeasurer measurer, float scale) {
         this.node = node;
         this.measurer = measurer;
         this.scale = scale;
-        List<TextSpan> source = node.richText().spans();
+        ResolvedText resolved = node.resolvedText();
+        if (source == null) {
+            if (resolved.runCount() == 1) spans = List.of(layoutSpan(resolved, 0));
+            else {
+                spans = new ArrayList<>(resolved.runCount());
+                for (int i = 0; i < resolved.runCount(); i++) spans.add(layoutSpan(resolved, i));
+            }
+            return;
+        }
         List<TextSpan> changed = null;
         boolean wordStart = true;
         for (int i = 0; i < source.size(); i++) {
@@ -26,19 +34,22 @@ final class CssTextRuns {
                 String text = original.text();
                 span = CssTypography.span(node.style(), original).withText(CssTypography.transform(node.style(), text, wordStart));
                 if (!text.isEmpty()) wordStart = !Character.isLetterOrDigit(text.codePointBefore(text.length()));
-            } else {
-                // Keep CSS paint data out of cached fragments. CssTextPaint draws the current decorations.
-                TextSpan run = resolved.run(i).span();
-                span = run.color() == null && run.underline() == original.underline() && run.strikethrough() == original.strikethrough()
-                    ? run : new TextSpan(run.text(), null, run.fontWeight(), run.italic(), original.underline(),
-                        original.strikethrough(), run.fontFamily());
-            }
+            } else span = layoutSpan(resolved, i);
             if (span != original) {
                 if (changed == null) changed = new ArrayList<>(source);
                 changed.set(i, span);
             }
         }
         spans = changed == null ? source : changed;
+    }
+
+    private static TextSpan layoutSpan(ResolvedText resolved, int index) {
+        // Keep CSS paint data out of cached fragments. CssTextPaint draws the current decorations.
+        TextSpan original = resolved.content().runs().get(index).span();
+        TextSpan run = resolved.run(index).span();
+        return run.color() == null && run.underline() == original.underline() && run.strikethrough() == original.strikethrough()
+            ? run : new TextSpan(run.text(), null, run.fontWeight(), run.italic(), original.underline(),
+                original.strikethrough(), run.fontFamily());
     }
 
     UiStyle style(int index) {

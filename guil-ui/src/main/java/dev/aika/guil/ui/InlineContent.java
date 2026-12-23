@@ -29,7 +29,30 @@ public record InlineContent(List<Element> elements, List<Run> runs) {
         if (index < -1 || index >= limit) throw new IllegalArgumentException("Invalid inline element index: " + index);
     }
 
-    public RichText richText() { return RichText.of(runs.stream().map(Run::span).toList()); }
+    public RichText richText() {
+        if (runs.isEmpty()) return RichText.EMPTY;
+        if (runs.size() == 1) return RichText.single(runs.get(0).span());
+        TextSpan[] spans = new TextSpan[runs.size()];
+        for (int i = 0; i < spans.length; i++) spans[i] = runs.get(i).span();
+        return RichText.of(spans);
+    }
+
+    // A missing projection always means non-empty text, so paint and hit testing need no scan.
+    RichText initialProjection(RichText previous) {
+        if (previous != null && hasSourceSpans(previous.spans())) return previous;
+        for (int i = 0; i < runs.size(); i++) {
+            if (!runs.get(i).span().text().isEmpty()) return null;
+        }
+        return richText();
+    }
+
+    private boolean hasSourceSpans(List<TextSpan> spans) {
+        if (runs.size() != spans.size()) return false;
+        for (int i = 0; i < runs.size(); i++) {
+            if (runs.get(i).span() != spans.get(i)) return false;
+        }
+        return true;
+    }
 
     public static Builder builder() { return new Builder(); }
 

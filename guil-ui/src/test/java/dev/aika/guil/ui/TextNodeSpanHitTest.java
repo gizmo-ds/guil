@@ -11,6 +11,40 @@ class TextNodeSpanHitTest {
     private static final UiHost HOST = () -> text -> new Size(text.codePointCount(0, text.length()) * 5, 10);
 
     @Test
+    void inlineEmptyRunsKeepTheirIndicesAndSourceStylesAcrossWrappingAndReplacement() {
+        TextSpan empty = TextSpan.of("").withItalic(true);
+        TextSpan word = TextSpan.of("abcd").withUnderline(true);
+        InlineContent source = InlineContent.builder().append(empty).open("link").append(word).close().build();
+        TextNode node = Ui.inlineText(source).wrap(true).style(s -> s.width(10));
+        try (var runtime = new UiRuntime(scope -> node, HOST, 40, 40)) {
+            runtime.layout();
+            assertEquals(1, node.runIndexAt(1, 5));
+            assertEquals(1, node.runIndexAt(1, 15));
+            assertEquals("abcd", node.text());
+            assertEquals(RichText.of(empty, word), node.richText());
+
+            node.inlineContent(InlineContent.builder().append(empty).build());
+            runtime.layout();
+            assertEquals(-1, node.runIndexAt(1, 5));
+            assertEquals("", node.text());
+            assertEquals(RichText.of(empty), node.richText());
+            node.text("");
+            assertNull(node.inlineContent());
+            assertTrue(node.richText().spans().isEmpty());
+        }
+    }
+
+    @Test
+    void settingEqualPlainTextStillClearsRunStyleAndBoundaries() {
+        TextNode node = Ui.richText(RichText.of(TextSpan.of("ab").withBold(true)));
+        assertEquals(RichText.plain("ab"), node.text("ab").richText());
+        node.richText(RichText.of(TextSpan.of("a"), TextSpan.of("b")));
+        assertEquals(RichText.plain("ab"), node.text("ab").richText());
+        node.richText(RichText.of(TextSpan.of("")));
+        assertTrue(node.text("").richText().spans().isEmpty());
+    }
+
+    @Test
     void hitsUnwrappedSpansRespectsPaddingAlignmentAndGuardsInvalidQueries() {
         TextNode detached = Ui.richText(RichText.of(TextSpan.of("ab"), TextSpan.of("cd")));
         assertEquals(-1, detached.runIndexAt(1, 1));

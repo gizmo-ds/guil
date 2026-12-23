@@ -15,6 +15,7 @@ public final class TextNode extends TextLeaf<TextNode> {
     @Override
     TextNode self() { return this; }
 
+    // Null only for non-empty inline text whose source runs have not been projected yet.
     private RichText richText;
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
@@ -41,8 +42,9 @@ public final class TextNode extends TextLeaf<TextNode> {
     }
 
     TextNode(InlineContent content) {
-        this(content.richText(), false);
-        inline = content;
+        inline = Objects.requireNonNull(content, "inline content must not be null");
+        richText = content.initialProjection(null);
+        this.layout.measure(this::measureContent);
     }
 
     static TextNode plain(String value, boolean wrap) {
@@ -70,21 +72,34 @@ public final class TextNode extends TextLeaf<TextNode> {
         return node;
     }
 
-    public String text() { return richText.plainText(); }
-    public RichText richText() { return richText; }
+    public String text() {
+        if (richText == null && inline.runs().size() == 1) return inline.runs().get(0).span().text();
+        return richText().plainText();
+    }
+    public RichText richText() {
+        if (richText == null) richText = inline.richText();
+        return richText;
+    }
     /** The semantic source, or null for plain or rich text. */
     public InlineContent inlineContent() { return inline; }
     public boolean wrap() { return wrap; }
     public TextHorizontalAlign align() { return align; }
 
     public TextNode text(String value) {
-        return richText(RichText.plain(Objects.requireNonNull(value, "text must not be null")));
+        Objects.requireNonNull(value, "text must not be null");
+        checkMutation();
+        if (inline == null && richText.isPlain(value)) return this;
+        return replaceRichText(RichText.plain(value));
     }
 
     public TextNode richText(RichText value) {
         Objects.requireNonNull(value, "richText must not be null");
         checkMutation();
         if (inline == null && richText.equals(value)) return this;
+        return replaceRichText(value);
+    }
+
+    private TextNode replaceRichText(RichText value) {
         richText = value;
         replaceInlineContent(null);
         invalidate();
@@ -96,11 +111,13 @@ public final class TextNode extends TextLeaf<TextNode> {
         Objects.requireNonNull(content, "inline content must not be null");
         checkMutation();
         if (content.equals(inline)) return this;
-        richText = content.richText();
+        richText = content.initialProjection(richText);
         replaceInlineContent(content);
         invalidate();
         return this;
     }
+
+    private boolean textEmpty() { return richText != null && richText.isEmpty(); }
 
     private float fontScale() {
         if (Float.isNaN(fontScale)) fontScale = CssTypography.scale(style, runtime.textMeasurer());
@@ -154,7 +171,7 @@ public final class TextNode extends TextLeaf<TextNode> {
      */
     @Override
     public int runIndexAt(double x, double y) {
-        if (runtime == null || !hasLayout() || richText.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
+        if (runtime == null || !hasLayout() || textEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
             return -1;
         }
         UiRect content = contentBounds();
@@ -228,8 +245,9 @@ public final class TextNode extends TextLeaf<TextNode> {
             return preparedSize;
         }
         TextMeasurer measurer = runtime.textMeasurer();
-        List<TextSpan> spans = richText.spans();
-        if (spans.isEmpty()) {
+        List<TextSpan> source = richText == null ? null : richText.spans();
+        int spanCount = source == null ? inline.runs().size() : source.size();
+        if (spanCount == 0) {
             Size s = validateSize(measurer.measure(""), "TextMeasurer");
             if (style.property("line-height", Object.class) != null) {
                 s = new Size(s.width(), CssTypography.lineHeight(style, s.height(), fontScale()) / fontScale());
@@ -245,13 +263,14 @@ public final class TextNode extends TextLeaf<TextNode> {
             preparedLineStep = 1;
             return s;
         }
-        if (runs == null) runs = new CssTextRuns(this, resolvedText(), measurer, fontScale());
+        if (runs == null) runs = new CssTextRuns(this, source, measurer, fontScale());
         boolean wrapping = CssTypography.wrap(style, wrap);
         boolean fragmented = wrapping || style.property("white-space", String.class) != null || Float.isFinite(maxWidth);
-        List<int[]> spanIndices = fragmented && spans.size() > 1 ? new ArrayList<>() : null;
+        List<int[]> spanIndices = fragmented && spanCount > 1 ? new ArrayList<>() : null;
         List<List<TextSpan>> wrapped = runs.lines(wrapping, maxWidth, spanIndices);
         int count = wrapped.size();
-        boolean plainSingle = count == 1 && spans.size() == 1 && spans.get(0).isPlain();
+        boolean plainSingle = count == 1 && spanCount == 1
+            && (source == null ? inline.runs().get(0).span() : source.get(0)).isPlain();
         boolean multiline = wrapping || count > 1;
         float lineH = multiline ? measurer.lineHeight() : 0f;
         float tallest = 0f;
@@ -319,7 +338,7 @@ public final class TextNode extends TextLeaf<TextNode> {
     @Override
     void paintSelf(PaintContext context) {
         super.paintSelf(context);
-        if (context.visibleBounds().isEmpty() || richText.isEmpty()) return;
+        if (context.visibleBounds().isEmpty() || textEmpty()) return;
 
         UiRect content = contentBounds();
         int startX = content.left();

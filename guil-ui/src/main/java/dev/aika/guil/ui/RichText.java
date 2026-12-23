@@ -13,17 +13,23 @@ public final class RichText implements TextContent {
 
     private RichText(List<TextSpan> spans) {
         this.spans = List.copyOf(spans);
-        StringBuilder sb = new StringBuilder();
-        for (TextSpan span : this.spans) {
-            sb.append(span.text());
+        if (this.spans.isEmpty()) plainText = "";
+        else if (this.spans.size() == 1) plainText = this.spans.get(0).text();
+        else {
+            StringBuilder sb = new StringBuilder();
+            for (TextSpan span : this.spans) sb.append(span.text());
+            plainText = sb.toString();
         }
-        this.plainText = sb.toString();
+    }
+
+    static RichText single(TextSpan span) {
+        return new RichText(List.of(span));
     }
 
     public static RichText plain(String text) {
         Objects.requireNonNull(text, "text must not be null");
         if (text.isEmpty()) return EMPTY;
-        return new RichText(List.of(TextSpan.of(text)));
+        return single(TextSpan.of(text));
     }
 
     public static RichText of(TextSpan... spans) {
@@ -47,6 +53,11 @@ public final class RichText implements TextContent {
     public List<TextSpan> spans() { return spans; }
     public String plainText() { return plainText; }
     public boolean isEmpty() { return plainText.isEmpty(); }
+
+    boolean isPlain(String value) {
+        if (value.isEmpty()) return spans.isEmpty();
+        return spans.size() == 1 && spans.get(0).isPlain() && plainText.equals(value);
+    }
 
     @Override
     public boolean equals(Object obj) {
