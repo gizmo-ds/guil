@@ -25,8 +25,8 @@ final class CssCascade {
         }
     }
 
-    private final Map<String, Rank> ranks = new HashMap<>();
-    private final Map<String, CssDeclaration> winners = new HashMap<>();
+    private Map<String, Rank> ranks;
+    private Map<String, CssDeclaration> winners;
     private int sheet;
     private boolean inline;
     private boolean logical;
@@ -60,10 +60,15 @@ final class CssCascade {
             cascade.offer(node.css.inline, 0, 0, 0, 0);
         }
         node.css.logical |= cascade.logical;
-        return Map.copyOf(cascade.winners);
+        return cascade.winners == null ? Map.of() : Map.copyOf(cascade.winners);
     }
 
     void offer(List<CssDeclaration> declarations, int ids, int classes, int types, int order) {
+        if (declarations.isEmpty()) return;
+        if (winners == null) {
+            winners = new HashMap<>();
+            ranks = new HashMap<>();
+        }
         Rank rank = new Rank(inline, ids, classes, types, sheet, order);
         for (CssDeclaration declaration : declarations) {
             List<String> parts = SHORTHANDS.get(declaration.name());
