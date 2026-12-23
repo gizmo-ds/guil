@@ -20,6 +20,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - `Ui.variableVirtualList(...)` provides variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
 - Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
 - `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates.
+- Update semantic text in place with `TextNode.inlineContent(...)` or bind it to state with `Ui.inlineText(state, formatter)`.
 - `TextNode.runIndexAt(x, y)` and `HostTextNode.runIndexAt(x, y)` return the source run index used by `onRunClick`.
 - `UiNode.nanoTime()` reads the bound host clock.
 

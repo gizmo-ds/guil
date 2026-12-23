@@ -20,6 +20,7 @@
 - `Ui.variableVirtualList(...)` 提供变高虚拟列表，支持滚动锚定和 `stickToBottom(boolean)` 底部跟随。
 - 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
 - `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针。
+- 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。
 - `TextNode.runIndexAt(x, y)` 和 `HostTextNode.runIndexAt(x, y)` 返回与 `onRunClick` 一致的源 run 下标。
 - `UiNode.nanoTime()` 可读取绑定的宿主单调时钟。
 

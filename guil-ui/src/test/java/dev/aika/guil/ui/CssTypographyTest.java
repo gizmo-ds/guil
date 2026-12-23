@@ -126,6 +126,72 @@ class CssTypographyTest {
     }
 
     @Test
+    void replacingInlineElementsWithIdenticalTextReflowsAndCancelsTheOldPress() {
+        var plain = InlineContent.builder().append("ab").build();
+        var strong = InlineContent.builder().open("strong").append("ab").close().build();
+        var clicks = new ArrayList<Integer>();
+        TextNode node = Ui.inlineText(plain).onRunClick(clicks::add);
+        assertSame(plain, node.inlineContent());
+        var row = Ui.row(node).styleSheet(CssStyleSheet.parse("strong { font-weight: bold; color: red; }"));
+        try (var runtime = new UiRuntime(scope -> row, HOST, 80, 40)) {
+            runtime.layout();
+            assertEquals(8, node.bounds().width());
+            var before = node.resolvedText();
+            assertTrue(runtime.mouseDown(2, 5, 0));
+            node.inlineContent(strong);
+            var canvas = new Canvas();
+            runtime.render(canvas);
+            runtime.mouseUp(2, 5, 0);
+            assertTrue(clicks.isEmpty());
+            assertEquals(12, node.bounds().width());
+            assertEquals(0xffff0000, canvas.draws.get(0).color);
+            assertEquals(0, node.runIndexAt(11, 5));
+            assertSame(strong, node.resolvedText().content());
+            assertTrue(node.resolvedText().metricsRevision() > before.metricsRevision());
+            assertTrue(runtime.mouseDown(2, 5, 0));
+            runtime.mouseUp(2, 5, 0);
+            assertEquals(List.of(0), clicks);
+
+            node.richText(strong.richText());
+            runtime.layout();
+            assertNull(node.inlineContent());
+            assertNull(node.resolvedText());
+            assertEquals(8, node.bounds().width());
+            node.inlineContent(strong).text("ab");
+            assertNull(node.inlineContent());
+        }
+    }
+
+    @Test
+    void boundInlineContentTracksRunsAndResubscribesOnRemount() {
+        var state = new java.util.concurrent.atomic.AtomicReference<State<String>>();
+        UiNode row = Ui.row().styleSheet(CssStyleSheet.parse("strong { font-weight: bold; }"));
+        try (var runtime = new UiRuntime(scope -> {
+            state.set(scope.state("a"));
+            return row.add(Ui.inlineText(state.get(), value -> InlineContent.builder().append("-")
+                .open("strong").append(value).close().build()));
+        }, HOST, 80, 40)) {
+            TextNode node = (TextNode) row.children().get(0);
+            runtime.layout();
+            assertEquals("-a", node.text());
+            assertEquals(10, node.bounds().width());
+            state.get().set("bcd");
+            runtime.layout();
+            assertEquals("-bcd", node.richText().plainText());
+            assertEquals(22, node.bounds().width());
+            assertEquals(1, node.runIndexAt(21, 5));
+            assertTrue(node.resolvedText().run(1).span().bold());
+            row.remove(node);
+            state.get().set("e");
+            assertEquals("-bcd", node.text());
+            row.add(node);
+            runtime.layout();
+            assertEquals("-e", node.text());
+            assertEquals(10, node.bounds().width());
+        }
+    }
+
+    @Test
     void nativeContentReceivesTheSameFontForLayoutAndPaint() {
         class Native implements HostText {
             UiStyle measured;

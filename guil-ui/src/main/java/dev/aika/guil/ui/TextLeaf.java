@@ -20,9 +20,10 @@ abstract class TextLeaf<S extends TextLeaf<S>> extends FluentNode<S> {
     /** Returns the source run index at a layout-space point, or {@code -1} if no run is hit. */
     public abstract int runIndexAt(double x, double y);
 
-    final void clearInline() {
-        inline = null;
-        resolved = null;
+    final void replaceInlineContent(InlineContent content) {
+        inline = content;
+        // Keep the previous snapshot for revision tracking across semantic updates.
+        if (content == null) resolved = null;
         pressedRun = -1;
     }
 

@@ -129,6 +129,11 @@ public final class Ui {
     /** Renders a semantic inline tree with the built-in text layout. */
     public static TextNode inlineText(InlineContent content) { return new TextNode(content); }
 
+    /** Formats semantic inline content on mount and whenever the bound state changes. */
+    public static <T> TextNode inlineText(ReadOnlyState<T> state, Function<T, InlineContent> formatter) {
+        return TextNode.inline(state, formatter);
+    }
+
     /** Delegates semantic text layout, painting and source hit testing to a native engine. */
     public static HostTextNode hostText(InlineContent content, HostTextLayoutEngine engine) {
         return new HostTextNode(content, engine);

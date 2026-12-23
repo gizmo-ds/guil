@@ -131,6 +131,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 - `TextField` 和 `TextArea` 的占位文字支持 `String` 或 `TextContent`，`placeholder()` 返回 `TextContent`。
 - `Ui.text(content)` 为两种 `TextContent` 创建默认不换行的节点。需要换行并按末端对齐时用 `Ui.text(content, true, TextHorizontalAlign.END)`。
 - `TextNode` 和 `HostTextNode` 的文字缩放系数为正且有限的 `float`，例如 `node.scale(1.25f)`，同时影响布局和字形大小。
+- 用 `Ui.inlineText(content)` 创建语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。`node.inlineContent()` 读取源元素树，`node.inlineContent(next)` 原地替换它。调用 `text(...)` 或 `richText(...)` 后，元素树被清除，读取时返回 `null`。
 
 ## CSS 样式
 

@@ -10,7 +10,7 @@ import java.util.function.Function;
 import java.util.function.IntToDoubleFunction;
 import java.util.function.ToDoubleFunction;
 
-/** Retained text leaf supporting plain or {@link RichText} spans and optional width-constrained wrapping. */
+/** Retained plain, rich or semantic inline text with optional width-constrained wrapping. */
 public final class TextNode extends TextLeaf<TextNode> {
     @Override
     TextNode self() { return this; }
@@ -63,8 +63,17 @@ public final class TextNode extends TextLeaf<TextNode> {
         return node;
     }
 
+    static <T> TextNode inline(ReadOnlyState<T> state, Function<T, InlineContent> formatter) {
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        TextNode node = new TextNode(RichText.EMPTY, false);
+        node.bind(state, value -> node.inlineContent(formatter.apply(value)));
+        return node;
+    }
+
     public String text() { return richText.plainText(); }
     public RichText richText() { return richText; }
+    /** The semantic source, or null for plain or rich text. */
+    public InlineContent inlineContent() { return inline; }
     public boolean wrap() { return wrap; }
     public TextHorizontalAlign align() { return align; }
 
@@ -77,7 +86,18 @@ public final class TextNode extends TextLeaf<TextNode> {
         checkMutation();
         if (inline == null && richText.equals(value)) return this;
         richText = value;
-        clearInline();
+        replaceInlineContent(null);
+        invalidate();
+        return this;
+    }
+
+    /** Replaces the source runs and their element tree. Setting plain or rich text clears that tree. */
+    public TextNode inlineContent(InlineContent content) {
+        Objects.requireNonNull(content, "inline content must not be null");
+        checkMutation();
+        if (content.equals(inline)) return this;
+        richText = content.richText();
+        replaceInlineContent(content);
         invalidate();
         return this;
     }

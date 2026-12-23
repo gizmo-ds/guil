@@ -46,7 +46,7 @@ public final class HostTextNode extends TextLeaf<HostTextNode> {
         Objects.requireNonNull(text, "text must not be null");
         checkMutation();
         if (this.text == text) return this;
-        clearInline();
+        replaceInlineContent(null);
         engine = null;
         this.text = text;
         invalidateMeasure();

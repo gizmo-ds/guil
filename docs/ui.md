@@ -131,6 +131,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 - `TextField` and `TextArea` accept `String` or `TextContent` placeholders. `placeholder()` returns `TextContent`.
 - `Ui.text(content)` creates an unwrapped node for either kind of `TextContent`. Use `Ui.text(content, true, TextHorizontalAlign.END)` for wrapping and end alignment.
 - `TextNode` and `HostTextNode` use a positive, finite `float` for text scale, e.g. `node.scale(1.25f)`. This changes both layout and glyph size.
+- Use `Ui.inlineText(content)` or `Ui.inlineText(state, formatter)` for semantic text. `node.inlineContent()` reads the source tree; `node.inlineContent(next)` replaces it in place. Setting `text(...)` or `richText(...)` clears the tree and the getter returns `null`.
 
 ## CSS styles
 
