@@ -128,14 +128,14 @@ class TextMeasurerStyledTest {
         try (UiRuntime runtime = new UiRuntime(scope -> node, () -> measurer, 60, 40)) {
             runtime.layout();
             assertEquals(8, node.bounds().height());
-            assertEquals(-1, node.spanIndexAt(1, 8));
+            assertEquals(-1, node.runIndexAt(1, 8));
 
             node.text("a\nb");
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, -1, -1);
             assertEquals(24, node.bounds().height());
             assertTrue(canvas.clips.isEmpty());
-            assertEquals(0, node.spanIndexAt(1, 23));
+            assertEquals(0, node.runIndexAt(1, 23));
         }
     }
 

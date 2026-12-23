@@ -115,7 +115,7 @@ content.styleSheet(CssStyleSheet.parse("""
 
 继承 `MarkdownRenderer` 接入交互或宿主节点：
 
-覆写 `renderText(MarkdownText)` 处理段落、标题与表格单元格。使用 `Ui.inlineText(text.content())` 可沿用内置排版，也可以传入 `HostTextLayoutEngine` 使用宿主原生文字。两种节点都支持 `onRunClick` 和 `spanIndexAt`。以下示例由宿主提供排版引擎和链接安全策略：
+覆写 `renderText(MarkdownText)` 处理段落、标题与表格单元格。使用 `Ui.inlineText(text.content())` 可沿用内置排版，也可以传入 `HostTextLayoutEngine` 使用宿主原生文字。两种节点的 `runIndexAt` 和 `onRunClick` 都使用与 `MarkdownText.linkTarget` 一致的源 run 下标。命中查询返回 `-1` 时不要调用 `linkTarget`。以下示例由宿主提供排版引擎和链接安全策略：
 
 ```java
 var renderer = new MarkdownRenderer(theme) {

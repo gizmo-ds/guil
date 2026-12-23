@@ -463,7 +463,7 @@ class MarkdownRendererTest implements PaintCanvas {
             assertFalse(node.resolvedText().run(0).span().italic());
             assertTrue(node.resolvedText().run(2).span().italic());
             assertEquals("ab cd ef", node.text());
-            assertEquals(0, node.spanIndexAt(1, 10));
+            assertEquals(0, node.runIndexAt(1, 10));
             runtime.mouseDown(1, 10, 0);
             runtime.mouseUp(1, 10, 0);
             assertEquals(List.of("first"), links);
@@ -806,7 +806,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 runtime.render(this);
                 assertEquals(Math.max(13, width), grid.bounds().width());
                 for (int line = 0; line < 3; line++) {
-                    assertEquals(0, cell.spanIndexAt(cell.bounds().left() + 5, cell.bounds().top() + 3 + line * 9));
+                    assertEquals(0, cell.runIndexAt(cell.bounds().left() + 5, cell.bounds().top() + 3 + line * 9));
                 }
             }
         }
@@ -824,7 +824,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 var cell = (TextNode) cells.get(lines);
                 var bounds = cell.bounds();
                 assertEquals(6 + lines * 9, bounds.height());
-                assertEquals(0, cell.spanIndexAt(bounds.left() + 5, bounds.bottom() - 4));
+                assertEquals(0, cell.runIndexAt(bounds.left() + 5, bounds.bottom() - 4));
             }
         }
     }

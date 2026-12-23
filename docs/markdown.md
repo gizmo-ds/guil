@@ -115,7 +115,7 @@ Inline `strong`, `em`, `del`, `a` and `code` are semantic elements, not layout b
 
 Subclass `MarkdownRenderer` to add interactivity or host-specific nodes:
 
-Override `renderText(MarkdownText)` for paragraphs, headings and table cells. Use `Ui.inlineText(text.content())` for built-in layout or supply a `HostTextLayoutEngine` for native text. Both nodes support `onRunClick` and `spanIndexAt`. For example, with an engine and a host link policy:
+Override `renderText(MarkdownText)` for paragraphs, headings and table cells. Use `Ui.inlineText(text.content())` for built-in layout or supply a `HostTextLayoutEngine` for native text. Both nodes use the same source run index for `runIndexAt`, `onRunClick` and `MarkdownText.linkTarget`. Check for a miss (`-1`) before calling `linkTarget`. For example, with an engine and a host link policy:
 
 ```java
 var renderer = new MarkdownRenderer(theme) {

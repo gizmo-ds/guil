@@ -19,13 +19,14 @@
 - [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器 `Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）可在可用尺寸变化时重建子树。
 - `Ui.variableVirtualList(...)` 提供变高虚拟列表，支持滚动锚定和 `stickToBottom(boolean)` 底部跟随。
 - 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
-- `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针，`TextNode.spanIndexAt(x, y)` 支持查询富文本片段命中下标。
+- `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针。
+- `TextNode.runIndexAt(x, y)` 和 `HostTextNode.runIndexAt(x, y)` 返回与 `onRunClick` 一致的源 run 下标。
 - `UiNode.nanoTime()` 可读取绑定的宿主单调时钟。
 
 ### 修复
 
 - `TextNode` 和 `HostTextNode` 按内容宽度测量换行，避免 Markdown 表格等布局中因内边距和边框裁剪末行文字。
-- `TextNode` 在自定义行高或小数行高下保持多行布局、绘制与片段命中范围一致。
+- `TextNode` 在自定义行高或小数行高下保持多行布局、绘制与 run 命中范围一致。
 - `UiRuntime.advanceAnimations()` 在离场弹层回调中关闭其他弹层时不再崩溃。
 - `VirtualList` 在行更新回调抛出异常时保持列表状态一致。
 - `GraphEditor` 改用宿主时钟计算双击间隔，并避免在缺失端口或 `TITLE_ONLY` 折叠卡片上绘制预览连线。

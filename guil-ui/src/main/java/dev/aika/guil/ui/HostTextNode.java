@@ -104,9 +104,12 @@ public final class HostTextNode extends TextLeaf<HostTextNode> {
         hostMetricsRevision++;
     }
 
-    /** Returns the semantic source run under a layout-space point, or -1 outside visible content. */
+    /**
+     * Returns the source run index in {@link InlineContent#runs()} at a layout-space point,
+     * or {@code -1} if no visible run is hit or the host provides no layout engine.
+     */
     @Override
-    public int spanIndexAt(double x, double y) {
+    public int runIndexAt(double x, double y) {
         if (engine == null || runtime == null || !hasLayout() || !visibleBounds.contains(x, y)) return -1;
         UiRect content = contentBounds();
         if (!content.contains(x, y)) return -1;

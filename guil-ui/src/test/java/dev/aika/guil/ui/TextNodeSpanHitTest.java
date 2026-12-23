@@ -13,35 +13,35 @@ class TextNodeSpanHitTest {
     @Test
     void hitsUnwrappedSpansRespectsPaddingAlignmentAndGuardsInvalidQueries() {
         TextNode detached = Ui.richText(RichText.of(TextSpan.of("ab"), TextSpan.of("cd")));
-        assertEquals(-1, detached.spanIndexAt(1, 1));
+        assertEquals(-1, detached.runIndexAt(1, 1));
 
         TextNode node = Ui.richText(RichText.of(TextSpan.of("ab"), TextSpan.of(""), TextSpan.of("cd")))
             .style(s -> s.size(48, 24).padding(4, 4));
         try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 60, 40)) {
             runtime.layout();
             // Content starts at (4, 4), width=40. "ab" is [4, 14), "cd" is [14, 24), y in [4, 14).
-            assertEquals(-1, node.spanIndexAt(3, 5));
-            assertEquals(-1, node.spanIndexAt(5, 3));
-            assertEquals(0, node.spanIndexAt(4, 4));
-            assertEquals(0, node.spanIndexAt(13.9, 13.9));
-            assertEquals(2, node.spanIndexAt(14, 4));
-            assertEquals(2, node.spanIndexAt(23.9, 13.9));
-            assertEquals(-1, node.spanIndexAt(24, 4));
-            assertEquals(-1, node.spanIndexAt(10, 14));
-            assertEquals(-1, node.spanIndexAt(Double.NaN, 5));
+            assertEquals(-1, node.runIndexAt(3, 5));
+            assertEquals(-1, node.runIndexAt(5, 3));
+            assertEquals(0, node.runIndexAt(4, 4));
+            assertEquals(0, node.runIndexAt(13.9, 13.9));
+            assertEquals(2, node.runIndexAt(14, 4));
+            assertEquals(2, node.runIndexAt(23.9, 13.9));
+            assertEquals(-1, node.runIndexAt(24, 4));
+            assertEquals(-1, node.runIndexAt(10, 14));
+            assertEquals(-1, node.runIndexAt(Double.NaN, 5));
 
             node.align(TextHorizontalAlign.CENTER);
             // Offset = (40 - 20) / 2 = 10 -> "ab" is [14, 24), "cd" is [24, 34).
-            assertEquals(-1, node.spanIndexAt(13, 5));
-            assertEquals(0, node.spanIndexAt(14, 5));
-            assertEquals(2, node.spanIndexAt(24, 5));
-            assertEquals(-1, node.spanIndexAt(34, 5));
+            assertEquals(-1, node.runIndexAt(13, 5));
+            assertEquals(0, node.runIndexAt(14, 5));
+            assertEquals(2, node.runIndexAt(24, 5));
+            assertEquals(-1, node.runIndexAt(34, 5));
 
             node.align(TextHorizontalAlign.END);
             // Offset = 20 -> "ab" is [24, 34), "cd" is [34, 44).
-            assertEquals(-1, node.spanIndexAt(23, 5));
-            assertEquals(0, node.spanIndexAt(24, 5));
-            assertEquals(2, node.spanIndexAt(34, 5));
+            assertEquals(-1, node.runIndexAt(23, 5));
+            assertEquals(0, node.runIndexAt(24, 5));
+            assertEquals(2, node.runIndexAt(34, 5));
         }
     }
 
@@ -57,32 +57,32 @@ class TextNodeSpanHitTest {
         try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 60, 60)) {
             runtime.layout();
             // Line 0: y in [0, 10)
-            assertEquals(0, node.spanIndexAt(0, 5));
-            assertEquals(0, node.spanIndexAt(14, 5));
-            assertEquals(1, node.spanIndexAt(15, 5));
-            assertEquals(1, node.spanIndexAt(34, 5));
-            assertEquals(-1, node.spanIndexAt(35, 5));
+            assertEquals(0, node.runIndexAt(0, 5));
+            assertEquals(0, node.runIndexAt(14, 5));
+            assertEquals(1, node.runIndexAt(15, 5));
+            assertEquals(1, node.runIndexAt(34, 5));
+            assertEquals(-1, node.runIndexAt(35, 5));
             // Line 1: y in [10, 20)
-            assertEquals(1, node.spanIndexAt(0, 15));
-            assertEquals(1, node.spanIndexAt(19, 15));
-            assertEquals(2, node.spanIndexAt(20, 15));
-            assertEquals(2, node.spanIndexAt(34, 15));
+            assertEquals(1, node.runIndexAt(0, 15));
+            assertEquals(1, node.runIndexAt(19, 15));
+            assertEquals(2, node.runIndexAt(20, 15));
+            assertEquals(2, node.runIndexAt(34, 15));
             // Line 2 (empty): y in [20, 30)
-            assertEquals(-1, node.spanIndexAt(5, 25));
+            assertEquals(-1, node.runIndexAt(5, 25));
             // Line 3: y in [30, 40)
-            assertEquals(2, node.spanIndexAt(0, 35));
-            assertEquals(2, node.spanIndexAt(14, 35));
-            assertEquals(-1, node.spanIndexAt(15, 35));
-            assertEquals(-1, node.spanIndexAt(5, 40));
+            assertEquals(2, node.runIndexAt(0, 35));
+            assertEquals(2, node.runIndexAt(14, 35));
+            assertEquals(-1, node.runIndexAt(15, 35));
+            assertEquals(-1, node.runIndexAt(5, 40));
         }
 
         TextNode single = Ui.multilineText("ab\nc").style(s -> s.width(40));
         try (UiRuntime runtime = new UiRuntime(scope -> single, HOST, 60, 40)) {
             runtime.layout();
-            assertEquals(0, single.spanIndexAt(0, 5));
-            assertEquals(-1, single.spanIndexAt(10, 5));
-            assertEquals(0, single.spanIndexAt(4, 15));
-            assertEquals(-1, single.spanIndexAt(5, 15));
+            assertEquals(0, single.runIndexAt(0, 5));
+            assertEquals(-1, single.runIndexAt(10, 5));
+            assertEquals(0, single.runIndexAt(4, 15));
+            assertEquals(-1, single.runIndexAt(5, 15));
         }
     }
 
@@ -94,10 +94,10 @@ class TextNodeSpanHitTest {
         try (UiRuntime runtime = new UiRuntime(scope -> node, host, 60, 100)) {
             runtime.layout();
             // Line origins are 0 and 40 after scaling. The last line extends another 41px.
-            assertEquals(0, node.spanIndexAt(1, 39));
-            assertEquals(1, node.spanIndexAt(1, 40));
-            assertEquals(1, node.spanIndexAt(1, 80));
-            assertEquals(-1, node.spanIndexAt(1, 81));
+            assertEquals(0, node.runIndexAt(1, 39));
+            assertEquals(1, node.runIndexAt(1, 40));
+            assertEquals(1, node.runIndexAt(1, 80));
+            assertEquals(-1, node.runIndexAt(1, 81));
         }
     }
 
@@ -106,8 +106,8 @@ class TextNodeSpanHitTest {
         TextNode node = Ui.text("abcd").style(s -> s.direction(Direction.RTL).size(24, 24).padding(4, 4));
         try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 24, 24)) {
             runtime.layout();
-            assertEquals(-1, node.spanIndexAt(3, 5));
-            assertEquals(0, node.spanIndexAt(4, 5));
+            assertEquals(-1, node.runIndexAt(3, 5));
+            assertEquals(0, node.runIndexAt(4, 5));
         }
     }
 
@@ -128,35 +128,35 @@ class TextNodeSpanHitTest {
         TextNode node = Ui.richText(mixed).scale(2).style(s -> s.width(150).direction(Direction.RTL));
         try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 150, 40)) {
             runtime.layout();
-            assertEquals(-1, node.spanIndexAt(59, 10));
-            assertEquals(4, node.spanIndexAt(60, 10));
-            assertEquals(1, node.spanIndexAt(80, 10));
-            assertEquals(2, node.spanIndexAt(100, 10));
-            assertEquals(3, node.spanIndexAt(110, 10));
-            assertEquals(0, node.spanIndexAt(130, 10));
-            assertEquals(0, node.spanIndexAt(149, 19));
-            assertEquals(-1, node.spanIndexAt(130, 20));
+            assertEquals(-1, node.runIndexAt(59, 10));
+            assertEquals(4, node.runIndexAt(60, 10));
+            assertEquals(1, node.runIndexAt(80, 10));
+            assertEquals(2, node.runIndexAt(100, 10));
+            assertEquals(3, node.runIndexAt(110, 10));
+            assertEquals(0, node.runIndexAt(130, 10));
+            assertEquals(0, node.runIndexAt(149, 19));
+            assertEquals(-1, node.runIndexAt(130, 20));
 
             node.style(s -> s.direction(Direction.LTR));
             runtime.layout();
             // LTR scaled (*2): "אב"(0) [0,20), "ab"(1) [20,40), "-"(2) [40,50), "12"(3) [50,70), "جد"(4) [70,90).
-            assertEquals(0, node.spanIndexAt(0, 10));
-            assertEquals(1, node.spanIndexAt(20, 10));
-            assertEquals(2, node.spanIndexAt(40, 10));
-            assertEquals(3, node.spanIndexAt(50, 10));
-            assertEquals(4, node.spanIndexAt(70, 10));
-            assertEquals(-1, node.spanIndexAt(90, 10));
+            assertEquals(0, node.runIndexAt(0, 10));
+            assertEquals(1, node.runIndexAt(20, 10));
+            assertEquals(2, node.runIndexAt(40, 10));
+            assertEquals(3, node.runIndexAt(50, 10));
+            assertEquals(4, node.runIndexAt(70, 10));
+            assertEquals(-1, node.runIndexAt(90, 10));
         }
     }
 
     @Test
-    void combinesSpanIndexAtWithCursorResolverForInlineLinks() {
+    void combinesRunIndexAtWithCursorResolverForInlineLinks() {
         TextNode paragraph = Ui.richText(RichText.of(
             TextSpan.of("See "),
             TextSpan.colored("guide link", 0xFF80CFFF),
             TextSpan.of(" now")
         )).wrap(true).style(s -> s.width(45));
-        paragraph.cursorResolver((x, y) -> paragraph.spanIndexAt(x, y) == 1 ? POINTER : null);
+        paragraph.cursorResolver((x, y) -> paragraph.runIndexAt(x, y) == 1 ? POINTER : null);
         UiNode page = Ui.column(paragraph).style(s -> s.size(80, 40)).cursor(TEXT);
 
         try (UiRuntime runtime = new UiRuntime(scope -> page, HOST, 80, 40)) {

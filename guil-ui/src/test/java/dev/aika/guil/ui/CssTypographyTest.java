@@ -54,8 +54,8 @@ class CssTypographyTest {
             assertEquals(List.of("AB", "CD"), canvas.texts());
             assertEquals(7, canvas.draws.get(0).x);
             assertEquals(3, canvas.draws.get(1).x);
-            assertEquals(0, node.spanIndexAt(8, 5));
-            assertEquals(1, node.spanIndexAt(4, 15));
+            assertEquals(0, node.runIndexAt(8, 5));
+            assertEquals(1, node.runIndexAt(4, 15));
             assertEquals(first.color(), canvas.draws.get(0).span.color());
             assertTrue(canvas.draws.get(0).span.italic());
             assertTrue(canvas.draws.get(1).span.bold());
@@ -117,11 +117,11 @@ class CssTypographyTest {
             assertEquals(10, node.bounds().width());
             assertEquals(0xff123456, canvas.draws.get(1).color);
             assertTrue(canvas.draws.get(1).span.bold());
-            assertEquals(1, node.spanIndexAt(9, 5));
+            assertEquals(1, node.runIndexAt(9, 5));
             row.styleSheet(null);
             runtime.layout();
             assertEquals(8, node.bounds().width());
-            assertEquals(-1, node.spanIndexAt(9, 5));
+            assertEquals(-1, node.runIndexAt(9, 5));
         }
     }
 

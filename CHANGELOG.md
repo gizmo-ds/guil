@@ -19,13 +19,14 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - [Responsive layout](docs/ui.md#responsive-layout) builders `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height) rebuild subtrees when available size changes.
 - `Ui.variableVirtualList(...)` provides variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
 - Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
-- `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates, and `TextNode.spanIndexAt(x, y)` hit-tests rich-text spans.
+- `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates.
+- `TextNode.runIndexAt(x, y)` and `HostTextNode.runIndexAt(x, y)` return the source run index used by `onRunClick`.
 - `UiNode.nanoTime()` reads the bound host clock.
 
 ### Fixed
 
 - `TextNode` and `HostTextNode` measure wrapped lines using content width so padding and borders no longer clip text in Markdown tables and other layouts.
-- `TextNode` uses consistent multiline heights for layout, painting and span hit testing with custom or fractional line heights.
+- `TextNode` uses consistent multiline heights for layout, painting and run hit testing with custom or fractional line heights.
 - `UiRuntime.advanceAnimations()` no longer crashes when an exiting overlay closes another overlay.
 - `VirtualList` keeps its state consistent when a row updater throws.
 - `GraphEditor` uses the host clock for double-click timing and ignores missing or `TITLE_ONLY` collapsed sockets when drawing preview wires.

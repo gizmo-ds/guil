@@ -48,9 +48,9 @@ class MarkdownHostLayoutTest implements PaintCanvas, HostTextLayoutEngine {
             assertEquals("GO", painted.run(0).text());
             assertEquals(3, painted.run(0).relativeScale(), 0.001);
             assertEquals(0xff123456, ink);
-            assertEquals(-1, node.spanIndexAt(1, 4));
-            assertEquals(0, node.spanIndexAt(49, 4));
-            assertEquals(1, node.spanIndexAt(51, 4));
+            assertEquals(-1, node.runIndexAt(1, 4));
+            assertEquals(0, node.runIndexAt(49, 4));
+            assertEquals(1, node.runIndexAt(51, 4));
             int prepared = layouts;
             var initial = painted;
             page.addClass("hot");
@@ -67,7 +67,7 @@ class MarkdownHostLayoutTest implements PaintCanvas, HostTextLayoutEngine {
             runtime.render(this);
             assertTrue(painted.metricsRevision() > initial.metricsRevision());
             assertTrue(layouts > prepared);
-            assertEquals(0, node.spanIndexAt(51, 4));
+            assertEquals(0, node.runIndexAt(51, 4));
             runtime.mouseDown(51, 4, 0);
             runtime.mouseUp(51, 4, 0);
             assertEquals(List.of("page:go"), opened);
@@ -75,14 +75,14 @@ class MarkdownHostLayoutTest implements PaintCanvas, HostTextLayoutEngine {
             runtime.render(this);
             assertEquals(Direction.RTL, request.direction());
             assertEquals(TextHorizontalAlign.END, request.align());
-            assertEquals(-1, node.spanIndexAt(4, 4));
-            assertEquals(1, node.spanIndexAt(116, 4));
+            assertEquals(-1, node.runIndexAt(4, 4));
+            assertEquals(1, node.runIndexAt(116, 4));
             long revision = request.metricsRevision();
             runtime.invalidateTextMetrics();
             runtime.render(this);
             assertTrue(request.metricsRevision() > revision);
         }
-        assertEquals(-1, node.spanIndexAt(4, 4));
+        assertEquals(-1, node.runIndexAt(4, 4));
         assertNull(node.resolvedText());
     }
 

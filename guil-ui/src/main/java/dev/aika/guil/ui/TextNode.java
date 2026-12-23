@@ -126,13 +126,14 @@ public final class TextNode extends TextLeaf<TextNode> {
     }
 
     /**
-     * Returns the index in {@link #richText()}{@code .spans()} rendered at an untransformed layout
-     * coordinate (the same space as {@link #bounds()} and pointer handlers), or {@code -1} if the
-     * point misses the text or the node is detached or unlaid out. Hit testing is limited to the
-     * content box, even when overflowing text is visible in the padding or border.
+     * Returns the source run index at an untransformed layout coordinate (the same space as
+     * {@link #bounds()} and pointer handlers), or {@code -1} for a miss or a detached or unlaid
+     * out node. For rich text, this is the index in {@link #richText()}{@code .spans()}, even
+     * when a span wraps across lines. Hit testing is limited to the content box, even when
+     * overflowing text is visible in the padding or border.
      */
     @Override
-    public int spanIndexAt(double x, double y) {
+    public int runIndexAt(double x, double y) {
         if (runtime == null || !hasLayout() || richText.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
             return -1;
         }

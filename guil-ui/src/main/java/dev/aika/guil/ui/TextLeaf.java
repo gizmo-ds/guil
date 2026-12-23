@@ -16,7 +16,9 @@ abstract class TextLeaf<S extends TextLeaf<S>> extends FluentNode<S> {
     TextLeaf() { super(Node.leaf(), List.of(), false); }
 
     abstract void clearMeasurements();
-    public abstract int spanIndexAt(double x, double y);
+
+    /** Returns the source run index at a layout-space point, or {@code -1} if no run is hit. */
+    public abstract int runIndexAt(double x, double y);
 
     final void clearInline() {
         inline = null;
@@ -46,7 +48,10 @@ abstract class TextLeaf<S extends TextLeaf<S>> extends FluentNode<S> {
         metricsInvalid = false;
     }
 
-    /** Handles a primary press and release on the same source run. Pass null to remove. */
+    /**
+     * Passes the source run index from {@link #runIndexAt(double, double)} to the action when
+     * the primary button is pressed and released on the same run. Pass {@code null} to remove it.
+     */
     public S onRunClick(IntConsumer action) {
         checkMutation();
         runClick = action;
@@ -60,7 +65,7 @@ abstract class TextLeaf<S extends TextLeaf<S>> extends FluentNode<S> {
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || runClick == null) return false;
-        pressedRun = spanIndexAt(x, y);
+        pressedRun = runIndexAt(x, y);
         return pressedRun >= 0;
     }
 
@@ -69,7 +74,7 @@ abstract class TextLeaf<S extends TextLeaf<S>> extends FluentNode<S> {
         if (button != 0 || pressedRun < 0) return false;
         int index = pressedRun;
         pressedRun = -1;
-        if (inside && runClick != null && spanIndexAt(x, y) == index) runClick.accept(index);
+        if (inside && runClick != null && runIndexAt(x, y) == index) runClick.accept(index);
         return true;
     }
 
