@@ -12,7 +12,10 @@
 
 - [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
-- 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`）、`surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)` 与自绘 `StylePart` 句柄（`createPart`、`stylePart`）。
+- 可用 `runtime.styleSheet()` 和 `node.styleSheet()` 分别读取全局和局部样式表。
+- 可用 `id()`、`styleType()`、`hasClass(name)` 和 `classes()` 查询节点的 CSS 身份。
+- 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`）、`surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)` 与自绘 `StylePart` 句柄（`createPart`、`partHandle`）。
+- 可用 `focused()` 和 `focusVisible()` 读取自绘部件的焦点状态。
 - 宿主可依据 `TextSpan.fontFamily()` 和 `fontWeight()` 选择字体，通过 `PaintCanvas` 透明度图层整体合成子树，并借助 `HostTextLayoutEngine`、`InlineContent` 与 `ResolvedText`（配合 `onRunClick`）提供原生富文本排版。
 - 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 将 Markdown 解析并渲染为 GUIL 节点，支持按需虚拟化渲染文档块（`Markdown.renderVirtual(...)`、`MarkdownRenderer.renderVirtual(...)` 及 `estimateBlockHeight` / `BlockId` 钩子）。
 - RTL（从右向左）布局与界面支持涵盖内置控件、滚动、文本编辑、锚定弹层和 `guil-markdown`，提供宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本行几何与视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。

@@ -12,7 +12,10 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 - The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
-- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`), `surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)`, and custom painted `StylePart` handles (`createPart`, `stylePart`).
+- Inspect global and local stylesheets with `runtime.styleSheet()` and `node.styleSheet()`.
+- Query a node's CSS identity with `id()`, `styleType()`, `hasClass(name)` and `classes()`.
+- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`), `surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)`, and custom painted `StylePart` handles (`createPart`, `partHandle`).
+- Read a painted part's focus state with `focused()` and `focusVisible()`.
 - Hosts can select fonts from `TextSpan.fontFamily()` and `fontWeight()`, implement `PaintCanvas` opacity layers for group compositing, and provide native rich-text layout via `HostTextLayoutEngine`, `InlineContent` and `ResolvedText` (with `onRunClick`).
 - The optional [`guil-markdown`](docs/markdown.md) module parses and renders Markdown as GUIL nodes, including on-demand virtualized block rendering (`Markdown.renderVirtual(...)` and `MarkdownRenderer.renderVirtual(...)` with `estimateBlockHeight` and `BlockId` hooks).
 - Right-to-left (RTL) layout and UI support spans controls, scrolling, text editing, anchored overlays and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`) and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).

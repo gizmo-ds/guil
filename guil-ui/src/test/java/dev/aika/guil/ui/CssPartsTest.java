@@ -32,6 +32,27 @@ class CssPartsTest {
     }
 
     @Test
+    void repeatedPartsTrackFocusAndVisibilityIndependently() {
+        var control = Ui.row();
+        var first = control.createPart("item");
+        var second = control.createPart("item");
+
+        first.focused(true, false);
+        assertTrue(first.focused());
+        assertFalse(first.focusVisible());
+
+        first.focused(true, true);
+        assertTrue(first.focused());
+        assertTrue(first.focusVisible());
+        assertFalse(second.focused());
+        assertFalse(second.focusVisible());
+
+        first.focused(false, true);
+        assertFalse(first.focused());
+        assertFalse(first.focusVisible());
+    }
+
+    @Test
     void changingOneVariablePreservesOtherDeclarationsAndSkipsUnrelatedConsumers() {
         var left = Ui.row().style("color: var(--a, red)");
         var right = Ui.row().style("color: var(--b)");

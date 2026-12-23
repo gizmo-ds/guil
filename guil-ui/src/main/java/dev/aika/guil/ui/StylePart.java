@@ -52,6 +52,8 @@ public final class StylePart {
     }
     public boolean hovered() { return (states & CssData.HOVER) != 0; }
     public boolean active() { return (states & CssData.ACTIVE) != 0; }
+    public boolean focused() { return (states & CssData.FOCUS) != 0; }
+    public boolean focusVisible() { return (states & CssData.FOCUS_VISIBLE) != 0; }
     public void hovered(boolean on) {
         owner.checkMutation();
         if (hit != null) throw new IllegalStateException("Automatic part hit testing is enabled");
