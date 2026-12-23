@@ -251,6 +251,40 @@ class CssStyleSheetTest {
     }
 
     @Test
+    void generalSiblingFollowsNestedPointerAndFocusPathsIndependently() {
+        Button first = Ui.button("one").style(s -> s.size(30, 10));
+        Button second = Ui.button("two").style(s -> s.size(30, 10));
+        UiNode middle = Ui.row().addClass("target").style(s -> s.height(10));
+        UiNode last = Ui.row().addClass("target").style(s -> s.height(10));
+        UiNode root = Ui.column(Ui.column(first), middle, Ui.column(second), last).styleSheet(CssStyleSheet.parse("""
+            column:hover ~ .target { color: red; }
+            column:focus-within ~ .target { background: blue; }
+            column:not(:hover) ~ .target { border-color: green; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            runtime.mouseMove(1, first.bounds().top() + 1);
+            assertTrue(runtime.focus(second));
+            assertEquals(0xffff0000, middle.style().textColor());
+            assertEquals(0xffff0000, last.style().textColor());
+            assertNull(middle.style().backgroundColor());
+            assertEquals(0xff0000ff, last.style().backgroundColor());
+            assertNull(middle.style().borderColor());
+            assertNotNull(last.style().borderColor());
+
+            runtime.mouseMove(1, second.bounds().top() + 1);
+            assertTrue(runtime.focus(first));
+            assertNull(middle.style().textColor());
+            assertEquals(0xffff0000, last.style().textColor());
+            assertEquals(0xff0000ff, middle.style().backgroundColor());
+            assertNotNull(middle.style().borderColor());
+            runtime.mouseMove(1, last.bounds().top() + 1);
+            runtime.focus(null);
+            assertNull(last.style().textColor());
+            assertNull(last.style().backgroundColor());
+        }
+    }
+
+    @Test
     void combinedSheetsTrackNestedStateAcrossChildAndSiblingCombinators() {
         UiNode label = Ui.row().addClass("label");
         UiNode badge = Ui.row().addClass("badge");

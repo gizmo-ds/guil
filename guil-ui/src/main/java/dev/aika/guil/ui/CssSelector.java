@@ -60,10 +60,20 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                 if (node != scope && node.parent() != null) {
                     if (part.combinator == '+' || part.combinator == '~') {
                         children = node.parent().children;
-                        int index = CssChildIndex.of(node.parent()).index(node) - 1;
+                        CssChildIndex indices = CssChildIndex.of(node.parent());
+                        int index = indices.index(node) - 1;
                         if (part.combinator == '~') {
-                            sibling = index - 1;
-                            siblingPart = part.previous;
+                            int required = part.previous.required;
+                            if ((required & (CssData.HOVER | CssData.FOCUS_WITHIN)) != 0 && node.runtime != null) {
+                                // Jump to the only possible predecessor instead of rescanning every prefix.
+                                UiNode target = node.runtime.interactionChild(node.parent(), required);
+                                int at = target == null ? -1 : indices.index(target);
+                                index = at <= index ? at : -1;
+                                sibling = -1;
+                            } else {
+                                sibling = index - 1;
+                                siblingPart = part.previous;
+                            }
                         }
                         node = index < 0 ? null : children.get(index);
                     } else {

@@ -1354,6 +1354,17 @@ public final class UiRuntime implements AutoCloseable {
         return root;
     }
 
+    // At most one child of a given parent belongs to each interaction path.
+    UiNode interactionChild(UiNode parent, int required) {
+        CssPath path = (required & CssData.HOVER) != 0 ? hoverPath : focusPath;
+        for (int i = path.nodes.size() - 1; i >= 0; i--) {
+            UiNode node = path.nodes.get(i);
+            if (node.parent == parent) return node;
+            if (node == parent) break;
+        }
+        return null;
+    }
+
     // Parent links are already severed when a child is unbound. Retain each path so
     // that the old ancestors can be cleared without scanning the rest of the tree.
     private static final class CssPath {
