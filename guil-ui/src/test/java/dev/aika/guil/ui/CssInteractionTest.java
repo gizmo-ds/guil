@@ -174,6 +174,65 @@ class CssInteractionTest {
     }
 
     @Test
+    void hoverInsideRootSkipsSubtreesWhenScopeOrAttributesDoNotMatch() {
+        StyleProbe[] leaves = new StyleProbe[64];
+        for (int i = 0; i < leaves.length; i++) leaves[i] = probe("leaf");
+        leaves[0].addClass("title");
+        UiNode card = Ui.column(leaves).style(s -> s.size(80, 640));
+        UiNode root = Ui.column(card).style(s -> s.size(80, 660)).styleSheet(CssStyleSheet.parse("""
+            :root:hover .title { color: blue; }
+            [data-role=card]:hover .title { background-color: red; }
+            [data-role=card]:not(:hover) .title { border-color: red; }
+            :where(:root:hover, [data-role=card]:hover) .title { color: blue; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 80, 660)) {
+            runtime.mouseMove(5, 650);
+            assertEquals(0xff0000ff, leaves[0].style().textColor());
+            int[] before = new int[leaves.length];
+            for (int i = 0; i < leaves.length; i++) before[i] = leaves[i].computations;
+            runtime.mouseMove(5, 5);
+            assertTrue((leaves[0].cssStates() & CssData.HOVER) != 0);
+            runtime.mouseMove(5, 650);
+            assertEquals(0, card.cssStates() & CssData.HOVER);
+            for (int i = 0; i < leaves.length; i++) assertEquals(before[i], leaves[i].computations);
+        }
+    }
+
+    @Test
+    void scopedStateTracksAttributeChangesOnAncestorsAndPartOwners() {
+        StyleProbe title = probe("leaf", "title");
+        UiNode card = Ui.column(title).registerParts("thumb").style(s -> s.size(80, 10))
+            .styleSheet(CssStyleSheet.parse("""
+                .title:is(:root[data-role=card i]:hover > .title) { color: red; }
+                :root[data-role]:not(:hover)::part(thumb) { background-color: blue; }
+                """));
+        UiNode root = Ui.column(card).style(s -> s.size(80, 60))
+            .styleSheet(CssStyleSheet.parse(":root:hover .title { border-color: red; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 80, 60)) {
+            runtime.mouseMove(5, 55);
+            card.attribute("data-role", "other");
+            assertEquals(0xff0000ff, card.partStyle("thumb").backgroundColor());
+            int before = title.computations;
+            runtime.mouseMove(5, 5);
+            assertEquals(before, title.computations);
+            assertNull(card.partStyle("thumb").backgroundColor());
+            card.attribute("data-role", "CARD");
+            assertEquals(0xffff0000, title.style().textColor());
+            assertNull(card.partStyle("thumb").backgroundColor());
+            runtime.mouseMove(5, 55);
+            assertNull(title.style().textColor());
+            assertEquals(0xff0000ff, card.partStyle("thumb").backgroundColor());
+            runtime.mouseMove(5, 5);
+            assertEquals(0xffff0000, title.style().textColor());
+            assertNull(card.partStyle("thumb").backgroundColor());
+            card.attribute("data-role", null);
+            assertNull(title.style().textColor());
+            runtime.mouseMove(5, 55);
+            assertNull(card.partStyle("thumb").backgroundColor());
+        }
+    }
+
+    @Test
     void adjacentStateRefreshesOnlyTheNextBranchAcrossNestedScopes() {
         UiNode source = Ui.row().addClass("source").style(s -> s.size(80, 10))
             .styleSheet(CssStyleSheet.parse(":root:hover ~ .other { color: red; }"));

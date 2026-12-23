@@ -15,8 +15,8 @@ final class CssStateIndex {
 
     // Functional selectors share their subject with the enclosing compound, but not its predecessors.
     private record Candidate(CssSelector.Compound part, Candidate enclosing) {
-        boolean matches(UiNode node) {
-            return part.matchesIdentity(node) && (enclosing == null || enclosing.matches(node));
+        boolean matches(UiNode node, UiNode root) {
+            return part.matchesCandidate(node, root) && (enclosing == null || enclosing.matches(node, root));
         }
 
         String key() {
@@ -71,19 +71,19 @@ final class CssStateIndex {
     }
 
     int impact(UiNode node, UiNode root, int bits) {
-        int result = lookup(null, node, bits) | lookup(node.cssType(), node, bits);
-        if (node.cssId() != null) result |= lookup(node.cssId(), node, bits);
-        for (String name : node.cssClasses()) result |= lookup(name, node, bits);
+        int result = lookup(null, node, root, bits) | lookup(node.cssType(), node, root, bits);
+        if (node.cssId() != null) result |= lookup(node.cssId(), node, root, bits);
+        for (String name : node.cssClasses()) result |= lookup(name, node, root, bits);
         return node == root ? result & ~SIBLINGS : result;
     }
 
-    private int lookup(String key, UiNode node, int bits) {
+    private int lookup(String key, UiNode node, UiNode root, int bits) {
         List<Entry> entries = buckets.get(key);
         if (entries == null) return 0;
         int result = 0;
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
-            if ((entry.candidate.part.required() & bits) != 0 && entry.candidate.matches(node)
+            if ((entry.candidate.part.required() & bits) != 0 && entry.candidate.matches(node, root)
                     && CssStyleSheet.applies(entry.condition, node)) result |= entry.impact;
         }
         return result;

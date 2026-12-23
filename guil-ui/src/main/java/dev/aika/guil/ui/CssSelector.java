@@ -12,16 +12,28 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
         return (states & partStates) == partStates && (states & excludedPartStates) == 0;
     }
     interface Test {
+        Test ROOT = (node, scope) -> node == scope;
+
         boolean matches(UiNode node, UiNode scope);
     }
 
     record Compound(String type, String id, List<String> classes, int required, List<Test> tests,
                     Compound previous, char combinator) {
-        boolean matchesIdentity(UiNode node) {
+        private boolean matchesIdentity(UiNode node) {
             if (type != null && !type.equals(node.cssType())) return false;
             if (id != null && !id.equals(node.cssId())) return false;
             for (int i = 0; i < classes.size(); i++) {
                 if (!node.cssClasses().contains(classes.get(i))) return false;
+            }
+            return true;
+        }
+
+        // State changes include exits. Only reject on local facts independent of the changed state.
+        boolean matchesCandidate(UiNode node, UiNode scope) {
+            if (!matchesIdentity(node)) return false;
+            for (int i = 0; i < tests.size(); i++) {
+                Test test = tests.get(i);
+                if ((test == Test.ROOT || test instanceof Attribute) && !test.matches(node, scope)) return false;
             }
             return true;
         }
@@ -259,7 +271,7 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                             }
                         } else {
                             Test test = switch (name) {
-                                case "root" -> (node, scope) -> node == scope;
+                                case "root" -> Test.ROOT;
                                 case "empty" -> (node, scope) -> node.children.isEmpty();
                                 case "only-child" -> (node, scope) -> node == scope || node.parent() == null
                                     || node.parent().children.size() == 1;
@@ -278,7 +290,7 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                             else {
                                 if (tests == null) tests = new ArrayList<>();
                                 tests.add(test);
-                                siblings |= !name.equals("root");
+                                siblings |= test != Test.ROOT;
                             }
                             classes++;
                         }
