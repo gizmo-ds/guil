@@ -39,6 +39,10 @@ public final class UiTheme {
     private final Dropdown.OptionPainter dropdownOptionPainter;
     private final Tabs.TabPainter tabPainter;
     private final Tabs.ArrowPainter tabArrowPainter;
+    private final Tree.RowPainter treeRowPainter;
+    private final Tree.IndicatorPainter treeIndicatorPainter;
+    private final Integer treeLineColor;
+    private final Tree.LinePainter treeLinePainter;
     private final CustomPainter dropdownArrowPainter;
     private final CustomPainter cycleIndicatorPainter;
     private final CustomPainter panelPainter;
@@ -77,6 +81,10 @@ public final class UiTheme {
         this.dropdownOptionPainter = b.dropdownOptionPainter;
         this.tabPainter = b.tabPainter;
         this.tabArrowPainter = b.tabArrowPainter;
+        this.treeRowPainter = b.treeRowPainter;
+        this.treeIndicatorPainter = b.treeIndicatorPainter;
+        this.treeLineColor = b.treeLineColor;
+        this.treeLinePainter = b.treeLinePainter;
         this.dropdownArrowPainter = b.dropdownArrowPainter;
         this.cycleIndicatorPainter = b.cycleIndicatorPainter;
         this.panelPainter = b.panelPainter;
@@ -138,6 +146,17 @@ public final class UiTheme {
     public Tabs.TabPainter tabPainter() { return tabPainter; }
     /** Optional full painter for each overflow arrow button in {@link Tabs}. */
     public Tabs.ArrowPainter tabArrowPainter() { return tabArrowPainter; }
+    /** Optional surface painter for {@link Tree} rows. */
+    public Tree.RowPainter treeRowPainter() { return treeRowPainter; }
+    /** Optional painter for the expansion indicator on each {@link Tree} branch. */
+    public Tree.IndicatorPainter treeIndicatorPainter() { return treeIndicatorPainter; }
+    /** Connector color for {@link Tree} rows. Defaults to {@link #textColor()} at 20% of its alpha. */
+    public int treeLineColor() {
+        if (treeLineColor != null) return treeLineColor;
+        return (int) Math.round((textColor >>> 24) * 0.2) << 24 | (textColor & 0xffffff);
+    }
+    /** Optional painter for each {@link Tree} connector segment. */
+    public Tree.LinePainter treeLinePainter() { return treeLinePainter; }
     public CustomPainter dropdownArrowPainter() { return dropdownArrowPainter; }
     public CustomPainter cycleIndicatorPainter() { return cycleIndicatorPainter; }
     /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
@@ -178,6 +197,10 @@ public final class UiTheme {
         private Dropdown.OptionPainter dropdownOptionPainter;
         private Tabs.TabPainter tabPainter;
         private Tabs.ArrowPainter tabArrowPainter;
+        private Tree.RowPainter treeRowPainter;
+        private Tree.IndicatorPainter treeIndicatorPainter;
+        private Integer treeLineColor;
+        private Tree.LinePainter treeLinePainter;
         private CustomPainter dropdownArrowPainter;
         private CustomPainter cycleIndicatorPainter;
         private CustomPainter panelPainter;
@@ -218,6 +241,10 @@ public final class UiTheme {
             this.dropdownOptionPainter = t.dropdownOptionPainter;
             this.tabPainter = t.tabPainter;
             this.tabArrowPainter = t.tabArrowPainter;
+            this.treeRowPainter = t.treeRowPainter;
+            this.treeIndicatorPainter = t.treeIndicatorPainter;
+            this.treeLineColor = t.treeLineColor;
+            this.treeLinePainter = t.treeLinePainter;
             this.dropdownArrowPainter = t.dropdownArrowPainter;
             this.cycleIndicatorPainter = t.cycleIndicatorPainter;
             this.panelPainter = t.panelPainter;
@@ -279,6 +306,11 @@ public final class UiTheme {
         public Builder tabPainter(Tabs.TabPainter painter) { this.tabPainter = painter; return this; }
         /** Pass {@code null} to restore the built-in chevrons and button backgrounds. */
         public Builder tabArrowPainter(Tabs.ArrowPainter painter) { this.tabArrowPainter = painter; return this; }
+        public Builder treeRowPainter(Tree.RowPainter painter) { this.treeRowPainter = painter; return this; }
+        public Builder treeIndicatorPainter(Tree.IndicatorPainter painter) { this.treeIndicatorPainter = painter; return this; }
+        /** Pass null to follow the theme text color at 20% of its alpha. */
+        public Builder treeLineColor(Integer argb) { this.treeLineColor = argb; return this; }
+        public Builder treeLinePainter(Tree.LinePainter painter) { this.treeLinePainter = painter; return this; }
         /** Replaces the default glyph. The clipped context describes the slot and its owning button. */
         public Builder dropdownArrowPainter(CustomPainter painter) {
             this.dropdownArrowPainter = painter;

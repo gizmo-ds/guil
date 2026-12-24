@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [分割面板](#分割面板) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 无预设样式的控件
 
@@ -98,6 +98,63 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **静态数据：** `Ui.variableVirtualList(items, 32, Message::id, m -> Ui.multilineText(m.text()))` 在构建时读取一次普通的 `List<Message>`，无需 `UiScope` 和更新回调。也可以传入按项估算高度的函数。
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
+
+### 树形控件
+
+`Ui.tree(...)` 可接收多个根节点。每个 `Tree.Item` 的首个参数是 `String` 或 `TextContent` 标签，其后依次传入子节点。
+
+`.prefix(node)` 位于箭头与标签之间，`.suffix(node)` 对齐行尾。两者都能传入任意尚未挂载的 `UiNode`，包括自定义绘制节点和可交互的组件树。控件自行处理点击。复用同一个 `Item` 时请传入工厂，为每个位置分别创建节点：
+
+```java
+var item = new Tree.Item("音频")
+    .prefix(() -> Ui.custom(ctx -> {
+        var b = ctx.bounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), ctx.textColor());
+    }).style(s -> s.size(8, 8)))
+    .suffix(() -> Ui.checkbox("静音"));
+```
+
+用 `tree::part(prefix)` 和 `tree::part(suffix)` 设置插槽容器样式。
+
+`tree.leafIndent(8)` 将叶节点前缀或标签前的空箭头位缩至 8 个逻辑像素，不改变分支位置和层级间距。设为 `0` 取消留白，`-1` 恢复跟随 `UiMetrics.treeIndent()`（默认）。也可绑定 `ReadOnlyState<Integer>`。
+
+```java
+var selected = scope.state(-1);
+var open = scope.state(true);
+var tree = Ui.tree(
+    new Tree.Item("设置", new Tree.Item("音频"), new Tree.Item("视频")),
+    new Tree.Item("帮助")
+).selectedIndex(selected).expanded(0, open);
+```
+
+索引从 `0` 开始，按先序遍历编号，隐藏节点也计入其中。即使折叠“设置”，“帮助”的索引仍为 `3`。`selectedIndex()` 默认为 `-1`（未选中），调用 `selectedIndex(-1)` 可清除选择。分支默认折叠，用 `expanded(index)` 查询，`expanded(index, true)` 展开。两种设置方法也可像上例一样绑定可写状态。用 `onChange(index -> ...)` 监听选择变化，`onExpand((index, expanded) -> ...)` 监听展开与折叠。`disabled(...)` 接受布尔值或 `ReadOnlyState<Boolean>`，用于禁用输入。
+
+点击指示器只切换展开状态，点击行的其他区域只选中该行。上下键选中上一行或下一行可见节点，Home/End 选中首行或末行可见节点。向右方向键展开分支，已展开时进入第一个子节点；向左方向键折叠已展开的分支，否则移至父节点。RTL 下左右方向键的作用互换。Enter 或空格键选中当前行。
+
+每行提供 `treeitem` 角色和 `aria-selected` 属性，分支另有 `aria-expanded`。可用 CSS 设置 `tree::part(row)`、`tree::part(indicator)` 和 `tree::part(label)` 的样式。自定义绘制时，`UiTheme.treeRowPainter()` 对应的绘制器接收 `(context, index, selected)`，`treeIndicatorPainter()` 对应的绘制器接收 `(context, expanded)`。`UiMetrics.treeIndent()` 默认每级缩进 24。
+
+连接线默认关闭。用 `tree.showLines(true)` 开启，或用 `tree.showLines(state)` 绑定 `ReadOnlyState<Boolean>`，用 `tree.showLines()` 读取当前设置。竖线从父节点展开箭头下方延伸至最后一个子节点的行中心，横线连接每个分支和叶节点。
+
+```css
+tree::part(line) { background-color: #8090a0; width: 2px; }
+```
+
+`width` 同时设置横线和竖线的粗细。`background-color` 覆盖 `UiTheme.treeLineColor()`（默认使用不透明度为 20% 的文字颜色）。如需自定义绘制，可将 `Tree.LinePainter` 传给 `UiTheme.treeLinePainter(...)`。其 `paint(context, line)` 接收的 `Tree.Line` 提供 `bounds()`、`color()`、`vertical()` 和 `index()`（竖线对应父节点索引，横线对应子节点索引）。
+
+#### 虚拟滚动
+
+虚拟滚动默认关闭。请在挂载前开启，并限制树形控件的高度：
+
+```java
+var muted = scope.state(false);
+var tree = Ui.tree(new Tree.Item("音频").suffix(() -> Ui.checkbox("静音", muted)))
+    .virtualScroll(true).rowHeight(24).overscan(3)
+    .style(s -> s.height(400));
+```
+
+只挂载视口内的行及其上下各 `overscan` 行。`overscan` 默认为 1，可设为 0 或更大的整数。`rowHeight` 指定固定行高，必须为正数（默认 24 个逻辑像素）。树形控件的 CSS `gap` 另计为行间距。
+
+滚动不改变选中状态、展开状态和先序索引。直接传入的插槽节点会复用，但行重新挂载时会再次调用前后缀工厂。若要保留用户的修改，请像上例中的 `muted` 一样，将控件绑定到外部状态。
 
 ## 分割面板
 
@@ -275,6 +332,7 @@ var palette = new CssParser().register(accent).parse("panel { accent-color: #72d
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |
 | `cycle-button` | `trigger`, `indicator` |
 | `collapsible` | `header`, `indicator`, `content` |
+| `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
 | `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
 
 两个方向的滚动条可用 `scrollbar` 分别匹配，部件状态相互独立。`scrollView.scrollbarTrack(true)` 和 `scrollView.scrollbarThumb(true)` 返回垂直滚动条的部件，传入 `false` 获取水平滚动条的部件。

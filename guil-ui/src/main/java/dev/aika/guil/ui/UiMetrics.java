@@ -8,12 +8,23 @@ public record UiMetrics(
     int dropdownArrowWidth, IndicatorLayout dropdownArrowLayout, int dropdownMenuInset,
     int cycleIndicatorWidth, IndicatorLayout cycleIndicatorLayout,
     int tabGap, int tabPaddingVertical, int tabPaddingHorizontal, int tabContentGap,
-    int tabIconSize, int tabIconGap, int tabArrowWidth
+    int tabIconSize, int tabIconGap, int tabArrowWidth,
+    int treeIndent
 ) {
     /** Reserve a natural-sized indicator only when styled or painted. */
     public static final int AUTO_INDICATOR = -2;
     public static final UiMetrics DEFAULT = new UiMetrics(4, AUTO_INDICATOR, IndicatorLayout.INLINE, 0,
         AUTO_INDICATOR, IndicatorLayout.INLINE, 0, 0, 0, 0, 12, 0, 16);
+
+    /** Uses the default tree indentation of 24 logical pixels. */
+    public UiMetrics(int scrollbarThickness, int dropdownArrowWidth, IndicatorLayout dropdownArrowLayout,
+                     int dropdownMenuInset, int cycleIndicatorWidth, IndicatorLayout cycleIndicatorLayout,
+                     int tabGap, int tabPaddingVertical, int tabPaddingHorizontal, int tabContentGap,
+                     int tabIconSize, int tabIconGap, int tabArrowWidth) {
+        this(scrollbarThickness, dropdownArrowWidth, dropdownArrowLayout, dropdownMenuInset,
+            cycleIndicatorWidth, cycleIndicatorLayout, tabGap, tabPaddingVertical, tabPaddingHorizontal,
+            tabContentGap, tabIconSize, tabIconGap, tabArrowWidth, 24);
+    }
 
     public UiMetrics {
         Objects.requireNonNull(dropdownArrowLayout, "dropdownArrowLayout");
@@ -28,6 +39,7 @@ public record UiMetrics(
         if (tabIconSize < 0) throw new IllegalArgumentException("tabIconSize must be non-negative");
         if (tabIconGap < 0) throw new IllegalArgumentException("tabIconGap must be non-negative");
         if (tabArrowWidth <= 0) throw new IllegalArgumentException("tabArrowWidth must be positive");
+        if (treeIndent <= 0) throw new IllegalArgumentException("treeIndent must be positive");
     }
 
     public static Builder builder() { return DEFAULT.toBuilder(); }
@@ -39,6 +51,7 @@ public record UiMetrics(
         private IndicatorLayout dropdownArrowLayout, cycleIndicatorLayout;
         private int tabGap, tabPaddingVertical, tabPaddingHorizontal, tabContentGap;
         private int tabIconSize, tabIconGap, tabArrowWidth;
+        private int treeIndent;
 
         private Builder(UiMetrics metrics) {
             scrollbarThickness = metrics.scrollbarThickness;
@@ -54,6 +67,7 @@ public record UiMetrics(
             tabIconSize = metrics.tabIconSize;
             tabIconGap = metrics.tabIconGap;
             tabArrowWidth = metrics.tabArrowWidth;
+            treeIndent = metrics.treeIndent;
         }
 
         /** Positive track thickness (default 4). Use {@link ScrollView#showScrollbar} to hide tracks. */
@@ -78,11 +92,13 @@ public record UiMetrics(
         public Builder tabIconGap(int pixels) { tabIconGap = pixels; return this; }
         /** Defaults to 16. Each overflow button occupies at most a quarter of the strip. */
         public Builder tabArrowWidth(int pixels) { tabArrowWidth = pixels; return this; }
+        /** Positive indentation per tree level and width of the indicator slot (default 24). */
+        public Builder treeIndent(int pixels) { treeIndent = pixels; return this; }
 
         public UiMetrics build() {
             return new UiMetrics(scrollbarThickness, dropdownArrowWidth, dropdownArrowLayout, dropdownMenuInset,
                 cycleIndicatorWidth, cycleIndicatorLayout, tabGap, tabPaddingVertical, tabPaddingHorizontal,
-                tabContentGap, tabIconSize, tabIconGap, tabArrowWidth);
+                tabContentGap, tabIconSize, tabIconGap, tabArrowWidth, treeIndent);
         }
     }
 }

@@ -202,6 +202,9 @@ public final class Ui {
         return new Dropdown<>(options, label);
     }
 
+    /** Creates a single-selection tree with initially collapsed branches. */
+    public static Tree tree(Tree.Item... roots) { return new Tree(roots); }
+
     /** Creates tabs whose contents stay mounted when hidden. */
     public static Tabs tabs(Tabs.Tab... tabs) { return new Tabs(tabs); }
 

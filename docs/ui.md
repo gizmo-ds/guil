@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Split panes](#split-panes) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
@@ -98,6 +98,63 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **Fixed data:** `Ui.variableVirtualList(items, 32, Message::id, m -> Ui.multilineText(m.text()))` reads a plain `List<Message>` once at construction. It needs no `UiScope` or update callback. You can also pass a per-item estimate function.
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
+
+### Trees
+
+`Ui.tree(...)` accepts one or more roots. Each `Tree.Item` takes a `String` or `TextContent` label followed by its children.
+
+Use `.prefix(node)` between the indicator and label and `.suffix(node)` at the inline end. Both accept any detached `UiNode`, including a custom painter or interactive subtree. Controls handle their own clicks. For repeated items, supply factories that create fresh nodes for each occurrence:
+
+```java
+var item = new Tree.Item("Audio")
+    .prefix(() -> Ui.custom(ctx -> {
+        var b = ctx.bounds();
+        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), ctx.textColor());
+    }).style(s -> s.size(8, 8)))
+    .suffix(() -> Ui.checkbox("Mute"));
+```
+
+Style the slot containers with `tree::part(prefix)` and `tree::part(suffix)`.
+
+`tree.leafIndent(8)` reserves 8 logical pixels before a leaf's prefix or label without moving branches or changing the depth step. Use `0` for no extra space, `-1` to follow `UiMetrics.treeIndent()` (the default), or bind a `ReadOnlyState<Integer>`.
+
+```java
+var selected = scope.state(-1);
+var open = scope.state(true);
+var tree = Ui.tree(
+    new Tree.Item("Settings", new Tree.Item("Audio"), new Tree.Item("Video")),
+    new Tree.Item("Help")
+).selectedIndex(selected).expanded(0, open);
+```
+
+Indices follow zero-based preorder, including hidden items. Help stays at index `3` even when Settings is collapsed. `selectedIndex()` defaults to `-1` (no selection); `selectedIndex(-1)` clears it. Branches start collapsed. Read `expanded(index)` or set `expanded(index, true)`. Both setters also accept writable state as above. Use `onChange(index -> ...)` for selection, `onExpand((index, expanded) -> ...)` for expansion and `disabled(...)` with a boolean or `ReadOnlyState<Boolean>` to block input.
+
+Click the indicator to toggle a branch without selecting it, or the row to select without toggling. Up/Down select the previous/next visible row; Home/End select the first/last. Right expands a branch or enters its first child if already open. Left collapses an open branch or moves to the parent. In RTL, Left and Right swap roles. Enter/Space selects the current row.
+
+Rows expose role `treeitem`, `aria-selected` and, for branches, `aria-expanded`. Style `tree::part(row)`, `tree::part(indicator)` and `tree::part(label)` with CSS. For custom painting, `UiTheme.treeRowPainter()` receives `(context, index, selected)` and `treeIndicatorPainter()` receives `(context, expanded)`. `UiMetrics.treeIndent()` defaults to 24 per level.
+
+Connector lines are off by default. Use `tree.showLines(true)` or bind a `ReadOnlyState<Boolean>` with `tree.showLines(state)`. Read the current setting with `tree.showLines()`. A vertical line runs below each expanded arrow to the center of its last child. Horizontal lines connect both branches and leaves.
+
+```css
+tree::part(line) { background-color: #8090a0; width: 2px; }
+```
+
+`width` sets the thickness in both directions. `background-color` overrides `UiTheme.treeLineColor()` (by default, the text color at 20% opacity). For custom drawing, pass a `Tree.LinePainter` to `UiTheme.treeLinePainter(...)`. Its `paint(context, line)` receives a `Tree.Line` with `bounds()`, `color()`, `vertical()` and `index()` (the parent for a vertical line, the child for a horizontal line).
+
+#### Virtual scrolling
+
+Virtual scrolling is off by default. Enable it before mounting and give the tree a bounded height:
+
+```java
+var muted = scope.state(false);
+var tree = Ui.tree(new Tree.Item("Audio").suffix(() -> Ui.checkbox("Mute", muted)))
+    .virtualScroll(true).rowHeight(24).overscan(3)
+    .style(s -> s.height(400));
+```
+
+Only rows in the viewport and `overscan` extra rows on each side are mounted. `overscan` defaults to 1 and can be 0 or more. `rowHeight` is fixed and must be positive (default: 24 logical pixels). The tree’s CSS `gap` adds space between rows.
+
+Selection, expansion and preorder indices survive scrolling. Direct slot nodes are reused, but prefix and suffix factories run again when a row remounts. Bind controls to external state like `muted` above to preserve edits.
 
 ## Split panes
 
@@ -275,6 +332,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |
 | `cycle-button` | `trigger`, `indicator` |
 | `collapsible` | `header`, `indicator`, `content` |
+| `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
 | `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
 
 Each scroll axis has its own `scrollbar` selector and part state. `scrollView.scrollbarTrack(true)` and `scrollView.scrollbarThumb(true)` return the vertical handles. Pass `false` for horizontal.
