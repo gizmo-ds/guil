@@ -27,7 +27,7 @@ public final class TreeBenchmark {
         var index = new TreeIndex(roots);
         index.expanded(0, true);
         measure("rank+select", warmup, samples, 256, i -> canvas.sum += index.at(index.rank(i % size)));
-        var tree = Ui.tree(roots).expanded(0, true).virtualScroll(true).rowHeight(ROW).showLines(true)
+        var tree = Ui.tree(roots).expanded(0, true).virtualize(ROW).showLines(true)
             .style(s -> s.size(320, HEIGHT));
         try (var ui = new UiRuntime(scope -> tree, HOST, 320, HEIGHT)) {
             var view = (ScrollView) tree.children().get(0);
@@ -48,7 +48,7 @@ public final class TreeBenchmark {
         for (int i = 0; i < size; i++) branch = new Tree.Item("Branch", branch);
         var forest = Arrays.copyOf(leaves, HEIGHT / ROW);
         forest[0] = branch;
-        var hidden = Ui.tree(forest).selectedIndex(size).virtualScroll(true).style(s -> s.size(320, HEIGHT));
+        var hidden = Ui.tree(forest).selectedIndex(size).virtualize(ROW).style(s -> s.size(320, HEIGHT));
         try (var ui = new UiRuntime(scope -> hidden, HOST, 320, HEIGHT)) {
             ui.focus(hidden);
             measure("collapsed selection + render", warmup, samples, 1, i -> ui.render(canvas));

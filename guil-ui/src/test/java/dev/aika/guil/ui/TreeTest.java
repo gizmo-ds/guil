@@ -391,8 +391,8 @@ class TreeTest {
     @Test
     void pointerFollowsTopmostTransformedRowAndCancelsOnResize() {
         var tree = Ui.tree(new Tree.Item("Behind"), new Tree.Item("In front"));
-        tree.children().get(1).visual(v -> v.translateY(-24));
         try (var runtime = new UiRuntime(scope -> tree, host(), 240, 100)) {
+            tree.children().get(1).visual(v -> v.translateY(-24));
             runtime.render(new NoopCanvas() {
                 @Override public boolean supportsTransforms() { return true; }
             });

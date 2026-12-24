@@ -15,8 +15,27 @@ class DropdownTest {
     @Test
     void virtualRowsRequirePositiveHeight() {
         var dropdown = Ui.dropdown("A", "B");
-        assertThrows(IllegalArgumentException.class, () -> dropdown.virtualized(0));
-        assertThrows(IllegalArgumentException.class, () -> dropdown.virtualized(-1));
+        assertThrows(IllegalArgumentException.class, () -> dropdown.virtualize(0));
+        assertThrows(IllegalArgumentException.class, () -> dropdown.virtualize(-1));
+        assertThrows(IllegalArgumentException.class, () -> dropdown.overscan(-1));
+    }
+
+    @Test
+    void changingOverscanWhileOpenKeepsTheSameVisibleOptions() {
+        var dropdown = Ui.dropdown(IntStream.range(0, 100).boxed().toList(), Object::toString)
+            .virtualize(16).overscan(0).style(s -> s.width(80));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(10, 10), 240, 220)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            assertEquals(8, menu.children().size());
+            UiNode first = menu.children().get(0);
+            dropdown.overscan(3);
+            runtime.layout();
+            assertEquals(11, menu.children().size());
+            assertSame(first, menu.children().get(0));
+        }
     }
 
     @Test
@@ -25,7 +44,7 @@ class DropdownTest {
         var dropdown = Ui.dropdown(IntStream.range(0, 100_000).boxed().toList(), i -> {
             assertTrue(formatted.add(i), () -> "Formatted twice: " + i);
             return "Option " + i;
-        }).virtualized(16).selectedIndex(50_000).style(s -> s.width(80));
+        }).virtualize(16).selectedIndex(50_000).style(s -> s.width(80));
         assertTrue(formatted.size() <= 2);
         record Row(int index, boolean selected, boolean highlighted) { }
         List<Row> painted = new ArrayList<>();
@@ -71,7 +90,7 @@ class DropdownTest {
     @Test
     void virtualRowsKeepTheirOuterHeightAndGapThroughWheelAndPointerSelection() {
         var dropdown = Ui.dropdown(IntStream.range(0, 100).boxed().toList(), Object::toString)
-            .virtualized(18).style(s -> s.width(70));
+            .virtualize(18).style(s -> s.width(70));
         dropdown.styleSheet(CssStyleSheet.parse("""
             dropdown::part(menu) { width: 120px; height: 64px; border: 2px solid #123456; gap: 3px; }
             dropdown::part(option) { height: 40px; padding: 2px; border: 1px solid #abcdef; }

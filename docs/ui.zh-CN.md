@@ -104,10 +104,10 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 默认情况下，打开下拉菜单时会挂载全部选项并测量内容。若各行高度不同，或菜单需要按最宽的标签自动调整宽度，请保留默认模式。选项较多时，可在打开菜单前设置固定行高：
 
 ```java
-var cities = Ui.dropdown(cityNames, name -> name).virtualized(20);
+var cities = Ui.dropdown(cityNames, name -> name).virtualize(20);
 ```
 
-行高必须为正数，单位为像素，包含选项的内边距和边框，菜单的 `gap` 另计。虚拟化菜单默认与触发按钮等宽，最多显示八行。除可见选项外，视口上下方各额外挂载一行（如有）。标签过大时可能被裁剪，可增大行高或加宽菜单。用 `dropdown::part(menu) { width: 240px; height: 120px; }` 可指定菜单宽高。
+行高必须为正数，单位为像素，包含选项的内边距和边框，菜单的 `gap` 另计。虚拟化菜单默认与触发按钮等宽，最多显示八行。除可见选项外，视口上下方默认各额外挂载一行（如有）。设置 `overscan(0)` 可只挂载可见选项，增大数值可预加载更多行。标签过大时可能被裁剪，可增大行高或加宽菜单。用 `dropdown::part(menu) { width: 240px; height: 120px; }` 可指定菜单宽高。
 
 两种模式都会保存选项列表的快照，并按索引缓存标签。每个索引仅在首次需要标签时调用一次格式化函数：构造时就需要触发按钮的初始标签，其他标签可能直到切换选项、打开或滚动菜单时才会格式化。用 `dropdown.label(index, text)` 可更新已缓存的标签。
 
@@ -160,11 +160,11 @@ tree::part(line) { background-color: #8090a0; width: 2px; }
 ```java
 var muted = scope.state(false);
 var tree = Ui.tree(new Tree.Item("音频").suffix(() -> Ui.checkbox("静音", muted)))
-    .virtualScroll(true).rowHeight(24).overscan(3)
+    .virtualize(24).overscan(3)
     .style(s -> s.height(400));
 ```
 
-只挂载视口内的行及其上下各 `overscan` 行。`overscan` 默认为 1，可设为 0 或更大的整数。`rowHeight` 指定固定行高，必须为正数（默认 24 个逻辑像素）。树形控件的 CSS `gap` 另计为行间距。
+只挂载视口内的行及其上下各 `overscan` 行。`overscan` 默认为 1，可设为 0 或更大的整数。传给 `virtualize` 的行高必须为正数，单位为逻辑像素，包含内边距和边框。行间距用树形控件的 CSS `gap` 设置，不使用行外边距。挂载前读取 `children()` 不会创建行或调用插槽工厂。
 
 滚动不改变选中状态、展开状态和先序索引。直接传入的插槽节点会复用，但行重新挂载时会再次调用前后缀工厂。若要保留用户的修改，请像上例中的 `muted` 一样，将控件绑定到外部状态。
 

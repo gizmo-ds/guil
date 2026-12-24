@@ -104,10 +104,10 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 By default, opening a dropdown mounts every option and measures its content. Keep this mode for variable row heights or menus that need to fit the widest label. For long lists, set a fixed row height before opening the menu:
 
 ```java
-var cities = Ui.dropdown(cityNames, name -> name).virtualized(20);
+var cities = Ui.dropdown(cityNames, name -> name).virtualize(20);
 ```
 
-The height must be positive, in pixels, including option padding and borders. The menu `gap` is separate. By default the virtual menu matches the trigger width and shows up to eight rows. It mounts only visible options plus one extra on each side where available. Oversized labels can be clipped; increase the row height or set a wider menu. Use `dropdown::part(menu) { width: 240px; height: 120px; }` to override the menu dimensions.
+The height must be positive, in pixels, including option padding and borders. The menu `gap` is separate. By default the virtual menu matches the trigger width and shows up to eight rows. It mounts visible options plus one extra on each side where available. Set `overscan(0)` to mount only visible options, or increase the count to preload more rows. Oversized labels can be clipped; increase the row height or set a wider menu. Use `dropdown::part(menu) { width: 240px; height: 120px; }` to override the menu dimensions.
 
 Both modes snapshot the option list and cache labels by index. The formatter runs once per index on first use: the initial trigger label is needed at construction, but other labels may not be formatted until selection, opening or scrolling. Use `dropdown.label(index, text)` to update a cached label.
 
@@ -160,11 +160,11 @@ Virtual scrolling is off by default. Enable it before mounting and give the tree
 ```java
 var muted = scope.state(false);
 var tree = Ui.tree(new Tree.Item("Audio").suffix(() -> Ui.checkbox("Mute", muted)))
-    .virtualScroll(true).rowHeight(24).overscan(3)
+    .virtualize(24).overscan(3)
     .style(s -> s.height(400));
 ```
 
-Only rows in the viewport and `overscan` extra rows on each side are mounted. `overscan` defaults to 1 and can be 0 or more. `rowHeight` is fixed and must be positive (default: 24 logical pixels). The tree’s CSS `gap` adds space between rows.
+Only rows in the viewport and `overscan` extra rows on each side are mounted. `overscan` defaults to 1 and can be 0 or more. Pass a positive row height in logical pixels to `virtualize`, including padding and borders. Set the tree’s CSS `gap` for spacing between rows instead of using row margins. Reading `children()` before mounting does not create rows or run slot factories.
 
 Selection, expansion and preorder indices survive scrolling. Direct slot nodes are reused, but prefix and suffix factories run again when a row remounts. Bind controls to external state like `muted` above to preserve edits.
 

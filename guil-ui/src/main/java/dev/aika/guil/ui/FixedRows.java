@@ -1,6 +1,7 @@
 package dev.aika.guil.ui;
 
 import dev.aika.guil.Align;
+import dev.aika.guil.BoxSizing;
 import dev.aika.guil.Display;
 import dev.aika.guil.FlexDirection;
 import dev.aika.guil.FlexWrap;
@@ -8,11 +9,19 @@ import dev.aika.guil.Justify;
 import dev.aika.guil.Layout;
 import dev.aika.guil.Length;
 import dev.aika.guil.Node;
+import dev.aika.guil.Position;
 
-/** Fixed-height row geometry, with one extra mounted row on either side of the viewport. */
+/** Fixed-height row geometry shared by virtual viewports. */
 record FixedRows(int height) {
+    static final int DEFAULT_OVERSCAN = 1;
     FixedRows {
         if (height <= 0) throw new IllegalArgumentException("rowHeight must be positive");
+    }
+
+    void configureRow(Node layout) {
+        layout.style(layout.style().toBuilder().boxSizing(BoxSizing.BORDER_BOX).position(Position.STATIC)
+            .height(height).minHeight(height).maxHeight(height).margin(0).flexBasis(height)
+            .flexGrow(0).flexShrink(0).build());
     }
 
     static void configureContent(Node content, float gap) {
@@ -39,13 +48,13 @@ record FixedRows(int height) {
         return (int) Math.round(total);
     }
 
-    int first(int count, float pitch, long start) {
+    int first(int count, float pitch, long start, int overscan) {
         long index = (long) Math.floor(start / (double) pitch);
-        return (int) Math.max(0, Math.min(count, index) - 1);
+        return (int) Math.max(0, Math.min(count, index) - overscan);
     }
 
-    int end(int count, float pitch, long bottom) {
+    int end(int count, float pitch, long bottom, int overscan) {
         long index = (long) Math.ceil(bottom / (double) pitch);
-        return (int) Math.min(count, Math.max(0, index) + 1);
+        return (int) Math.min(count, Math.max(0, index) + overscan);
     }
 }

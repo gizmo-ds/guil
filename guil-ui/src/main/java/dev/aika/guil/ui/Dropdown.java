@@ -1,10 +1,8 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.BoxSizing;
 import dev.aika.guil.Layout;
 import dev.aika.guil.Length;
 import dev.aika.guil.Node;
-import dev.aika.guil.Position;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +26,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     private final Function<? super T, ? extends TextContent> formatter;
     private final TextContent[] labels;
     private FixedRows rows;
+    private int overscan = FixedRows.DEFAULT_OVERSCAN;
     private final IndicatorButton button;
     private int selectedIndex;
     private State<Integer> boundState;
@@ -60,11 +59,11 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     public boolean isOpen() { return popup != null; }
 
     /**
-     * Mounts only the visible rows plus one extra on either side. Call while the menu is closed.
+     * Mounts only the visible rows plus overscan. Call while the menu is closed.
      * Row height includes padding and borders, excludes the menu gap, and clips taller content.
      * The menu follows the trigger width unless styled explicitly.
      */
-    public Dropdown<T> virtualized(int rowHeight) {
+    public Dropdown<T> virtualize(int rowHeight) {
         checkMutation();
         if (isOpen()) throw new IllegalStateException("Choose the row height before opening the menu");
         FixedRows fixed = new FixedRows(rowHeight);
@@ -72,6 +71,21 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         rows = fixed;
         return this;
     }
+
+    public int rowHeight() { return rows == null ? 0 : rows.height(); }
+
+    /** Extra rows mounted above and below the visible window. */
+    public Dropdown<T> overscan(int count) {
+        checkMutation();
+        if (count < 0) throw new IllegalArgumentException("overscan must be non-negative");
+        if (overscan != count) {
+            overscan = count;
+            if (menu != null && rows != null) menu.markDirty();
+        }
+        return this;
+    }
+
+    public int overscan() { return overscan; }
 
     private TextContent labelAt(int index) {
         TextContent label = labels[index];
@@ -257,11 +271,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
         @Override void syncLayoutStyle() {
             super.syncLayoutStyle();
-            if (rows == null) return;
-            int height = rows.height();
-            layout.style(layout.style().toBuilder().boxSizing(BoxSizing.BORDER_BOX).position(Position.STATIC)
-                .height(height).minHeight(height).maxHeight(height).margin(0).flexBasis(height)
-                .flexGrow(0).flexShrink(0).build());
+            if (rows != null) rows.configureRow(layout);
         }
 
         @Override UiRect clipChildrenTo(UiRect clip) {
@@ -457,8 +467,8 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
                 else if (top + rowHeight() > scrollY() + height) scrollTo(0, top + rowHeight() - height);
             }
             int start = Math.round(scrollY()) - paddingTop;
-            int next = rows.first(options.size(), pitch, start);
-            int end = rows.end(options.size(), pitch, (long) start + height);
+            int next = rows.first(options.size(), pitch, start, overscan);
+            int end = rows.end(options.size(), pitch, (long) start + height, overscan);
             if (next == first && end - next == children.size()) return;
             List<Button> window = new ArrayList<>(end - next);
             for (int index = next; index < end; index++) {

@@ -121,8 +121,8 @@ final class VirtualList<T, K> extends ScrollView {
         int paddingTop = childContainerLayout().hasLayout()
             ? Math.round(childContainerLayout().layout().padding().top()) : 0;
         long originY = (long) bounds().top() + childOriginOffsetY() + paddingTop;
-        int nextFirst = hasVisibleArea ? rows.first(total, pitch, visible.top() - originY) : 0;
-        int nextEnd = hasVisibleArea ? rows.end(total, pitch, visible.bottom() - originY) : 0;
+        int nextFirst = hasVisibleArea ? rows.first(total, pitch, visible.top() - originY, FixedRows.DEFAULT_OVERSCAN) : 0;
+        int nextEnd = hasVisibleArea ? rows.end(total, pitch, visible.bottom() - originY, FixedRows.DEFAULT_OVERSCAN) : 0;
         if (nextFirst == first && nextEnd == end && Float.floatToIntBits(pitch) == Float.floatToIntBits(mountedPitch)) return;
 
         List<UiNode> mounted = new ArrayList<>(Math.max(2, nextEnd - nextFirst + 2));

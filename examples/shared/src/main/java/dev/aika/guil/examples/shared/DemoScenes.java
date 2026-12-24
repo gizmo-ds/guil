@@ -37,7 +37,7 @@ public final class DemoScenes {
         ).expanded(0, true).expanded(1, true).selectedIndex(2).showLines(lines)
             .bindClass("show-icons", icons).bindClass("show-checkboxes", checkboxes)
             .leafIndent(scope.derived(leafIndent, Double::intValue))
-            .virtualScroll(true).rowHeight(24).overscan(3)
+            .virtualize(24).overscan(3)
             .style(s -> s.fillWidth().grow(1).minHeight(0).paddingRight(6));
         return Ui.column(
             Ui.text("Tree · Inventory"),

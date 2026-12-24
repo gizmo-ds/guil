@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 /**
  * Single-selection tree. Indices count every item in preorder, including hidden descendants.
  * Collapsing a branch preserves both selection and descendant expansion. The indicator toggles
- * the branch independently of the row's selection. For large trees, enable {@link #virtualScroll(boolean)}
+ * the branch independently of the row's selection. For large trees, enable {@link #virtualize(int)}
  * before mounting and set a bounded height. Virtual rows are recreated when they reenter the window;
  * bind stateful factory content to external state.
  */
@@ -82,8 +82,8 @@ public final class Tree extends FluentNode<Tree> {
     private final Map<Integer, TextContent> labels = new HashMap<>();
     private final Map<Integer, State<Boolean>> expansionBindings = new HashMap<>();
     private Viewport viewport;
-    private int rowHeight = 24;
-    private int overscan = 1;
+    private FixedRows fixed;
+    private int overscan = FixedRows.DEFAULT_OVERSCAN;
     // Sparse in virtual mode: entries are cleared as soon as their row leaves the window.
     private final Row[] rows;
     private int selection = -1;
@@ -106,29 +106,24 @@ public final class Tree extends FluentNode<Tree> {
     }
 
     /** Enables a built-in fixed-height viewport. Choose the mode before mounting the tree. */
-    public Tree virtualScroll(boolean enabled) {
+    public Tree virtualize(int rowHeight) {
         checkMutation();
-        if (enabled == virtualScroll()) return this;
-        if (runtime != null || !children.isEmpty()) throw new IllegalStateException("Choose virtual scrolling before mounting Tree");
-        viewport = enabled ? new Viewport() : null;
-        if (viewport != null) viewport.inputEnabled(!disabled);
-        return this;
-    }
-
-    public boolean virtualScroll() { return viewport != null; }
-
-    /** Logical height of each virtual row, excluding the CSS row gap. */
-    public Tree rowHeight(int pixels) {
-        checkMutation();
-        if (pixels <= 0) throw new IllegalArgumentException("rowHeight must be positive");
-        if (rowHeight != pixels) {
-            rowHeight = pixels;
-            if (viewport != null) viewport.invalidateWindow();
+        if (fixed != null && fixed.height() == rowHeight) return this;
+        if (viewport == null && (runtime != null || !children.isEmpty())) {
+            throw new IllegalStateException("Choose virtual scrolling before mounting Tree");
+        }
+        fixed = new FixedRows(rowHeight);
+        if (viewport == null) {
+            viewport = new Viewport();
+            viewport.inputEnabled(!disabled);
+        } else {
+            for (UiNode row : viewport.children) row.syncLayoutStyle();
+            viewport.invalidateWindow();
         }
         return this;
     }
 
-    public int rowHeight() { return rowHeight; }
+    public int rowHeight() { return fixed == null ? 0 : fixed.height(); }
 
     /** Extra rows mounted above and below the visible window. */
     public Tree overscan(int count) {
@@ -151,11 +146,6 @@ public final class Tree extends FluentNode<Tree> {
             for (int i = 0; i < rows.length; i++) rows[i] = createRow(i);
             replaceChildrenInternal(Arrays.asList(rows));
         }
-    }
-
-    @Override public List<UiNode> children() {
-        prepareChildren();
-        return super.children();
     }
 
     @Override void bind(UiRuntime owner) {
@@ -486,8 +476,6 @@ public final class Tree extends FluentNode<Tree> {
     private final class Viewport extends ScrollView {
         private int first;
         private float pitch;
-        private int appliedHeight;
-        private UiStyle fixed;
         private boolean invalid = true;
 
         Viewport() {
@@ -500,17 +488,14 @@ public final class Tree extends FluentNode<Tree> {
             markDirty();
         }
 
-        private float rowPitch(float width) {
-            float gap = Tree.this.style.layoutStyle().gapY().resolve(width);
-            return rowHeight + (Float.isFinite(gap) ? Math.max(0, gap) : 0);
+        @Override void syncLayoutStyle() {
+            super.syncLayoutStyle();
+            FixedRows.configureContent(childContainerLayout(), Math.max(0, pitch - fixed.height()));
         }
 
         @Override int measuredContentHeight(Layout content) {
-            int count = model.visibleCount();
-            if (count == 0) return 0;
-            double total = (count - 1) * (double) rowPitch(content.width()) + rowHeight;
-            if (total > Integer.MAX_VALUE) throw new IllegalArgumentException("Virtual tree exceeds supported layout height");
-            return (int) Math.round(total);
+            pitch = fixed.pitch(Tree.this.style.layoutStyle().gapY(), content);
+            return fixed.contentHeight(model.visibleCount(), pitch, content);
         }
 
         @Override int childOriginOffsetY() {
@@ -522,33 +507,25 @@ public final class Tree extends FluentNode<Tree> {
         @Override void onGeometryReady() {
             if (runtime == null) return;
             int count = model.visibleCount();
-            float step = rowPitch(childContainerLayout().layout().width());
+            float gap = pitch - fixed.height();
+            if (childContainerLayout().style().gapY().pixels() != gap) {
+                FixedRows.configureContent(childContainerLayout(), gap);
+                markDirty();
+            }
             int start = 0, end = 0;
             if (!visibleBounds.isEmpty() && count > 0) {
-                int origin = bounds.top() + super.childOriginOffsetY();
-                long from = (long) Math.floor(((long) visibleBounds.top() - origin) / (double) step);
-                long to = (long) Math.ceil(((long) visibleBounds.bottom() - origin) / (double) step);
-                start = (int) Math.min(count, Math.max(0, from - overscan));
-                end = (int) Math.min(count, Math.max(start, to + overscan));
+                long origin = (long) bounds.top() + super.childOriginOffsetY() + paddingTop();
+                start = fixed.first(count, pitch, visibleBounds.top() - origin, overscan);
+                end = fixed.end(count, pitch, visibleBounds.bottom() - origin, overscan);
             }
-            if (!invalid && start == first && end - start == children.size() && step == pitch) return;
-            boolean resized = appliedHeight != rowHeight || pitch != step;
+            if (!invalid && start == first && end - start == children.size()) return;
             invalid = false;
             first = start;
-            pitch = step;
-            appliedHeight = rowHeight;
             List<Row> window = new ArrayList<>(end - start);
             int index = start < end ? model.at(start) : -1;
-            if (resized) fixed = null;
             for (int rank = start; rank < end; rank++) {
                 Row row = rows[index];
-                if (row == null || resized) {
-                    if (row == null) row = rows[index] = createRow(index);
-                    if (fixed == null) fixed = row.baseStyle().toBuilder()
-                        .height(rowHeight).minHeight(rowHeight).maxHeight(rowHeight)
-                        .marginBottom(step - rowHeight).clip().build();
-                    row.style(fixed);
-                }
+                if (row == null) row = rows[index] = createRow(index);
                 window.add(row);
                 index = row.expanded ? index + 1 : row.end;
             }
@@ -565,11 +542,14 @@ public final class Tree extends FluentNode<Tree> {
             }
         }
 
+        private int paddingTop() { return Math.round(childContainerLayout().layout().padding().top()); }
+
         void revealRank(int rank) {
-            float top = rank * pitch;
-            float bottom = top + rowHeight;
-            if (top < scrollY() || rowHeight > bounds.height()) scrollTo(0, top);
-            else if (bottom > scrollY() + bounds.height()) scrollTo(0, bottom - bounds.height());
+            float top = paddingTop() + rank * pitch;
+            float bottom = top + fixed.height();
+            int height = innerViewportHeight();
+            if (top < scrollY() || fixed.height() > height) scrollTo(0, top);
+            else if (bottom > scrollY() + height) scrollTo(0, bottom - height);
         }
 
         // Trunks crossing the window start belong to ancestors that may not have a mounted row.
@@ -677,7 +657,7 @@ public final class Tree extends FluentNode<Tree> {
         }
     }
 
-    private static final class Row extends UiNode {
+    private final class Row extends UiNode {
         final int index;
         final int depth;
         final Indicator indicator;
@@ -696,8 +676,18 @@ public final class Tree extends FluentNode<Tree> {
             this.depth = depth;
             this.end = end;
             this.indicator = indicator;
+            if (fixed != null) defaultStyle(s -> s.fillWidth().clip());
             attribute("role", "treeitem");
             attribute("aria-level", Integer.toString(depth + 1));
+        }
+
+        @Override void syncLayoutStyle() {
+            super.syncLayoutStyle();
+            if (fixed != null) fixed.configureRow(layout);
+        }
+
+        @Override UiRect clipChildrenTo(UiRect clip) {
+            return fixed == null ? super.clipChildrenTo(clip) : clipPaddingBox(clip, true, true);
         }
 
         private static Node layoutRow(List<UiNode> content) {

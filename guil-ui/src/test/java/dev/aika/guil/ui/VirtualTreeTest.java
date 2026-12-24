@@ -18,7 +18,7 @@ class VirtualTreeTest {
     private static final UiHost HOST = () -> text -> new Size(text.length() * 6f, 10f);
 
     private static Tree tree(Tree.Item... items) {
-        return Ui.tree(items).virtualScroll(true).rowHeight(24).overscan(0)
+        return Ui.tree(items).virtualize(24).overscan(0)
             .style("width: 100%; height: 96px; gap: 0px");
     }
 
@@ -131,8 +131,9 @@ class VirtualTreeTest {
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
             var view = viewport(tree);
             tree.theme(UiTheme.builder().metrics(m -> m.treeIndent(17)).build()).leafIndent(4)
-                .rowHeight(30).style("width: 100%; height: 96px; gap: 3px");
+                .virtualize(30).style("width: 100%; height: 96px; gap: 3px");
             runtime.layout();
+            assertEquals(30, view.children().get(0).bounds().height());
             view.scrollTo(0, 33 * 20);
             runtime.layout();
             var row = view.children().get(0);
@@ -147,7 +148,7 @@ class VirtualTreeTest {
         var items = new Tree.Item[100];
         Arrays.fill(items, new Tree.Item("Same"));
         items[0] = new Tree.Item("Same", new Tree.Item("Hidden"));
-        var tree = tree(items).rowHeight(20).style("width: 100%; height: 96px; gap: 6px");
+        var tree = tree(items).virtualize(20).style("width: 100%; height: 96px; gap: 6px");
         List<Integer> selectedRows = new ArrayList<>();
         tree.theme(UiTheme.builder().treeRowPainter((c, index, selected) -> {
             if (selected) selectedRows.add(index);
@@ -250,13 +251,52 @@ class VirtualTreeTest {
     }
 
     @Test
+    void inspectingChildrenBeforeMountDoesNotBuildSlotsOrChooseRenderingMode() {
+        var built = new ArrayList<Integer>();
+        var items = new Tree.Item[50];
+        Arrays.setAll(items, i -> new Tree.Item("Leaf").prefix(() -> {
+            built.add(i);
+            return Ui.spacer(8);
+        }));
+        var tree = Ui.tree(items).style("width: 100%; height: 96px");
+        assertTrue(tree.children().isEmpty());
+        assertTrue(built.isEmpty());
+        tree.virtualize(24);
+        try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
+            assertEquals(List.of(0, 1, 2, 3, 4), built);
+        }
+    }
+
+    @Test
+    void styledRowsRemainClickableThroughTheLastPixelOfTheLastRow() {
+        var items = new Tree.Item[100];
+        Arrays.fill(items, new Tree.Item("Leaf"));
+        var tree = tree(items).style("width: 100%; height: 96px; gap: 3px");
+        tree.styleSheet(CssStyleSheet.parse("""
+            tree::part(row) { margin-top: 8px; height: 40px; padding: 2px; border: 1px solid #abcdef; }
+            """));
+        try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
+            var view = viewport(tree);
+            view.scrollTo(0, view.maxScrollY());
+            runtime.layout();
+            var last = view.children().get(view.children().size() - 1).bounds();
+            assertEquals(24, last.height());
+            assertEquals(view.bounds().bottom(), last.bottom());
+            int x = last.left() + 40, y = last.bottom() - 1;
+            assertTrue(runtime.mouseDown(x, y, 0));
+            assertTrue(runtime.mouseUp(x, y, 0));
+            assertEquals(99, tree.selectedIndex());
+        }
+    }
+
+    @Test
     void rejectsInvalidWindowDimensionsAndModeChangesAfterMount() {
-        var tree = tree(new Tree.Item("Root"));
-        assertThrows(IllegalArgumentException.class, () -> tree.rowHeight(0));
-        assertThrows(IllegalArgumentException.class, () -> tree.rowHeight(-1));
+        var tree = Ui.tree(new Tree.Item("Root"));
+        assertThrows(IllegalArgumentException.class, () -> tree.virtualize(0));
+        assertThrows(IllegalArgumentException.class, () -> tree.virtualize(-1));
         assertThrows(IllegalArgumentException.class, () -> tree.overscan(-1));
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
-            assertThrows(IllegalStateException.class, () -> tree.virtualScroll(false));
+            assertThrows(IllegalStateException.class, () -> tree.virtualize(24));
         }
     }
 
