@@ -37,6 +37,14 @@ var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 - 从任一端口拖到相反方向的端口接线。从已连接的输入拖到另一输出可更换来源。松开时才校验，目标无效、按 Esc 或丢失捕获都会保留原边。
 - 默认右键单击输入断线。自定义策略允许多条入边时，重连和断开均针对最后添加的入边。全部断开后恢复本地编辑器及其值。
 
+## 卡片虚拟化
+
+编辑器默认挂载所有卡片。用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` 启用虚拟化。宽高上限必须为有限正数，从各节点原点起按世界坐标单位计算。上限须覆盖所有无参数卡片在各种主题和 CSS 状态下的完整范围，包括端口锚点。无法保证时请保留默认行为。
+
+带参数的卡片始终保持挂载。穿过视口的连线可能需要同时挂载两端的卡片，即使两者都在屏幕外。使用结构性 CSS 选择器时会挂载全部卡片。键盘只能遍历已挂载的控件。
+
+同类节点共用一个 `NodeType` 实例，平移时就可以复用无状态卡片。请保存图节点 ID，不要持有虚拟卡片的 UI 节点引用。折叠状态和堆叠顺序由各视图独立保留。
+
 ## 编辑器主题
 
 在 **UI → Themed Graph** 中查看同一示例的另一套外观。[BeveledGraphTheme.java](../examples/graph/src/main/java/dev/aika/guil/examples/BeveledGraphTheme.java) 只用 `PaintCanvas` 的矩形绘制面板和端口。

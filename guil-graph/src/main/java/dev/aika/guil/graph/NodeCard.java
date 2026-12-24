@@ -131,7 +131,9 @@ final class NodeCard {
 
     boolean titleOnly() { return collapsed && collapseMode == NodeType.CollapseMode.TITLE_ONLY; }
 
-    private void toggle() {
+    boolean collapsed() { return collapsed; }
+
+    void toggle() {
         collapsed = !collapsed;
         root.attribute("collapsed", collapsed ? "true" : null);
         if (collapseMode == NodeType.CollapseMode.TITLE_ONLY) {

@@ -339,6 +339,15 @@ class GraphThemeTest {
 
     @Test
     void transformedSocketsMatchPreviewAndDropAtEveryZoom() {
+        checkTransformedSockets(GraphEditor.builder(graph));
+    }
+
+    @Test
+    void virtualSocketsMatchPreviewAndDropAtEveryZoom() {
+        checkTransformedSockets(GraphEditor.builder(graph).virtualize(240, 160));
+    }
+
+    private void checkTransformedSockets(GraphEditor.Builder builder) {
         List<GraphTheme.Viewport> views = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
         var recorder = new Canvas() {
@@ -353,7 +362,7 @@ class GraphThemeTest {
         }).wire(ELBOW).previewWire(WireStyle.builder().color(99).build()).build();
         var in = graph.node(graph.add(target, 295, 42)).port("in");
         for (double scale : new double[] {0.25, 0.5, 1, 1.75, 2, 3}) {
-            try (var ui = open(GraphEditor.builder(graph).theme(theme).build())) {
+            try (var ui = open(builder.theme(theme).build())) {
                 ui.render(recorder);
                 var first = socket(world(ui).children().get(0), false);
                 var second = socket(world(ui).children().get(1), true);

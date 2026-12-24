@@ -21,6 +21,8 @@
 - RTL（从右向左）布局与界面支持涵盖内置控件、滚动、文本编辑、锚定弹层和 `guil-markdown`，提供宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本行几何与视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
 - [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器 `Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）可在可用尺寸变化时重建子树。
 - `Ui.variableVirtualList(...)` 提供变高虚拟列表，支持滚动锚定和 `stickToBottom(boolean)` 底部跟随。
+- [`Ui.infiniteCanvas(...)`](docs/ui.zh-CN.md#无限画布) 支持平移、以指针为中心缩放和可选的二维虚拟化。
+- [图编辑器](docs/graph.zh-CN.md#卡片虚拟化) 可用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)` 启用卡片虚拟化。
 - 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
 - `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针。
 - 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。

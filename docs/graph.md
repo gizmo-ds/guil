@@ -37,6 +37,14 @@ When embedding in a page, give the parent a definite size. For example, use `Gra
 - Drag between opposite ports in either direction. To replace a source, drag a connected input to a new output. Validation runs on release. Invalid drops, Escape and lost capture preserve the original edge.
 - By default, right-click an input to disconnect. With multiple incoming edges, replacement and removal target the most recent one. Removing the last edge restores the local editor and its value.
 
+## Virtualize cards
+
+The editor keeps every card mounted by default. Use `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` to enable virtualization. Both limits must be positive, finite upper bounds in world units, measured from each node's origin. They must cover every parameter-free card, including socket anchors, in every theme and CSS state. If you cannot guarantee these bounds, keep the default.
+
+Cards with parameters stay mounted. A wire crossing the viewport may require both endpoints even when both are offscreen. Structural CSS falls back to mounting all cards. Keyboard traversal reaches only mounted controls.
+
+Reuse a `NodeType` instance for similar nodes so stateless cards can be reused when panning. Keep references to graph IDs, not to the UI nodes of virtual cards. Collapse and stacking order belong to each view.
+
 ## Theme an editor
 
 Open **UI → Themed Graph** to see the same demo with [BeveledGraphTheme.java](../examples/graph/src/main/java/dev/aika/guil/examples/BeveledGraphTheme.java). The example uses only `PaintCanvas` rectangles for the panels and sockets.

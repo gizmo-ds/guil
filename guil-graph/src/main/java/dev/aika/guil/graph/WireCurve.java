@@ -1,5 +1,6 @@
 package dev.aika.guil.graph;
 
+import dev.aika.guil.ui.CanvasViewport;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.UiRect;
@@ -7,10 +8,24 @@ import dev.aika.guil.ui.UiRect;
 /** Reuses viewport-space route and clipped run buffers across wires. */
 final class WireCurve {
     private static final int STEPS = 32;
+    private static final int MIN_EXTENT = 32, ELBOW = 16;
     private final double[] route = new double[(STEPS + 1) * 2];
     private final double[] run = new double[route.length];
     private int length;
     private double left, top, right, bottom;
+
+    /** Conservative route envelope before mounting either socket. Allow the one-pixel
+     * brush at minimum zoom, both outlines and rounding of the two card positions. */
+    static boolean intersects(CanvasViewport area, Graph.Node a, Graph.Node b, double width, double height, WireStyle style) {
+        if (area.isEmpty()) return false;
+        double pad = Math.max(4, style.width()) + 2 * style.outlineWidth() + 2;
+        boolean elbows = style.path() == WirePath.ORTHOGONAL;
+        if (Math.min(a.y(), b.y()) - pad - (elbows ? ELBOW : 0) > area.bottom()
+                || Math.max(a.y(), b.y()) + height + pad < area.top()) return false;
+        double extent = elbows ? ELBOW : Math.max(MIN_EXTENT, (Math.abs(a.x() - b.x()) + width) * 0.5);
+        return Math.min(a.x(), b.x()) - pad - extent <= area.right()
+            && Math.max(a.x(), b.x()) + width + pad + extent >= area.left();
+    }
 
     void draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color, WireStyle style) {
         UiRect clip = ctx.visibleBounds();
@@ -29,9 +44,9 @@ final class WireCurve {
         length = 0;
         point(x0, y0);
         if (style.path() == WirePath.ORTHOGONAL) {
-            elbows(x0, y0, x1, y1, 16 * zoom);
+            elbows(x0, y0, x1, y1, ELBOW * zoom);
         } else {
-            double extent = Math.max(32 * zoom, Math.abs(x1 - x0) * 0.5);
+            double extent = Math.max(MIN_EXTENT * zoom, Math.abs(x1 - x0) * 0.5);
             if (Math.min(x0, x1) - extent > right || Math.max(x0, x1) + extent < left
                     || Math.min(y0, y1) > bottom || Math.max(y0, y1) < top) return;
             for (int i = 1; i < STEPS; i++) {
