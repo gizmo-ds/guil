@@ -126,7 +126,7 @@ Element editor = GraphEditor.builder(graph)
 
 `ctx.part()` 区分 `CANVAS`、`NODE`、`HEADER` 和 `PORT`。主体和标题共用节点菜单。`node()` 是事件发生时的节点快照，画布上为 `null`。`port()` 仅在端口上返回 `Graph.Endpoint`。用 `worldX()` 和 `worldY()` 放置节点，用 `hostX()` 和 `hostY()` 获取宿主坐标。
 
-`showMenu` 接收任意 `Element`，在指针处弹出，靠近边缘时自动调整位置。按 Esc、左键点外部、删除目标节点或卸载编辑器都会关闭菜单并释放作用域。注册 `onPortContextMenu` 会替换默认右键断线操作。
+`showMenu` 接收任意 `Element`，在指针处弹出，靠近边缘时自动调整位置。按 Esc、左键点外部、删除目标节点或卸载编辑器都会关闭菜单并释放作用域。虚拟化视图会在节点或端口菜单打开期间保留对应卡片。菜单关闭后的下一次布局会释放不再需要的离屏卡片。注册 `onPortContextMenu` 会替换默认右键断线操作。
 
 参数控件先处理自己的输入。`GraphInput` 返回 `true` 可消费事件，按下时消费会接管后续拖动和松开。未消费的事件沿用默认操作。`onDoubleClick` 在同一区域第二次按下主键时触发，距上次单击不超过 350 毫秒、4 个宿主像素。注册 `onInput` 后图区域可获得焦点，`onKeyDown` 接收 `UiKey` 和 `KeyModifiers`，坐标取焦点区域中心。文本框有焦点时快捷键交给文本框。
 

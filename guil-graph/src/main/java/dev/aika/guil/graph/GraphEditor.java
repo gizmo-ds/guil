@@ -163,9 +163,9 @@ public final class GraphEditor {
             if (menuOwner != null) menuOwner.closeMenu();
             menu = viewport.showPopup(hostX, hostY, content);
             menuOwner = this;
-            if (window != null && node != null) window.menuNode = node.id();
+            if (window != null && node != null) window.pinMenu(node.id());
             return menu.onClose(() -> {
-                if (window != null) window.menuNode = 0;
+                if (window != null && node != null) window.unpinMenu();
                 menu = null;
                 menuOwner = null;
             });

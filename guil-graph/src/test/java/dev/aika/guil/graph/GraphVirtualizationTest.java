@@ -241,6 +241,52 @@ class GraphVirtualizationTest {
     }
 
     @Test
+    void closingMenuReleasesOffscreenCardWithoutAnotherCameraChange() {
+        graph.add(type, 20, 30);
+        graph.add(type, FAR + 20, 30);
+        var menus = new ArrayList<GraphEditor.Context>();
+        var view = GraphEditor.builder(graph).virtualize(240, 120).onNodeContextMenu(context -> {
+            menus.add(context);
+            context.showMenu(scope -> Ui.button("Close"));
+        }).build();
+        try (var ui = open(view)) {
+            var home = cardAt(ui, 20, 30);
+            assertTrue(ui.mouseDown(80, 67, 1));
+            ui.mouseUp(80, 67, 1);
+            menus.get(0).panBy(-FAR, 0);
+            ui.layout();
+            var away = cardAt(ui, 20, 30);
+            assertNotNull(away);
+            assertNotSame(home, away);
+            assertTrue(world(ui).children().contains(home));
+            assertTrue(ui.keyDown(UiKey.ESCAPE, 0));
+            ui.layout();
+            assertEquals(List.of(away), world(ui).children());
+        }
+    }
+
+    @Test
+    void closingMenuAfterExternalMoveEvictsTheSameEntry() {
+        long node = graph.add(type, 20, 30);
+        var menus = new ArrayList<GraphEditor.Context>();
+        var view = GraphEditor.builder(graph).virtualize(240, 120).onNodeContextMenu(context -> {
+            menus.add(context);
+            context.showMenu(scope -> Ui.button("Close"));
+        }).build();
+        try (var ui = open(view)) {
+            var home = cardAt(ui, 20, 30);
+            assertTrue(ui.mouseDown(80, 67, 1));
+            ui.mouseUp(80, 67, 1);
+            graph.move(node, FAR, FAR);
+            ui.layout();
+            assertEquals(List.of(home), world(ui).children());
+            menus.get(0).closeMenu();
+            ui.layout();
+            assertTrue(world(ui).children().isEmpty());
+        }
+    }
+
+    @Test
     void nodeMenuSurvivesAnExternalMoveButClosesOnRemoval() {
         long node = graph.add(type, 20, 30);
         var closed = new ArrayList<Long>();

@@ -49,7 +49,7 @@ final class GraphWindow implements CanvasItemSource.Recycling<GraphWindow.Entry>
     private final double width, height;
     private final WireStyle wire;
     private CanvasViewport area, previous;
-    long menuNode;
+    private Entry menuEntry;
 
     GraphWindow(double width, double height, WireStyle wire, Function<Entry, Element> mount) {
         this.width = width;
@@ -83,6 +83,17 @@ final class GraphWindow implements CanvasItemSource.Recycling<GraphWindow.Entry>
         canvas.refreshItems();
     }
 
+    void pinMenu(long id) { menuEntry = order.get(id); }
+
+    void unpinMenu() {
+        Entry entry = menuEntry;
+        menuEntry = null;
+        // Visible cards and wire endpoints were already selected independently of the menu.
+        if (entry != null && entry.binding != null && !entry.recent && entry.node.type().parameters().isEmpty()) {
+            canvas.invalidateItems();
+        }
+    }
+
     void raise(long id) {
         Entry entry = order.remove(id);
         order.put(id, entry);
@@ -110,7 +121,7 @@ final class GraphWindow implements CanvasItemSource.Recycling<GraphWindow.Entry>
     @Override public Object reuseGroup(Entry entry) {
         Node node = entry.node;
         // Mouse-up releases capture before the drop handler runs. A callback may edit the graph then.
-        if (node.id() == menuNode || entry.binding != null && entry.binding.dragging()) return null;
+        if (entry == menuEntry || entry.binding != null && entry.binding.dragging()) return null;
         return node.type().parameters().isEmpty() ? node.type() : null;
     }
 
@@ -149,7 +160,7 @@ final class GraphWindow implements CanvasItemSource.Recycling<GraphWindow.Entry>
         for (Entry entry : order.values()) {
             Node node = entry.node;
             boolean nearby = entry.required || !sweeping && !returning && intersects(node);
-            boolean keep = nearby || !node.type().parameters().isEmpty() || menuNode == node.id() || pinned.contains(entry);
+            boolean keep = nearby || !node.type().parameters().isEmpty() || entry == menuEntry || pinned.contains(entry);
             if (!keep && spare > 0 && entry.binding != null && (sweeping || entry.recent)) {
                 keep = true;
                 spare--;

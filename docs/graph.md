@@ -126,7 +126,7 @@ Element editor = GraphEditor.builder(graph)
 
 `ctx.part()` distinguishes `CANVAS`, `NODE`, `HEADER` and `PORT`. The body and header share the node menu. `node()` gives the node snapshot at dispatch time or `null` on the canvas. Only a port supplies a `Graph.Endpoint` through `port()`. Place nodes at `worldX()` and `worldY()`. Use `hostX()` and `hostY()` for host coordinates.
 
-`showMenu` mounts any `Element` at the pointer and adjusts placement near viewport edges. Escape, a primary click outside, removing the target node or unmounting the editor dismisses the menu and disposes its scope. Registering `onPortContextMenu` replaces right-click disconnection.
+`showMenu` mounts any `Element` at the pointer and adjusts placement near viewport edges. Escape, a primary click outside, removing the target node or unmounting the editor dismisses the menu and disposes its scope. In virtualized views, a node or port menu keeps its card mounted until dismissal. The next layout then releases offscreen cards that are no longer needed. Registering `onPortContextMenu` replaces right-click disconnection.
 
 Embedded controls handle their own input first. Return `true` from `GraphInput` to consume an event. Consuming a press claims subsequent drags and release. Unconsumed events retain their default behavior. `onDoubleClick` runs on a second primary press on the same surface within 350 ms and four host pixels of a click. Registering `onInput` makes graph surfaces focusable. `onKeyDown` receives a `UiKey` and `KeyModifiers` with coordinates at the focused surface’s center. Focused text fields keep their shortcuts.
 
