@@ -1,12 +1,6 @@
 package dev.aika.guil.ui;
 
-import dev.aika.guil.Align;
-import dev.aika.guil.Display;
-import dev.aika.guil.FlexDirection;
-import dev.aika.guil.FlexWrap;
-import dev.aika.guil.Justify;
 import dev.aika.guil.Layout;
-import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Length;
 
 import java.util.ArrayList;
@@ -21,7 +15,7 @@ import java.util.function.Function;
 
 /** Fixed-height vertical list that mounts only rows intersecting its viewport (plus one row of overscan). */
 final class VirtualList<T, K> extends ScrollView {
-    private final int rowHeight;
+    private final FixedRows rows;
     private final Function<T, K> key;
     private final Function<T, UiNode> builder;
     private final BiConsumer<T, UiNode> updater;
@@ -37,8 +31,7 @@ final class VirtualList<T, K> extends ScrollView {
     VirtualList(ReadOnlyState<List<T>> items, int rowHeight, Function<T, K> key,
                 Function<T, UiNode> builder, BiConsumer<T, UiNode> updater) {
         super(false, true);
-        if (rowHeight <= 0) throw new IllegalArgumentException("rowHeight must be positive");
-        this.rowHeight = rowHeight;
+        rows = new FixedRows(rowHeight);
         this.key = Objects.requireNonNull(key, "key must not be null");
         this.builder = Objects.requireNonNull(builder, "builder must not be null");
         this.updater = Objects.requireNonNull(updater, "updater must not be null");
@@ -67,7 +60,7 @@ final class VirtualList<T, K> extends ScrollView {
                 nextKeys.add(itemKey);
             }
         }
-        itemExtent(size, rowPitch());
+        rows.extent(size, rowPitch());
         Map<K, Object[]> kept = new HashMap<>();
         if (!retained.isEmpty()) {
             for (int i = 0; i < size; i++) {
@@ -104,16 +97,7 @@ final class VirtualList<T, K> extends ScrollView {
     @Override
     void syncLayoutStyle() {
         super.syncLayoutStyle();
-        LayoutStyle inner = childContainerLayout().style();
-        childContainerLayout().style(inner.toBuilder()
-            .display(Display.FLEX)
-            .flexDirection(FlexDirection.COLUMN)
-            .flexWrap(FlexWrap.NO_WRAP)
-            .gap(0)
-            .alignItems(Align.START)
-            .alignContent(Justify.START)
-            .justifyContent(Justify.START)
-            .build());
+        FixedRows.configureContent(childContainerLayout(), 0);
     }
 
     @Override
@@ -126,11 +110,7 @@ final class VirtualList<T, K> extends ScrollView {
 
     @Override
     int measuredContentHeight(Layout content) {
-        float extent = itemExtent(itemValues.size(), rowPitch()) + content.padding().top() + content.padding().bottom();
-        if (extent > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Virtual list total height exceeds supported layout extent");
-        }
-        return Math.round(extent);
+        return rows.contentHeight(itemValues.size(), rowPitch(), content);
     }
 
     private void refreshWindow() {
@@ -141,19 +121,13 @@ final class VirtualList<T, K> extends ScrollView {
         int paddingTop = childContainerLayout().hasLayout()
             ? Math.round(childContainerLayout().layout().padding().top()) : 0;
         long originY = (long) bounds().top() + childOriginOffsetY() + paddingTop;
-        int visibleStart = hasVisibleArea
-            ? (int) Math.max(0, Math.min(total, (long) Math.floor(((long) visible.top() - originY) / (double) pitch)))
-            : 0;
-        int visibleEnd = hasVisibleArea
-            ? (int) Math.max(0, Math.min(total, (long) Math.ceil(((long) visible.bottom() - originY) / (double) pitch)))
-            : 0;
-        int nextFirst = hasVisibleArea ? Math.max(0, visibleStart - 1) : 0;
-        int nextEnd = hasVisibleArea && visibleEnd < total ? visibleEnd + 1 : visibleEnd;
+        int nextFirst = hasVisibleArea ? rows.first(total, pitch, visible.top() - originY) : 0;
+        int nextEnd = hasVisibleArea ? rows.end(total, pitch, visible.bottom() - originY) : 0;
         if (nextFirst == first && nextEnd == end && Float.floatToIntBits(pitch) == Float.floatToIntBits(mountedPitch)) return;
 
         List<UiNode> mounted = new ArrayList<>(Math.max(2, nextEnd - nextFirst + 2));
         Map<K, Object[]> nextRetained = new HashMap<>();
-        float gap = Math.max(0f, pitch - rowHeight);
+        float gap = Math.max(0f, pitch - rows.height());
         topSpacer.style(spacerStyle(hasVisibleArea ? nextFirst * pitch : 0f));
         mounted.add(topSpacer);
         for (int index = nextFirst; index < nextEnd; index++) {
@@ -165,7 +139,7 @@ final class VirtualList<T, K> extends ScrollView {
             if (existing == null) {
                 UiNode node = Objects.requireNonNull(builder.apply(item), "item builder returned null");
                 wrapper = UiNode.container(false, node).style(UiStyle.builder()
-                    .height(rowHeight).fillWidth().flexShrink(0)
+                    .height(rows.height()).fillWidth().flexShrink(0)
                     .margin(0, 0, rowMargin, 0).build());
                 existing = new Object[]{item, wrapper};
             } else {
@@ -179,7 +153,7 @@ final class VirtualList<T, K> extends ScrollView {
             nextRetained.put(itemKey, existing);
             mounted.add(wrapper);
         }
-        float bottomHeight = itemExtent(hasVisibleArea ? total - nextEnd : total, pitch);
+        float bottomHeight = (float) rows.extent(hasVisibleArea ? total - nextEnd : total, pitch);
         bottomSpacer.style(spacerStyle(bottomHeight));
         mounted.add(bottomSpacer);
         replaceChildren(mounted);
@@ -191,27 +165,6 @@ final class VirtualList<T, K> extends ScrollView {
 
     /** Virtual rows are fixed-height; percentage gaps resolve against the content inline size. */
     private float rowPitch() {
-        Length gap = style.layoutStyle().gapY();
-        Length.Kind kind = gap.kind();
-        float resolved;
-        if (kind == Length.Kind.PX) resolved = gap.pixels();
-        else if (kind == Length.Kind.PERCENT || kind == Length.Kind.CALC) resolved = gap.resolve(contentInlineSize());
-        else resolved = 0f;
-        return rowHeight + Math.max(0f, resolved);
-    }
-
-    private float itemExtent(int count, float pitch) {
-        if (count <= 0) return 0f;
-        double extent = (double) count * rowHeight + (double) (count - 1) * (pitch - rowHeight);
-        if (extent > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Virtual list total height exceeds supported layout extent");
-        }
-        return (float) extent;
-    }
-
-    private float contentInlineSize() {
-        if (!childContainerLayout().hasLayout()) return 0f;
-        Layout layout = childContainerLayout().layout();
-        return Math.max(0f, layout.width() - layout.padding().left() - layout.padding().right());
+        return rows.pitch(style.layoutStyle().gapY(), childContainerLayout().hasLayout() ? childContainerLayout().layout() : null);
     }
 }
