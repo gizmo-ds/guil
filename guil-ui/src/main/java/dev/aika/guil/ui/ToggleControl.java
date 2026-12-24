@@ -1,0 +1,122 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Align;
+import dev.aika.guil.Node;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/** Shared layout, state binding and activation for checkboxes and switches. */
+abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
+    private final UiNode slot;
+    private UiNode labelNode;
+    private boolean checked;
+    private State<Boolean> boundState;
+    private Consumer<Boolean> onChange;
+    private CustomPainter painter;
+
+    ToggleControl(int width, int height, UiNode labelNode) {
+        this(new UiNode(Node.leaf().size(width, height), List.of(), false), labelNode);
+    }
+
+    private ToggleControl(UiNode slot, UiNode labelNode) {
+        super((labelNode == null ? Node.row(slot.layout) : Node.row(slot.layout, labelNode.layout)).alignItems(Align.CENTER),
+            labelNode == null ? List.of(slot) : List.of(slot, labelNode), false);
+        this.slot = slot;
+        if (labelNode != null) this.labelNode = labelNode.partOf(this, "label");
+    }
+
+    final UiRect slotBounds() { return slot.isEffectivelyVisible() ? slot.bounds() : UiRect.EMPTY; }
+
+    // Reserve the part's CSS box in the row without painting a second surface.
+    final void sizeSlot(String part, int width, int height) {
+        var layout = partStyle(part).layoutStyle();
+        var style = layout.toBuilder().border(0);
+        if (layout.width().isAuto()) style.width(width);
+        if (layout.height().isAuto()) style.height(height);
+        slot.applyStyle(UiStyle.fromLayout(style.build()));
+    }
+
+    public boolean checked() { return checked; }
+    public boolean disabled() { return disabled; }
+
+    final void setChecked(boolean value) {
+        checkMutation();
+        if (checked == value) return;
+        checked = value;
+        cssState(CssData.CHECKED, value);
+        onCheckedChanged();
+    }
+
+    void onCheckedChanged() { }
+
+    final void bindChecked(State<Boolean> state) {
+        bindReplacing("checked", state, value -> setChecked(Boolean.TRUE.equals(value)));
+        boundState = state;
+    }
+
+    final void setLabel(TextContent label) {
+        if (labelNode == null) {
+            UiNode next = Labels.create(label).partOf(this, "label");
+            replaceChildrenInternal(List.of(slot, next));
+            labelNode = next;
+        } else {
+            labelNode = Labels.update(this, labelNode, label);
+        }
+    }
+
+    final <T> void bindLabel(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        bindReplacing("label", state, value -> setLabel(formatter.apply(value)));
+    }
+
+    final void setOnChange(Consumer<Boolean> listener) {
+        checkMutation();
+        onChange = Objects.requireNonNull(listener, "listener must not be null");
+    }
+
+    final void setPainter(CustomPainter painter) {
+        checkMutation();
+        this.painter = painter;
+    }
+
+    void updateFromUser(boolean next) {
+        setChecked(next);
+        if (boundState != null) boundState.set(next);
+        if (runtime != null) runtime.feedback(UiHost.Feedback.CHECKBOX_TOGGLE, this);
+        if (onChange != null) onChange.accept(next);
+    }
+
+    @Override CursorShape defaultCursor(double x, double y) { return CursorShape.POINTER; }
+    @Override boolean isFocusableNode() { return true; }
+    @Override boolean onMouseDown(double x, double y, int button) { return button == 0 && !disabled; }
+
+    @Override
+    boolean onMouseUp(double x, double y, int button, boolean inside) {
+        if (button != 0 || disabled || !inside) return false;
+        updateFromUser(!checked);
+        return true;
+    }
+
+    @Override
+    boolean onKeyDown(UiKey key, int modifiers) {
+        if (disabled || (key != UiKey.ENTER && key != UiKey.SPACE)) return false;
+        updateFromUser(!checked);
+        return true;
+    }
+
+    abstract CustomPainter themePainter(UiTheme theme);
+    abstract void paintIndicator(PaintContext context);
+
+    @Override
+    void paintSelf(PaintContext context) {
+        if (context.visibleBounds().isEmpty()) return;
+        CustomPainter delegate = painter != null ? painter : themePainter(context.theme());
+        if (delegate != null) { delegate.paint(context); return; }
+        super.paintSelf(context);
+        paintIndicator(context);
+        paintFocusOutline(context);
+    }
+}
