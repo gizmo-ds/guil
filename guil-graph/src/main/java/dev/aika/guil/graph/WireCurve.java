@@ -5,13 +5,18 @@ import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.UiRect;
 
+import java.util.Objects;
+
 /** Reuses viewport-space route and clipped run buffers across wires. */
-final class WireCurve {
+final class WireCurve implements WireRoute {
     private static final int STEPS = 32;
     private static final int MIN_EXTENT = 32, ELBOW = 16;
     private final double[] route = new double[(STEPS + 1) * 2];
     private final double[] run = new double[route.length];
-    private int length;
+    private int usedCoordinates;
+    private double zoom;
+    private double[] distances;
+    private boolean measured;
     private double left, top, right, bottom;
 
     /** Conservative route envelope before mounting either socket. Allow the one-pixel
@@ -27,11 +32,11 @@ final class WireCurve {
             && Math.max(a.x(), b.x()) + width + pad + extent >= area.left();
     }
 
-    void draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color, WireStyle style) {
+    boolean draw(PaintContext ctx, double x0, double y0, double x1, double y1, double zoom, int color, WireStyle style) {
         UiRect clip = ctx.visibleBounds();
         double width = Math.max(1, style.width() * zoom);
         double outer = width + 2 * style.outlineWidth() * zoom;
-        if (clip.isEmpty() || !(outer <= Integer.MAX_VALUE)) return;
+        if (clip.isEmpty() || !(outer <= Integer.MAX_VALUE)) return false;
         // Polyline rounds the center and reserves the brush footprint on both sides.
         long size = Math.round(outer);
         double min = Integer.MIN_VALUE + size / 2;
@@ -41,14 +46,16 @@ final class WireCurve {
         top = Math.max(min, clip.top() - outer);
         bottom = Math.min(max, clip.bottom() + outer);
 
-        length = 0;
+        usedCoordinates = 0;
+        this.zoom = zoom;
+        measured = false;
         point(x0, y0);
         if (style.path() == WirePath.ORTHOGONAL) {
             elbows(x0, y0, x1, y1, ELBOW * zoom);
         } else {
             double extent = Math.max(MIN_EXTENT * zoom, Math.abs(x1 - x0) * 0.5);
             if (Math.min(x0, x1) - extent > right || Math.max(x0, x1) + extent < left
-                    || Math.min(y0, y1) > bottom || Math.max(y0, y1) < top) return;
+                    || Math.min(y0, y1) > bottom || Math.max(y0, y1) < top) return false;
             for (int i = 1; i < STEPS; i++) {
                 double t = (double) i / STEPS, u = 1 - t;
                 double blend = t * t * (3 - 2 * t);
@@ -57,12 +64,39 @@ final class WireCurve {
         }
         point(x1, y1);
         if (outer > width) stroke(ctx.canvas(), outer, style.outlineColor());
-        stroke(ctx.canvas(), width, style.color() == null ? color : style.color());
+        return stroke(ctx.canvas(), width, style.color() == null ? color : style.color());
     }
 
     private void point(double x, double y) {
-        route[length++] = x;
-        route[length++] = y;
+        route[usedCoordinates++] = x;
+        route[usedCoordinates++] = y;
+    }
+
+    @Override public int pointCount() { return usedCoordinates / 2; }
+    @Override public double x(int index) { return route[2 * Objects.checkIndex(index, pointCount())]; }
+    @Override public double y(int index) { return route[2 * Objects.checkIndex(index, pointCount()) + 1]; }
+    @Override public double zoom() { return zoom; }
+
+    @Override public double length() {
+        if (!measured) {
+            if (distances == null) distances = new double[STEPS + 1];
+            for (int i = 1; i < pointCount(); i++) {
+                distances[i] = distances[i - 1] + Math.hypot(x(i) - x(i - 1), y(i) - y(i - 1));
+            }
+            measured = true;
+        }
+        return distances[pointCount() - 1];
+    }
+
+    @Override public Point pointAt(double fraction) {
+        if (!(fraction >= 0 && fraction <= 1)) throw new IllegalArgumentException("Fraction must be in [0, 1]");
+        if (fraction == 1) return new Point(x(pointCount() - 1), y(pointCount() - 1));
+        double distance = fraction * length();
+        if (distance == 0) return new Point(x(0), y(0));
+        int i = 1;
+        while (distances[i] < distance) i++;
+        double t = (distance - distances[i - 1]) / (distances[i] - distances[i - 1]);
+        return new Point(x(i - 1) + (x(i) - x(i - 1)) * t, y(i - 1) + (y(i) - y(i - 1)) * t);
     }
 
     private void elbows(double x0, double y0, double x1, double y1, double gap) {
@@ -79,9 +113,10 @@ final class WireCurve {
         }
     }
 
-    private void stroke(PaintCanvas canvas, double width, int color) {
+    private boolean stroke(PaintCanvas canvas, double width, int color) {
+        boolean drawn = false;
         int used = 0;
-        for (int i = 2; i < length; i += 2) {
+        for (int i = 2; i < usedCoordinates; i += 2) {
             double x = route[i - 2], y = route[i - 1], endX = route[i], endY = route[i + 1];
             if (Math.min(x, endX) > right || Math.max(x, endX) < left) continue;
             if (x < left || x > right) {
@@ -114,9 +149,11 @@ final class WireCurve {
             run[used++] = endY;
             if (endX != route[i] || endY != route[i + 1]) {
                 canvas.strokePolyline(run, used / 2, width, color);
+                drawn = true;
                 used = 0;
             }
         }
         if (used > 0) canvas.strokePolyline(run, used / 2, width, color);
+        return drawn || used > 0;
     }
 }

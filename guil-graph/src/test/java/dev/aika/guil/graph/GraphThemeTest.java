@@ -235,7 +235,13 @@ class GraphThemeTest {
     @Test
     void independentViewsPaintTheLatestSnapshotAndKeepFoldedAnchors() {
         Map<String, UiRect> areas = new HashMap<>();
+        List<Double> starts = new ArrayList<>();
         var theme = GraphTheme.builder().metrics(METRICS).wire(ELBOW)
+            .wireDecorator((ctx, edge, route) -> {
+                var start = route.pointAt(0);
+                starts.add(start.x());
+                starts.add(start.y());
+            })
             .nodePainter((ctx, n, folded) -> { if (n.id() == id) areas.put(n.value(value), ctx.bounds()); })
             .headerPainter((ctx, n, folded) -> { if (n.id() == id) areas.put("header", ctx.bounds()); })
             .togglePainter((ctx, n, folded) -> { if (n.id() == id) areas.put("toggle" + folded, ctx.bounds()); })
@@ -268,6 +274,7 @@ class GraphThemeTest {
             assertTrue(socket(card, false).visibleBounds().isEmpty());
             assertEquals(2, canvas.lines.size());
             assertEquals(card.bounds().right(), canvas.lines.get(0)[0]);
+            assertEquals(List.of(canvas.lines.get(1)[0], canvas.lines.get(1)[1]), starts);
             plain.render(canvas);
             assertEquals(3, canvas.lines.size());
             assertFalse(socket(world(plain).children().get(0), false).visibleBounds().isEmpty());
@@ -355,6 +362,7 @@ class GraphThemeTest {
 
     private void checkTransformedSockets(GraphEditor.Builder builder) {
         List<GraphTheme.Viewport> views = new ArrayList<>();
+        List<Graph.Edge> decorated = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
         var recorder = new Canvas() {
             @Override public void strokePolyline(double[] xy, int count, double width, int color) {
@@ -365,8 +373,19 @@ class GraphThemeTest {
         var theme = GraphTheme.builder().metrics(METRICS).canvasPainter((ctx, view) -> {
             assertEquals(new UiRect(37, 29, 837, 449), ctx.bounds());
             views.add(view);
-        }).wire(ELBOW).previewWire(WireStyle.builder().color(99).build()).build();
+        }).wire(ELBOW).previewWire(WireStyle.builder().color(99).build()).wireDecorator((ctx, edge, route) -> {
+            decorated.add(edge);
+            assertEquals(views.get(views.size() - 1).zoom(), route.zoom(), 1e-6);
+            assertEquals(List.of(99, 42, 73), colors);
+            var stroke = recorder.lines.get(2);
+            assertEquals(stroke.length, 2 * route.pointCount());
+            for (int i = 0; i < route.pointCount(); i++) {
+                assertEquals(stroke[2 * i], route.x(i), 1e-6);
+                assertEquals(stroke[2 * i + 1], route.y(i), 1e-6);
+            }
+        }).build();
         var in = graph.node(graph.add(target, 295, 42)).port("in");
+        var edge = new Graph.Edge(out, in);
         for (double scale : new double[] {0.25, 0.5, 1, 1.75, 2, 3}) {
             try (var ui = open(builder.theme(theme).build())) {
                 ui.render(recorder);
@@ -392,10 +411,12 @@ class GraphThemeTest {
                 assertTrue(ui.mouseDrag(tx, ty, 0, tx - x, ty - y));
                 ui.render(recorder);
                 assertEquals(List.of(99), colors);
+                assertTrue(decorated.isEmpty());
                 assertEquals(66, recorder.lines.get(0).length);
                 assertTrue(ui.mouseUp(tx, ty, 0));
                 ui.render(recorder);
-                assertEquals(List.of(99, 42, 73), colors);
+                assertEquals(List.of(edge), decorated);
+                decorated.clear();
                 double[] points = recorder.lines.get(2);
                 assertEquals(8, points.length);
                 for (double[] line : recorder.lines) {
@@ -404,7 +425,7 @@ class GraphThemeTest {
                     assertEquals(tx, line[line.length - 2], 1e-6);
                     assertEquals(ty, line[line.length - 1], 1e-6);
                 }
-                assertTrue(graph.disconnect(new Graph.Edge(out, in)));
+                assertTrue(graph.disconnect(edge));
             }
         }
     }

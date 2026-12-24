@@ -28,9 +28,16 @@ public final class GraphTheme {
         void paint(GraphPaintContext context, Graph.Node node, NodeType.Port port, boolean connected);
     }
 
+    @FunctionalInterface
+    public interface WireDecorator {
+        /** The context and route are borrowed for this call only. */
+        void paint(GraphPaintContext context, Graph.Edge edge, WireRoute route);
+    }
+
     private final CanvasPainter canvas;
     private final NodePainter node, header, parameters, toggle;
     private final PortPainter port;
+    private final WireDecorator wireDecorator;
     private final Integer titleColor, labelColor;
     private final Boolean textShadow;
     private final GraphMetrics metrics;
@@ -43,6 +50,7 @@ public final class GraphTheme {
         parameters = b.parameters;
         toggle = b.toggle;
         port = b.port;
+        wireDecorator = b.wireDecorator;
         titleColor = b.titleColor;
         labelColor = b.labelColor;
         textShadow = b.textShadow;
@@ -60,6 +68,7 @@ public final class GraphTheme {
     public NodePainter parametersPainter() { return parameters; }
     public NodePainter togglePainter() { return toggle; }
     public PortPainter portPainter() { return port; }
+    public WireDecorator wireDecorator() { return wireDecorator; }
     /** Null inherits the enclosing text color. */
     public Integer titleColor() { return titleColor; }
     /** Null inherits the enclosing text color. */
@@ -74,6 +83,7 @@ public final class GraphTheme {
         private CanvasPainter canvas;
         private NodePainter node, header, parameters, toggle;
         private PortPainter port;
+        private WireDecorator wireDecorator;
         private Integer titleColor, labelColor;
         private Boolean textShadow;
         private GraphMetrics metrics = GraphMetrics.DEFAULT;
@@ -88,6 +98,7 @@ public final class GraphTheme {
             parameters = theme.parameters;
             toggle = theme.toggle;
             port = theme.port;
+            wireDecorator = theme.wireDecorator;
             titleColor = theme.titleColor;
             labelColor = theme.labelColor;
             textShadow = theme.textShadow;
@@ -108,6 +119,8 @@ public final class GraphTheme {
         public Builder togglePainter(NodePainter painter) { toggle = painter; return this; }
         /** Paints sockets without an explicit {@link NodeType.PortType#painter()}. */
         public Builder portPainter(PortPainter painter) { port = painter; return this; }
+        /** Paints once immediately after each drawn edge, below cards. Excludes drag previews. */
+        public Builder wireDecorator(WireDecorator decorator) { wireDecorator = decorator; return this; }
         /** Pass null to inherit the title color. */
         public Builder titleColor(Integer argb) { titleColor = argb; return this; }
         /** Pass null to inherit the label color. */

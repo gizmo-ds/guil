@@ -78,6 +78,21 @@ CSS 可选中 `graph-editor`、`graph-canvas`、`graph-node` 和 `graph-port`。
 - `portPainter((ctx, node, port, connected) -> ...)` 接收当前节点快照、端口声明及是否有连线。即使多个节点共用同一类型，也能用 `node.port(port.id())` 确定端口身份。`PortType` 显式指定的绘制回调优先。
 - 默认使用 `BEZIER` 曲线。`ORTHOGONAL` 绘制直角线，不自动避让节点。线宽及每侧描边厚度随缩放变化，内线至少占一个逻辑像素。颜色默认取输出端口，预览时取起拖端口。省略 `previewWire` 时预览沿用 `wire`。
 
+## 连线动画
+
+在主题构建器中加入以下回调，让光点每秒从输出端移动到输入端。宿主需要逐帧渲染。如果只想显示有信号的连线，可在回调内按 `edge` 筛选。
+
+```java
+.wireDecorator((ctx, edge, route) -> {
+    var p = route.pointAt(Math.floorMod(ctx.nanoTime(), 1_000_000_000L) / 1e9);
+    if (!ctx.visibleBounds().contains(p.x(), p.y())) return;
+    int x = (int) Math.round(p.x()), y = (int) Math.round(p.y());
+    ctx.canvas().fillRect(x - 2, y - 2, x + 2, y + 2, 0xFFFFDD85);
+})
+```
+
+每画完一条已有连线，编辑器就调用一次 `wireDecorator`，装饰位于卡片下方。拖拽预览线不触发回调。`route.pointAt(0.5)` 按整条折线的长度取中点，包含视口外的线段。自定义效果可用 `pointCount()`、`x(i)`、`y(i)` 和 `length()` 读取路径。坐标和长度已应用视口变换，需要让光点也随视图缩放时可用 `route.zoom()`。编辑器会复用路径，仅在回调期间读取。
+
 ## 标题图标
 
 固定图标传入 `CustomPainter`。动态图标用 `(node, ctx)` 在每次绘制时读取当前 `Graph.Node`。下例的进度条使用上文取值范围为 0 到 100 的 `local` 滑块。

@@ -78,6 +78,21 @@ For CSS, target `graph-editor`, `graph-canvas`, `graph-node` and `graph-port`. E
 - `portPainter((ctx, node, port, connected) -> ...)` receives the current node, the port declaration and whether any edge touches it. `node.port(port.id())` identifies the socket even when several nodes share a type. An explicit `PortType` painter takes priority.
 - `BEZIER` is the default. `ORTHOGONAL` draws axis-aligned segments without obstacle detection. Width and outline thickness per side scale with zoom. The inner stroke is at least one logical pixel wide. Colors inherit the output port (the dragged port during preview). Omit `previewWire` to reuse `wire`.
 
+## Animate a wire
+
+Add this to the theme builder to move a marker from output to input once per second. Render each frame in the host. To animate only active connections, filter by `edge` in the callback.
+
+```java
+.wireDecorator((ctx, edge, route) -> {
+    var p = route.pointAt(Math.floorMod(ctx.nanoTime(), 1_000_000_000L) / 1e9);
+    if (!ctx.visibleBounds().contains(p.x(), p.y())) return;
+    int x = (int) Math.round(p.x()), y = (int) Math.round(p.y());
+    ctx.canvas().fillRect(x - 2, y - 2, x + 2, y + 2, 0xFFFFDD85);
+})
+```
+
+`wireDecorator` runs once just after each drawn edge, below the cards. Drag previews skip it. `route.pointAt(0.5)` is halfway along the full polyline, including offscreen segments. For custom effects, read `pointCount()`, `x(i)`, `y(i)` and `length()` in viewport units. Pan and zoom are already applied. Use `route.zoom()` to scale the marker if desired. The editor reuses the route, so read it only during the callback.
+
 ## Header icons
 
 Pass a `CustomPainter` for a fixed icon. Use `(node, ctx)` to read the current `Graph.Node` on each paint. The meter uses the `local` slider above, with values from 0 to 100.

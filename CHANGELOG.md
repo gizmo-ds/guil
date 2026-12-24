@@ -34,6 +34,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - [`Ui.infiniteCanvas(...)`](docs/ui.md#infinite-canvas) supports panning, pointer-centered zoom and optional two-dimensional virtualization.
 - [Graph editors](docs/graph.md#virtualize-cards) can opt into card virtualization with `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)`.
 - Graph parameters support a `TextContent` label that defaults to the parameter ID.
+- [Wire decorations](docs/graph.md#animate-a-wire) can follow the editor’s exact route for each connection.
 - Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
 - `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates.
 - Update semantic text in place with `TextNode.inlineContent(...)` or bind it to state with `Ui.inlineText(state, formatter)`.

@@ -34,6 +34,7 @@
 - [`Ui.infiniteCanvas(...)`](docs/ui.zh-CN.md#无限画布) 支持平移、以指针为中心缩放和可选的二维虚拟化。
 - [图编辑器](docs/graph.zh-CN.md#卡片虚拟化) 可用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)` 启用卡片虚拟化。
 - 节点参数支持 `TextContent` 类型的标签，默认使用参数 ID。
+- 图编辑器支持沿实际连线路径绘制[连线动画](docs/graph.zh-CN.md#连线动画)等装饰。
 - 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
 - `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针。
 - 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。

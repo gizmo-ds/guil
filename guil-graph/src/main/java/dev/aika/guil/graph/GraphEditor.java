@@ -537,14 +537,20 @@ public final class GraphEditor {
     }
 
     private void paint(PaintContext ctx) {
+        GraphPaintContext context = null;
         if (theme.canvasPainter() != null) {
-            theme.canvasPainter().paint(GraphPaintContext.from(ctx),
+            context = GraphPaintContext.from(ctx);
+            theme.canvasPainter().paint(context,
                 new GraphTheme.Viewport(viewport.panX(), viewport.panY(), viewport.zoom()));
         }
         for (Edge edge : window == null ? edges : window.candidates) {
             Socket source = sockets.get(edge.output()), target = sockets.get(edge.input());
             if (source == null || target == null) continue; // A user-supplied editor failed to mount.
-            wire(ctx, source.anchorX(), source.anchorY(), target.anchorX(), target.anchorY(), source, theme.wire());
+            boolean drawn = wire(ctx, source.anchorX(), source.anchorY(), target.anchorX(), target.anchorY(), source, theme.wire());
+            if (drawn && theme.wireDecorator() != null) {
+                if (context == null) context = GraphPaintContext.from(ctx);
+                theme.wireDecorator().paint(context, edge, curve);
+            }
         }
         if (preview != null) {
             if (preview.definition.input()) wire(ctx, preview.x, preview.y, preview.anchorX(), preview.anchorY(), preview, theme.previewWire());
@@ -555,8 +561,8 @@ public final class GraphEditor {
     private static double centerX(UiRect r) { return r.left() + r.width() / 2.0; }
     private static double centerY(UiRect r) { return r.top() + r.height() / 2.0; }
 
-    private void wire(PaintContext ctx, double x0, double y0, double x1, double y1, Socket source, WireStyle style) {
-        curve.draw(ctx, viewport.projectX(x0), viewport.projectY(y0), viewport.projectX(x1), viewport.projectY(y1),
+    private boolean wire(PaintContext ctx, double x0, double y0, double x1, double y1, Socket source, WireStyle style) {
+        return curve.draw(ctx, viewport.projectX(x0), viewport.projectY(y0), viewport.projectX(x1), viewport.projectY(y1),
             viewport.zoom(), source.definition.type().color(), style);
     }
 }

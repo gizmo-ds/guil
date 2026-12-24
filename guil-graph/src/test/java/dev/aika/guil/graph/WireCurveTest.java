@@ -55,8 +55,8 @@ class WireCurveTest {
         assertEquals(102, line.points[line.points.length - 1]);
         curve.draw(ctx, -1e12, 50, 1e12, 50, 1, 7, WireStyle.DEFAULT);
         assertEquals(2, strokes.size());
-        curve.draw(ctx, -1e12, -500, 1e12, -500, 1, 7, WireStyle.DEFAULT);
-        curve.draw(ctx, 200, 20, 300, 80, 1, 7, orthogonal);
+        assertFalse(curve.draw(ctx, -1e12, -500, 1e12, -500, 1, 7, WireStyle.DEFAULT));
+        assertFalse(curve.draw(ctx, 200, 20, 300, 80, 1, 7, orthogonal));
         assertEquals(2, strokes.size());
     }
 
@@ -72,11 +72,39 @@ class WireCurveTest {
 
     @Test
     void reverseRouteKeepsTheMiddleCrossingWithoutBridgingOffscreenGaps() {
-        curve.draw(ctx, 90, 10, 10, 90, 2, 7, orthogonal);
+        assertTrue(curve.draw(ctx, 90, 10, 10, 90, 2, 7, orthogonal));
+        assertEquals(288, curve.length());
+        assertEquals(new WireRoute.Point(122, 50), curve.pointAt(0.25));
+        assertEquals(new WireRoute.Point(50, 50), curve.pointAt(0.5));
+        assertEquals(new WireRoute.Point(-22, 50), curve.pointAt(0.75));
         assertEquals(3, strokes.size());
         assertArrayEquals(new double[] {90, 10, 104, 10}, strokes.get(0).points);
         assertArrayEquals(new double[] {104, 50, -4, 50}, strokes.get(1).points);
         assertArrayEquals(new double[] {-4, 90, 10, 90}, strokes.get(2).points);
+    }
+
+    @Test
+    void samplesTheDrawnBezierThenAStraightWireWithACoincidentElbow() {
+        curve.draw(ctx, 20, 10, 80, 90, 1, 7, WireStyle.DEFAULT);
+        double[] points = strokes.get(0).points;
+        assertEquals(points.length / 2, curve.pointCount());
+        for (int i = 0; i < curve.pointCount(); i++) {
+            assertEquals(points[2 * i], curve.x(i));
+            assertEquals(points[2 * i + 1], curve.y(i));
+        }
+        assertTrue(curve.length() > 100);
+        var middle = curve.pointAt(0.5);
+        assertEquals(50, middle.x(), 1e-9);
+        assertEquals(50, middle.y(), 1e-9);
+
+        curve.draw(ctx, 20, 40, 80, 40, 1, 7, orthogonal);
+        assertEquals(60, curve.length());
+        assertEquals(new WireRoute.Point(20, 40), curve.pointAt(0));
+        assertEquals(new WireRoute.Point(50, 40), curve.pointAt(0.5));
+        assertEquals(new WireRoute.Point(65, 40), curve.pointAt(0.75));
+        assertEquals(new WireRoute.Point(80, 40), curve.pointAt(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> curve.x(curve.pointCount()));
+        assertThrows(IllegalArgumentException.class, () -> curve.pointAt(Double.NaN));
     }
 
     @Test
