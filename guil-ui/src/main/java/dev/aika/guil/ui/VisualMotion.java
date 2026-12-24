@@ -6,8 +6,8 @@ import java.util.Objects;
  * Runtime-internal animated {@link Visual} driven by an explicit nanosecond clock.
  */
 final class VisualMotion {
-    private static final double MIN_SCALE = 0.001;
-    private static final double MAX_SCALE = 1024.0;
+    static final double MIN_SCALE = 0.001;
+    static final double MAX_SCALE = 1024.0;
 
     // 0=tx, 1=ty, 2=scale, 3=opacity, 4=alpha, 5=red, 6=green, 7=blue
     private final MotionTrack[] tracks = new MotionTrack[8];

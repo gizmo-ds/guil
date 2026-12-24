@@ -120,6 +120,24 @@ public final class UiRuntime implements AutoCloseable {
         });
     }
 
+    // Only virtual windows ask, when selecting a new set of children. A modal may be
+    // temporarily holding focus on behalf of a control in the underlying tree.
+    boolean keepsMounted(UiNode subtree) {
+        if (isSameOrDescendant(focused, subtree) || isSameOrDescendant(capture, subtree)) return true;
+        for (int i = 0; i < overlays.size(); i++) {
+            UiOverlay layer = overlays.get(i);
+            if (isSameOrDescendant(layer.previousFocus, subtree) || isSameOrDescendant(layer.anchor, subtree)
+                    || isSameOrDescendant(layer.themeOwner, subtree)) return true;
+        }
+        return false;
+    }
+
+    // These owners can leave the tree, but their hover/tooltip state must not follow a reused root.
+    boolean hasPointerState(UiNode subtree) {
+        return hoverPath.passesThrough(subtree) || isSameOrDescendant(pointerHover, subtree)
+            || isSameOrDescendant(tooltipAnchor, subtree);
+    }
+
     /** Opens a viewport-relative layer that intercepts pointer input over its bounds. */
     public UiOverlay showOverlay(UiNode content, int x, int y) { return addOverlay(content, x, y, false, true); }
 

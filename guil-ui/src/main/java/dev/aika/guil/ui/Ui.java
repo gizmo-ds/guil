@@ -66,6 +66,14 @@ public final class Ui {
         return container.bind(selection, value -> container.switchElement(() -> page.apply(value)));
     }
 
+    /** A clipped, pannable and zoomable world. Place ordinary children in {@link InfiniteCanvas#world()}. */
+    public static InfiniteCanvas infiniteCanvas() { return new InfiniteCanvas(column()); }
+
+    /** A keyed world with a preload margin in viewport pixels. The source owns the world children. */
+    public static <K> InfiniteCanvas infiniteCanvas(double overscan, CanvasItemSource<K> source) {
+        return new InfiniteCanvas(new CanvasWindow<>(overscan, source));
+    }
+
     /** Creates a grid container using the layout engine's automatic grid placement. */
     public static UiNode grid(UiNode... children) {
         return new UiNode(Node.column(UiNode.validateDetachedChildren(children)).display(Display.GRID),

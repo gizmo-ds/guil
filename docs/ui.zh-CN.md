@@ -99,6 +99,40 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
 
+## 无限画布
+
+将 `board` 挂到尺寸明确的父容器中。拖动背景平移，滚动滚轮以指针为中心缩放。`world()` 的子节点随视角移动；要让控件固定在视口内，直接添加到画布即可。视口会裁剪超出边界的内容。
+
+```java
+var board = Ui.infiniteCanvas();
+board.world().add(Ui.text("起点").style(s -> s.absolute().left(120).top(80)));
+board.add(Ui.button("重置").onClick(() -> board.camera(0, 0, 1))
+    .style(s -> s.absolute().left(8).top(8)));
+```
+
+宿主需支持裁剪和变换。视角变化后，先渲染一帧再做命中测试。`camera(x, y, scale)` 设置以视口像素为单位的平移量和缩放倍数（0.001～1024，滚轮缩放范围为 0.25～3）。用 `worldX()` / `worldY()` 将宿主坐标转换为世界坐标，反向转换用 `hostFromWorldX()` / `hostFromWorldY()`。虚拟画布会将布局原点移到视口附近以保持精度，数据源仍应提供绝对世界坐标，不要减去 `originX()` / `originY()`。
+
+使用虚拟画布时，世界层的子节点由数据源管理。下例在可见区域四周各预加载 64 个视口像素：
+
+```java
+record Tile(String id, double x, double y) {}
+var tiles = java.util.List.of(new Tile("A", 20, 40), new Tile("B", 900, 40));
+var board = Ui.infiniteCanvas(64, new CanvasItemSource<String>() {
+    public void query(CanvasViewport area, java.util.Set<String> pinned, Sink<String> items) {
+        for (var t : tiles)
+            if (pinned.contains(t.id()) || area.intersects(t.x(), t.y(), 80, 40))
+                items.add(t.id(), t.x(), t.y());
+    }
+    public Element item(String id) {
+        return scope -> Ui.button(id).style(s -> s.width(80).height(40));
+    }
+});
+```
+
+按堆叠顺序返回各项，每个稳定键只返回一次。判断相交时要计入溢出绘制范围，并一并返回依赖项和 `pinned` 中仍存在的项（持有焦点、指针捕获或浮层）。使用结构性 CSS 选择器时，`CanvasViewport.ALL` 要求返回全部项。数据源变化后调用 `board.invalidateItems()` 请求重新查询。移出挂载集合后，该项的作用域会被释放，需保留的状态应存入模型。键盘只能遍历已挂载的项。
+
+对于可互换的无状态项，`CanvasItemSource.Recycling` 可在同一次窗口更新中将离开项的根节点和作用域交给新进入的项。让 `reuseGroup` 为兼容的键返回同一个对象，不允许复用时返回 `null`。在 `rebind` 中将内容、输入和释放回调全部切换到新键。画布随时可能改用 `item` 新建实例，不能依赖一定发生复用。
+
 ## 响应式布局
 
 根据容器可用内容尺寸（扣除内边距和边框）动态构建子树：

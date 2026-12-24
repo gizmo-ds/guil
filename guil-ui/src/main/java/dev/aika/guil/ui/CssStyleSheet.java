@@ -24,6 +24,7 @@ public final class CssStyleSheet {
     private boolean placeholders;
     private boolean parts;
     private boolean siblings;
+    private boolean transitions;
     private boolean viewport;
     private int ruleCount;
     private int partStates;
@@ -57,6 +58,7 @@ public final class CssStyleSheet {
             placeholders |= sheet.placeholders;
             parts |= sheet.parts;
             siblings |= sheet.siblings;
+            transitions |= sheet.transitions;
             viewport |= sheet.viewport;
         }
         properties = List.copyOf(registered.values());
@@ -125,6 +127,11 @@ public final class CssStyleSheet {
                     List<CssSelector> selectors = CssSelector.readList(header, source, start);
                     List<CssDeclaration> declarations = parser.readDeclarations(source, true);
                     if (!viewport) viewport = CssDeclaration.usesViewport(declarations);
+                    if (!transitions) {
+                        for (var declaration : declarations) {
+                            if (declaration.name().startsWith("transition")) { transitions = true; break; }
+                        }
+                    }
                     for (CssSelector selector : selectors) {
                         bucket(selector.subject()).add(new Rule(selector, declarations, order, condition));
                         states |= selector.states();
@@ -193,6 +200,7 @@ public final class CssStyleSheet {
     }
 
     boolean siblings() { return siblings; }
+    boolean transitions() { return transitions; }
     boolean usesViewport() { return viewport; }
     boolean parts() { return parts; }
 

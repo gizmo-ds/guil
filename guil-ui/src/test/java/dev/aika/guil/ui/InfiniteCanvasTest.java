@@ -1,0 +1,326 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Size;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class InfiniteCanvasTest {
+    private static final PaintCanvas PAINT = new PaintCanvas() {
+        @Override public boolean supportsTransforms() { return true; }
+        @Override public void fillRect(int l, int t, int r, int b, int argb) {}
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {}
+        @Override public void pushClip(int l, int t, int r, int b) {}
+        @Override public void popClip() {}
+    };
+
+    private static UiRuntime mount(UiNode root) {
+        return new UiRuntime(scope -> root, () -> text -> new Size(text.length(), 8), 100, 80);
+    }
+
+    @Test
+    void wheelAnchorsNegativeWorldPointAndBackgroundDragLeavesOverlayFixed() {
+        InfiniteCanvas canvas = Ui.infiniteCanvas();
+        UiNode marker = Ui.row().style(s -> s.absolute().left(-25).top(-15).size(10, 10));
+        UiNode overlay = Ui.row().style(s -> s.absolute().left(2).top(2).size(10, 10));
+        canvas.world().add(marker);
+        canvas.add(overlay);
+        canvas.camera(50, 40, 1);
+        UiNode outer = Ui.column(canvas).style(s -> s.fill()).visual(v -> v.translateX(10).translateY(5));
+        try (UiRuntime runtime = mount(outer)) {
+            runtime.render(PAINT);
+            assertSame(marker, runtime.hitTest(40, 35));
+            assertSame(overlay, runtime.hitTest(15, 10));
+            assertTrue(runtime.mouseScroll(40, 35, 0, 1));
+            runtime.render(PAINT);
+            assertTrue(canvas.zoom() > 1);
+            assertEquals(-20, canvas.worldX(40), 1e-8);
+            assertEquals(-10, canvas.worldY(35), 1e-8);
+            assertSame(marker, runtime.hitTest(40, 35));
+
+            assertTrue(runtime.mouseDown(60, 50, 0));
+            assertTrue(runtime.mouseDrag(80, 60, 0, 20, 10));
+            runtime.render(PAINT);
+            runtime.mouseUp(80, 60, 0);
+            assertEquals(60, canvas.hostFromWorldX(-20), 1e-8);
+            assertEquals(45, canvas.hostFromWorldY(-10), 1e-8);
+            assertSame(marker, runtime.hitTest(60, 45));
+            assertSame(overlay, runtime.hitTest(15, 10));
+        }
+    }
+
+    @Test
+    void cameraProjectionAndWheelLimitsAgreeWithTheRenderedWorld() {
+        var canvas = Ui.infiniteCanvas();
+        try (var ui = mount(canvas)) {
+            for (double zoom : new double[]{0.001, 0.25, 0.5, 1, 1.75, 2, 3, 1024}) {
+                canvas.camera(10, 15, zoom);
+                ui.render(PAINT);
+                assertEquals(10 + 2 * zoom, canvas.hostFromWorldX(2), 1e-9);
+                assertEquals(15 + 3 * zoom, canvas.hostFromWorldY(3), 1e-9);
+                assertEquals(2, canvas.worldX(canvas.projectX(2)), 1e-9);
+            }
+            for (double invalid : new double[]{0, 0.0009, 1025, Double.NaN, Double.POSITIVE_INFINITY}) {
+                assertThrows(IllegalArgumentException.class, () -> canvas.camera(0, 0, invalid));
+            }
+            assertTrue(ui.mouseScroll(10, 15, 0, -100));
+            ui.render(PAINT);
+            assertEquals(0.25, canvas.zoom());
+            assertTrue(ui.mouseScroll(10, 15, 0, 100));
+            ui.render(PAINT);
+            assertEquals(3, canvas.zoom());
+            assertEquals(10, canvas.hostFromWorldX(0), 1e-9);
+            assertEquals(15, canvas.hostFromWorldY(0), 1e-9);
+        }
+    }
+
+    @Test
+    void overscanAbsorbsSmallPansAndReusesOverlappingKeys() {
+        var source = new Items() {
+            @Override public void query(CanvasViewport area, Set<Integer> pinned, Sink<Integer> sink) {
+                queries++;
+                assertTrue(area.right() - area.left() <= 140);
+                for (int x = (int) Math.ceil(area.left() / 20) * 20; x < area.right(); x += 20) {
+                    sink.add(x, x, 10);
+                }
+            }
+        };
+        InfiniteCanvas canvas = Ui.infiniteCanvas(20, source);
+        try (UiRuntime runtime = mount(canvas)) {
+            runtime.render(PAINT);
+            UiNode retained = runtime.hitTest(60, 10);
+            assertTrue(canvas.world().children().contains(retained));
+            int queries = source.queries;
+            canvas.panBy(-1, 0);
+            runtime.render(PAINT);
+            assertEquals(queries, source.queries);
+            canvas.panBy(-39, 0);
+            runtime.render(PAINT);
+            assertSame(retained, runtime.hitTest(20, 10));
+            assertTrue(source.disposed.contains(0));
+            assertEquals(7, canvas.world().children().size());
+            assertTrue(canvas.world().children().contains(runtime.hitTest(80, 10)));
+        }
+    }
+
+    @Test
+    void duplicateAndFailedSecondMountLeaveOldWindowAliveForRetry() {
+        Items source = new Items();
+        InfiniteCanvas canvas = Ui.infiniteCanvas(0, source);
+        try (UiRuntime runtime = mount(canvas)) {
+            runtime.render(PAINT);
+            UiNode original = canvas.world().children().get(0);
+            source.keys = List.of(1, 1);
+            canvas.invalidateItems();
+            assertThrows(IllegalArgumentException.class, () -> runtime.render(PAINT));
+            assertEquals(List.of(original), canvas.world().children());
+
+            source.keys = List.of(2, 3);
+            source.failAt = 3;
+            canvas.invalidateItems();
+            assertThrows(IllegalStateException.class, () -> runtime.render(PAINT));
+            assertEquals(List.of(original), canvas.world().children());
+            assertEquals(List.of(2, 3), source.disposed.stream().sorted().toList());
+
+            source.failAt = null;
+            canvas.invalidateItems();
+            runtime.render(PAINT);
+            assertEquals(List.of(1, 2, 3), source.disposed.stream().sorted().toList());
+            assertEquals(List.of(runtime.hitTest(2, 2), runtime.hitTest(3, 3)), canvas.world().children());
+        }
+    }
+
+    @Test
+    void recyclingWaitsForSuccessfulMountsAndDisposesTheCurrentBinding() {
+        var source = new Tiles();
+        var canvas = Ui.infiniteCanvas(0, source);
+        try (var ui = mount(canvas)) {
+            ui.render(PAINT);
+            UiNode original = ui.hitTest(14, 14);
+            source.keys = List.of(30, 70);
+            source.failAt = 70;
+            assertThrows(IllegalStateException.class, canvas::refreshItems);
+            assertEquals("1", original.attribute("tile"));
+            assertEquals(List.of(70), source.disposed);
+
+            source.failAt = null;
+            ui.render(PAINT);
+            assertSame(original, ui.hitTest(43, 43));
+            assertEquals("30", original.attribute("tile"));
+            assertEquals(List.of(70), source.disposed);
+        }
+        assertEquals(List.of(30, 70, 70), source.disposed.stream().sorted().toList());
+    }
+
+    @Test
+    void enteringTilesCannotInheritAnOldHoverOrTransition() {
+        var source = new Tiles();
+        var canvas = Ui.infiniteCanvas(0, source);
+        try (var ui = mount(canvas)) {
+            ui.render(PAINT, 14, 14);
+            source.keys = List.of(30);
+            canvas.invalidateItems();
+            ui.render(PAINT, 14, 14);
+            assertEquals(List.of(1), source.disposed);
+            assertEquals("30", ui.hitTest(43, 43).attribute("tile"));
+
+            canvas.styleSheet(new CssParser().strict(true).parse("""
+                [tile="2"] { transform: translateX(20px); transition: transform 1s linear 1s; }
+                """));
+            source.keys = List.of(2);
+            canvas.invalidateItems();
+            ui.render(PAINT);
+            assertEquals("2", ui.hitTest(35, 14).attribute("tile"));
+        }
+    }
+
+    private static class Tiles extends Items implements CanvasItemSource.Recycling<Integer> {
+        @Override public Object reuseGroup(Integer key) { return key == 70 ? null : this; }
+
+        @Override public Element item(Integer key) {
+            if (reuseGroup(key) == null) return super.item(key);
+            return scope -> {
+                var tile = Ui.row().attribute("tile", key.toString()).style(s -> s.size(16, 16));
+                scope.onDispose(() -> disposed.add(Integer.valueOf(tile.attribute("tile"))));
+                return tile;
+            };
+        }
+
+        @Override public void rebind(Integer previous, Integer next, UiNode root) {
+            root.attribute("tile", next.toString());
+        }
+    }
+
+    @Test
+    void failedEnteringItemDoesNotMoveRetainedItemsUntilRetry() {
+        var source = new Items() {
+            int x = 5;
+
+            @Override public void query(CanvasViewport area, Set<Integer> pinned, Sink<Integer> sink) {
+                sink.add(1, x, 1);
+                if (x > 5) sink.add(2, 2, 2);
+            }
+        };
+        var canvas = Ui.infiniteCanvas(0, source);
+        try (var ui = mount(canvas)) {
+            ui.render(PAINT);
+            var retained = ui.hitTest(5, 1);
+            source.x = 70;
+            source.failAt = 2;
+            assertThrows(IllegalStateException.class, canvas::refreshItems);
+            assertEquals(5, retained.style().layoutStyle().insetLeft().pixels());
+            source.failAt = null;
+            assertSame(retained, ui.hitTest(70, 1));
+        }
+    }
+
+    @Test
+    void initialCameraDoesNotMountAnUnrelatedPageBeforeFirstRender() {
+        Items source = new Items();
+        source.keys = List.of(1, 5_000, 5_060);
+        InfiniteCanvas canvas = Ui.infiniteCanvas(0, source);
+        canvas.camera(-10_000, -10_000, 2);
+        try (UiRuntime runtime = mount(canvas)) {
+            runtime.render(PAINT);
+            assertEquals(List.of(runtime.hitTest(1, 1)), canvas.world().children());
+            assertTrue(source.disposed.isEmpty());
+        }
+        assertEquals(List.of(5_000), source.disposed);
+    }
+
+    @Test
+    void modalRetainsItsReturnFocusAcrossAnOffscreenRoundTrip() {
+        Items source = new Items() {
+            @Override public void query(CanvasViewport area, Set<Integer> pinned, Sink<Integer> sink) {
+                if (pinned.contains(1) || area.intersects(0, 0, 40, 20)) sink.add(1, 0, 0);
+            }
+
+            @Override public Element item(Integer key) {
+                return scope -> Ui.column(Ui.button("edit").style(s -> s.size(40, 20)));
+            }
+        };
+        InfiniteCanvas canvas = Ui.infiniteCanvas(0, source);
+        try (UiRuntime runtime = mount(canvas)) {
+            runtime.render(PAINT);
+            UiNode button = runtime.hitTest(12, 10);
+            assertTrue(runtime.focus(button));
+            UiOverlay modal = runtime.showModal(Ui.button("close"), 0, 0);
+            canvas.panBy(1000, 0);
+            runtime.render(PAINT);
+            canvas.panBy(-1000, 0);
+            runtime.render(PAINT);
+            modal.close();
+            assertSame(button, runtime.focused());
+            assertSame(button, runtime.hitTest(12, 10));
+        }
+    }
+
+    @Test
+    void cameraJumpsPreserveAdjacentPixelsAtBothEndsOfTheWorld() {
+        Items source = new Items();
+        source.keys = List.of(-1_000_000_000, -999_999_999, 1_000_000_000, 1_000_000_001);
+        InfiniteCanvas canvas = Ui.infiniteCanvas(0, source);
+        try (UiRuntime runtime = mount(canvas)) {
+            for (int base : new int[]{1_000_000_000, -1_000_000_000}) {
+                canvas.camera(10 - base, 20 - base, 1);
+                runtime.render(PAINT);
+                assertEquals(List.of(runtime.hitTest(10, 20), runtime.hitTest(11, 21)), canvas.world().children());
+                assertEquals(base + 1, canvas.worldX(11));
+                assertEquals(base + 1, canvas.worldY(21));
+            }
+        }
+    }
+
+    @Test
+    void invalidationRemovesDeletedKeysAndReattachmentMountsFreshScopes() {
+        Items source = new Items();
+        InfiniteCanvas canvas = Ui.infiniteCanvas(10, source);
+        UiNode root = Ui.column(canvas).style(s -> s.fill());
+        InfiniteCanvas other = Ui.infiniteCanvas(10, source);
+        try (UiRuntime runtime = mount(root); UiRuntime sibling = mount(other)) {
+            runtime.render(PAINT);
+            sibling.render(PAINT);
+            UiNode untouched = sibling.hitTest(1, 1);
+            source.keys = List.of(2);
+            canvas.invalidateItems();
+            runtime.render(PAINT);
+            sibling.render(PAINT);
+            assertSame(untouched, sibling.hitTest(1, 1));
+            UiNode second = runtime.hitTest(2, 2);
+            assertEquals(List.of(second), canvas.world().children());
+            assertEquals(List.of(1), source.disposed);
+            root.remove(canvas);
+            assertEquals(List.of(1, 2), source.disposed);
+            root.add(canvas);
+            runtime.render(PAINT);
+            assertNotSame(second, runtime.hitTest(2, 2));
+            assertEquals(List.of(runtime.hitTest(2, 2)), canvas.world().children());
+        }
+        assertEquals(List.of(1, 1, 2, 2), source.disposed.stream().sorted().toList());
+    }
+
+    private static class Items implements CanvasItemSource<Integer> {
+        List<Integer> keys = List.of(1);
+        final List<Integer> disposed = new ArrayList<>();
+        Integer failAt;
+        int queries;
+
+        @Override public void query(CanvasViewport area, Set<Integer> pinned, Sink<Integer> sink) {
+            for (int key : keys) {
+                if (area.intersects(key, key, 1, 1)) sink.add(key, key, key);
+            }
+        }
+
+        @Override public Element item(Integer key) {
+            return scope -> {
+                scope.onDispose(() -> disposed.add(key));
+                if (key.equals(failAt)) throw new IllegalStateException("failed mount");
+                return Ui.row().style(s -> s.size(1, 1));
+            };
+        }
+    }
+}

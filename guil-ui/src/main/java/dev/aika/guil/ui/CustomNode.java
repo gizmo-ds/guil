@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Extensible UI node with custom measurement, painting, post-layout callbacks, and input hooks. */
-public final class CustomNode extends FluentNode<CustomNode> {
+public sealed class CustomNode extends FluentNode<CustomNode> permits InfiniteCanvas {
     @Override
     CustomNode self() { return this; }
 

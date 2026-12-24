@@ -1,0 +1,206 @@
+package dev.aika.guil.ui;
+
+import dev.aika.guil.Length;
+import dev.aika.guil.Node;
+import dev.aika.guil.Position;
+import dev.aika.guil.ui.UiStyle.Builder;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/** A virtual world is the layer itself, not another wrapper around each item. */
+final class CanvasWindow<K> extends UiNode {
+    private final CanvasItemSource<K> source;
+    private final double overscan;
+    private Map<K, UiNode> mounted = Map.of();
+    private CanvasViewport area;
+    private boolean structural;
+    private boolean dirty;
+
+    CanvasWindow(double overscan, CanvasItemSource<K> source) {
+        super(Node.column(), List.of());
+        if (!Double.isFinite(overscan) || overscan < 0) throw new IllegalArgumentException("Invalid canvas overscan");
+        this.overscan = overscan;
+        this.source = Objects.requireNonNull(source);
+    }
+
+    void invalidate() {
+        dirty = true;
+        if (runtime != null) runtime.markBoundsDirty();
+    }
+
+    @Override void onComputedStyleChanged() {
+        boolean siblings = css != null && css.scope != null && css.scope.siblings;
+        if (structural != siblings) {
+            structural = siblings;
+            invalidate();
+        }
+    }
+
+    @Override void onAfterLayout() { runtime.afterGeometry(this); }
+
+    @Override void onGeometryReady() {
+        if (runtime == null) return; // An enclosing window may have removed this subtree.
+        InfiniteCanvas canvas = (InfiniteCanvas) parent;
+        // A pan can move the entire world box outside the viewport. Its children still overflow it.
+        UiRect clip = canvas.childClip;
+        CanvasViewport next;
+        if (structural) next = CanvasViewport.ALL;
+        else if (clip.isEmpty()) next = CanvasViewport.EMPTY;
+        else {
+            // The initial layout runs before the host publishes visuals. A pre-positioned
+            // camera must not construct (and immediately discard) the origin's whole window.
+            VisualGeometry projection = geometry;
+            double scale = localGeometry.scale;
+            if (visuals.displayed == Visual.EMPTY && visuals.base != Visual.EMPTY) {
+                projection = canvas.geometry.append(VisualGeometry.local(bounds, visuals.base, 0, 0));
+                scale = visuals.base.zoom();
+            }
+            double left = projection.localX(clip.left()) - bounds.left() + canvas.originX();
+            double top = projection.localY(clip.top()) - bounds.top() + canvas.originY();
+            double right = projection.localX(clip.right()) - bounds.left() + canvas.originX();
+            double bottom = projection.localY(clip.bottom()) - bounds.top() + canvas.originY();
+            double pad = overscan / scale;
+            if (!dirty && area != null && area.left() <= left && area.top() <= top && area.right() >= right && area.bottom() >= bottom
+                    && area.right() - area.left() <= right - left + 4 * pad
+                    && area.bottom() - area.top() <= bottom - top + 4 * pad) return;
+            next = new CanvasViewport(left - pad, top - pad, right + pad, bottom + pad);
+        }
+        if (!dirty && next == area) return;
+        area = next;
+        dirty = false;
+        refresh(canvas);
+    }
+
+    void refresh(InfiniteCanvas canvas) {
+        if (area == null) return;
+        try {
+            select(canvas, area);
+        } catch (RuntimeException | Error failure) {
+            invalidate();
+            throw failure;
+        }
+    }
+
+    private void select(InfiniteCanvas canvas, CanvasViewport next) {
+        Set<K> pinned = null;
+        for (var entry : mounted.entrySet()) {
+            if (runtime.keepsMounted(entry.getValue())) {
+                if (pinned == null) pinned = new HashSet<>();
+                pinned.add(entry.getKey());
+            }
+        }
+        var order = new ArrayList<UiNode>(mounted.size());
+        var selected = new HashMap<K, UiNode>();
+        var moves = new ArrayList<Move>();
+        CanvasItemSource.Recycling<K> recycling = !structural && !mounted.isEmpty()
+            && source instanceof CanvasItemSource.Recycling<K> r ? r : null;
+        var entering = recycling == null ? List.<Incoming<K>>of() : new ArrayList<Incoming<K>>();
+        int before = children.size();
+        try {
+            source.query(next, pinned == null ? Set.of() : pinned, (key, x, y) -> {
+                Objects.requireNonNull(key, "Canvas item key");
+                if (selected.containsKey(key)) throw new IllegalArgumentException("Duplicate canvas key: " + key);
+                UiNode node = mounted.get(key);
+                if (node == null && recycling == null) node = mount(source.item(key));
+                selected.put(key, node);
+                float left = (float) (x - canvas.originX()), top = (float) (y - canvas.originY());
+                if (node == null) entering.add(new Incoming<>(key, order.size(), left, top));
+                else if (!positioned(node, left, top)) moves.add(new Move(node, left, top));
+                order.add(node);
+            });
+            // Only now do we know which old keys actually left, including keys emitted last.
+            if (!entering.isEmpty()) match(recycling, selected, pinned, entering);
+            for (Incoming<K> item : entering) {
+                UiNode node = item.previous == null ? mount(source.item(item.key)) : mounted.get(item.previous);
+                selected.put(item.key, node);
+                order.set(item.index, node);
+                if (!positioned(node, item.left, item.top)) moves.add(new Move(node, item.left, item.top));
+            }
+            // A failed query or entering item must not move or rebind any old root.
+            for (Incoming<K> item : entering) {
+                if (item.previous != null) recycling.rebind(item.previous, item.key, order.get(item.index));
+            }
+            for (Move move : moves) move.node.style(move);
+        } catch (RuntimeException | Error failure) {
+            // mount appends. Keep the old scopes alive until all new items have bound successfully.
+            for (int i = children.size() - 1; i >= before; i--) {
+                UiNode child = children.get(i);
+                UiRuntime.cleanup(failure, () -> remove(child));
+            }
+            throw failure;
+        }
+        mounted = selected;
+        if (!children.equals(order)) replaceChildren(order);
+    }
+
+    private static final class Incoming<K> {
+        final K key;
+        final int index;
+        final float left, top;
+        K previous;
+
+        Incoming(K key, int index, float left, float top) {
+            this.key = key;
+            this.index = index;
+            this.left = left;
+            this.top = top;
+        }
+    }
+
+    private void match(CanvasItemSource.Recycling<K> recycling, Map<K, UiNode> selected,
+                       Set<K> pinned, List<Incoming<K>> entering) {
+        // A transition can first appear on the *new* attribute and animate from the old key.
+        for (var scope = css == null ? null : css.scope; scope != null; scope = scope.outer) {
+            if (scope.sheet.transitions()) return;
+        }
+        var groups = new IdentityHashMap<Object, ArrayDeque<K>>();
+        for (var entry : mounted.entrySet()) {
+            K key = entry.getKey();
+            if (selected.containsKey(key) || pinned != null && pinned.contains(key)) continue;
+            Object group = recycling.reuseGroup(key);
+            UiNode root = entry.getValue();
+            if (group != null && !runtime.hasPointerState(root) && reusable(root)) {
+                groups.computeIfAbsent(group, ignored -> new ArrayDeque<>()).add(key);
+            }
+        }
+        if (groups.isEmpty()) return;
+        for (Incoming<K> item : entering) {
+            var available = groups.get(recycling.reuseGroup(item.key));
+            if (available != null) item.previous = available.poll();
+        }
+    }
+
+    private static boolean reusable(UiNode node) {
+        if (node.visuals != null || node.css != null && (node.css.partEffects != null
+                || node.css.sheet != null && node.css.sheet.transitions())) return false;
+        for (int i = 0; i < node.children.size(); i++) if (!reusable(node.children.get(i))) return false;
+        return true;
+    }
+
+    private record Move(UiNode node, float x, float y) implements Consumer<Builder> {
+        @Override public void accept(UiStyle.Builder style) { style.absolute().left(x).top(y); }
+    }
+
+    private static boolean positioned(UiNode node, float x, float y) {
+        var style = node.baseStyle().layoutStyle();
+        return style.position() == Position.ABSOLUTE && style.insetLeft().kind() == Length.Kind.PX
+            && style.insetTop().kind() == Length.Kind.PX && style.insetLeft().pixels() == x
+            && style.insetTop().pixels() == y;
+    }
+
+    @Override void onUnmount() {
+        mounted = Map.of();
+        area = null;
+        // Scope-owned children cannot be rebound if the canvas itself is reattached.
+        if (!children.isEmpty()) clearChildren();
+    }
+}

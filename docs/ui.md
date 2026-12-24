@@ -99,6 +99,40 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
 
+## Infinite canvas
+
+Mount `board` in a sized parent. Drag the background to pan and turn the wheel to zoom around the pointer. Children of `world()` move with the camera; add fixed controls directly to the clipped viewport.
+
+```java
+var board = Ui.infiniteCanvas();
+board.world().add(Ui.text("Start").style(s -> s.absolute().left(120).top(80)));
+board.add(Ui.button("Reset").onClick(() -> board.camera(0, 0, 1))
+    .style(s -> s.absolute().left(8).top(8)));
+```
+
+The host must support clipping and transforms. Render after camera changes before hit testing. `camera(x, y, scale)` sets translation in viewport pixels and zoom (0.001–1024; the wheel uses 0.25–3). Convert host coordinates with `worldX()` / `worldY()` and back with `hostFromWorldX()` / `hostFromWorldY()`. Virtual canvases rebase layout near the camera for precision: supply absolute world coordinates, not offsets from `originX()` / `originY()`.
+
+For a virtual board, let the source own the world children. This example preloads 64 viewport pixels around the visible area:
+
+```java
+record Tile(String id, double x, double y) {}
+var tiles = java.util.List.of(new Tile("A", 20, 40), new Tile("B", 900, 40));
+var board = Ui.infiniteCanvas(64, new CanvasItemSource<String>() {
+    public void query(CanvasViewport area, java.util.Set<String> pinned, Sink<String> items) {
+        for (var t : tiles)
+            if (pinned.contains(t.id()) || area.intersects(t.x(), t.y(), 80, 40))
+                items.add(t.id(), t.x(), t.y());
+    }
+    public Element item(String id) {
+        return scope -> Ui.button(id).style(s -> s.width(80).height(40));
+    }
+});
+```
+
+Emit each stable key once in stacking order. Include visual overflow, dependencies and all surviving pinned keys (focus, pointer capture or overlay ownership). Structural CSS requests every item via `CanvasViewport.ALL`. Call `board.invalidateItems()` after source changes to request a new query. Eviction disposes the item's scope, so keep persistent state in the model. Keyboard traversal reaches only mounted items.
+
+For interchangeable, stateless items, `CanvasItemSource.Recycling` can transfer an outgoing root and its scope to an entering key in the same update. Return the same object from `reuseGroup` for compatible keys, or `null` to opt out. In `rebind`, switch all content, input and cleanup handlers to the new key. Never rely on a transfer: the canvas can always request a fresh `item` instead.
+
 ## Responsive layout
 
 Build different subtrees from the container's available content size (excluding padding and borders):
