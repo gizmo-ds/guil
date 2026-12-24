@@ -231,7 +231,7 @@ var panel = Ui.responsive(size -> size.width() < 200 || size.height() < 120
 
 ## Styled labels
 
-Buttons, checkboxes, collapsible headers, and tabs accept plain strings or `TextContent` (`RichText` / `HostText`):
+Buttons, checkboxes, switches, collapsible headers, and tabs accept plain strings or `TextContent` (`RichText` / `HostText`):
 
 ```java
 var title = RichText.of(TextSpan.colored("Audio", 0xff55ccff));
@@ -316,6 +316,37 @@ Use `validator(text -> !text.isBlank())` on a text editor to check the current t
 
 Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes, with `[aria-selected="true"]` on the selected item and `[data-highlighted]` on the keyboard-highlighted dropdown option. Use `[aria-expanded="true"]` on dropdowns and collapsible sections to select open controls.
 
+### Switches
+
+Use `Ui.toggleSwitch()` for an on/off setting. The label and `State<Boolean>` binding are both optional. A click or pressing Space or Enter while focused toggles `checked` and fires `onChange`. Updating the state in code does not fire `onChange`. Use `disabled(true)` to prevent user changes.
+
+```java
+var switchStyle = CssStyleSheet.parse("""
+    switch { gap: 6px; color: #142230; background: white; }
+    switch::part(track) { background: #637382; color: white; border-radius: 8px; transition: background-color 160ms ease; }
+    switch:checked::part(track) { background: #127454; }
+    switch::part(thumb) { background: white; border-radius: 6px; }
+    """);
+Element audio = scope -> {
+    var muted = scope.state(false);
+    return Ui.toggleSwitch("Mute", muted).styleSheet(switchStyle)
+        .checkedLabel("On").uncheckedLabel("Off")
+        .thumbPainter(ctx -> {
+            var b = ctx.bounds();
+            ctx.canvas().fillRect(b.left() + 5, b.top() + 3, b.right() - 5, b.bottom() - 3, 0xFF142230);
+        })
+        .thumbMotion(Motion.tween(java.time.Duration.ofMillis(160), Easing.EASE_IN_OUT));
+};
+```
+
+`checkedLabel` and `uncheckedLabel` accept a string or `TextContent` independently of the outer label. For reactive text, use `.uncheckedLabel(volume, v -> v + "%")` with a `ReadOnlyState<Integer>` or use `checkedLabelContent` / `uncheckedLabelContent` with a formatter returning `TextContent`. The track’s `color` defaults to the control’s text color. Explicit `RichText` span colors take precedence.
+
+The track starts at 28 × 16 px and widens to fit the longer label. Set `width` and `height` on `switch::part(track)` to fix its size. Only the current label appears, opposite the thumb’s destination. As the thumb moves, the text clips to the uncovered area. The thumb defaults to a 2 px inset. Both positions mirror in RTL.
+
+Use `trackPainter` for decoration beneath the text and `thumbPainter` for an icon that moves with the thumb. Each `CustomPainter` draws over its part’s CSS background and is clipped to that part. `ctx.bounds()` gives the full part bounds, `ctx.visibleBounds()` the visible portion and `ctx.node()` the switch. `ctx.hovered()` and `ctx.pressed()` describe the part. Set theme defaults with `UiTheme.Builder.switchTrackPainter(...)` and `switchThumbPainter(...)`. Passing `null` on an instance restores the theme default. To replace the whole indicator, use `painter` or the theme’s `switchPainter` with `Switch.trackBounds()` and `Switch.thumbBounds()`.
+
+The thumb moves instantly unless you supply a `Motion`. The initial value appears without animation. Later changes take effect immediately and the thumb slides from its current position. Render each frame while `isAnimating()` is true; `thumbBounds()` follows the animation. Use `thumbMotion(null)` to snap to the current state. The CSS transition controls the track color separately.
+
 ### Control parts
 
 Put the owner's state before `::part(name)` and the part's own state after it. `slider:hover::part(thumb)` targets the thumb anywhere the slider is hovered. `slider::part(thumb):hover` targets just the hovered thumb.
@@ -324,6 +355,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | --- | --- |
 | `button` | `label` |
 | `checkbox` | `label`, `indicator`, `mark` |
+| `switch` | `label` (optional), `track`, `thumb` |
 | `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |

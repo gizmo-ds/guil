@@ -42,6 +42,77 @@ class AnimationRuntimeTest {
     }
 
     @Test
+    void boundSwitchStartsAtRestAndReversesFromItsRenderedPosition() {
+        var checked = new AtomicReference<State<Boolean>>();
+        Switch toggle = Ui.toggleSwitch().thumbMotion(TWEEN);
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            checked.set(scope.state(true));
+            return Ui.column(toggle.checked(checked.get()));
+        }, host, 100, 40)) {
+            runtime.render(canvas);
+            UiRect on = toggle.thumbBounds();
+            assertEquals(toggle.trackBounds().right() - 2, on.right());
+            assertFalse(toggle.isAnimating());
+
+            checked.get().set(false);
+            assertFalse(toggle.checked());
+            assertTrue(toggle.isAnimating());
+            assertEquals(on, toggle.thumbBounds());
+            host.millis(50);
+            runtime.render(canvas);
+            UiRect halfway = toggle.thumbBounds();
+            int travel = on.left() - (toggle.trackBounds().left() + 2);
+            assertEquals(on.left() - travel / 2, halfway.left());
+
+            assertTrue(runtime.focus(toggle));
+            assertTrue(runtime.keyDown(UiKey.SPACE));
+            assertTrue(checked.get().get());
+            assertEquals(halfway, toggle.thumbBounds());
+            host.millis(100);
+            runtime.render(canvas);
+            assertEquals(on.left() - travel / 4, toggle.thumbBounds().left());
+            assertTrue(toggle.isAnimating());
+            host.millis(150);
+            runtime.render(canvas);
+            assertEquals(on, toggle.thumbBounds());
+            assertFalse(toggle.isAnimating());
+        }
+    }
+
+    @Test
+    void movingSwitchThumbUpdatesStationaryHoverAndSnapsWhenMotionIsCleared() {
+        Switch toggle = Ui.toggleSwitch().thumbMotion(TWEEN);
+        UiNode root = Ui.column(toggle).styleSheet(CssStyleSheet.parse(
+            "switch::part(thumb):hover { background-color: #123456; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 40)) {
+            UiRect off = toggle.thumbBounds();
+            int x = off.left() + 4;
+            int y = off.top() + off.height() / 2;
+            runtime.render(canvas, x, y);
+            assertEquals(0xff123456, toggle.partStyle("thumb").backgroundColor());
+
+            toggle.checked(true);
+            host.millis(25);
+            runtime.render(canvas, x, y);
+            assertTrue(toggle.thumbBounds().left() <= x);
+            assertEquals(0xff123456, toggle.partStyle("thumb").backgroundColor());
+            host.millis(50);
+            runtime.render(canvas, x, y);
+            assertTrue(toggle.thumbBounds().left() > x);
+            assertNull(toggle.partStyle("thumb").backgroundColor());
+
+            toggle.thumbMotion(null);
+            assertFalse(toggle.isAnimating());
+            assertEquals(toggle.trackBounds().right() - 2, toggle.thumbBounds().right());
+            toggle.checked(false);
+            host.millis(100);
+            runtime.render(canvas, x, y);
+            assertEquals(off, toggle.thumbBounds());
+            assertEquals(0xff123456, toggle.partStyle("thumb").backgroundColor());
+        }
+    }
+
+    @Test
     void completingOneAnimationStillAdvancesTheRestOfTheFrame() {
         var animations = new ArrayList<AnimatedDouble>();
         try (UiRuntime runtime = new UiRuntime(scope -> {

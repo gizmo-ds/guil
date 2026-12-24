@@ -26,6 +26,7 @@ public final class UiRuntime implements AutoCloseable {
     private final Set<UiNode> themedLayouts = new LinkedHashSet<>();
     private boolean themeDirty;
     private final Set<UiNode> visualNodes = new LinkedHashSet<>();
+    private Set<MotionTrack> partMotions;
     private final List<UiNode> geometryUpdates = new ArrayList<>();
     private Direction defaultDirection;
     private UiTheme theme;
@@ -628,10 +629,28 @@ public final class UiRuntime implements AutoCloseable {
         if (needsViewportClip) canvas.pushClip(viewport.left(), viewport.top(), viewport.right(), viewport.bottom());
     }
 
+    // Painted parts can move under a stationary pointer without changing layout.
+    void trackPartMotion(MotionTrack track) {
+        if (track.active()) {
+            if (partMotions == null) partMotions = new LinkedHashSet<>();
+            partMotions.add(track);
+        } else if (partMotions != null) {
+            partMotions.remove(track);
+        }
+    }
+
     private void advanceAnimations(long frameTime) {
         phase = PHASE_UPDATE;
         try {
             scope.advanceAnimations(frameTime);
+            if (partMotions != null && !partMotions.isEmpty()) {
+                for (var it = partMotions.iterator(); it.hasNext();) {
+                    MotionTrack track = it.next();
+                    track.advance(frameTime);
+                    if (!track.active()) it.remove();
+                }
+                if (isFinite(hoverX, hoverY)) invalidateHover();
+            }
             for (int i = overlays.size() - 1; i >= 0; i = Math.min(i - 1, overlays.size() - 1)) {
                 UiOverlay overlay = overlays.get(i);
                 if (overlay.animation != null) overlay.animation.advance(frameTime);

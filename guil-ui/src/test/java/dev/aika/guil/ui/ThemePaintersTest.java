@@ -1,8 +1,10 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -83,6 +85,113 @@ class ThemePaintersTest {
             runtime.render(canvas, -1, -1);
             assertEquals(original, checkbox.indicatorBounds());
             assertTrue(canvas.fills.isEmpty());
+        }
+    }
+
+    @Test
+    void switchPaintersLeaveLateBoundLabelsVisibleAndRestoreTheTheme() {
+        Switch control = Ui.toggleSwitch().uncheckedLabel("Off").style(s -> s.gap(6));
+        var theme = UiTheme.builder().switchPainter(ctx -> ctx.canvas().fillRect(1, 1, 4, 4, 0xff112233)).build();
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.row(control), host(theme.toBuilder().build()), 120, 32)) {
+            assertEquals(control.trackBounds().width(), control.bounds().width());
+            control.label(RichText.plain("Sound")).painter(ctx -> ctx.canvas().fillRect(1, 1, 4, 4, 0xff445566));
+            var canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Label("Sound", 0xff000000)), canvas.labels);
+            assertEquals(List.of(new Fill(new UiRect(1, 1, 4, 4), 0xff445566)), canvas.fills);
+            control.painter(null);
+            canvas.fills.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals(List.of(new Fill(new UiRect(1, 1, 4, 4), 0xff112233)), canvas.fills);
+        }
+    }
+
+    @Test
+    void switchLabelsKeepSpanColorsAndClipNativeTextAgainstTheMovingThumb() {
+        var clock = new UiHost() {
+            long nanos;
+            @Override public long nanoTime() { return nanos; }
+            @Override public TextMeasurer textMeasurer() { return text -> new Size(text.length() * 6, 10); }
+        };
+        HostText nativeLabel = new HostText() {
+            @Override public Size measure(float maxWidth, boolean wrap) { return new Size(48, 10); }
+            @Override public void paint(PaintContext ctx, UiRect bounds, boolean wrap, TextHorizontalAlign align) {
+                ctx.canvas().fillRect(-100, -100, 400, 400, ctx.textColor());
+            }
+        };
+        Switch control = Ui.toggleSwitch("Sound").checkedLabel(nativeLabel)
+            .uncheckedLabel(RichText.builder().append("Off").append("!", 0xff445566).build())
+            .thumbMotion(Motion.tween(Duration.ofMillis(100), Easing.LINEAR));
+        UiNode root = Ui.row(control).styleSheet(CssStyleSheet.parse(
+            "switch::part(track) { width: 44px; color: #112233; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, clock, 140, 32)) {
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("Off", 0xff112233), new Label("!", 0xff445566),
+                new Label("Sound", 0xff000000)), canvas.labels);
+            assertTrue(canvas.fills.isEmpty());
+
+            control.checked(true);
+            clock.nanos = 50_000_000;
+            canvas.labels.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(new Label("Sound", 0xff000000)), canvas.labels);
+            assertEquals(1, canvas.fills.size());
+            Fill nativeText = canvas.fills.get(0);
+            assertEquals(0xff112233, nativeText.argb());
+            assertTrue(control.trackBounds().contains(nativeText.rect()));
+            assertTrue(nativeText.rect().right() <= control.thumbBounds().left());
+
+            clock.nanos = 100_000_000;
+            root.style(s -> s.direction(Direction.RTL));
+            canvas.fills.clear();
+            runtime.render(canvas);
+            assertEquals(1, canvas.fills.size());
+            assertTrue(canvas.fills.get(0).rect().left() >= control.thumbBounds().right());
+        }
+    }
+
+    @Test
+    void switchPartPaintersOverlayCssWithinTheVisiblePartAndRestoreThemeDefaults() {
+        UiTheme theme = UiTheme.builder()
+            .switchTrackPainter(ctx -> ctx.canvas().fillRect(-100, -100, 400, 400, 0xff111111))
+            .switchThumbPainter(ctx -> ctx.canvas().fillRect(-100, -100, 400, 400, 0xff222222)).build();
+        List<PaintContext> parts = new ArrayList<>();
+        CustomPainter overdraw = ctx -> {
+            parts.add(ctx);
+            ctx.canvas().fillRect(-100, -100, 400, 400, 0xffabcdef);
+        };
+        Switch control = Ui.toggleSwitch().checked(true).checkedLabel("On").trackPainter(overdraw).thumbPainter(overdraw)
+            .style(s -> s.size(60, 20).flexShrink(0));
+        UiNode root = Ui.row(control).style(s -> s.clip()).styleSheet(CssStyleSheet.parse("""
+            switch::part(track) { width: 44px; background: #123456; color: #445566; }
+            switch::part(thumb) { background: #654321; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, host(theme.toBuilder().build()), 36, 20)) {
+            // Put the text in the same paint sequence as the CSS boxes and overlays.
+            RecordingCanvas canvas = new RecordingCanvas() {
+                @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
+                    fillRect(x, y, x + 1, y + 1, argb);
+                }
+            };
+            runtime.render(canvas, 5, 10);
+            assertEquals(List.of(0xff123456, 0xffabcdef, 0xff445566, 0xff654321, 0xffabcdef),
+                canvas.fills.stream().map(Fill::argb).toList());
+            assertEquals(List.of(control.trackBounds(), control.thumbBounds()),
+                parts.stream().map(PaintContext::bounds).toList());
+            assertTrue(parts.get(0).hovered());
+            assertFalse(parts.get(1).hovered());
+            for (PaintContext part : parts) {
+                assertSame(control, part.node());
+                assertEquals(part.bounds().intersect(root.visibleBounds()), part.visibleBounds());
+                assertTrue(canvas.fills.contains(new Fill(part.visibleBounds(), 0xffabcdef)));
+            }
+
+            control.trackPainter(null).thumbPainter(null);
+            canvas.fills.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0xff123456, 0xff111111, 0xff445566, 0xff654321, 0xff222222),
+                canvas.fills.stream().map(Fill::argb).toList());
         }
     }
 

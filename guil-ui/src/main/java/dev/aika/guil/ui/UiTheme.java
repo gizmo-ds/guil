@@ -28,6 +28,9 @@ public final class UiTheme {
     private final UiMetrics metrics;
     private final CustomPainter buttonPainter;
     private final CustomPainter checkboxPainter;
+    private final CustomPainter switchPainter;
+    private final CustomPainter switchTrackPainter;
+    private final CustomPainter switchThumbPainter;
     private final CustomPainter sliderPainter;
     private final CustomPainter textFieldPainter;
     private final CustomPainter textFieldSurfacePainter;
@@ -70,6 +73,9 @@ public final class UiTheme {
         this.metrics = b.metrics;
         this.buttonPainter = b.buttonPainter;
         this.checkboxPainter = b.checkboxPainter;
+        this.switchPainter = b.switchPainter;
+        this.switchTrackPainter = b.switchTrackPainter;
+        this.switchThumbPainter = b.switchThumbPainter;
         this.sliderPainter = b.sliderPainter;
         this.textFieldPainter = b.textFieldPainter;
         this.textFieldSurfacePainter = b.textFieldSurfacePainter;
@@ -125,6 +131,9 @@ public final class UiTheme {
     public int scrollbarThumb() { return scrollbarThumb; }
     public CustomPainter buttonPainter() { return buttonPainter; }
     public CustomPainter checkboxPainter() { return checkboxPainter; }
+    public CustomPainter switchPainter() { return switchPainter; }
+    public CustomPainter switchTrackPainter() { return switchTrackPainter; }
+    public CustomPainter switchThumbPainter() { return switchThumbPainter; }
     public CustomPainter sliderPainter() { return sliderPainter; }
     /** Optional full replacement for {@link TextField} rendering, including editor content. */
     public CustomPainter textFieldPainter() { return textFieldPainter; }
@@ -186,6 +195,9 @@ public final class UiTheme {
         private UiMetrics metrics = UiMetrics.DEFAULT;
         private CustomPainter buttonPainter;
         private CustomPainter checkboxPainter;
+        private CustomPainter switchPainter;
+        private CustomPainter switchTrackPainter;
+        private CustomPainter switchThumbPainter;
         private CustomPainter sliderPainter;
         private CustomPainter textFieldPainter;
         private CustomPainter textFieldSurfacePainter;
@@ -230,6 +242,9 @@ public final class UiTheme {
             this.metrics = t.metrics;
             this.buttonPainter = t.buttonPainter;
             this.checkboxPainter = t.checkboxPainter;
+            this.switchPainter = t.switchPainter;
+            this.switchTrackPainter = t.switchTrackPainter;
+            this.switchThumbPainter = t.switchThumbPainter;
             this.sliderPainter = t.sliderPainter;
             this.textFieldPainter = t.textFieldPainter;
             this.textFieldSurfacePainter = t.textFieldSurfacePainter;
@@ -292,6 +307,11 @@ public final class UiTheme {
 
         public Builder buttonPainter(CustomPainter painter) { this.buttonPainter = painter; return this; }
         public Builder checkboxPainter(CustomPainter painter) { this.checkboxPainter = painter; return this; }
+        public Builder switchPainter(CustomPainter painter) { this.switchPainter = painter; return this; }
+        /** Draws above the switch track background and below its label and thumb. */
+        public Builder switchTrackPainter(CustomPainter painter) { this.switchTrackPainter = painter; return this; }
+        /** Draws an icon or other content over the moving switch thumb. */
+        public Builder switchThumbPainter(CustomPainter painter) { this.switchThumbPainter = painter; return this; }
         public Builder sliderPainter(CustomPainter painter) { this.sliderPainter = painter; return this; }
         public Builder textFieldPainter(CustomPainter painter) { this.textFieldPainter = painter; return this; }
         /** Replaces the field background and border when neither the field nor the theme supplies a full painter. */

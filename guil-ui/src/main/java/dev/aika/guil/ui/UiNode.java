@@ -203,6 +203,7 @@ public class UiNode {
         if (this instanceof TextArea) return "textarea";
         if (this instanceof TextNode || this instanceof HostTextNode) return "text";
         if (this instanceof Checkbox) return "checkbox";
+        if (this instanceof Switch) return "switch";
         if (this instanceof Slider) return "slider";
         if (this instanceof ScrollView) return "scroll";
         if (this instanceof ProgressBar) return "progress";
@@ -1112,7 +1113,7 @@ public class UiNode {
         validateBindingsOwner(owner);
         runtime = owner;
         if (css != null && css.usesViewport()) owner.viewportCssNodes++;
-        if (this instanceof Checkbox checkbox && checkbox.checked()) interactionStates |= CssData.CHECKED;
+        if (this instanceof ToggleControl<?> toggle && toggle.checked()) interactionStates |= CssData.CHECKED;
         CssStyleResolver.link(this);
         CssStyleResolver.mount(this);
         if (visuals != null) owner.addVisualNode(this);

@@ -217,6 +217,14 @@ public final class Ui {
     public static Checkbox checkbox(TextContent label) { return new Checkbox(label); }
     public static Checkbox checkbox(TextContent label, State<Boolean> checked) { return checkbox(label).checked(checked); }
 
+    /** A boolean switch, optionally bound to a state and labelled like a checkbox. */
+    public static Switch toggleSwitch() { return new Switch(null); }
+    public static Switch toggleSwitch(State<Boolean> checked) { return toggleSwitch().checked(checked); }
+    public static Switch toggleSwitch(String label) { return toggleSwitch(RichText.plain(label)); }
+    public static Switch toggleSwitch(String label, State<Boolean> checked) { return toggleSwitch(label).checked(checked); }
+    public static Switch toggleSwitch(TextContent label) { return new Switch(Labels.create(label)); }
+    public static Switch toggleSwitch(TextContent label, State<Boolean> checked) { return toggleSwitch(label).checked(checked); }
+
     public static Slider slider(double min, double max) {
         return new Slider(min, max);
     }

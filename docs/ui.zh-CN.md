@@ -231,7 +231,7 @@ var panel = Ui.responsive(size -> size.width() < 200 || size.height() < 120
 
 ## 富文本标签
 
-按钮、复选框、折叠标题和标签页均支持字符串或 `TextContent`（`RichText` / `HostText`）：
+按钮、复选框、开关、折叠标题和标签页均支持字符串或 `TextContent`（`RichText` / `HostText`）：
 
 ```java
 var title = RichText.of(TextSpan.colored("音频", 0xff55ccff));
@@ -316,6 +316,37 @@ var palette = new CssParser().register(accent).parse("panel { accent-color: #72d
 
 切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可选中已展开的下拉框与折叠区。
 
+### 开关
+
+用 `Ui.toggleSwitch()` 创建开关。标签和 `State<Boolean>` 绑定均可省略。点击开关或在开关获得焦点时按空格键或回车键，会切换 `checked` 并触发 `onChange`。通过代码更新状态不会触发 `onChange`。可用 `disabled(true)` 禁止用户操作。
+
+```java
+var switchStyle = CssStyleSheet.parse("""
+    switch { gap: 6px; color: #142230; background: white; }
+    switch::part(track) { background: #637382; color: white; border-radius: 8px; transition: background-color 160ms ease; }
+    switch:checked::part(track) { background: #127454; }
+    switch::part(thumb) { background: white; border-radius: 6px; }
+    """);
+Element audio = scope -> {
+    var muted = scope.state(false);
+    return Ui.toggleSwitch("静音", muted).styleSheet(switchStyle)
+        .checkedLabel("开").uncheckedLabel("关")
+        .thumbPainter(ctx -> {
+            var b = ctx.bounds();
+            ctx.canvas().fillRect(b.left() + 5, b.top() + 3, b.right() - 5, b.bottom() - 3, 0xFF142230);
+        })
+        .thumbMotion(Motion.tween(java.time.Duration.ofMillis(160), Easing.EASE_IN_OUT));
+};
+```
+
+`checkedLabel` 和 `uncheckedLabel` 分别设置开、关时的滑轨文字，接受字符串或 `TextContent`，不影响外部标签。要让文字随状态更新，可传入 `ReadOnlyState<Integer>`，例如 `.uncheckedLabel(volume, v -> v + "%")`。若格式化函数返回 `TextContent`，则使用 `checkedLabelContent` 或 `uncheckedLabelContent`。滑轨的 `color` 默认沿用控件文字颜色，`RichText` 中单独指定的文本片段颜色优先。
+
+滑轨默认至少为 28 × 16 px，宽度会自动适应较宽的标签。可在 `switch::part(track)` 上设置 `width` 和 `height` 固定尺寸。滑轨只显示当前状态的文字，位置在滑块目标位置的另一侧。滑块移动时，文字只在未被遮挡的区域内显示。滑块默认向内缩进 2 px。从右向左布局时，滑块和文字的位置左右镜像。
+
+用 `trackPainter` 在文字下方绘制装饰，用 `thumbPainter` 绘制随滑块移动的图标。两个 `CustomPainter` 都在对应部件的 CSS 背景之上绘制，绘制范围裁剪到该部件。`ctx.bounds()` 和 `ctx.visibleBounds()` 分别给出部件的完整边界和可见边界，`ctx.node()` 返回开关，`ctx.hovered()` 和 `ctx.pressed()` 反映部件的悬停和按下状态。可通过 `UiTheme.Builder.switchTrackPainter(...)` 和 `switchThumbPainter(...)` 设置主题默认值，在实例上传入 `null` 恢复默认值。要替换整个开关指示器，可使用 `painter` 或主题的 `switchPainter`，通过 `Switch.trackBounds()` 和 `Switch.thumbBounds()` 获取滑轨和滑块的边界。
+
+滑块默认瞬时切换。设置 `thumbMotion` 后，初始值直接显示；后续切换时状态立即生效，滑块从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`，`thumbBounds()` 会随动画更新。调用 `thumbMotion(null)` 可立即停在目标位置。滑轨颜色过渡由 CSS 单独控制。
+
 ### 控件部件
 
 所属控件的状态写在 `::part(name)` 之前，部件自身的状态写在其后。`slider:hover::part(thumb)` 在指针悬停于滑块任意位置时选中滑块柄，`slider::part(thumb):hover` 则仅在指针悬停于柄上时生效。
@@ -324,6 +355,7 @@ var palette = new CssParser().register(accent).parse("panel { accent-color: #72d
 | --- | --- |
 | `button` | `label` |
 | `checkbox` | `label`, `indicator`, `mark` |
+| `switch` | `label`（可选）、`track`、`thumb` |
 | `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
