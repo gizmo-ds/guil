@@ -465,6 +465,19 @@ runtime.theme(theme);
 - A full control painter replaces all built-in drawing of the control itself, including its surface. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content drawn after the surface. Use `ctx.paintCssBox(thumb, thumbBounds())` to paint a `StylePart` owned by `ctx.node()` in the supplied rectangle.
 - `node.overlayPainter(CustomPainter)` runs after the children. Use it for decorations that should appear above the subtree.
 
+For a status dot with a separate outline, pass the center and radii in local logical coordinates and the color in ARGB. `fillRing` takes the inner radius first and leaves the center untouched:
+
+```java
+node.overlayPainter(ctx -> {
+    double cx = ctx.bounds().right() - 8;
+    double cy = ctx.bounds().top() + 8;
+    ctx.canvas().fillCircle(cx, cy, 3, 0xFF36B37E);
+    ctx.canvas().fillRing(cx, cy, 5, 6, 0xFF36B37E);
+});
+```
+
+`PaintCanvas` draws both shapes with `fillRect` by default. Hosts can override them for antialiasing. For a soft glow around a node, use CSS `box-shadow` instead.
+
 ## Right-to-left layout
 
 Set `direction(Direction.RTL)` or CSS `direction: rtl` on the root or any subtree:

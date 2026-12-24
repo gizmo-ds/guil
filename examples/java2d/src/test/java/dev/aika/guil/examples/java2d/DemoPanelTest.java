@@ -98,6 +98,26 @@ class DemoPanelTest {
     }
 
     @Test
+    void translucentRingPreservesItsHoleAndBlendsOnceAtDoubleDensity() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new DemoPanel(scope -> Ui.custom(context -> {
+                context.canvas().fillCircle(12, 12, 3, 0xff0000ff);
+                context.canvas().fillRing(12, 12, 6, 10, 0x80ff0000);
+            }).style(s -> s.fill().backgroundColor(0xffffffff)));
+            try {
+                panel.setSize(800, 500);
+                var image = paint(panel, 2);
+                assertEquals(0xff0000ff, image.getRGB(24, 24));
+                assertEquals(0xffffffff, image.getRGB(33, 24));
+                assertEquals(0xffff7f7f, image.getRGB(40, 24));
+                assertEquals(0xffffffff, image.getRGB(46, 24));
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
     void repaintUsesCurrentGlyphsEvenWhenTwoLabelsHaveTheSameHash() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             String[] label = {"Aa"};

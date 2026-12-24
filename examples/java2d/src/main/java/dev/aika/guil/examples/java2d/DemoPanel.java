@@ -37,6 +37,7 @@ import java.awt.event.MouseEvent;
 import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -53,6 +54,8 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     private final Java2dText.Line[] plainLines = new Java2dText.Line[16];
     private int paintedLines;
     private final List<Shape> clipStack = new ArrayList<>();
+    private final Ellipse2D.Double circle = new Ellipse2D.Double();
+    private final Path2D.Double ring = new Path2D.Double(Path2D.WIND_EVEN_ODD);
     private final ArrayDeque<Graphics2D> transforms = new ArrayDeque<>();
     private final List<OpacityLayer> layers = new ArrayList<>();
     private int layerDepth;
@@ -243,18 +246,12 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     }
 
     private static void paintShape(PaintContext context, double size) {
-        Graphics2D g = (Graphics2D) context.canvas().unwrap(Graphics2D.class).create();
-        try {
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            UiRect bounds = context.bounds();
-            int diameter = Math.min(Math.min(bounds.width(), bounds.height()), (int) size);
-            int x = bounds.left() + (bounds.width() - diameter) / 2;
-            int y = bounds.top() + (bounds.height() - diameter) / 2;
-            g.setColor(new Color(context.textColor(), true));
-            g.fill(new Ellipse2D.Double(x, y, diameter, diameter));
-        } finally {
-            g.dispose();
-        }
+        UiRect bounds = context.bounds();
+        double radius = Math.min(Math.min(bounds.width(), bounds.height()), size) / 2;
+        double cx = bounds.left() + bounds.width() / 2.0;
+        double cy = bounds.top() + bounds.height() / 2.0;
+        context.canvas().fillCircle(cx, cy, radius * .65, context.textColor());
+        context.canvas().fillRing(cx, cy, radius * .85, radius, context.textColor());
     }
 
     private void updatePointer(MouseEvent event) {
@@ -303,6 +300,33 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     public void fillRect(int left, int top, int right, int bottom, int argb) {
         graphics.setColor(new Color(argb, true));
         graphics.fillRect(left, top, right - left, bottom - top);
+    }
+
+    @Override
+    public void fillRing(double cx, double cy, double inner, double outer, int argb) {
+        if (!(inner >= 0 && inner <= outer
+                && cx - outer >= Integer.MIN_VALUE && cx + outer <= Integer.MAX_VALUE
+                && cy - outer >= Integer.MIN_VALUE && cy + outer <= Integer.MAX_VALUE)) {
+            throw new IllegalArgumentException("Invalid radii or circle outside integer canvas range");
+        }
+        if (inner == outer || (argb >>> 24) == 0) return;
+
+        circle.setFrame(cx - outer, cy - outer, 2 * outer, 2 * outer);
+        if (inner > 0) {
+            // Even-odd fill leaves the hole untouched, including any content already behind it.
+            ring.reset();
+            ring.append(circle, false);
+            circle.setFrame(cx - inner, cy - inner, 2 * inner, 2 * inner);
+            ring.append(circle, false);
+        }
+        Object antialiasing = graphics.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        try {
+            graphics.setColor(new Color(argb, true));
+            graphics.fill(inner > 0 ? ring : circle);
+        } finally {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, antialiasing);
+        }
     }
 
     @Override

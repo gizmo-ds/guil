@@ -1,6 +1,6 @@
 package dev.aika.guil.ui;
 
-/** Integer logical-coordinate drawing primitives supplied by a host. */
+/** Drawing primitives in logical coordinates supplied by a host. */
 public interface PaintCanvas {
     /** Returns this canvas as a host-specific backend when it implements the requested type. */
     default <T> T unwrap(Class<T> type) {
@@ -8,6 +8,22 @@ public interface PaintCanvas {
     }
 
     void fillRect(int left, int top, int right, int bottom, int argb);
+
+    /** Fills a disk, equivalent to {@link #fillRing} with an inner radius of zero. */
+    default void fillCircle(double cx, double cy, double radius, int argb) {
+        fillRing(cx, cy, 0, radius, argb);
+    }
+
+    /**
+     * Fills a ring in local coordinates without painting its hole. Equal radii draw nothing.
+     * The rectangle fallback covers logical pixel centers at distances in
+     * {@code [innerRadius, outerRadius)} exactly once. Hosts may override for native antialiasing.
+     * @throws IllegalArgumentException if any value is non-finite, the radii do not satisfy
+     *         {@code 0 <= innerRadius <= outerRadius}, or the bounds exceed the integer canvas range
+     */
+    default void fillRing(double cx, double cy, double innerRadius, double outerRadius, int argb) {
+        Circle.fill(this, cx, cy, innerRadius, outerRadius, argb);
+    }
 
     /**
      * Strokes the first {@code pointCount} interleaved x/y pairs in local coordinates.

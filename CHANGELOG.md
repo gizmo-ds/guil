@@ -20,6 +20,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Inspect global and local stylesheets with `runtime.styleSheet()` and `node.styleSheet()`.
 - Query a node's CSS identity with `id()`, `styleType()`, `hasClass(name)` and `classes()`.
 - Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`) and custom painting with `surfacePainter`, `overlayPainter` and `PaintContext.paintCssBox(...)`.
+- [Custom painters](docs/ui.md#painters) can draw solid circles and rings with `PaintCanvas.fillCircle(...)` and `PaintCanvas.fillRing(...)`.
 - Expose a node as a CSS part with `partOf(owner, name)` or register painted parts with `registerParts(...)`.
 - Use `createPart(name)` to create a distinct `StylePart` or `partHandle(name)` to look up the first registered instance.
 - Read a painted part's focus state with `focused()` and `focusVisible()`.

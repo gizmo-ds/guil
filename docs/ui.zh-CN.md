@@ -465,6 +465,19 @@ runtime.theme(theme);
 - 完整控件绘制器接管控件自身的全部内置绘制，包括表面。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 提供内容绘制回调，在表面之后执行。用 `ctx.paintCssBox(thumb, thumbBounds())` 在指定矩形内绘制属于 `ctx.node()` 的 `StylePart`。
 - `node.overlayPainter(CustomPainter)` 在子节点绘制完毕后执行，适合绘制覆盖整棵子树的装饰。
 
+绘制带外圈的状态点时，圆心和半径使用局部逻辑坐标，颜色使用 ARGB。`fillRing` 先传内半径，再传外半径，不会覆盖内圈以内的内容：
+
+```java
+node.overlayPainter(ctx -> {
+    double cx = ctx.bounds().right() - 8;
+    double cy = ctx.bounds().top() + 8;
+    ctx.canvas().fillCircle(cx, cy, 3, 0xFF36B37E);
+    ctx.canvas().fillRing(cx, cy, 5, 6, 0xFF36B37E);
+});
+```
+
+`PaintCanvas` 默认用 `fillRect` 绘制这两种图形，宿主可覆写这两个方法以启用抗锯齿。若要在节点周围绘制柔和的光晕，请使用 CSS `box-shadow`。
+
 ## 从右向左布局
 
 通过 `direction(Direction.RTL)` 或 CSS `direction: rtl` 设置整个界面或局部子树：
