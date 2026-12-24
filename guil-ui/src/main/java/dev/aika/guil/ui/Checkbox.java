@@ -43,29 +43,6 @@ public final class Checkbox extends ToggleControl<Checkbox> {
     /** Unclipped indicator box in the same untransformed space as {@link #bounds()}. */
     public UiRect indicatorBounds() { return slotBounds(); }
 
-    public Checkbox checked(boolean checked) { setChecked(checked); return this; }
-
-    /** Two-way reactive binding to a boolean {@link State}. */
-    public Checkbox checked(State<Boolean> state) { bindChecked(state); return this; }
-
-    public Checkbox label(String label) { return label(RichText.plain(label)); }
-    public Checkbox label(TextContent label) { setLabel(label); return this; }
-
-    public <T> Checkbox label(ReadOnlyState<T> state, Function<? super T, String> formatter) {
-        return labelContent(state, Labels.plain(formatter));
-    }
-
-    /** Binds a rich or native label, replacing the previous binding for this label. */
-    public <T> Checkbox labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        bindLabel(state, formatter);
-        return this;
-    }
-
-    public Checkbox onChange(Consumer<Boolean> listener) { setOnChange(listener); return this; }
-    public Checkbox disabled(boolean disabled) { setDisabled(disabled); return this; }
-    public Checkbox disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
-    public Checkbox painter(CustomPainter painter) { setPainter(painter); return this; }
-
     @Override
     void updateFromUser(boolean next) {
         if (indeterminate) {

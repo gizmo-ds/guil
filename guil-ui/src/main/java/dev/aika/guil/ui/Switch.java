@@ -1,7 +1,6 @@
 package dev.aika.guil.ui;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A two-state toggle with a sliding thumb and an optional label. */
@@ -92,23 +91,6 @@ public final class Switch extends ToggleControl<Switch> {
         runtime.invalidateHover();
     }
 
-    public Switch checked(boolean checked) { setChecked(checked); return this; }
-
-    /** Two-way reactive binding to a boolean {@link State}. */
-    public Switch checked(State<Boolean> state) { bindChecked(state); return this; }
-
-    public Switch label(String label) { return label(RichText.plain(label)); }
-    public Switch label(TextContent label) { setLabel(label); return this; }
-
-    public <T> Switch label(ReadOnlyState<T> state, Function<? super T, String> formatter) {
-        return labelContent(state, Labels.plain(formatter));
-    }
-
-    public <T> Switch labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        bindLabel(state, formatter);
-        return this;
-    }
-
     /** Text inside the track while checked, separate from the external label. */
     public Switch checkedLabel(String label) { return checkedLabel(RichText.plain(label)); }
     public Switch checkedLabel(TextContent label) { return trackLabel(true, label); }
@@ -151,12 +133,6 @@ public final class Switch extends ToggleControl<Switch> {
         bindReplacing(on ? "checkedLabel" : "uncheckedLabel", state, value -> trackLabel(on, formatter.apply(value)));
         return this;
     }
-
-    /** Called after a user toggle, not for programmatic changes. */
-    public Switch onChange(Consumer<Boolean> listener) { setOnChange(listener); return this; }
-    public Switch disabled(boolean disabled) { setDisabled(disabled); return this; }
-    public Switch disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
-    public Switch painter(CustomPainter painter) { setPainter(painter); return this; }
 
     /** Paints over the track surface, beneath the state text and thumb. Null restores the theme painter. */
     public Switch trackPainter(CustomPainter painter) { checkMutation(); trackPainter = painter; return this; }

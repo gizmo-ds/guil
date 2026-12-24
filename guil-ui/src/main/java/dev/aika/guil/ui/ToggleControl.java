@@ -42,22 +42,27 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
     public boolean checked() { return checked; }
     public boolean disabled() { return disabled; }
 
-    final void setChecked(boolean value) {
+    public S checked(boolean value) {
         checkMutation();
-        if (checked == value) return;
+        if (checked == value) return self();
         checked = value;
         cssState(CssData.CHECKED, value);
         onCheckedChanged();
+        return self();
     }
 
     void onCheckedChanged() { }
 
-    final void bindChecked(State<Boolean> state) {
-        bindReplacing("checked", state, value -> setChecked(Boolean.TRUE.equals(value)));
+    /** Two-way reactive binding to a boolean {@link State}. */
+    public S checked(State<Boolean> state) {
+        bindReplacing("checked", state, value -> checked(Boolean.TRUE.equals(value)));
         boundState = state;
+        return self();
     }
 
-    final void setLabel(TextContent label) {
+    public S label(String label) { return label(RichText.plain(label)); }
+
+    public S label(TextContent label) {
         if (labelNode == null) {
             UiNode next = Labels.create(label).partOf(this, "label");
             replaceChildrenInternal(List.of(slot, next));
@@ -65,25 +70,38 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
         } else {
             labelNode = Labels.update(this, labelNode, label);
         }
+        return self();
     }
 
-    final <T> void bindLabel(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
+    public <T> S label(ReadOnlyState<T> state, Function<? super T, String> formatter) {
+        return labelContent(state, Labels.plain(formatter));
+    }
+
+    /** Binds a rich or native label, replacing the previous binding for this label. */
+    public <T> S labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
         Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label", state, value -> setLabel(formatter.apply(value)));
+        bindReplacing("label", state, value -> label(formatter.apply(value)));
+        return self();
     }
 
-    final void setOnChange(Consumer<Boolean> listener) {
+    /** Called after a user toggle, not for programmatic changes. */
+    public S onChange(Consumer<Boolean> listener) {
         checkMutation();
         onChange = Objects.requireNonNull(listener, "listener must not be null");
+        return self();
     }
 
-    final void setPainter(CustomPainter painter) {
+    public S disabled(boolean disabled) { setDisabled(disabled); return self(); }
+    public S disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return self(); }
+
+    public S painter(CustomPainter painter) {
         checkMutation();
         this.painter = painter;
+        return self();
     }
 
     void updateFromUser(boolean next) {
-        setChecked(next);
+        checked(next);
         if (boundState != null) boundState.set(next);
         if (runtime != null) runtime.feedback(UiHost.Feedback.CHECKBOX_TOGGLE, this);
         if (onChange != null) onChange.accept(next);
