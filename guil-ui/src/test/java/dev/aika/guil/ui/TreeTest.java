@@ -142,6 +142,109 @@ class TreeTest {
     }
 
     @Test
+    void spaceActivatesOnlyThePrimaryCheckboxWhileEnterSelectsTheRow() {
+        var primary = Ui.checkbox("All").indeterminate(true).checked(true);
+        var secondary = Ui.checkbox("Pin");
+        var tree = Ui.tree(new Tree.Item("Root", new Tree.Item("Leaf")).prefix(primary).suffix(secondary));
+        try (var runtime = new UiRuntime(scope -> tree, host(), 240, 100)) {
+            assertTrue(runtime.focus(tree));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
+            assertFalse(primary.indeterminate());
+            assertFalse(primary.checked());
+            assertFalse(secondary.checked());
+            assertEquals(-1, tree.selectedIndex());
+            assertFalse(tree.expanded(0));
+            assertSame(tree, runtime.focused());
+
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertEquals(0, tree.selectedIndex());
+            assertFalse(primary.checked());
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
+            assertSame(secondary, runtime.focused());
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
+            assertTrue(secondary.checked());
+            assertFalse(primary.checked());
+        }
+    }
+
+    @Test
+    void disabledAndNestedCheckboxesDoNotInterceptRowSelection() {
+        var disabled = Ui.checkbox("Pin").disabled(true);
+        var nested = Ui.checkbox("Edit");
+        var tree = Ui.tree(new Tree.Item("Root").prefix(disabled).suffix(Ui.row(nested)));
+        try (var runtime = new UiRuntime(scope -> tree, host(), 240, 100)) {
+            assertTrue(runtime.focus(tree));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
+            assertEquals(0, tree.selectedIndex());
+            assertFalse(disabled.checked());
+            assertFalse(nested.checked());
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
+            assertSame(nested, runtime.focused());
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
+            assertTrue(nested.checked());
+        }
+    }
+
+    @Test
+    void arrowsStartAtTheClickedCheckboxEvenWhenAnotherRowIsSelected() {
+        var box = Ui.checkbox();
+        var tree = Ui.tree(new Tree.Item("Before"), new Tree.Item("Branch", new Tree.Item("Child")).prefix(box),
+            new Tree.Item("After")).selectedIndex(0);
+        try (var runtime = new UiRuntime(scope -> tree, host(), 240, 120)) {
+            click(runtime, box.bounds());
+            assertEquals(0, tree.selectedIndex());
+            assertTrue(runtime.keyDown(UiKey.DOWN));
+            assertSame(tree, runtime.focused());
+            assertTrue(runtime.focusVisible());
+            assertEquals(3, tree.selectedIndex());
+            click(runtime, box.bounds());
+            assertTrue(runtime.keyDown(UiKey.RIGHT));
+            assertSame(tree, runtime.focused());
+            assertEquals(1, tree.selectedIndex());
+            assertTrue(tree.expanded(1));
+            assertFalse(box.checked());
+        }
+    }
+
+    @Test
+    void directlyFocusedSuffixUsesTheTreesTabPositionInBothDirections() {
+        var before = Ui.button("Before");
+        var action = Ui.button("Open");
+        var pin = Ui.checkbox("Pin");
+        var tree = Ui.tree(new Tree.Item("First").suffix(action), new Tree.Item("Last").suffix(pin));
+        try (var runtime = new UiRuntime(scope -> Ui.column(before, tree), host(), 240, 120)) {
+            assertTrue(runtime.focus(tree));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            assertTrue(runtime.keyDown(UiKey.SPACE, 0));
+            assertTrue(pin.checked());
+            click(runtime, pin.bounds());
+            assertSame(pin, runtime.focused());
+            assertTrue(runtime.keyDown(UiKey.TAB, 0));
+            assertSame(action, runtime.focused());
+            assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+            assertSame(tree, runtime.focused());
+            assertTrue(runtime.focus(pin));
+            assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+            assertSame(before, runtime.focused());
+            assertEquals(1, tree.selectedIndex());
+        }
+    }
+
+    @Test
+    void disablingTreeInSelectionChangeStopsBranchToggleFromFocusedCheckbox() {
+        var box = Ui.checkbox("Branch");
+        var tree = Ui.tree(new Tree.Item("Root", new Tree.Item("Child")).prefix(box));
+        tree.onChange(index -> tree.disabled(true));
+        try (var runtime = new UiRuntime(scope -> tree, host(), 240, 100)) {
+            click(runtime, box.bounds());
+            assertTrue(runtime.keyDown(UiKey.RIGHT));
+            assertTrue(tree.disabled());
+            assertEquals(0, tree.selectedIndex());
+            assertFalse(tree.expanded(0));
+        }
+    }
+
+    @Test
     void bindingsRouteUserChangesAndIgnoreExternalUpdatesInCallbacks() {
         AtomicReference<State<Integer>> selectedRef = new AtomicReference<>();
         AtomicReference<State<Boolean>> expandedRef = new AtomicReference<>();

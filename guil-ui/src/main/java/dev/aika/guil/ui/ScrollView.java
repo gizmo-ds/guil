@@ -163,8 +163,7 @@ public class ScrollView extends FluentNode<ScrollView> {
     }
 
     // Apply only clips below this view. An outer view may still hide the entire subtree.
-    private UiRect childBounds(UiNode descendant) {
-        UiRect rect = descendant.bounds;
+    private UiRect childBounds(UiNode descendant, UiRect rect) {
         for (UiNode node = descendant; node != this; node = node.parent) {
             rect = node.localGeometry.screenRect(rect);
             if (node.parent != this) rect = node.parent.clipChildrenTo(rect);
@@ -173,7 +172,7 @@ public class ScrollView extends FluentNode<ScrollView> {
     }
 
     boolean containsVisiblePart(UiNode descendant) {
-        return !clipChildrenTo(childBounds(descendant)).isEmpty();
+        return !clipChildrenTo(childBounds(descendant, descendant.bounds)).isEmpty();
     }
 
     // Follow fixed clips down from the requested boundary. Each outer scroller can expose
@@ -193,7 +192,11 @@ public class ScrollView extends FluentNode<ScrollView> {
     }
 
     boolean revealChild(UiNode descendant, ScrollView boundary) {
-        UiRect target = childBounds(descendant);
+        return revealChild(descendant, descendant.bounds, boundary);
+    }
+
+    boolean revealChild(UiNode descendant, UiRect rect, ScrollView boundary) {
+        UiRect target = childBounds(descendant, rect);
         UiRect window = clipChildrenTo(reachableClip(this, boundary));
         if (target.isEmpty() || window.isEmpty()) return false;
         int dx = isRtl()

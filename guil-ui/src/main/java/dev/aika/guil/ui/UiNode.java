@@ -1217,6 +1217,8 @@ public class UiNode {
         return true;
     }
     boolean isFocusableNode() { return false; }
+    // A composite can share its Tab stop and navigation keys with a directly focused child.
+    UiNode navigationTargetFor(UiNode child) { return child; }
     boolean isEnabled() { return !disabled; }
     boolean isInteractiveHit() { return isFocusableNode(); }
     final boolean hasPointerAction() {

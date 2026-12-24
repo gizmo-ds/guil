@@ -2,9 +2,12 @@ package dev.aika.guil.examples.java2d;
 
 import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Button;
+import dev.aika.guil.ui.Checkbox;
 import dev.aika.guil.ui.CustomNode;
+import dev.aika.guil.ui.Slider;
 import dev.aika.guil.ui.Switch;
 import dev.aika.guil.ui.TextNode;
+import dev.aika.guil.ui.Tree;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
 import dev.aika.guil.ui.UiNode;
@@ -95,6 +98,68 @@ class DemoPanelTest {
             }
         }
         assertTrue(bright > 4, "Expected white state text on the exposed track");
+    }
+
+    @Test
+    void treeCheckboxFocusOutlineFollowsTheIndicator() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new DemoPanel();
+            try {
+                panel.setSize(800, 500);
+                var before = paint(panel, 1);
+                var tree = find(panel.runtime.root(), Tree.class);
+                var box = find(tree, Checkbox.class);
+                var indicator = box.indicatorBounds();
+                int x = indicator.left() + indicator.width() / 2;
+                int y = indicator.top() + indicator.height() / 2;
+                assertTrue(panel.runtime.mouseDown(x, y, 0));
+                assertTrue(panel.runtime.mouseUp(x, y, 0));
+                var checked = paint(panel, 1);
+                assertSame(box, panel.runtime.focused());
+                assertEquals(indicator, box.bounds());
+                int focus = box.style().focusOutlineColor();
+                assertEquals(focus, checked.getRGB(x, indicator.top()));
+                assertEquals(focus, checked.getRGB(x, indicator.bottom() - 1));
+                assertNotEquals(before.getRGB(x, y), checked.getRGB(x, y));
+                assertTrue(panel.runtime.keyDown(UiKey.SPACE));
+                assertEquals(before.getRGB(x, y), paint(panel, 1).getRGB(x, y));
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void treeKeyboardTogglesTheActiveRowAndTabsStraightToTheIndentSlider() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new DemoPanel();
+            try {
+                panel.setSize(800, 500);
+                var before = paint(panel, 1);
+                var runtime = panel.runtime;
+                var tree = find(runtime.root(), Tree.class);
+                var box = find(tree, Checkbox.class);
+                var indicator = box.indicatorBounds();
+                int x = indicator.left() + indicator.width() / 2;
+                int y = indicator.top() + indicator.height() / 2;
+                assertTrue(runtime.focus(tree, true));
+                assertTrue(runtime.keyDown(UiKey.SPACE));
+                assertNotEquals(before.getRGB(x, y), paint(panel, 1).getRGB(x, y));
+                assertSame(tree, runtime.focused());
+                assertTrue(runtime.keyDown(UiKey.DOWN));
+                assertTrue(runtime.keyDown(UiKey.SPACE));
+                assertTrue(box.checked());
+                assertTrue(runtime.keyDown(UiKey.TAB));
+                assertSame(find(runtime.root(), Slider.class), runtime.focused());
+                assertTrue(runtime.keyDown(UiKey.TAB, true));
+                assertSame(tree, runtime.focused());
+                assertTrue(runtime.keyDown(UiKey.UP));
+                assertTrue(runtime.keyDown(UiKey.SPACE));
+                assertEquals(before.getRGB(x, y), paint(panel, 1).getRGB(x, y));
+            } finally {
+                panel.close();
+            }
+        });
     }
 
     @Test

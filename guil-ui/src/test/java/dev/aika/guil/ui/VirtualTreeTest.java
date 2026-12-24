@@ -124,6 +124,114 @@ class VirtualTreeTest {
     }
 
     @Test
+    void spaceRevealsOffscreenSelectionAndActivatesTheRemountedCheckbox() {
+        var items = new Tree.Item[20];
+        Arrays.fill(items, new Tree.Item("Other"));
+        List<Checkbox> mounted = new ArrayList<>();
+        List<Boolean> changes = new ArrayList<>();
+        var checked = new AtomicReference<State<Boolean>>();
+        items[0] = new Tree.Item("First").suffix(() -> {
+            var pin = Ui.checkbox("Pin", checked.get()).onChange(changes::add);
+            mounted.add(pin);
+            return pin;
+        });
+        var tree = tree(items).selectedIndex(0);
+        try (var runtime = new UiRuntime(scope -> {
+            checked.set(scope.state(false));
+            return tree;
+        }, HOST, 240, 96)) {
+            assertTrue(runtime.focus(tree, true));
+            var scroll = viewport(tree);
+            scroll.scrollTo(0, scroll.maxScrollY());
+            runtime.layout();
+            assertTrue(scroll.scrollY() >= 96);
+
+            assertTrue(runtime.keyDown(UiKey.SPACE));
+            runtime.layout();
+            assertEquals(0, scroll.scrollY());
+            assertEquals(2, mounted.size());
+            assertFalse(mounted.get(0).checked());
+            assertTrue(mounted.get(1).checked());
+            assertTrue(checked.get().get());
+            assertEquals(List.of(true), changes);
+            assertSame(tree, runtime.focused());
+        }
+    }
+
+    @Test
+    void spaceTogglesVisibleAncestorWithoutReplacingHiddenSelection() {
+        var parent = Ui.checkbox("Parent");
+        var child = Ui.checkbox("Child");
+        var branch = new Tree.Item("Branch", new Tree.Item("Leaf").prefix(child)).prefix(parent);
+        var tree = tree(new Tree.Item("Before"), branch).expanded(1, true).selectedIndex(2);
+        try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
+            assertTrue(runtime.focus(tree, true));
+            tree.expanded(1, false);
+            runtime.layout();
+            assertTrue(runtime.keyDown(UiKey.SPACE));
+            assertTrue(parent.checked());
+            assertFalse(child.checked());
+            assertFalse(tree.expanded(1));
+            assertEquals(2, tree.selectedIndex());
+        }
+    }
+
+    @Test
+    void spaceKeepsAlreadyVisibleLastRowInShortOuterView() {
+        var box = Ui.checkbox("Keep");
+        var tree = tree(new Tree.Item("A"), new Tree.Item("B"), new Tree.Item("C"),
+            new Tree.Item("Last").prefix(box)).selectedIndex(3);
+        var outer = Ui.scroll(tree).style(s -> s.size(240, 48));
+        try (var runtime = new UiRuntime(scope -> outer, HOST, 240, 48)) {
+            outer.scrollTo(0, 48);
+            assertTrue(runtime.focus(tree, true));
+            assertTrue(runtime.keyDown(UiKey.SPACE));
+            assertEquals(48, outer.scrollY());
+            assertTrue(box.checked());
+        }
+    }
+
+    @Test
+    void endAndArrowKeysRevealVirtualRowThroughNestedViewsBeforeSpace() {
+        for (int overscan : new int[]{0, 1}) {
+            var box = Ui.checkbox("Keep");
+            var items = new Tree.Item[10];
+            Arrays.fill(items, new Tree.Item("Other"));
+            items[9] = new Tree.Item("Last").prefix(box);
+            var tree = tree(items).overscan(overscan);
+            var middle = Ui.scroll(tree).style(s -> s.size(240, 72));
+            var outer = Ui.scroll(middle).style(s -> s.size(240, 48));
+            try (var runtime = new UiRuntime(scope -> outer, HOST, 240, 48)) {
+                assertTrue(runtime.focus(tree, true));
+                assertTrue(runtime.keyDown(UiKey.END));
+                assertFalse(box.visibleBounds().isEmpty());
+                assertTrue(runtime.keyDown(UiKey.SPACE));
+                assertTrue(box.checked());
+                assertTrue(runtime.keyDown(UiKey.UP));
+                assertTrue(runtime.keyDown(UiKey.UP));
+                assertEquals(7, tree.selectedIndex());
+                assertEquals(0, outer.scrollY());
+                assertTrue(runtime.keyDown(UiKey.DOWN));
+                assertTrue(runtime.keyDown(UiKey.DOWN));
+                assertFalse(box.visibleBounds().isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void spaceRevealsVirtualizedTreeInsideOuterScrollViewAndTogglesCheckbox() {
+        var box = Ui.checkbox("Keep");
+        var tree = tree(new Tree.Item("First"), new Tree.Item("Second").prefix(box)).selectedIndex(1);
+        var outer = Ui.scroll(Ui.spacer(80), tree).style(s -> s.size(240, 96));
+        try (var runtime = new UiRuntime(scope -> outer, HOST, 240, 96)) {
+            assertTrue(runtime.focus(tree, true));
+            assertTrue(runtime.keyDown(UiKey.SPACE));
+            assertTrue(outer.scrollY() > 0);
+            assertTrue(box.checked());
+        }
+    }
+
+    @Test
     void remountedRowsUseCurrentMetricsHeightAndGap() {
         var items = new Tree.Item[40];
         Arrays.fill(items, new Tree.Item("Leaf"));

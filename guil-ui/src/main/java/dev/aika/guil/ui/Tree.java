@@ -197,7 +197,20 @@ public final class Tree extends FluentNode<Tree> {
         if (child.parent != null || child.runtime != null) {
             throw new IllegalArgumentException("Tree slots require a fresh, detached node per item");
         }
-        return new UiNode(Node.row(child.layout).flexShrink(0), List.of(child), false);
+        return new Slot(child);
+    }
+
+    private static final class Slot extends UiNode {
+        Slot(UiNode child) {
+            super(Node.row(child.layout).flexShrink(0), List.of(child), false);
+        }
+
+        Row row() { return (Row) parent; }
+
+        @Override UiNode navigationTargetFor(UiNode child) {
+            return child instanceof Checkbox && row().primaryCheckbox() == child && runtime.isFocusable(partOwner)
+                ? partOwner : child;
+        }
     }
 
     @Override Tree self() { return this; }
@@ -440,19 +453,28 @@ public final class Tree extends FluentNode<Tree> {
 
     @Override boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled || rows.length == 0) return false;
-        int index = activeIndex();
+        // After a pointer click, resume navigation at the checkbox's own row, not the old selection.
+        UiNode focus = runtime.focused();
+        Row source = focus instanceof Checkbox && focus.parent instanceof Slot slot ? slot.row() : null;
+        int index = source == null ? activeIndex() : source.index;
+        boolean initial = source == null && selection < 0;
         int target = index;
         switch (key) {
             case HOME -> target = 0;
             case END -> target = model.at(model.visibleCount() - 1);
-            case UP -> target = model.at(selection < 0 ? model.visibleCount() - 1 : Math.max(0, model.rank(index) - 1));
+            case UP -> target = model.at(initial ? model.visibleCount() - 1 : Math.max(0, model.rank(index) - 1));
             case DOWN -> {
                 int next = model.expanded(index) ? index + 1 : model.end(index);
-                if (selection >= 0 && next < rows.length) target = next;
+                if (!initial && next < rows.length) target = next;
             }
             case LEFT, RIGHT -> {
                 boolean forward = (key == UiKey.RIGHT) != isRtl();
                 if (model.branch(index) && forward != model.expanded(index)) {
+                    if (source != null) {
+                        runtime.focus(this, true);
+                        select(index);
+                        if (runtime == null || disabled) return true;
+                    }
                     toggle(index);
                     return true;
                 }
@@ -462,11 +484,18 @@ public final class Tree extends FluentNode<Tree> {
             case ENTER, SPACE -> { }
             default -> { return false; }
         }
-        if (viewport != null) viewport.revealRank(model.rank(target));
-        else {
+        if (source != null) runtime.focus(this, true);
+        if (viewport != null) {
+            viewport.revealRank(model.rank(target));
+            if (runtime == null || disabled) return true;
+        } else {
             for (UiNode p = parent; p != null; p = p.parent) {
                 if (p instanceof ScrollView scroll) { scroll.scrollIntoView(rows[target]); break; }
             }
+        }
+        if (key == UiKey.SPACE && rows[target] != null) {
+            Checkbox box = rows[target].primaryCheckbox();
+            if (box != null) return box.onKeyDown(key, modifiers);
         }
         select(target);
         return true;
@@ -545,11 +574,16 @@ public final class Tree extends FluentNode<Tree> {
         private int paddingTop() { return Math.round(childContainerLayout().layout().padding().top()); }
 
         void revealRank(int rank) {
-            float top = paddingTop() + rank * pitch;
-            float bottom = top + fixed.height();
-            int height = innerViewportHeight();
-            if (top < scrollY() || fixed.height() > height) scrollTo(0, top);
-            else if (bottom > scrollY() + height) scrollTo(0, bottom - height);
+            // The row may not mount until every enclosing scroll view has revealed its slice.
+            for (UiNode p = this; p != null; p = p.parent) {
+                if (!(p instanceof ScrollView scroll)) continue;
+                int top = bounds.top() + super.childOriginOffsetY() + paddingTop() + Math.round(rank * pitch);
+                UiRect row = new UiRect(bounds.left(), top, bounds.right(), top + fixed.height());
+                if (scroll != this) row = clipChildrenTo(row);
+                if (!scroll.revealChild(this, row, null)) return;
+                runtime.ensureGeometryReady();
+                if (runtime == null || Tree.this.disabled) return;
+            }
         }
 
         // Trunks crossing the window start belong to ancestors that may not have a mounted row.
@@ -697,6 +731,13 @@ public final class Tree extends FluentNode<Tree> {
         }
 
         boolean branch() { return end > index + 1; }
+
+        // Only direct slot controls participate. A nested subtree owns its own keyboard interaction.
+        Checkbox primaryCheckbox() {
+            if (prefix != null && prefix.children.get(0) instanceof Checkbox box && runtime.isFocusable(box)) return box;
+            if (suffix != null && suffix.children.get(0) instanceof Checkbox box && runtime.isFocusable(box)) return box;
+            return null;
+        }
 
         // A hidden selection belongs to exactly one visible collapsed subtree.
         boolean focused(Tree tree) {

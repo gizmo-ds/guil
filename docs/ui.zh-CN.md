@@ -141,7 +141,9 @@ var tree = Ui.tree(
 
 索引从 `0` 开始，按先序遍历编号，隐藏节点也计入其中。即使折叠“设置”，“帮助”的索引仍为 `3`。`selectedIndex()` 默认为 `-1`（未选中），调用 `selectedIndex(-1)` 可清除选择。分支默认折叠，用 `expanded(index)` 查询，`expanded(index, true)` 展开。两种设置方法也可像上例一样绑定可写状态。用 `onChange(index -> ...)` 监听选择变化，`onExpand((index, expanded) -> ...)` 监听展开与折叠。`disabled(...)` 接受布尔值或 `ReadOnlyState<Boolean>`，用于禁用输入。
 
-点击指示器只切换展开状态，点击行的其他区域只选中该行。上下键选中上一行或下一行可见节点，Home/End 选中首行或末行可见节点。向右方向键展开分支，已展开时进入第一个子节点；向左方向键折叠已展开的分支，否则移至父节点。RTL 下左右方向键的作用互换。Enter 或空格键选中当前行。
+点击指示器只切换展开状态，点击行的其他区域只选中该行。上下键选中上一行或下一行可见节点，Home/End 选中首行或末行可见节点。向右方向键展开分支，已展开时进入第一个子节点；向左方向键折叠已展开的分支，否则移至父节点。RTL 下左右方向键的作用互换。Enter 选中当前行。
+
+空格键切换当前行直接放在插槽中的第一个可见且可用的 `Checkbox`（前缀优先于后缀），不改变行选择和展开状态。没有这样的复选框时，空格键选中当前行。这些复选框与树共用一个 Tab 停靠点。鼠标点击复选框后，方向键从该行继续导航。同一行的第二个复选框、嵌套控件和其他交互控件仍可单独用 Tab 访问。
 
 每行提供 `treeitem` 角色和 `aria-selected` 属性，分支另有 `aria-expanded`。可用 CSS 设置 `tree::part(row)`、`tree::part(indicator)` 和 `tree::part(label)` 的样式。自定义绘制时，`UiTheme.treeRowPainter()` 对应的绘制器接收 `(context, index, selected)`，`treeIndicatorPainter()` 对应的绘制器接收 `(context, expanded)`。`UiMetrics.treeIndent()` 默认每级缩进 24。
 

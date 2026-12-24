@@ -11,6 +11,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 ### Added
 
 - [Trees](docs/ui.md#trees) (`Ui.tree(...)`) support custom prefix and suffix components, optional connector lines (`showLines(true)`), keyboard navigation, independent selection and expansion bindings, CSS parts and theme painters.
+- Press Space to toggle the current tree row’s checkbox without tabbing through each row.
 - Trees support opt-in [virtual scrolling](docs/ui.md#virtual-scrolling) with fixed row heights and configurable overscan.
 - [Dropdowns](docs/ui.md#virtualized-dropdowns) support `.virtualize(20)` to display long menus with fixed-height rows and configurable overscan.
 - `TextArea` supports draggable horizontal and vertical scrollbars with the same CSS parts as `ScrollView`.

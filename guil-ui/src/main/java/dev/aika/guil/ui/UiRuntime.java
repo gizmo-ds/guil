@@ -915,15 +915,14 @@ public final class UiRuntime implements AutoCloseable {
             if (key == UiKey.TAB) return moveFocus((modifiers & KeyModifiers.SHIFT) != 0) || topModal() != null;
             boolean wasModal = topModal() != null;
             UiOverlay layerBefore = key == UiKey.ESCAPE ? topInteractiveLayer() : null;
-            UiNode target = focused;
+            boolean navigation = switch (key) {
+                case LEFT, RIGHT, UP, DOWN, HOME, END, PAGE_UP, PAGE_DOWN -> true;
+                default -> false;
+            };
+            UiNode target = navigation ? navigationTarget(focused) : focused;
             if (target != null && canFocus(target) && target.onKeyDown(key, modifiers)) {
                 // A modal may swallow unhandled keys or restore another control during dispatch.
-                if (focused == target) {
-                    switch (key) {
-                        case LEFT, RIGHT, UP, DOWN, HOME, END, PAGE_UP, PAGE_DOWN -> setFocus(target, true);
-                        default -> { }
-                    }
-                }
+                if (navigation && focused == target) setFocus(target, true);
                 return true;
             }
             if (layerBefore != null && layerBefore.dismissOnEscape && layerBefore == topInteractiveLayer()) {
@@ -1103,7 +1102,7 @@ public final class UiRuntime implements AutoCloseable {
         ensureGeometryReady();
     }
 
-    private void ensureGeometryReady() {
+    void ensureGeometryReady() {
         if (!dirty && !boundsDirty && !hoverDirty) return;
         for (int pass = 0; ; pass++) {
             if (dirty || boundsDirty) resolveGeometry();
@@ -1423,7 +1422,7 @@ public final class UiRuntime implements AutoCloseable {
             if (inFocusScope && overlay.interactive && !overlay.exiting) collectFocusables(overlay.root, focusables);
         }
         if (focusables.isEmpty()) { setFocus(null, false); return false; }
-        int index = focusables.indexOf(focused);
+        int index = focusables.indexOf(navigationTarget(focused));
         int next = index < 0 ? (backwards ? focusables.size() - 1 : 0)
             : Math.floorMod(index + (backwards ? -1 : 1), focusables.size());
         setFocus(focusables.get(next), true);
@@ -1432,11 +1431,15 @@ public final class UiRuntime implements AutoCloseable {
 
     private void collectFocusables(UiNode node, List<UiNode> result) {
         if (!node.isEffectivelyVisible() || !node.inputEnabled()) return;
-        if (isFocusable(node)) result.add(node);
+        if (isFocusable(node) && navigationTarget(node) == node) result.add(node);
         for (UiNode child : node.children) collectFocusables(child, result);
     }
 
-    private boolean isFocusable(UiNode node) { return node.isFocusableNode() && isInteractiveValid(node); }
+    private static UiNode navigationTarget(UiNode node) {
+        return node == null || node.parent == null ? node : node.parent.navigationTargetFor(node);
+    }
+
+    boolean isFocusable(UiNode node) { return node.isFocusableNode() && isInteractiveValid(node); }
     private boolean canFocus(UiNode node) { return isFocusable(node) && inFocusScope(node); }
 
     private boolean inFocusScope(UiNode node) {

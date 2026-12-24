@@ -141,7 +141,9 @@ var tree = Ui.tree(
 
 Indices follow zero-based preorder, including hidden items. Help stays at index `3` even when Settings is collapsed. `selectedIndex()` defaults to `-1` (no selection); `selectedIndex(-1)` clears it. Branches start collapsed. Read `expanded(index)` or set `expanded(index, true)`. Both setters also accept writable state as above. Use `onChange(index -> ...)` for selection, `onExpand((index, expanded) -> ...)` for expansion and `disabled(...)` with a boolean or `ReadOnlyState<Boolean>` to block input.
 
-Click the indicator to toggle a branch without selecting it, or the row to select without toggling. Up/Down select the previous/next visible row; Home/End select the first/last. Right expands a branch or enters its first child if already open. Left collapses an open branch or moves to the parent. In RTL, Left and Right swap roles. Enter/Space selects the current row.
+Click the indicator to toggle a branch without selecting it, or the row to select without toggling. Up/Down select the previous/next visible row; Home/End select the first/last. Right expands a branch or enters its first child if already open. Left collapses an open branch or moves to the parent. In RTL, Left and Right swap roles. Enter selects the current row.
+
+Space toggles the current row’s first visible, enabled `Checkbox` placed directly in a slot (prefix before suffix), without changing selection or expansion. If there is none, Space selects the row. These checkboxes share the tree’s Tab stop. After clicking one, use the arrow keys to navigate from its row. A second checkbox, nested controls and other interactive slots keep their own Tab stops.
 
 Rows expose role `treeitem`, `aria-selected` and, for branches, `aria-expanded`. Style `tree::part(row)`, `tree::part(indicator)` and `tree::part(label)` with CSS. For custom painting, `UiTheme.treeRowPainter()` receives `(context, index, selected)` and `treeIndicatorPainter()` receives `(context, expanded)`. `UiMetrics.treeIndent()` defaults to 24 per level.
 
