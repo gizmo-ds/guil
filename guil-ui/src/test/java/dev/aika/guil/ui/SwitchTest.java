@@ -76,7 +76,7 @@ class SwitchTest {
             assertTrue(runtime.mouseUp(x, y, 0));
             assertTrue(toggle.checked());
             assertEquals(List.of(true), changes);
-            assertEquals(List.of(UiHost.Feedback.CHECKBOX_TOGGLE), feedback);
+            assertEquals(List.of(UiHost.Feedback.TOGGLE), feedback);
         }
     }
 

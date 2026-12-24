@@ -7,7 +7,7 @@ import dev.aika.guil.Direction;
 public interface UiHost {
     enum Feedback {
         BUTTON_CLICK,
-        CHECKBOX_TOGGLE,
+        TOGGLE,
         SLIDER_STEP,
         TAB_SELECT
     }

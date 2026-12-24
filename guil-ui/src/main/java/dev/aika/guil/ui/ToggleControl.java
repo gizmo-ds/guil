@@ -103,7 +103,7 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
     void updateFromUser(boolean next) {
         checked(next);
         if (boundState != null) boundState.set(next);
-        if (runtime != null) runtime.feedback(UiHost.Feedback.CHECKBOX_TOGGLE, this);
+        if (runtime != null) runtime.feedback(UiHost.Feedback.TOGGLE, this);
         if (onChange != null) onChange.accept(next);
     }
 

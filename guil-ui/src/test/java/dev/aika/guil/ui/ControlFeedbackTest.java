@@ -88,7 +88,7 @@ class ControlFeedbackTest {
         }, host, 160, 90)) {
             click(runtime, buttonRef.get());
             click(runtime, checkboxRef.get());
-            assertEquals(List.of(UiHost.Feedback.BUTTON_CLICK, UiHost.Feedback.CHECKBOX_TOGGLE), feedback);
+            assertEquals(List.of(UiHost.Feedback.BUTTON_CLICK, UiHost.Feedback.TOGGLE), feedback);
 
             Slider slider = sliderRef.get();
             UiRect bounds = slider.bounds();

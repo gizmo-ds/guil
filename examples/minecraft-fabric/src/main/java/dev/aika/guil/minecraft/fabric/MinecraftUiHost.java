@@ -57,7 +57,7 @@ public record MinecraftUiHost(Minecraft minecraft, UiTheme theme) implements UiH
 
     @Override
     public void onFeedback(Feedback feedback, UiNode node) {
-        if (feedback == Feedback.BUTTON_CLICK || feedback == Feedback.CHECKBOX_TOGGLE || feedback == Feedback.TAB_SELECT) {
+        if (feedback == Feedback.BUTTON_CLICK || feedback == Feedback.TOGGLE || feedback == Feedback.TAB_SELECT) {
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         }
     }
