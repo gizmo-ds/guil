@@ -117,7 +117,7 @@ Element workspace = scope -> {
 
 `onChange` 只通知用户引起的尺寸变化；拖动改变尺寸后松开时，或每次键盘调整生效后，`onCommit` 触发一次。`onDragStart`、`onDragMove` 和 `onDragEnd` 分别在按下、拖动和松开时报告尺寸，即使尺寸没有变化也会触发。因窗口大小变化、禁用等原因失去捕获时也会触发一次 `onDragEnd`，保留最新尺寸，但不触发 `onCommit`。可以用 `split.divider().add(...)` 自定义分割条内容，也可以在任一面板中嵌套另一个分割面板。
 
-用 `split::part(divider) { flex-basis: 6px; }` 覆盖默认的 3px 或 `.dividerSize(...)` 指定的厚度，无需 `!important`。
+用 `split::part(divider) { flex-basis: 6px; }` 覆盖默认的 3px 或 `.dividerSize(...)` 指定的厚度，无需 `!important`。设置 `flex-basis: auto` 时，横向用 `width` 指定厚度，纵向用 `height`。面板百分比按扣除该厚度后的剩余空间计算。
 
 ## 无限画布
 

@@ -201,6 +201,32 @@ class SplitTest {
     }
 
     @Test
+    void autoBasisTracksMainAxisSizeWhenStylesOrOrientationChange() {
+        var split = Ui.split(Ui.row(), Ui.row());
+        try (var runtime = new UiRuntime(scope -> split, HOST, 208, 208)) {
+            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: auto; width: 8px; }"));
+            runtime.layout();
+            assertEquals(new UiRect(100, 0, 108, 208), split.divider().bounds());
+
+            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: auto; width: 12px; height: 8px; }"));
+            runtime.layout();
+            assertEquals(98, split.firstPane().bounds().width());
+            assertEquals(98, split.secondPane().bounds().width());
+            split.vertical(true);
+            runtime.layout();
+            assertEquals(100, split.firstPane().bounds().height());
+            assertEquals(100, split.secondPane().bounds().height());
+
+            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: auto; height: 12px; }"));
+            runtime.layout();
+            assertEquals(new UiRect(0, 98, 208, 110), split.divider().bounds());
+            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 8px; height: 12px; }"));
+            runtime.layout();
+            assertEquals(new UiRect(0, 100, 208, 108), split.divider().bounds());
+        }
+    }
+
+    @Test
     void nestedVerticalDividerUsesItsOwnAxisAndAvailableSpace() {
         Split inner = Ui.split(Ui.row(), Ui.row()).vertical(true).size(Length.percent(25));
         Split outer = Ui.split(Ui.row(), inner);

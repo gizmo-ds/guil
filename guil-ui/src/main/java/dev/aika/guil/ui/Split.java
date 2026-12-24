@@ -57,6 +57,8 @@ public final class Split extends FluentNode<Split> {
         checkMutation();
         if (this.vertical == vertical) return this;
         this.vertical = vertical;
+        // The main axis can change without a style change on the divider.
+        if (divider.style.layoutStyle().flexBasis().isAuto()) updateBasis();
         style(s -> s.flexDirection(vertical ? FlexDirection.COLUMN : FlexDirection.ROW));
         attribute("orientation", vertical ? "vertical" : "horizontal");
         divider.dragCursor(vertical ? CursorShape.RESIZE_NS : CursorShape.RESIZE_EW);
@@ -158,11 +160,17 @@ public final class Split extends FluentNode<Split> {
         throw new IllegalArgumentException("Split requires non-negative pixels or 0–100 percent: " + value);
     }
 
+    private Length dividerThickness(UiStyle style) {
+        var layout = style.layoutStyle();
+        if (!layout.flexBasis().isAuto()) return layout.flexBasis();
+        return vertical ? layout.height() : layout.width();
+    }
+
     // Flex percentages include the divider. Keep the adjustment in the layout expression so
     // resizing a parent (including another split) never needs a second layout pass.
     private Length basis(Length value) {
         if (disabled || value.isPx()) return value;
-        Length thickness = divider.style.layoutStyle().flexBasis();
+        Length thickness = dividerThickness(divider.style);
         if (thickness.isPercent() || thickness.isCalc()) return value.plus(thickness.times(-value.percent() / 100));
         return Length.calc(-value.resolve(thickness.isPx() ? thickness.pixels() : dividerSize), value.percent());
     }
@@ -200,7 +208,7 @@ public final class Split extends FluentNode<Split> {
         }
 
         @Override void onStyleChanged(UiStyle previous) {
-            if (!previous.layoutStyle().flexBasis().equals(style.layoutStyle().flexBasis())) updateBasis();
+            if (!dividerThickness(previous).equals(dividerThickness(style))) updateBasis();
         }
 
         @Override boolean isFocusableNode() { return true; }
