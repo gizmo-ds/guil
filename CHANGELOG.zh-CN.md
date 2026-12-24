@@ -58,6 +58,7 @@
 ### 破坏性变更
 
 - `GraphTheme.PortPainter` 在端口声明前新增当前节点参数。
+- `UiMetrics` 构造器的最后一个参数需指定树形控件的缩进宽度。
 - CSS 改为在已挂载的节点上按属性层叠，移除了 `CssStyleSheet.styleFor(...)`。
 - `UiStyle` 及其构建器移除了 `hoverBackgroundColor`、`pressedBackgroundColor`、`disabledBackgroundColor` 和 `disabledTextColor`。
 - `CssParser.register(...)` 的参数改为 `CssProperty<?>`。

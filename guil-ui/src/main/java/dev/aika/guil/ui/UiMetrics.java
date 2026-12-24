@@ -14,17 +14,7 @@ public record UiMetrics(
     /** Reserve a natural-sized indicator only when styled or painted. */
     public static final int AUTO_INDICATOR = -2;
     public static final UiMetrics DEFAULT = new UiMetrics(4, AUTO_INDICATOR, IndicatorLayout.INLINE, 0,
-        AUTO_INDICATOR, IndicatorLayout.INLINE, 0, 0, 0, 0, 12, 0, 16);
-
-    /** Uses the default tree indentation of 24 logical pixels. */
-    public UiMetrics(int scrollbarThickness, int dropdownArrowWidth, IndicatorLayout dropdownArrowLayout,
-                     int dropdownMenuInset, int cycleIndicatorWidth, IndicatorLayout cycleIndicatorLayout,
-                     int tabGap, int tabPaddingVertical, int tabPaddingHorizontal, int tabContentGap,
-                     int tabIconSize, int tabIconGap, int tabArrowWidth) {
-        this(scrollbarThickness, dropdownArrowWidth, dropdownArrowLayout, dropdownMenuInset,
-            cycleIndicatorWidth, cycleIndicatorLayout, tabGap, tabPaddingVertical, tabPaddingHorizontal,
-            tabContentGap, tabIconSize, tabIconGap, tabArrowWidth, 24);
-    }
+        AUTO_INDICATOR, IndicatorLayout.INLINE, 0, 0, 0, 0, 12, 0, 16, 24);
 
     public UiMetrics {
         Objects.requireNonNull(dropdownArrowLayout, "dropdownArrowLayout");
