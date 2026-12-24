@@ -88,6 +88,22 @@ button[data-highlighted] { background: var(--focus); color: var(--field); }
 button[data-highlighted]:hover { background: var(--hover); }
 button[data-highlighted]:active { background: var(--pressed); }
 collapsible::part(content) { padding: 4px 6px 6px; }
+.tree-demo { background: var(--surface); }
+.tree-demo tree::part(prefix) { margin-inline-end: 0; }
+.tree-demo .folder-icon, .tree-demo .stack-check { margin-inline-end: 8px; }
+.tree-demo tree:not(.show-icons) .folder-icon,
+.tree-demo tree:not(.show-checkboxes) .stack-check { display: none; }
+.tree-demo tree [role="treeitem"][aria-selected="true"] { background: var(--button); }
+.tree-demo tree::part(row) { padding-inline-end: 6px; focus-outline-color: var(--focus); }
+tree { gap: 6px; }
+tree::part(row) { border-radius: 2px; }
+tree::part(indicator) { color: var(--muted); }
+tree::part(line) { background-color: #ffffff18; }
+.light tree::part(line) { background-color: #00000024; }
+tree::part(prefix) { margin-inline-end: 8px; color: var(--accent); }
+tree::part(suffix) { margin-inline-start: 8px; color: var(--accent); }
+tree::part(row):hover { background: var(--hover); }
+tree [role="treeitem"][aria-selected="true"] { background: var(--field); }
 tabs::part(list) { gap: 2px; }
 tabs::part(tab) { gap: 4px; padding: 6px 10px; }
 tabs::part(content) { padding-top: 6px; }

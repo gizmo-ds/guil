@@ -1,5 +1,6 @@
 package dev.aika.guil.examples.java2d;
 
+import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.examples.shared.DemoStyles;
 import dev.aika.guil.ui.CustomPainter;
 import dev.aika.guil.ui.Element;
@@ -66,8 +67,11 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                     Ui.checkbox("Light mode", light)
                 ).addClass("controls"),
                 Ui.textField(scope.state("Hello שלום 123 world")).placeholder("Type here to test text input"),
-                Ui.custom(CustomPainter.clipped(context -> paintShape(context, 48 + count.get() * 8.0)))
-                    .addClass("preview")
+                Ui.row(
+                    Ui.custom(CustomPainter.clipped(context -> paintShape(context, 48 + count.get() * 8.0)))
+                        .addClass("preview"),
+                    DemoScenes.tree(scope).style(s -> s.widthPercent(45))
+                ).style(s -> s.fillWidth().flexBasis(0).grow(1).minHeight(0).gap(12))
             ).addClass("desktop").bindClass("light", light).style(style -> style.fill());
         });
     }
@@ -130,6 +134,9 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         };
         addMouseListener(pointer);
         addMouseMotionListener(pointer);
+        addMouseWheelListener(event -> {
+            if (runtime.mouseScroll(event.getX(), event.getY(), 0, -event.getPreciseWheelRotation())) repaint();
+        });
 
         addKeyListener(new KeyAdapter() {
             private char highSurrogate;

@@ -37,6 +37,7 @@ public final class WebDemo {
 
     private void show(String example) {
         Element scene = switch (example) {
+            case "Tree" -> DemoScenes::tree;
             case "Flexbox" -> scope -> DemoScenes.flexbox();
             case "Grid" -> scope -> DemoScenes.grid();
             case "Block" -> scope -> DemoScenes.block();
@@ -48,7 +49,7 @@ public final class WebDemo {
         if (runtime != null) runtime.close();
         runtime = next;
 
-        if (example.equals("Counter")) {
+        if (example.equals("Counter") || example.equals("Tree")) {
             canvas.setAttribute("tabindex", "0");
             canvas.removeAttribute("role");
             canvas.setAttribute("aria-describedby", "demo-help");
@@ -58,6 +59,7 @@ public final class WebDemo {
             canvas.removeAttribute("aria-describedby");
         }
         canvas.setAttribute("aria-label", switch (example) {
+            case "Tree" -> "Tree with expandable branches and optional connector lines";
             case "Flexbox" -> "Flexbox wrapping row with eight items";
             case "Grid" -> "Grid with items spanning one, two, and three columns";
             case "Block" -> "Block vertical flow with full-width, 70%, and 45% rows";

@@ -1,6 +1,7 @@
 package dev.aika.guil.examples.fabric;
 
 import dev.aika.guil.examples.GraphDemo;
+import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Element;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -39,6 +40,7 @@ final class DemoMenuScreen extends Screen {
                 page("Controls", UiDemos::controls),
                 page("Bidirectional text", UiDemos::bidirectionalText),
                 page("Containers", UiDemos::containers),
+                page("Tree", DemoScenes::tree),
                 page("Node Graph", GraphDemo::create),
                 page("Themed Graph", GraphDemo::themed),
                 new Entry("Overlays", OverlayDemoScreen::new),
@@ -53,14 +55,17 @@ final class DemoMenuScreen extends Screen {
     @Override
     protected void init() {
         int top = menuTop();
+        int columns = columns();
+        int buttonWidth = Math.min(160, width / columns - 8);
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
             addRenderableWidget(Button.builder(Component.literal(entry.label()),
                     button -> minecraft.setScreen(entry.open().apply(this)))
-                .bounds(width / 2 - 80, top + i * ROW, 160, 20).build());
+                .bounds((2 * (i % columns) + 1) * width / (2 * columns) - buttonWidth / 2,
+                    top + (i / columns) * ROW, buttonWidth, 20).build());
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
-            .bounds(width / 2 - 80, top + entries.size() * ROW + 6, 160, 20).build());
+            .bounds(width / 2 - 80, top + rows() * ROW + 6, 160, 20).build());
     }
 
     @Override
@@ -75,7 +80,11 @@ final class DemoMenuScreen extends Screen {
         minecraft.setScreen(parent);
     }
 
+    private int columns() { return 30 + (entries.size() + 1) * ROW > height ? 2 : 1; }
+
+    private int rows() { return (entries.size() + columns() - 1) / columns(); }
+
     private int menuTop() {
-        return Math.max(24, (height - (entries.size() + 1) * ROW) / 2);
+        return Math.max(24, (height - (rows() + 1) * ROW) / 2);
     }
 }
