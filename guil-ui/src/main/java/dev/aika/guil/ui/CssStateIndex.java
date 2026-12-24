@@ -6,12 +6,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-/** Reverse index from a state-bearing compound to the region that can contain its subjects. */
+/** Reverse index for selectors that depend on interaction state or child lists. */
 final class CssStateIndex {
     static final int LOCAL = 1, OWNER = 2, SUBTREE = 4;
     static final int NEXT = 8, FOLLOWING = 16, NEXT_TREE = 32, FOLLOWING_TREE = 64;
     static final int SIBLINGS = NEXT | FOLLOWING | NEXT_TREE | FOLLOWING_TREE;
     private final Map<String, List<Entry>> buckets = new HashMap<>();
+    private final List<Structure> structure = new ArrayList<>();
 
     // Functional selectors share their subject with the enclosing compound, but not its predecessors.
     private record Candidate(CssSelector.Compound part, Candidate enclosing) {
@@ -28,9 +29,10 @@ final class CssStateIndex {
     }
 
     private record Entry(Candidate candidate, int impact, Predicate<UiRect> condition) { }
+    private record Structure(Candidate candidate, boolean empty, boolean siblings, Predicate<UiRect> condition) { }
 
     void add(CssSelector selector, Predicate<UiRect> condition) {
-        if (selector.states() == 0) return;
+        if (selector.states() == 0 && !selector.siblings()) return;
         index(selector.subject(), selector.part() == null ? LOCAL : LOCAL | OWNER, null, condition);
     }
 
@@ -41,14 +43,21 @@ final class CssStateIndex {
                 candidate = new Candidate(part, enclosing);
                 buckets.computeIfAbsent(candidate.key(), key -> new ArrayList<>()).add(new Entry(candidate, impact, condition));
             }
+            boolean empty = false, siblings = part.combinator() == '+' || part.combinator() == '~';
             for (var test : part.tests()) {
-                if (test instanceof CssSelector.Alternatives alternatives) {
+                if (test == CssSelector.Test.EMPTY) empty = true;
+                else if (test instanceof CssSelector.PositionTest) siblings = true;
+                else if (test instanceof CssSelector.Alternatives alternatives) {
                     for (var option : alternatives.options()) {
-                        if (option.states() == 0) continue;
+                        if (option.states() == 0 && !option.siblings()) continue;
                         if (candidate == null) candidate = new Candidate(part, enclosing);
                         index(option.subject(), impact, candidate, condition);
                     }
                 }
+            }
+            if (empty || siblings) {
+                if (candidate == null) candidate = new Candidate(part, enclosing);
+                structure.add(new Structure(candidate, empty, siblings, condition));
             }
             impact = precedingImpact(part.combinator(), impact);
             enclosing = null;
@@ -67,7 +76,25 @@ final class CssStateIndex {
     }
 
     void addAll(CssStateIndex other) {
+        structure.addAll(other.structure);
         other.buckets.forEach((key, entries) -> buckets.computeIfAbsent(key, k -> new ArrayList<>()).addAll(entries));
+    }
+
+    boolean structural() { return !structure.isEmpty(); }
+
+    // Only :empty on the parent and sibling/position tests on direct children can
+    // observe eviction. The predecessor itself may be missing from this window.
+    boolean readsChildren(UiNode parent, UiNode root) {
+        for (int i = 0; i < structure.size(); i++) {
+            Structure entry = structure.get(i);
+            if (!CssStyleSheet.applies(entry.condition, parent)) continue;
+            if (entry.empty && entry.candidate.matches(parent, root)) return true;
+            if (!entry.siblings) continue;
+            for (int j = 0; j < parent.children.size(); j++) {
+                if (entry.candidate.matches(parent.children.get(j), root)) return true;
+            }
+        }
+        return false;
     }
 
     int impact(UiNode node, UiNode root, int bits) {

@@ -13,6 +13,7 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
     }
     interface Test {
         Test ROOT = (node, scope) -> node == scope;
+        Test EMPTY = (node, scope) -> node.children.isEmpty();
 
         boolean matches(UiNode node, UiNode scope);
     }
@@ -107,7 +108,9 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
         }
     }
 
-    private record Position(int step, int offset, boolean ofType, boolean reverse) implements Test {
+    interface PositionTest extends Test { }
+
+    private record Position(int step, int offset, boolean ofType, boolean reverse) implements PositionTest {
         public boolean matches(UiNode node, UiNode scope) {
             int position = 1;
             if (node != scope && node.parent() != null) {
@@ -282,10 +285,10 @@ record CssSelector(Compound subject, int ids, int classes, int types, int states
                         } else {
                             Test test = switch (name) {
                                 case "root" -> Test.ROOT;
-                                case "empty" -> (node, scope) -> node.children.isEmpty();
-                                case "only-child" -> (node, scope) -> node == scope || node.parent() == null
+                                case "empty" -> Test.EMPTY;
+                                case "only-child" -> (PositionTest) (node, scope) -> node == scope || node.parent() == null
                                     || node.parent().children.size() == 1;
-                                case "only-of-type" -> (node, scope) -> {
+                                case "only-of-type" -> (PositionTest) (node, scope) -> {
                                     if (node == scope || node.parent() == null) return true;
                                     CssChildIndex indices = CssChildIndex.of(node.parent());
                                     int index = indices.index(node);

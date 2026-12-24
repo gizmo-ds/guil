@@ -23,8 +23,6 @@ public final class CssStyleSheet {
     private boolean combinators;
     private boolean placeholders;
     private boolean parts;
-    private boolean siblings;
-    private boolean transitions;
     private boolean viewport;
     private int ruleCount;
     private int partStates;
@@ -57,8 +55,6 @@ public final class CssStyleSheet {
             combinators |= sheet.combinators;
             placeholders |= sheet.placeholders;
             parts |= sheet.parts;
-            siblings |= sheet.siblings;
-            transitions |= sheet.transitions;
             viewport |= sheet.viewport;
         }
         properties = List.copyOf(registered.values());
@@ -127,17 +123,11 @@ public final class CssStyleSheet {
                     List<CssSelector> selectors = CssSelector.readList(header, source, start);
                     List<CssDeclaration> declarations = parser.readDeclarations(source, true);
                     if (!viewport) viewport = CssDeclaration.usesViewport(declarations);
-                    if (!transitions) {
-                        for (var declaration : declarations) {
-                            if (declaration.name().startsWith("transition")) { transitions = true; break; }
-                        }
-                    }
                     for (CssSelector selector : selectors) {
                         bucket(selector.subject()).add(new Rule(selector, declarations, order, condition));
                         states |= selector.states();
                         stateIndex.add(selector, condition);
                         combinators |= selector.combinators();
-                        siblings |= selector.siblings();
                         if ("::placeholder".equals(selector.part())) placeholders = true;
                         else if (selector.part() != null) {
                             parts = true;
@@ -199,8 +189,8 @@ public final class CssStyleSheet {
         return condition == null || node.runtime != null && condition.test(node.runtime.viewport());
     }
 
-    boolean siblings() { return siblings; }
-    boolean transitions() { return transitions; }
+    boolean siblings() { return stateIndex.structural(); }
+    boolean readsChildren(UiNode parent, UiNode scope) { return stateIndex.readsChildren(parent, scope); }
     boolean usesViewport() { return viewport; }
     boolean parts() { return parts; }
 

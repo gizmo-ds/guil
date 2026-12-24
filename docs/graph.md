@@ -41,7 +41,7 @@ When embedding in a page, give the parent a definite size. For example, use `Gra
 
 The editor keeps every card mounted by default. Use `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` to enable virtualization. Both limits must be positive, finite upper bounds in world units, measured from each node's origin. They must cover every parameter-free card, including socket anchors, in every theme and CSS state. If you cannot guarantee these bounds, keep the default.
 
-Cards with parameters stay mounted. A wire crossing the viewport may require both endpoints even when both are offscreen. Structural CSS falls back to mounting all cards. Keyboard traversal reaches only mounted controls.
+Cards with parameters stay mounted. A wire crossing the viewport may require both endpoints even when both are offscreen. Selectors that can test card position or siblings, such as `graph-node:nth-child(2)`, or the world’s `:empty` state fall back to mounting all cards. Unrelated selectors such as `h1 + p` do not. Keyboard traversal reaches only mounted controls.
 
 Reuse a `NodeType` instance for similar nodes so stateless cards can be reused when panning. Keep references to graph IDs, not to the UI nodes of virtual cards. Collapse and stacking order belong to each view.
 

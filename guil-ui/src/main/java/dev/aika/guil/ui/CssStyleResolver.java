@@ -134,13 +134,18 @@ final class CssStyleResolver {
 
     static void structureChanged(UiNode node) {
         if (node.css != null) node.css.childIndex = null;
-        if (node.css != null && node.css.scope != null && node.css.scope.siblings) identityChanged(node);
+        if (readsChildren(node)) identityChanged(node);
+    }
+
+    private static boolean readsChildren(UiNode parent) {
+        return parent != null && parent.css != null && parent.css.scope != null && parent.css.scope.siblings
+            && (!(parent instanceof CanvasWindow<?> window) || window.needsStructuralRefresh());
     }
 
     static void identityChanged(UiNode node) {
         if (node.css == null || node.css.scope == null) return;
         CssData.Scope scope = node.css.scope;
-        if (scope.siblings && node != scope.root && node.parent != null) refresh(node.parent);
+        if (scope.siblings && readsChildren(node.parent)) refresh(node.parent);
         else if (scope.combinators || scope.siblings || scope.parts) refresh(node);
         else inlineChanged(node);
     }

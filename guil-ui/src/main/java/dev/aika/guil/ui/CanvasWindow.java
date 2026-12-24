@@ -38,12 +38,23 @@ final class CanvasWindow<K> extends UiNode {
     }
 
     @Override void onComputedStyleChanged() {
-        boolean siblings = css != null && css.scope != null && css.scope.siblings;
+        boolean siblings = readsChildren();
         if (structural != siblings) {
             structural = siblings;
             invalidate();
         }
     }
+
+    private boolean readsChildren() {
+        if (css == null || css.scope == null || !css.scope.siblings) return false;
+        for (var scope = css.scope; scope != null; scope = scope.outer) {
+            if (scope.sheet.readsChildren(this, scope.root)) return true;
+        }
+        return false;
+    }
+
+    // Also refresh when the last candidate leaves, to restore windowed queries.
+    boolean needsStructuralRefresh() { return structural || readsChildren(); }
 
     @Override void onAfterLayout() { runtime.afterGeometry(this); }
 

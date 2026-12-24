@@ -345,6 +345,28 @@ class GraphVirtualizationTest {
     }
 
     @Test
+    void onlyRelevantGlobalSiblingRulesMountOffscreenCards() {
+        graph.add(type, FAR, 30);
+        graph.add(type, 20, 30);
+        try (var ui = open(editor)) {
+            var visible = world(ui).children().get(0);
+            var unrelated = CssStyleSheet.parse("h1 + p, a ~ b { color: red; }");
+            ui.styleSheet(unrelated);
+            ui.layout();
+            assertEquals(List.of(visible), world(ui).children());
+
+            ui.styleSheet(CssStyleSheet.combine(unrelated, CssStyleSheet.parse(
+                ":is(graph-node + graph-node) graph-header { min-height: 64px; }")));
+            ui.layout();
+            assertEquals(2, world(ui).children().size());
+            assertEquals(64, visible.children().get(0).bounds().height());
+            ui.styleSheet(null);
+            ui.layout();
+            assertEquals(List.of(visible), world(ui).children());
+        }
+    }
+
+    @Test
     void structuralStylesCountOffscreenSiblingsOnlyWhileTheSheetIsActive() {
         graph.add(type, FAR, 30);
         graph.add(type, 20, 30);

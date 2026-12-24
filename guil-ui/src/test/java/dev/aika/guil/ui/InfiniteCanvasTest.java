@@ -108,6 +108,50 @@ class InfiniteCanvasTest {
     }
 
     @Test
+    void structuralDependenciesFollowNewRootsAttributesAndMediaQueries() {
+        var source = new Tiles();
+        source.keys = List.of(500, 1);
+        var canvas = Ui.infiniteCanvas(0, source);
+        canvas.styleSheet(new CssParser().strict(true).parse("""
+            h1 + p, a ~ b, text:only-child, button:not(:first-child) { color: red; }
+            @media (min-width: 100px) {
+                row[tile="2"]:not(:where(:first-child)) { min-width: 30px; }
+            }
+            """));
+        try (var ui = mount(canvas)) {
+            ui.render(PAINT);
+            var world = canvas.world();
+            assertEquals(1, world.children().size());
+            var tile = world.children().get(0);
+            source.keys = List.of(500, 2);
+            canvas.invalidateItems();
+            ui.render(PAINT);
+            assertEquals(2, world.children().size());
+            assertSame(tile, world.children().get(1));
+            assertEquals(30, tile.bounds().width());
+            ui.resize(90, 80);
+            ui.render(PAINT);
+            assertEquals(List.of(tile), world.children());
+            assertEquals(16, tile.bounds().width());
+        }
+    }
+
+    @Test
+    void emptyWorldRuleCanObserveAnEntirelyOffscreenSource() {
+        var source = new Items();
+        source.keys = List.of(500);
+        var canvas = Ui.infiniteCanvas(0, source);
+        try (var ui = mount(canvas)) {
+            ui.styleSheet(CssStyleSheet.parse("canvas-world:empty { visibility: hidden; }"));
+            ui.render(PAINT);
+            assertEquals(1, canvas.world().children().size());
+            ui.styleSheet(CssStyleSheet.parse("row:empty { visibility: hidden; }"));
+            ui.render(PAINT);
+            assertTrue(canvas.world().children().isEmpty());
+        }
+    }
+
+    @Test
     void duplicateAndFailedSecondMountLeaveOldWindowAliveForRetry() {
         Items source = new Items();
         InfiniteCanvas canvas = Ui.infiniteCanvas(0, source);
