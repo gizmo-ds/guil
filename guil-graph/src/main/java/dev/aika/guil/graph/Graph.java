@@ -3,11 +3,10 @@ package dev.aika.guil.graph;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.Port;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -56,14 +55,19 @@ public final class Graph {
     private final ConnectionPolicy policy;
     private final Map<Long, Node> nodes = new LinkedHashMap<>();
     private final Set<Edge> edges = new LinkedHashSet<>();
-    private final List<Subscription> listeners = new ArrayList<>();
+    // Copy on subscription changes, not on every drag sample. Dispatch keeps its original order.
+    private Subscription[] listeners = {};
     private long nextId = 1;
     private boolean busy;
 
     public Graph() { this(DEFAULT); }
     public Graph(ConnectionPolicy policy) { this.policy = Objects.requireNonNull(policy); }
     public Snapshot snapshot() { return new Snapshot(nodes, edges); }
-    public Node node(long id) { return Objects.requireNonNull(nodes.get(id), "Unknown node: " + id); }
+    public Node node(long id) {
+        Node node = nodes.get(id);
+        if (node == null) throw new NullPointerException("Unknown node: " + id);
+        return node;
+    }
 
     /** Subscribes to committed changes. Run the returned action to unsubscribe. Do not edit during callbacks. */
     public Runnable onChange(Consumer<Snapshot> listener) {
@@ -73,7 +77,8 @@ public final class Graph {
     // Editors can consume replacements directly, in the same order as snapshot listeners.
     Runnable onChange(Consumer<Snapshot> listener, Consumer<Node> replacement) {
         Subscription subscription = new Subscription(Objects.requireNonNull(listener), replacement);
-        listeners.add(subscription);
+        listeners = Arrays.copyOf(listeners, listeners.length + 1);
+        listeners[listeners.length - 1] = subscription;
         return subscription;
     }
 
@@ -86,7 +91,16 @@ public final class Graph {
             this.replacement = replacement;
         }
 
-        @Override public void run() { listeners.remove(this); }
+        @Override public void run() {
+            for (int i = 0; i < listeners.length; i++) {
+                if (listeners[i] != this) continue;
+                Subscription[] next = new Subscription[listeners.length - 1];
+                System.arraycopy(listeners, 0, next, 0, i);
+                System.arraycopy(listeners, i + 1, next, i, next.length - i);
+                listeners = next;
+                return;
+            }
+        }
     }
 
     public long add(NodeType type, double x, double y) {
@@ -163,13 +177,13 @@ public final class Graph {
     }
 
     private void changed(Node replacement) {
-        if (listeners.isEmpty()) return;
+        if (listeners.length == 0) return;
         Snapshot state = null;
         busy = true;
         try {
             // A failed observer must not leave other mounted editors on an older revision.
             RuntimeException failure = null;
-            for (Subscription subscription : List.copyOf(listeners)) {
+            for (Subscription subscription : listeners) {
                 try {
                     if (replacement != null && subscription.replacement != null) {
                         subscription.replacement.accept(replacement);

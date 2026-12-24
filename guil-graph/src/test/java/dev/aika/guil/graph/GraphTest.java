@@ -35,6 +35,25 @@ class GraphTest {
     }
 
     @Test
+    void subscriptionChangesDuringDispatchApplyOnlyToTheNextEdit() {
+        Graph graph = new Graph();
+        var calls = new ArrayList<String>();
+        Runnable[] stop = new Runnable[2];
+        stop[0] = graph.onChange(snapshot -> {
+            calls.add("first");
+            stop[0].run();
+            stop[1].run();
+            graph.onChange(next -> calls.add("new"));
+        });
+        stop[1] = graph.onChange(snapshot -> calls.add("second"));
+        graph.onChange(snapshot -> calls.add("last"));
+        long id = graph.add(TYPE, 0, 0);
+        stop[1].run();
+        graph.move(id, 1, 0);
+        assertEquals(java.util.List.of("first", "second", "last", "last", "new"), calls);
+    }
+
+    @Test
     void snapshotsDoNotDriftAndRemovalPublishesOneConsistentChange() {
         Graph g = new Graph();
         long a = g.add(TYPE, 0, 0), b = g.add(TYPE, 40, 0);
