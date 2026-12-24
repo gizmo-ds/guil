@@ -16,10 +16,13 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
 - Inspect global and local stylesheets with `runtime.styleSheet()` and `node.styleSheet()`.
 - Query a node's CSS identity with `id()`, `styleType()`, `hasClass(name)` and `classes()`.
-- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`), `surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)`, and custom painted `StylePart` handles (`createPart`, `partHandle`).
+- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`) and custom painting with `surfacePainter`, `overlayPainter` and `PaintContext.paintCssBox(...)`.
+- Expose a node as a CSS part with `partOf(owner, name)` or register painted parts with `registerParts(...)`.
+- Use `createPart(name)` to create a distinct `StylePart` or `partHandle(name)` to look up the first registered instance.
 - Read a painted part's focus state with `focused()` and `focusVisible()`.
 - Hosts can select fonts from `TextSpan.fontFamily()` and `fontWeight()`, implement `PaintCanvas` opacity layers for group compositing, and provide native rich-text layout via `HostTextLayoutEngine`, `InlineContent` and `ResolvedText` (with `onRunClick`).
 - The optional [`guil-markdown`](docs/markdown.md) module parses and renders Markdown as GUIL nodes, including on-demand virtualized block rendering (`Markdown.renderVirtual(...)` and `MarkdownRenderer.renderVirtual(...)` with `estimateBlockHeight` and `BlockId` hooks).
+- `MarkdownTheme.Builder` accepts `null` to clear color and background overrides or remove the `tableCellMaxWidth` limit.
 - Right-to-left (RTL) layout and UI support spans controls, scrolling, text editing, anchored overlays and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`) and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
 - [Responsive layout](docs/ui.md#responsive-layout) builders `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height) rebuild subtrees when available size changes.
 - `Ui.variableVirtualList(...)` provides variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
@@ -50,7 +53,10 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - The CSS parser now recovers from invalid input by default.
 - Eight-digit CSS hex colors now put alpha last (`#RRGGBBAA`).
 - Controls and the graph editor no longer include a default skin.
+- `UiTheme.Builder.disabledTextColor`, `focusOutlineColor` and `placeholderColor` now take `Integer` instead of `int`, with `null` following the theme text color.
+- `GraphTheme.Builder.titleColor` and `labelColor` now take `Integer` instead of `int`, and `textShadow` takes `Boolean` instead of `boolean`.
 - `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` now return nullable values, with `null` indicating inheritance.
+- Code compiled against the old signatures of these theme setters or getters must be recompiled to avoid `NoSuchMethodError`.
 - `TextField.placeholder()` and `TextArea.placeholder()` now return `TextContent` rather than `String`.
 - `NodeType.title()` and `Port.label()` now return `TextContent` rather than `String`.
 - `TextHorizontalAlign` gained `LEFT` and `RIGHT`, so `switch` expressions covering only the original three values are no longer exhaustive.

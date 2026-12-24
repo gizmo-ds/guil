@@ -16,10 +16,13 @@
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
 - 可用 `runtime.styleSheet()` 和 `node.styleSheet()` 分别读取全局和局部样式表。
 - 可用 `id()`、`styleType()`、`hasClass(name)` 和 `classes()` 查询节点的 CSS 身份。
-- 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`）、`surfacePainter` / `overlayPainter` / `PaintContext.paintCssBox(...)` 与自绘 `StylePart` 句柄（`createPart`、`partHandle`）。
+- 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`），并支持通过 `surfacePainter`、`overlayPainter` 和 `PaintContext.paintCssBox(...)` 自定义绘制。
+- 可用 `partOf(owner, name)` 将节点公开为 CSS 部件，或用 `registerParts(...)` 注册自绘部件。
+- 可用 `createPart(name)` 创建独立的 `StylePart`，或用 `partHandle(name)` 获取首个已注册的同名实例。
 - 可用 `focused()` 和 `focusVisible()` 读取自绘部件的焦点状态。
 - 宿主可依据 `TextSpan.fontFamily()` 和 `fontWeight()` 选择字体，通过 `PaintCanvas` 透明度图层整体合成子树，并借助 `HostTextLayoutEngine`、`InlineContent` 与 `ResolvedText`（配合 `onRunClick`）提供原生富文本排版。
 - 可选模块 [`guil-markdown`](docs/markdown.zh-CN.md) 将 Markdown 解析并渲染为 GUIL 节点，支持按需虚拟化渲染文档块（`Markdown.renderVirtual(...)`、`MarkdownRenderer.renderVirtual(...)` 及 `estimateBlockHeight` / `BlockId` 钩子）。
+- 向 `MarkdownTheme.Builder` 传入 `null` 可清除颜色和背景覆盖，或取消 `tableCellMaxWidth` 宽度限制。
 - RTL（从右向左）布局与界面支持涵盖内置控件、滚动、文本编辑、锚定弹层和 `guil-markdown`，提供宿主默认方向（`UiHost.defaultDirection()`）、物理文本对齐（`TextHorizontalAlign.LEFT` / `RIGHT`）和混排文本行几何与视觉编辑（`TextMeasurer.layoutLine()`、`VisualTextLineLayout`）。
 - [响应式布局](docs/ui.zh-CN.md#响应式布局)构建器 `Ui.responsive(size -> ...)`（按可用宽高）和 `Ui.responsiveWidth(width -> ...)`（仅按宽度，高度由内容撑开）可在可用尺寸变化时重建子树。
 - `Ui.variableVirtualList(...)` 提供变高虚拟列表，支持滚动锚定和 `stickToBottom(boolean)` 底部跟随。
@@ -50,7 +53,10 @@
 - CSS 解析器默认会从错误输入中恢复。
 - CSS 八位十六进制颜色的透明度改到末尾（`#RRGGBBAA`）。
 - 控件和节点编辑器不再自带默认皮肤。
+- `UiTheme.Builder.disabledTextColor`、`focusOutlineColor` 和 `placeholderColor` 的参数类型由 `int` 改为 `Integer`，传入 `null` 时跟随主题文字颜色。
+- `GraphTheme.Builder.titleColor` 和 `labelColor` 的参数类型由 `int` 改为 `Integer`，`textShadow` 的参数类型由 `boolean` 改为 `Boolean`。
 - `GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 的返回值改为可空，`null` 表示继承。
+- 按上述主题设置或读取方法的旧签名编译的代码需要重新编译，否则调用时会抛出 `NoSuchMethodError`。
 - `TextField.placeholder()` 和 `TextArea.placeholder()` 的返回类型由 `String` 改为 `TextContent`。
 - `NodeType.title()` 和 `Port.label()` 的返回类型由 `String` 改为 `TextContent`。
 - `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`，只覆盖原有三个值的 `switch` 不再穷尽所有枚举值。
