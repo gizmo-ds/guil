@@ -137,10 +137,11 @@ final class GraphWindow implements CanvasItemSource.Recycling<GraphWindow.Entry>
         previous = this.area;
         this.area = area;
         candidates.clear();
+        double worldPixel = 1 / canvas.zoom();
         for (Link link : links) {
             Node a = link.from.node, b = link.to.node;
             if (!a.type().parameters().isEmpty() || !b.type().parameters().isEmpty()
-                    || WireCurve.intersects(area, a, b, width, height, wire)) {
+                    || WireCurve.intersects(area, a, b, width, height, wire, worldPixel)) {
                 candidates.add(link.edge);
                 link.from.required = link.to.required = true;
             }

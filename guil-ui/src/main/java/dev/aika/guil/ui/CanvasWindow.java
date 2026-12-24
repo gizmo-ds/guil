@@ -22,6 +22,7 @@ final class CanvasWindow<K> extends UiNode {
     private final double overscan;
     private Map<K, UiNode> mounted = Map.of();
     private CanvasViewport area;
+    private double queryZoom;
     private boolean structural;
     private boolean dirty;
 
@@ -72,7 +73,9 @@ final class CanvasWindow<K> extends UiNode {
             double right = geometry.localX(clip.right()) - bounds.left() + canvas.originX();
             double bottom = geometry.localY(clip.bottom()) - bounds.top() + canvas.originY();
             double pad = overscan / localGeometry.scale;
-            if (!dirty && area != null && area.left() <= left && area.top() <= top && area.right() >= right && area.bottom() >= bottom
+            // Zooming out can bring a screen-space stroke into view even inside the cached area.
+            if (!dirty && area != null && canvas.zoom() >= queryZoom
+                    && area.left() <= left && area.top() <= top && area.right() >= right && area.bottom() >= bottom
                     && area.right() - area.left() <= right - left + 4 * pad
                     && area.bottom() - area.top() <= bottom - top + 4 * pad) return;
             next = new CanvasViewport(left - pad, top - pad, right + pad, bottom + pad);
@@ -86,6 +89,7 @@ final class CanvasWindow<K> extends UiNode {
     void refresh(InfiniteCanvas canvas) {
         if (area == null) return;
         try {
+            queryZoom = canvas.zoom();
             select(canvas, area);
         } catch (RuntimeException | Error failure) {
             invalidate();

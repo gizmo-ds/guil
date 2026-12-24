@@ -21,9 +21,10 @@ final class WireCurve implements WireRoute {
 
     /** Conservative route envelope before mounting either socket. Allow the one-pixel
      * brush at minimum zoom, both outlines and rounding of the two card positions. */
-    static boolean intersects(CanvasViewport area, Graph.Node a, Graph.Node b, double width, double height, WireStyle style) {
+    static boolean intersects(CanvasViewport area, Graph.Node a, Graph.Node b, double width, double height,
+                              WireStyle style, double worldPixel) {
         if (area.isEmpty()) return false;
-        double pad = Math.max(4, style.width()) + 2 * style.outlineWidth() + 2;
+        double pad = Math.max(worldPixel, style.width()) + 2 * style.outlineWidth() + 2;
         boolean elbows = style.path() == WirePath.ORTHOGONAL;
         if (Math.min(a.y(), b.y()) - pad - (elbows ? ELBOW : 0) > area.bottom()
                 || Math.max(a.y(), b.y()) + height + pad < area.top()) return false;

@@ -4,6 +4,7 @@ import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.ui.CssStyleSheet;
 import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.InfiniteCanvas;
 import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.NumberField;
 import dev.aika.guil.ui.State;
@@ -124,6 +125,39 @@ class GraphVirtualizationTest {
             assertTrue(world(ui).children().isEmpty());
             graph.move(right, FAR, 2 * FAR + 30);
             assertSameCrossing(retained, ui);
+        }
+    }
+
+    @Test
+    void minimumZoomKeepsOnePixelWireJustBeyondTheCachedWindow() {
+        long left = graph.add(type, 100_000, -64_200), right = graph.add(type, 600_000, -64_200);
+        graph.connect(graph.node(left).port("out"), graph.node(right).port("in"));
+        try (var ui = open(editor); var retained = open(GraphEditor.create(graph))) {
+            for (var view : List.of(ui, retained)) {
+                var viewport = (InfiniteCanvas) view.root().children().get(0);
+                viewport.camera(0, 0, 0.001);
+                view.render(canvas);
+                // Pan to the overscan boundary without requesting a new window.
+                viewport.panBy(0, 64);
+            }
+            assertSameCrossing(retained, ui);
+        }
+    }
+
+    @Test
+    void zoomingOutWithinCachedWindowExpandsTheWireBrush() {
+        long left = graph.add(type, -5_000, -16_450), right = graph.add(type, 12_000, -16_450);
+        graph.connect(graph.node(left).port("out"), graph.node(right).port("in"));
+        try (var ui = new UiRuntime(editor, () -> t -> new Size(6 * t.length(), 10), 0, 0, 32, 32)) {
+            ui.render(canvas);
+            var viewport = (InfiniteCanvas) ui.root().children().get(0);
+            viewport.camera(0, 0, 0.004);
+            ui.render(canvas);
+            // The 32px view still fits inside [-16000, 24000], but one pixel now spans 1000 units, not 250.
+            viewport.camera(12, 16, 0.001);
+            canvas.lines.clear();
+            ui.render(canvas);
+            assertEquals(1, canvas.lines.size());
         }
     }
 
