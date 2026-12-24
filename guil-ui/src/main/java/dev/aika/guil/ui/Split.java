@@ -91,7 +91,7 @@ public final class Split extends FluentNode<Split> {
     public Split size(Length size) {
         checkMutation();
         if (this.size.equals(size)) return this;
-        this.size = checked(size);
+        this.size = checked(Objects.requireNonNull(size, "size must not be null"));
         updateBasis();
         return this;
     }
@@ -105,7 +105,7 @@ public final class Split extends FluentNode<Split> {
 
     public Split min(Length min) {
         checkMutation();
-        this.min = checked(min);
+        this.min = checked(Objects.requireNonNull(min, "min must not be null"));
         updateBasis();
         return this;
     }
@@ -113,7 +113,7 @@ public final class Split extends FluentNode<Split> {
     /** The upper limit wins if mixed units leave too little space for the lower limit. */
     public Split max(Length max) {
         checkMutation();
-        this.max = checked(max);
+        this.max = checked(Objects.requireNonNull(max, "max must not be null"));
         updateBasis();
         return this;
     }

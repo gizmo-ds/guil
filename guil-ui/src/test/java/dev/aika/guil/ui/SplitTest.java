@@ -298,6 +298,9 @@ class SplitTest {
     @Test
     void rejectsUnsupportedSizesAndLimits() {
         Split split = Ui.split(Ui.row(), Ui.row());
+        assertEquals("size must not be null", assertThrows(NullPointerException.class, () -> split.size((Length) null)).getMessage());
+        assertEquals("min must not be null", assertThrows(NullPointerException.class, () -> split.min(null)).getMessage());
+        assertEquals("max must not be null", assertThrows(NullPointerException.class, () -> split.max(null)).getMessage());
         assertThrows(IllegalArgumentException.class, () -> split.size(Length.AUTO));
         assertThrows(IllegalArgumentException.class, () -> split.min(Length.px(-1)));
         assertThrows(IllegalArgumentException.class, () -> split.max(Length.percent(101)));
