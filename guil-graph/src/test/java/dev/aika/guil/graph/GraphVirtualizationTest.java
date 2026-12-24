@@ -156,6 +156,22 @@ class GraphVirtualizationTest {
     }
 
     @Test
+    void globalButtonTransitionAllowsCardReuseAcrossDifferentNodes() {
+        graph.add(type, 20, 30);
+        graph.add(type, FAR + 20, 30);
+        try (var ui = open(editor)) {
+            ui.styleSheet(CssStyleSheet.parse("button { transition: opacity 100ms linear; }"));
+            ui.layout();
+            var home = cardAt(ui, 20, 30);
+            int left = home.bounds().left();
+            pan(ui, -FAR, 0);
+            ui.layout();
+            assertSame(home, cardAt(ui, 20, 30));
+            assertEquals(left + FAR, home.bounds().left());
+        }
+    }
+
+    @Test
     void jumpingBetweenGroupsRetargetsBothEndsOfWireGesturesAndExternalEdits() {
         long a = graph.add(type, 20, 30), b = graph.add(type, 340, 30), c = graph.add(type, 20, 180);
         // Every old socket is connected, regardless of which card takes its place.

@@ -127,7 +127,18 @@ final class CanvasWindow<K> extends UiNode {
             }
             // A failed query or entering item must not move or rebind any old root.
             for (Incoming<K> item : entering) {
-                if (item.previous != null) recycling.rebind(item.previous, item.key, order.get(item.index));
+                if (item.previous == null) continue;
+                UiNode root = order.get(item.index);
+                // New attributes may enable a transition for the first time. There is no
+                // before-change style for this key, even though its root has old bounds.
+                UiRuntime owner = runtime;
+                UiNode previous = owner.rebinding;
+                owner.rebinding = root;
+                try {
+                    recycling.rebind(item.previous, item.key, root);
+                } finally {
+                    owner.rebinding = previous;
+                }
             }
             for (Move move : moves) move.node.style(move);
         } catch (RuntimeException | Error failure) {
@@ -158,10 +169,6 @@ final class CanvasWindow<K> extends UiNode {
 
     private void match(CanvasItemSource.Recycling<K> recycling, Map<K, UiNode> selected,
                        Set<K> pinned, List<Incoming<K>> entering) {
-        // A transition can first appear on the *new* attribute and animate from the old key.
-        for (var scope = css == null ? null : css.scope; scope != null; scope = scope.outer) {
-            if (scope.sheet.transitions()) return;
-        }
         var groups = new IdentityHashMap<Object, ArrayDeque<K>>();
         for (var entry : mounted.entrySet()) {
             K key = entry.getKey();
@@ -180,8 +187,7 @@ final class CanvasWindow<K> extends UiNode {
     }
 
     private static boolean reusable(UiNode node) {
-        if (node.visuals != null || node.css != null && (node.css.partEffects != null
-                || node.css.sheet != null && node.css.sheet.transitions())) return false;
+        if (node.visuals != null || node.css != null && node.css.partEffects != null) return false;
         for (int i = 0; i < node.children.size(); i++) if (!reusable(node.children.get(i))) return false;
         return true;
     }

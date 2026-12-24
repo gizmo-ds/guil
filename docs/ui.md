@@ -149,7 +149,7 @@ var board = Ui.infiniteCanvas(64, new CanvasItemSource<String>() {
 
 Emit each stable key once in stacking order. Include visual overflow, dependencies and all surviving pinned keys (focus, pointer capture or overlay ownership). Structural CSS requests every item via `CanvasViewport.ALL`. Call `board.invalidateItems()` after source changes to request a new query. Eviction disposes the item's scope, so keep persistent state in the model. Keyboard traversal reaches only mounted items.
 
-For interchangeable, stateless items, `CanvasItemSource.Recycling` can transfer an outgoing root and its scope to an entering key in the same update. Return the same object from `reuseGroup` for compatible keys, or `null` to opt out. In `rebind`, switch all content, input and cleanup handlers to the new key. Never rely on a transfer: the canvas can always request a fresh `item` instead.
+For interchangeable, stateless items, `CanvasItemSource.Recycling` can transfer an outgoing root and its scope to an entering key in the same update. Return the same object from `reuseGroup` for compatible keys, or `null` to opt out. In `rebind`, switch all content, input and cleanup handlers to the new key. CSS transitions do not animate from the previous key during `rebind`. Never rely on a transfer: the canvas can always request a fresh `item` instead.
 
 ## Responsive layout
 

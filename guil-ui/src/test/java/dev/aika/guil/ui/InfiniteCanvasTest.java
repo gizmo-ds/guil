@@ -157,7 +157,7 @@ class InfiniteCanvasTest {
     }
 
     @Test
-    void enteringTilesCannotInheritAnOldHoverOrTransition() {
+    void enteringTilesCannotInheritAnOldHover() {
         var source = new Tiles();
         var canvas = Ui.infiniteCanvas(0, source);
         try (var ui = mount(canvas)) {
@@ -167,14 +167,78 @@ class InfiniteCanvasTest {
             ui.render(PAINT, 14, 14);
             assertEquals(List.of(1), source.disposed);
             assertEquals("30", ui.hitTest(43, 43).attribute("tile"));
+        }
+    }
 
-            canvas.styleSheet(new CssParser().strict(true).parse("""
-                [tile="2"] { transform: translateX(20px); transition: transform 1s linear 1s; }
-                """));
+    @Test
+    void unrelatedRuntimeTransitionDoesNotPreventTileReuse() {
+        var source = new Tiles();
+        var canvas = Ui.infiniteCanvas(0, source);
+        try (var ui = mount(canvas)) {
+            ui.styleSheet(new CssParser().strict(true).parse("button { transition: opacity 1s; }"));
+            ui.render(PAINT);
+            var tile = ui.hitTest(14, 14);
+            source.keys = List.of(30);
+            canvas.refreshItems();
+            assertSame(tile, ui.hitTest(43, 43));
+            assertEquals("30", tile.attribute("tile"));
+        }
+    }
+
+    private static final class Clock implements UiHost {
+        long now;
+        @Override public long nanoTime() { return now; }
+        @Override public TextMeasurer textMeasurer() { return text -> new Size(text.length(), 8); }
+    }
+
+    @Test
+    void recycledTileTransitionsOnlyAfterTheNewBinding() {
+        var source = new Tiles();
+        var canvas = Ui.infiniteCanvas(0, source);
+        canvas.styleSheet(new CssParser().strict(true).parse("""
+            [tile="2"] { transform: translateX(20px); transition: transform 1s linear; }
+            [tile="2"].moved { transform: translateX(40px); }
+            """));
+        var clock = new Clock();
+        try (var ui = new UiRuntime(scope -> canvas, clock, 100, 80)) {
+            ui.render(PAINT);
+            var tile = ui.hitTest(14, 14);
             source.keys = List.of(2);
             canvas.invalidateItems();
             ui.render(PAINT);
-            assertEquals("2", ui.hitTest(35, 14).attribute("tile"));
+            assertSame(tile, ui.hitTest(35, 14));
+            assertEquals("2", tile.attribute("tile"));
+
+            tile.addClass("moved");
+            clock.now = 500_000_000L;
+            ui.render(PAINT);
+            assertSame(tile, ui.hitTest(40, 14));
+        }
+    }
+
+    @Test
+    void transferSkipsTransitionsForScopedDescendantsAndTheirParts() {
+        var sheet = new CssParser().strict(true).parse("""
+            [tile="2"] .child { transform: translateX(20px); transition: transform 1s linear; }
+            [tile="2"] .child::part(thumb) { opacity: .5; transition: opacity 1s linear; }
+            """);
+        var source = new Tiles() {
+            @Override public Element item(Integer key) {
+                return scope -> {
+                    var child = Ui.row().addClass("child").registerParts("thumb").style(s -> s.size(16, 16));
+                    return Ui.row(child).attribute("tile", key.toString()).style(s -> s.size(16, 16)).styleSheet(sheet);
+                };
+            }
+        };
+        var canvas = Ui.infiniteCanvas(0, source);
+        try (var ui = new UiRuntime(scope -> canvas, new Clock(), 100, 80)) {
+            ui.render(PAINT);
+            var child = ui.hitTest(14, 14);
+            source.keys = List.of(2);
+            canvas.invalidateItems();
+            ui.render(PAINT);
+            assertSame(child, ui.hitTest(35, 14));
+            assertEquals(.5, CssEffects.part(child, "thumb", ui.nanoTime(), child.bounds()).opacity());
         }
     }
 

@@ -60,8 +60,10 @@ final class CssTimeline {
     UiStyle style() { return style == null ? UiStyle.DEFAULT : style; }
 
     void update(UiStyle before, UiStyle after, long now) {
-        // There is no before-change style on initial mount, even if Java supplied defaults.
-        if (style != null || !node.bounds.isEmpty()) updateTransitions(before, after, now);
+        // Neither initial mount nor transfer to a different key has a before-change style.
+        if ((style != null || !node.bounds.isEmpty()) && !node.runtime.isRebinding(node)) {
+            updateTransitions(before, after, now);
+        }
         style = after;
         sampledBounds = null;
         List<?> names = after.property("animation-name", List.class);

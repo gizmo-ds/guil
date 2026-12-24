@@ -30,6 +30,7 @@ public final class UiRuntime implements AutoCloseable {
     private Direction defaultDirection;
     private UiTheme theme;
     CssStyleSheet styleSheet;
+    UiNode rebinding;
     // Mounted local sources only; the global sheet applies to every layer separately.
     int viewportCssNodes;
     private final CssPath hoverPath = new CssPath(CssData.HOVER);
@@ -130,6 +131,10 @@ public final class UiRuntime implements AutoCloseable {
                     || isSameOrDescendant(layer.themeOwner, subtree)) return true;
         }
         return false;
+    }
+
+    boolean isRebinding(UiNode node) {
+        return rebinding != null && isSameOrDescendant(node, rebinding);
     }
 
     // These owners can leave the tree, but their hover/tooltip state must not follow a reused root.
