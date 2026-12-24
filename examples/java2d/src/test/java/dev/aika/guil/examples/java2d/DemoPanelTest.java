@@ -47,6 +47,26 @@ class DemoPanelTest {
     }
 
     @Test
+    void repaintUsesCurrentGlyphsEvenWhenTwoLabelsHaveTheSameHash() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            String[] label = {"Aa"};
+            var panel = new DemoPanel(scope -> Ui.custom(context ->
+                context.canvas().drawText(label[0], 4, 4, 0xff000000, false)).style(s -> s.fill().backgroundColor(0xffffffff)));
+            try {
+                panel.setSize(48, 24);
+                var original = paint(panel, 1).getRGB(0, 0, 48, 24, null, 0, 48);
+                var doubled = paint(panel, 2).getRGB(0, 0, 96, 48, null, 0, 96);
+                label[0] = "BB";
+                assertFalse(java.util.Arrays.equals(original, paint(panel, 1).getRGB(0, 0, 48, 24, null, 0, 48)));
+                label[0] = "Aa";
+                assertArrayEquals(doubled, paint(panel, 2).getRGB(0, 0, 96, 48, null, 0, 96));
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
     void nestedSubtreesCompositeOnceAndKeepViewportClipAtDoubleDensity() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // Red and half-transparent blue blend within the group before it composites onto white.

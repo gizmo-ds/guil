@@ -40,6 +40,9 @@ import java.util.List;
 /** Draws a GUIL tree into a Swing component and forwards pointer and keyboard input to it. */
 final class DemoPanel extends JPanel implements PaintCanvas {
     private final Java2dText host = new Java2dText();
+    // Plain labels use one font, direction and FontRenderContext for the life of the panel.
+    private final Java2dText.Line[] plainLines = new Java2dText.Line[16];
+    private int paintedLines;
     private final List<Shape> clipStack = new ArrayList<>();
     private final ArrayDeque<Graphics2D> transforms = new ArrayDeque<>();
     private final List<OpacityLayer> layers = new ArrayList<>();
@@ -218,6 +221,11 @@ final class DemoPanel extends JPanel implements PaintCanvas {
             };
             if (getCursor().getType() != cursor) setCursor(Cursor.getPredefinedCursor(cursor));
         } finally {
+            // Don't retain old field contents or labels from a previous viewport.
+            for (int i = 0; i < plainLines.length; i++) {
+                if ((paintedLines & (1 << i)) == 0) plainLines[i] = null;
+            }
+            paintedLines = 0;
             graphics = null;
             g.dispose();
         }
@@ -237,7 +245,19 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
         if (text.isEmpty()) return;
-        drawLayout(host.layoutLine(text, host.defaultDirection()).layout(), x, y, argb, shadow);
+        if (text.length() > 64) {
+            drawLayout(host.layoutLine(text, host.defaultDirection()).layout(), x, y, argb, shadow);
+            return;
+        }
+        int hash = text.hashCode();
+        int slot = (hash ^ (hash >>> 16)) & (plainLines.length - 1);
+        Java2dText.Line line = plainLines[slot];
+        if (line == null || !line.text().equals(text)) {
+            line = host.layoutLine(text, host.defaultDirection());
+            plainLines[slot] = line;
+        }
+        paintedLines |= 1 << slot;
+        drawLayout(line.layout(), x, y, argb, shadow);
     }
 
     @Override
