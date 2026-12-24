@@ -94,7 +94,7 @@ public class UiNode {
             child.parent = this;
             this.children.add(child);
         }
-        this.style = UiStyle.fromLayout(layout.style());
+        this.style = UiStyle.fromNode(layout);
     }
 
     static UiNode container(boolean row, UiNode... children) {
@@ -1078,10 +1078,13 @@ public class UiNode {
             onInvalidateTextMetrics();
             markDirty();
         }
-        if (runtime != null && (!Objects.equals(previous.property("z-index", Integer.class), next.property("z-index", Integer.class))
-                || !Objects.equals(previous.property("visibility", String.class), next.property("visibility", String.class))
-                || !Objects.equals(previous.property("pointer-events", String.class), next.property("pointer-events", String.class)))) {
-            runtime.markBoundsDirty();
+        if (runtime != null) {
+            if (!Objects.equals(previous.property("z-index", Integer.class), next.property("z-index", Integer.class))) {
+                runtime.markPaintOrderDirty();
+            } else if (!Objects.equals(previous.property("visibility", String.class), next.property("visibility", String.class))
+                    || !Objects.equals(previous.property("pointer-events", String.class), next.property("pointer-events", String.class))) {
+                runtime.markBoundsDirty();
+            }
         }
         if (!previous.layoutStyle().equals(next.layoutStyle())) {
             syncLayoutStyle();
@@ -1164,7 +1167,9 @@ public class UiNode {
     boolean hasInlineContent() { return false; }
     void onGeometryReady() { }
 
-    boolean isEffectivelyVisible() { return visible && layout.style().display() != Display.NONE; }
+    // Node.style() snapshots the whole mutable layout style. The retained UI style plus
+    // the visibility override already determine display, including scroll viewports.
+    boolean isEffectivelyVisible() { return visible && style.layoutStyle().display() != Display.NONE; }
 
     boolean isInputEnabledInTree() {
         for (UiNode node = this; node != null; node = node.parent) {
@@ -1196,18 +1201,19 @@ public class UiNode {
     boolean isScrollable() { return false; }
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
-    boolean forcesChildClip() { return style.clips(); }
 
     UiRect clipChildrenTo(UiRect inheritedClip) {
-        LayoutStyle ls = layout.style();
+        LayoutStyle ls = style.layoutStyle();
         Overflow x = ls.overflowX(), y = ls.overflowY();
-        boolean forceClip = forcesChildClip();
+        boolean forceClip = style.clips();
         if (x == Overflow.VISIBLE && y == Overflow.VISIBLE) {
             return forceClip ? inheritedClip.intersect(bounds) : inheritedClip;
         }
         boolean clipBoth = forceClip || x == Overflow.HIDDEN || x == Overflow.SCROLL || y == Overflow.HIDDEN || y == Overflow.SCROLL;
-        boolean clipX = clipBoth || x == Overflow.CLIP;
-        boolean clipY = clipBoth || y == Overflow.CLIP;
+        return clipPaddingBox(inheritedClip, clipBoth || x == Overflow.CLIP, clipBoth || y == Overflow.CLIP);
+    }
+
+    final UiRect clipPaddingBox(UiRect inheritedClip, boolean clipX, boolean clipY) {
         Layout l = layout.layout();
         return inheritedClip.intersect(new UiRect(
             clipX ? bounds.left() + (int) Math.floor(l.border().left()) : inheritedClip.left(),

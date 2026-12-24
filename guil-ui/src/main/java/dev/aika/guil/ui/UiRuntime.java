@@ -39,6 +39,7 @@ public final class UiRuntime implements AutoCloseable {
     private UiRect viewport;
     private boolean dirty = true;
     private boolean boundsDirty = true;
+    private boolean paintOrderDirty;
     private boolean closed;
     private int phase = PHASE_IDLE;
     private UiNode focused;
@@ -920,6 +921,7 @@ public final class UiRuntime implements AutoCloseable {
 
     void markLayoutDirty() { checkThread(); dirty = true; boundsDirty = true; }
     void markBoundsDirty() { checkThread(); boundsDirty = true; }
+    void markPaintOrderDirty() { markBoundsDirty(); paintOrderDirty = true; }
 
     /** Schedules {@link UiNode#onGeometryReady()} after layout publishes usable bounds. */
     void afterGeometry(UiNode node) {
@@ -1042,7 +1044,7 @@ public final class UiRuntime implements AutoCloseable {
                     }
                 }
                 needsViewportClip = false;
-                updateBounds(root, viewport.left(), viewport.top(), viewport, VisualGeometry.IDENTITY, relayout);
+                updateBounds(root, viewport.left(), viewport.top(), viewport, viewport, VisualGeometry.IDENTITY, relayout);
                 List<UiOverlay> staleAnchors = null;
                 List<UiNode> staleAnchorNodes = null;
                 for (UiOverlay overlay : overlays) {
@@ -1081,8 +1083,9 @@ public final class UiRuntime implements AutoCloseable {
                     }
                     // Overlay x is physical. Cancel the layout engine's right alignment of RTL roots.
                     if (overlay.root.isRtl()) x -= Math.round(overlay.root.layout.layout().x());
-                    updateBounds(overlay.root, viewport.left() + x, viewport.top() + y, viewport, VisualGeometry.IDENTITY, relayout);
+                    updateBounds(overlay.root, viewport.left() + x, viewport.top() + y, viewport, viewport, VisualGeometry.IDENTITY, relayout);
                 }
+                paintOrderDirty = false;
                 dirty = false;
                 boundsDirty = false;
                 phase = PHASE_GEOMETRY_UPDATE;
@@ -1112,31 +1115,41 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip,
+    private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip, UiRect parentLocalClip,
                               VisualGeometry parentGeometry, boolean relayout) {
         Layout layout = node.layout.layout();
         int left = parentX + Math.round(layout.x());
         int top = parentY + Math.round(layout.y());
-        node.bounds = new UiRect(left, top, left + Math.round(layout.width()), top + Math.round(layout.height()));
+        int right = left + Math.round(layout.width()), bottom = top + Math.round(layout.height());
+        UiRect old = node.bounds;
+        if (old.left() != left || old.top() != top || old.right() != right || old.bottom() != bottom) {
+            node.bounds = new UiRect(left, top, right, bottom);
+        }
         boolean hidden = !node.isEffectivelyVisible();
         node.localGeometry = transforms && node.visuals != null
             ? VisualGeometry.local(node.bounds, node.visuals) : VisualGeometry.IDENTITY;
         node.geometry = parentGeometry.append(node.localGeometry);
         // Unlike display:none, visibility:hidden may be overridden by a descendant.
         node.screenClip = hidden || cssHidden(node) ? UiRect.EMPTY : inheritedClip;
-        UiRect localClip = node.geometry.localClip(inheritedClip);
+        UiRect localClip = node.geometry == parentGeometry ? parentLocalClip : node.geometry.localClip(inheritedClip);
         node.visibleBounds = node.screenClip.isEmpty() ? UiRect.EMPTY : node.bounds.intersect(localClip);
         if (!node.visibleBounds.isEmpty() && (node.geometry != VisualGeometry.IDENTITY || !viewport.contains(node.bounds))) {
             needsViewportClip = true;
         }
-        updatePaintOrder(node, relayout);
+        // Panning and scrolling change geometry but cannot change sibling order.
+        if (relayout || paintOrderDirty) updatePaintOrder(node, relayout);
         node.beforeChildBounds();
-        node.childClip = hidden ? UiRect.EMPTY
-            : inheritedClip.intersect(node.geometry.screenRect(node.clipChildrenTo(localClip)));
-        int childOriginX = left + node.childOriginOffsetX();
-        int childOriginY = top + node.childOriginOffsetY();
-        for (UiNode child : orderedChildren(node)) {
-            updateBounds(child, childOriginX, childOriginY, node.childClip, node.geometry, relayout);
+        UiRect clip = hidden ? UiRect.EMPTY : node.clipChildrenTo(localClip);
+        node.childClip = hidden ? UiRect.EMPTY : clip == localClip ? inheritedClip
+            : inheritedClip.intersect(node.geometry.screenRect(clip));
+        if (!node.children.isEmpty()) {
+            // Share the inverse projection until the clip or transform actually changes.
+            UiRect childLocalClip = node.childClip == inheritedClip ? localClip : node.geometry.localClip(node.childClip);
+            int childOriginX = left + node.childOriginOffsetX();
+            int childOriginY = top + node.childOriginOffsetY();
+            for (UiNode child : orderedChildren(node)) {
+                updateBounds(child, childOriginX, childOriginY, node.childClip, childLocalClip, node.geometry, relayout);
+            }
         }
         node.onAfterLayout();
     }

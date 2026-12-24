@@ -243,11 +243,6 @@ public class ScrollView extends FluentNode<ScrollView> {
     }
 
     @Override
-    boolean forcesChildClip() {
-        return true;
-    }
-
-    @Override
     boolean isScrollable() {
         return scrollHorizontal || scrollVertical;
     }
@@ -347,7 +342,8 @@ public class ScrollView extends FluentNode<ScrollView> {
 
     @Override
     UiRect clipChildrenTo(UiRect inheritedClip) {
-        UiRect clip = super.clipChildrenTo(inheritedClip);
+        // The outer layout forces SCROLL/HIDDEN on both axes, independent of the content style.
+        UiRect clip = clipPaddingBox(inheritedClip, true, true);
         if (horizontalGutter == 0) return clip;
         int bottom = bounds.bottom() - Math.round(layout.layout().border().bottom()) - horizontalGutter;
         return new UiRect(clip.left(), clip.top(), clip.right(), Math.max(clip.top(), Math.min(clip.bottom(), bottom)));

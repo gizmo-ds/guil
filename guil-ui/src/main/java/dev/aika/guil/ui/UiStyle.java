@@ -10,6 +10,7 @@ import dev.aika.guil.FlexWrap;
 import dev.aika.guil.Justify;
 import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Length;
+import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
 import dev.aika.guil.Position;
 import dev.aika.guil.TextAlign;
@@ -24,7 +25,8 @@ import java.util.function.Consumer;
 
 /** UI appearance and layout style value layered over {@link LayoutStyle}. */
 public final class UiStyle {
-    public static final UiStyle DEFAULT = new Builder().build();
+    private static final Builder EMPTY = new Builder();
+    public static final UiStyle DEFAULT = new UiStyle(EMPTY, LayoutStyle.DEFAULT);
 
     private final LayoutStyle layout;
     private static final int TEXT_COLOR = 1 << 0;
@@ -45,8 +47,8 @@ public final class UiStyle {
     private final boolean clip;
     private final Map<String, Object> properties;
 
-    private UiStyle(Builder builder) {
-        layout = builder.layout.build();
+    private UiStyle(Builder builder, LayoutStyle layout) {
+        this.layout = layout;
         declarations = builder.declarations;
         customDeclarations = builder.customDeclarations == null ? Set.of() : Set.copyOf(builder.customDeclarations);
         textColor = builder.textColor;
@@ -61,6 +63,11 @@ public final class UiStyle {
 
     public static Builder builder() {
         return new Builder();
+    }
+
+    // Node.style() already returns an immutable snapshot with no explicit declarations.
+    static UiStyle fromNode(Node node) {
+        return new UiStyle(EMPTY, node.style());
     }
 
     static UiStyle fromLayout(LayoutStyle layout) {
@@ -428,6 +435,6 @@ public final class UiStyle {
             return this;
         }
 
-        public UiStyle build() { return new UiStyle(this); }
+        public UiStyle build() { return new UiStyle(this, layout.build()); }
     }
 }

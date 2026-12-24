@@ -27,9 +27,11 @@ public record UiRect(int left, int top, int right, int bottom) {
     public UiRect intersect(UiRect other) {
         int l = Math.max(left, other.left);
         int t = Math.max(top, other.top);
-        int r = Math.min(right, other.right);
-        int b = Math.min(bottom, other.bottom);
-        return new UiRect(l, t, Math.max(l, r), Math.max(t, b));
+        int r = Math.max(l, Math.min(right, other.right));
+        int b = Math.max(t, Math.min(bottom, other.bottom));
+        if (l == left && t == top && r == right && b == bottom) return this;
+        if (l == other.left && t == other.top && r == other.right && b == other.bottom) return other;
+        return new UiRect(l, t, r, b);
     }
 
     public UiRect translate(int dx, int dy) {
