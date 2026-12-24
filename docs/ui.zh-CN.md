@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [分割面板](#分割面板) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 无预设样式的控件
 
@@ -98,6 +98,24 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **静态数据：** `Ui.variableVirtualList(items, 32, Message::id, m -> Ui.multilineText(m.text()))` 在构建时读取一次普通的 `List<Message>`，无需 `UiScope` 和更新回调。也可以传入按项估算高度的函数。
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
+
+## 分割面板
+
+`Ui.split(first, second)` 填满可用空间，默认左右排列两个面板（RTL 下第一个面板在右侧）。用 `.vertical(true)` 改为从上到下排列。在宿主示例中加上 `import dev.aika.guil.Length;`：
+
+```java
+Element workspace = scope -> {
+    State<Length> sidebar = scope.state(Length.percent(30));
+    return Ui.split(Ui.text("Files"), Ui.text("Preview"))
+        .size(sidebar).min(Length.px(120)).max(Length.percent(60))
+        .dividerSize(6);
+};
+```
+
+- **尺寸：** 第一个面板默认占扣除分割条后剩余空间的 50%。容器尺寸变化时，只将显示尺寸限制在允许范围内，不改写绑定状态。拖动或用键盘调整时，按原单位更新状态。
+- **分割条：** 为 `split::part(divider)` 设置背景即可显示分割条。聚焦后，按排列方向对应的方向键每次移动一个逻辑像素，按 Home / End 跳到最小值或最大值。`.disabled(true)` 隐藏分割条，两个面板仍可交互。
+
+`onChange` 只通知用户引起的尺寸变化；拖动改变尺寸后松开时，或每次键盘调整生效后，`onCommit` 触发一次。`onDragStart`、`onDragMove` 和 `onDragEnd` 分别在按下、拖动和松开时报告尺寸，即使尺寸没有变化也会触发。可以用 `split.divider().add(...)` 自定义分割条内容，也可以在任一面板中嵌套另一个分割面板。
 
 ## 无限画布
 
@@ -247,6 +265,7 @@ var palette = new CssParser().register(accent).parse("panel { accent-color: #72d
 | `checkbox` | `label`, `indicator`, `mark` |
 | `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
 | `scrollbar` | `track`, `thumb` |
+| `split` | `first`, `divider`, `second` |
 | `input` / `textarea` | `selection`, `caret` |
 | `number` | `input`, `decrement`, `increment` |
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |

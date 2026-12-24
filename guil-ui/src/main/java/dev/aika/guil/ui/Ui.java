@@ -74,6 +74,9 @@ public final class Ui {
         return new InfiniteCanvas(new CanvasWindow<>(overscan, source));
     }
 
+    /** Two retained panes separated by a draggable divider. Defaults to equal widths. */
+    public static Split split(UiNode first, UiNode second) { return new Split(first, second); }
+
     /** Creates a grid container using the layout engine's automatic grid placement. */
     public static UiNode grid(UiNode... children) {
         return new UiNode(Node.column(UiNode.validateDetachedChildren(children)).display(Display.GRID),

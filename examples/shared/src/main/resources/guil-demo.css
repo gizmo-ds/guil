@@ -63,6 +63,8 @@ slider:active::part(thumb) { background: var(--pressed); }
 slider:disabled::part(thumb) { background: var(--disabled); }
 scrollbar::part(track) { background: #1a202944; }
 scrollbar::part(thumb) { background: #6a7a8eaa; }
+split::part(divider) { background: var(--line); focus-outline-color: var(--focus); }
+split::part(divider):hover, split::part(divider):active { background: var(--accent); }
 
 input, textarea {
     padding: 3px 5px;

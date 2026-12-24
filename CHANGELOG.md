@@ -21,6 +21,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - Right-to-left (RTL) layout and UI support spans controls, scrolling, text editing, anchored overlays and `guil-markdown`, including host default direction (`UiHost.defaultDirection()`), physical text alignments (`TextHorizontalAlign.LEFT` / `RIGHT`) and custom bidi line geometry (`TextMeasurer.layoutLine()`, `VisualTextLineLayout`).
 - [Responsive layout](docs/ui.md#responsive-layout) builders `Ui.responsive(size -> ...)` (width and height) and `Ui.responsiveWidth(width -> ...)` (width only, content-sized height) rebuild subtrees when available size changes.
 - `Ui.variableVirtualList(...)` provides variable-height virtual lists with scroll anchoring and `stickToBottom(boolean)`.
+- [`Ui.split(...)`](docs/ui.md#split-panes) lets users resize side-by-side or stacked panes by dragging the divider or using the keyboard.
 - [`Ui.infiniteCanvas(...)`](docs/ui.md#infinite-canvas) supports panning, pointer-centered zoom and optional two-dimensional virtualization.
 - [Graph editors](docs/graph.md#virtualize-cards) can opt into card virtualization with `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)`.
 - Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.

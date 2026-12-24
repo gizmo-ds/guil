@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Split panes](#split-panes) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
@@ -98,6 +98,24 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **Fixed data:** `Ui.variableVirtualList(items, 32, Message::id, m -> Ui.multilineText(m.text()))` reads a plain `List<Message>` once at construction. It needs no `UiScope` or update callback. You can also pass a per-item estimate function.
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
+
+## Split panes
+
+`Ui.split(first, second)` fills the available space and places two panes side by side (first on the right in RTL). Use `.vertical(true)` to stack them top to bottom. Add `import dev.aika.guil.Length;` to the host example:
+
+```java
+Element workspace = scope -> {
+    State<Length> sidebar = scope.state(Length.percent(30));
+    return Ui.split(Ui.text("Files"), Ui.text("Preview"))
+        .size(sidebar).min(Length.px(120)).max(Length.percent(60))
+        .dividerSize(6);
+};
+```
+
+- **Sizing:** The first pane defaults to 50% of the space left after the divider. Resizing the container clamps the displayed size without changing the bound state. Dragging or using the keyboard updates the state in its original unit.
+- **Divider:** Give `split::part(divider)` a background to make it visible. Focus it and use the arrow keys along the split axis to move one logical pixel, or Home/End to jump to the minimum/maximum. `.disabled(true)` hides the divider but leaves both panes interactive.
+
+`onChange` reports user edits; `onCommit` fires once on release after a change, or after each keyboard adjustment. `onDragStart`, `onDragMove` and `onDragEnd` report the size on press, movement and release, including gestures that never change the size. Use `split.divider().add(...)` for custom divider content, or nest another split in either pane.
 
 ## Infinite canvas
 
@@ -247,6 +265,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `checkbox` | `label`, `indicator`, `mark` |
 | `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
 | `scrollbar` | `track`, `thumb` |
+| `split` | `first`, `divider`, `second` |
 | `input` / `textarea` | `selection`, `caret` |
 | `number` | `input`, `decrement`, `increment` |
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |

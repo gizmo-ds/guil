@@ -144,6 +144,10 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                     case KeyEvent.VK_DELETE -> UiKey.DELETE;
                     case KeyEvent.VK_LEFT -> UiKey.LEFT;
                     case KeyEvent.VK_RIGHT -> UiKey.RIGHT;
+                    case KeyEvent.VK_UP -> UiKey.UP;
+                    case KeyEvent.VK_DOWN -> UiKey.DOWN;
+                    case KeyEvent.VK_HOME -> UiKey.HOME;
+                    case KeyEvent.VK_END -> UiKey.END;
                     default -> null;
                 };
                 if (key == null) return;
