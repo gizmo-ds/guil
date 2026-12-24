@@ -61,7 +61,7 @@ public final class InfiniteCanvas extends CustomNode {
 
     @Override void onMount(UiRuntime owner) {
         // The initial layout selects virtual items before the first paint.
-        world.visuals.publish();
+        world.visuals.publish(world);
     }
 
     private VisualGeometry projection(UiNode node) {

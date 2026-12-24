@@ -682,7 +682,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private void publishVisual(UiNode node) {
-        if (node.visuals.publish() && transforms) markBoundsDirty();
+        if (node.visuals.publish(node) && transforms) markBoundsDirty();
     }
 
     private boolean isPressed(UiNode node, double x, double y) {

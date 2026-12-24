@@ -543,6 +543,25 @@ var marker = Ui.column(Ui.text("20 / 20"))
 
 `transformOrigin(x, y)` takes fractions in `[0, 1]` from the box's top-left (default `(0.5, 0.5)`), skips layout, applies before translation, and requires `PaintCanvas.supportsTransforms()` to return `true`.
 
+### Combine visual bindings
+
+Drive three effects on one node from elapsed seconds. Clicking the button stops only the shake:
+
+```java
+UiNode effects(ReadOnlyState<Double> seconds) {
+    var marker = Ui.column(Ui.text("20 / 20"))
+        .transformOrigin(0.5, 1)
+        .bindVisual("wave", seconds, (t, v) -> v.translateY(4 * Math.sin(3 * t)))
+        .bindVisual("shake", seconds, (t, v) -> v.translateX(2 * Math.sin(60 * t)))
+        .bindVisual("bounce", seconds, (t, v) -> v.scale(1 + 0.1 * Math.abs(Math.sin(6 * t))));
+    return Ui.column(marker, Ui.button("Stop shake").onClick(() -> marker.unbindVisual("shake")));
+}
+```
+
+- Channel names must be non-null and nonblank and match exactly. Removing an unknown channel does nothing. Bindings follow the node's lifetime; once mounted, state changes appear on the next render.
+- `bindVisual(state, updater)` still replaces only the default channel. All channels, including the default, combine in first-registration order. Rebinding keeps the channel's position; removing and adding it again puts it last.
+- Translations add, scales and opacities multiply, and the last channel to specify a background wins. Channels share one `transformOrigin`, not a stack of transforms. Use nested nodes for separate scale origins.
+
 ## Wrap subtree painting
 
 Override `interceptsSubtree` and `paintSubtree` on `PaintCanvas` to wrap rendering of selected nodes (GUIL skips scene and overlay roots):

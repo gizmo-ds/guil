@@ -4,7 +4,7 @@ final class NodeVisuals {
     double originX = 0.5;
     double originY = 0.5;
     Visual base = Visual.EMPTY;
-    Visual bound = Visual.EMPTY;
+    private Visual bound = Visual.EMPTY;
     Visual presence = Visual.EMPTY;
     Transition transition = Transition.NONE;
     private Visual[] states;
@@ -13,7 +13,7 @@ final class NodeVisuals {
     private Visual lastTarget;
     private Transition lastTransition;
     private Visual sampled = Visual.EMPTY;
-    private Visual publishedBase, publishedCss, publishedBound, publishedPresence;
+    private Visual publishedBase, publishedCss, publishedPresence;
     Visual displayed = Visual.EMPTY;
 
     void putState(UiState state, Visual visual) {
@@ -46,19 +46,26 @@ final class NodeVisuals {
         lastTransition = transition;
     }
 
-    boolean publish() {
-        Visual next = lastTarget == null ? base : sampled;
+    void invalidateBindings() {
+        // Coalesce changes from multiple animation tracks until the next publication.
+        bound = null;
+    }
+
+    boolean publish(UiNode node) {
+        Visual source = lastTarget == null ? base : sampled;
         Visual effect = css == null ? Visual.EMPTY : css.visual;
-        if (next == publishedBase && effect == publishedCss && bound == publishedBound && presence == publishedPresence) {
+        if (source == publishedBase && effect == publishedCss && bound != null && presence == publishedPresence) {
             return false;
         }
-        publishedBase = next;
-        publishedCss = effect;
-        publishedBound = bound;
-        publishedPresence = presence;
+        Visual bindings = bound == null ? node.combinedVisualBindings() : bound;
+        Visual next = source;
         if (effect != Visual.EMPTY) next = next.combine(effect);
-        if (bound != Visual.EMPTY) next = next.combine(bound);
+        if (bindings != Visual.EMPTY) next = next == Visual.EMPTY ? bindings : next.combine(bindings);
         if (presence != Visual.EMPTY) next = next.combine(presence);
+        publishedBase = source;
+        publishedCss = effect;
+        bound = bindings;
+        publishedPresence = presence;
         boolean geometryChanged = displayed.x() != next.x() || displayed.y() != next.y()
             || displayed.zoom() != next.zoom();
         displayed = next;
@@ -71,7 +78,8 @@ final class NodeVisuals {
         lastTarget = null;
         lastTransition = null;
         sampled = Visual.EMPTY;
-        publishedBase = publishedCss = publishedBound = publishedPresence = null;
+        bound = null;
+        publishedBase = publishedCss = publishedPresence = null;
         displayed = Visual.EMPTY;
     }
 

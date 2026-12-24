@@ -744,15 +744,50 @@ public class UiNode {
         return this;
     }
 
-    /** Binds a paint-only contribution. Translation adds, and scale and opacity multiply. */
+    /** Binds the default visual channel, replacing only its previous contribution. */
     public <T> UiNode bindVisual(ReadOnlyState<T> state, BiConsumer<T, Visual.Builder> updater) {
-        Objects.requireNonNull(updater, "updater must not be null");
-        bindReplacing("visual", state, value -> {
-            Visual.Builder b = Visual.builder();
-            updater.accept(value, b);
-            visuals().bound = b.build();
-        });
+        bindReplacing("visual", state, new VisualBinding<>(updater));
         return this;
+    }
+
+    /**
+     * Binds a paint-only contribution to a non-blank channel name. Rebinding a channel
+     * replaces its subscription without changing its position. All channels, including
+     * the default, combine in registration order: translations add, scale and opacity
+     * multiply, and the last specified background wins. They share one transform origin.
+     */
+    public <T> UiNode bindVisual(String channel, ReadOnlyState<T> state, BiConsumer<T, Visual.Builder> updater) {
+        bindReplacing(visualSlot(channel), state, new VisualBinding<>(updater));
+        return this;
+    }
+
+    /** Removes a named visual contribution and its subscription, if present. */
+    public UiNode unbindVisual(String channel) {
+        checkMutation();
+        int index = bindingIndex(visualSlot(channel));
+        if (index >= 0) {
+            bindings.remove(index).detach();
+            if (visuals != null) visuals.invalidateBindings();
+        }
+        return this;
+    }
+
+    private static String visualSlot(String channel) {
+        if (Objects.requireNonNull(channel, "channel must not be null").isBlank()) {
+            throw new IllegalArgumentException("channel must not be blank");
+        }
+        return "visual:" + channel;
+    }
+
+    // The binding list already preserves registration order across replacements and remounts.
+    Visual combinedVisualBindings() {
+        Visual result = Visual.EMPTY;
+        for (int i = 0; i < bindings.size(); i++) {
+            if (bindings.get(i).consumer instanceof VisualBinding<?> binding && binding.contribution != null) {
+                result = result == Visual.EMPTY ? binding.contribution : result.combine(binding.contribution);
+            }
+        }
+        return result;
     }
 
     /** Sets how paint-only property changes interpolate. */
@@ -793,6 +828,13 @@ public class UiNode {
         addBinding(Objects.requireNonNull(slot), state, onChange);
     }
 
+    private int bindingIndex(String slot) {
+        for (int i = 0; i < bindings.size(); i++) {
+            if (slot.equals(bindings.get(i).slot)) return i;
+        }
+        return -1;
+    }
+
     private <T> void addBinding(String slot, ReadOnlyState<T> state, Consumer<T> onChange) {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(onChange, "onChange must not be null");
@@ -806,17 +848,13 @@ public class UiNode {
             }
         }
         StateBinding<T> binding = new StateBinding<>(slot, impl, onChange);
-        if (slot != null) {
-            for (int i = 0; i < bindings.size(); i++) {
-                StateBinding<?> previous = bindings.get(i);
-                if (!slot.equals(previous.slot)) continue;
-                previous.detach();
-                bindings.set(i, binding);
-                if (runtime != null) binding.attach();
-                return;
-            }
+        int index = slot == null ? -1 : bindingIndex(slot);
+        if (index < 0) bindings.add(binding);
+        else {
+            StateBinding<?> previous = bindings.set(index, binding);
+            previous.detach();
+            if (previous.consumer instanceof VisualBinding<?> && visuals != null) visuals.invalidateBindings();
         }
-        bindings.add(binding);
         if (runtime != null) binding.attach();
     }
 
@@ -1308,6 +1346,26 @@ public class UiNode {
         if (b > 0) fillClipped(canvas, visible, rect.left(), rect.bottom() - b, rect.right(), rect.bottom(), color);
         if (l > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + l, rect.bottom(), color);
         if (r > 0) fillClipped(canvas, visible, rect.right() - r, rect.top(), rect.right(), rect.bottom(), color);
+    }
+
+    private final class VisualBinding<T> implements Consumer<T> {
+        private final BiConsumer<T, Visual.Builder> updater;
+        // An initially empty replacement must still invalidate the previous channel value.
+        private Visual contribution;
+
+        VisualBinding(BiConsumer<T, Visual.Builder> updater) {
+            this.updater = Objects.requireNonNull(updater, "updater must not be null");
+        }
+
+        @Override
+        public void accept(T value) {
+            Visual.Builder builder = Visual.builder();
+            updater.accept(value, builder);
+            Visual next = builder.build();
+            if (next.equals(contribution)) return;
+            visuals().invalidateBindings();
+            contribution = next;
+        }
     }
 
     private static final class StateBinding<T> implements Consumer<T> {

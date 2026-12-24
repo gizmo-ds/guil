@@ -511,6 +511,152 @@ class AnimationRuntimeTest {
         }
     }
 
+    @Test
+    void namedVisualChannelsCombineMotionAndKeepVisibleBoundsAndHitTestingInSync() {
+        var paintedOpacity = new AtomicReference<Double>();
+        var animations = new ArrayList<AnimatedDouble>();
+        CustomNode target = Ui.custom(ctx -> paintedOpacity.set(ctx.opacity()))
+            .style(s -> s.size(20, 20).flexShrink(0));
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            AnimatedDouble wave = scope.animated(0, TWEEN);
+            AnimatedDouble shake = scope.animated(0, TWEEN);
+            AnimatedDouble bounce = scope.animated(1, TWEEN);
+            animations.add(wave);
+            animations.add(shake);
+            animations.add(bounce);
+            target.bindVisual("wave", wave, (value, visual) -> visual.translateX(value).scale(2).opacity(0.5));
+            target.bindVisual("shake", shake, (value, visual) -> visual.translateX(value));
+            target.bindVisual("bounce", bounce, (value, visual) -> visual.scale(value).opacity(value / 2));
+            return Ui.column(target).style(s -> s.padding(20));
+        }, host, 100, 100)) {
+            animations.get(0).animateTo(10);
+            animations.get(1).animateTo(4);
+            animations.get(2).animateTo(2);
+            host.millis(50);
+            runtime.render(canvas);
+            // Scale about (30, 30) by 2 * 1.5, then translate by 5 + 2.
+            assertEquals(new UiRect(7, 0, 67, 60), target.visibleBounds());
+            assertSame(target, runtime.hitTest(66, 20));
+            assertNotSame(target, runtime.hitTest(6, 20));
+            assertEquals(0.5 * 0.75, paintedOpacity.get(), 1e-9);
+        }
+    }
+
+    @Test
+    void namedVisualChannelsAccumulatePropertiesAndBackgroundFollowsRegistrationOrder() {
+        var first = new AtomicReference<State<Integer>>();
+        var second = new AtomicReference<State<Integer>>();
+        UiNode node = Ui.column().style(s -> s.size(20, 20).flexShrink(0));
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            first.set(scope.state(0xFF101010));
+            second.set(scope.state(0xFF202020));
+            node.bindVisual("first", first.get(), (value, visual) -> visual.translateX(3).backgroundColor(value));
+            node.bindVisual("second", second.get(), (value, visual) -> visual.translateX(4).backgroundColor(value));
+            return Ui.column(node);
+        }, host, 100, 100)) {
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF202020), canvas.colors);
+            assertEquals(new UiRect(7, 0, 27, 20), node.visibleBounds());
+            first.get().set(0xFF303030);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF202020), canvas.colors);
+            second.get().set(0xFF404040);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF404040), canvas.colors);
+        }
+    }
+
+    @Test
+    void defaultAndNamedRebindingDetachOldSubscriptionsAndUnbindIsNoOpForMissingChannel() {
+        var oldDefault = new AtomicReference<State<Integer>>();
+        var newDefault = new AtomicReference<State<Integer>>();
+        var named = new AtomicReference<State<Integer>>();
+        UiNode node = Ui.column().style(s -> s.size(20, 20).flexShrink(0));
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            oldDefault.set(scope.state(0xFF101010));
+            newDefault.set(scope.state(0xFF202020));
+            named.set(scope.state(0xFF303030));
+            node.bindVisual(oldDefault.get(), (value, visual) -> visual.backgroundColor(value));
+            node.bindVisual("named", named.get(), (value, visual) -> visual.translateX(5).backgroundColor(value));
+            node.bindVisual(newDefault.get(), (value, visual) -> visual.backgroundColor(value));
+            node.unbindVisual("never-registered");
+            return Ui.column(node);
+        }, host, 100, 100)) {
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF303030), canvas.colors);
+            oldDefault.get().set(0xFFAAAAAA);
+            named.get().set(0xFF404040);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF404040), canvas.colors);
+            node.unbindVisual("named");
+            named.get().set(0xFF505050);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(0xFF202020), canvas.colors);
+            node.bindVisual("named", named.get(), (value, visual) -> { });
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(new UiRect(0, 0, 20, 20), node.visibleBounds());
+            assertEquals(List.of(0xFF202020), canvas.colors);
+        }
+    }
+
+    @Test
+    void detachedVisualBindingsStopListeningAndRemountOnceWithLatestValue() {
+        var stateRef = new AtomicReference<State<Integer>>();
+        var updates = new AtomicInteger();
+        CustomNode child = Ui.custom(ctx -> { }).style(s -> s.size(20, 20).flexShrink(0));
+        UiNode root = Ui.column(child);
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<Integer> state = scope.state(0xFF101010);
+            stateRef.set(state);
+            child.bindVisual("color", state, (value, visual) -> {
+                updates.incrementAndGet();
+                visual.backgroundColor(value);
+            });
+            return root;
+        }, host, 100, 100)) {
+            runtime.render(canvas);
+            assertEquals(1, updates.get());
+            root.remove(child);
+            stateRef.get().set(0xFF202020);
+            assertEquals(1, updates.get());
+            root.add(child);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(2, updates.get());
+            assertEquals(List.of(0xFF202020), canvas.colors);
+            stateRef.get().set(0xFF303030);
+            canvas.colors.clear();
+            runtime.render(canvas);
+            assertEquals(3, updates.get());
+            assertEquals(List.of(0xFF303030), canvas.colors);
+        }
+    }
+
+    @Test
+    void failedVisualRebindClearsReplacedChannelContribution() {
+        var stateRef = new AtomicReference<State<Integer>>();
+        UiNode node = Ui.column().style(s -> s.size(20, 20).flexShrink(0));
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            State<Integer> state = scope.state(10);
+            stateRef.set(state);
+            node.bindVisual("shift", state, (value, visual) -> visual.translateX(value));
+            return Ui.column(node);
+        }, host, 100, 100)) {
+            runtime.render(canvas);
+            assertEquals(new UiRect(10, 0, 30, 20), node.visibleBounds());
+            assertThrows(IllegalStateException.class, () -> node.bindVisual("shift", stateRef.get(), (value, visual) -> {
+                throw new IllegalStateException("boom");
+            }));
+            runtime.render(canvas);
+            assertEquals(new UiRect(0, 0, 20, 20), node.visibleBounds());
+        }
+    }
+
     private static final class Clock implements UiHost {
         private long nanos;
 

@@ -186,6 +186,18 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     }
 
     @Override
+    public <T> S bindVisual(String channel, ReadOnlyState<T> state, BiConsumer<T, Visual.Builder> updater) {
+        super.bindVisual(channel, state, updater);
+        return self();
+    }
+
+    @Override
+    public S unbindVisual(String channel) {
+        super.unbindVisual(channel);
+        return self();
+    }
+
+    @Override
     public S transition(Transition transition) {
         super.transition(transition);
         return self();

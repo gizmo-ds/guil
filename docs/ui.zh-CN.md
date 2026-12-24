@@ -543,6 +543,25 @@ var marker = Ui.column(Ui.text("20 / 20"))
 
 `transformOrigin(x, y)` 取值 `[0, 1]`（以布局盒左上角为原点，默认 `(0.5, 0.5)`），不触发布局重算、先于平移生效，需要 `PaintCanvas.supportsTransforms()` 返回 `true`。
 
+### 组合视觉绑定
+
+用经过的秒数驱动同一节点上的波浪、震动和弹跳。点击按钮只解除震动：
+
+```java
+UiNode effects(ReadOnlyState<Double> seconds) {
+    var marker = Ui.column(Ui.text("20 / 20"))
+        .transformOrigin(0.5, 1)
+        .bindVisual("wave", seconds, (t, v) -> v.translateY(4 * Math.sin(3 * t)))
+        .bindVisual("shake", seconds, (t, v) -> v.translateX(2 * Math.sin(60 * t)))
+        .bindVisual("bounce", seconds, (t, v) -> v.scale(1 + 0.1 * Math.abs(Math.sin(6 * t))));
+    return Ui.column(marker, Ui.button("停止震动").onClick(() -> marker.unbindVisual("shake")));
+}
+```
+
+- 通道名不能为 `null`、空串或纯空白，按原名精确匹配。解绑不存在的通道没有影响。绑定随节点释放；挂载后，状态变化在下一次渲染时生效。
+- `bindVisual(state, updater)` 仍只替换默认通道。所有通道（包括默认通道）按首次注册顺序合成。同名重绑保留原位置，解绑后再添加则排到末尾。
+- 平移量相加，缩放系数和不透明度分别相乘，背景色以最后指定它的通道为准。同一节点的通道共用一个 `transformOrigin`，不逐层叠加变换矩阵。需要不同缩放原点时请嵌套节点。
+
 ## 子树渲染
 
 在 `PaintCanvas` 中覆写 `interceptsSubtree` 和 `paintSubtree` 包装指定节点的绘制（GUIL 会跳过场景根和弹层根）：

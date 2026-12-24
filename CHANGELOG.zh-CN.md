@@ -38,6 +38,7 @@
 - 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。
 - `TextNode.runIndexAt(x, y)` 和 `HostTextNode.runIndexAt(x, y)` 返回与 `onRunClick` 一致的源 run 下标。
 - `UiNode.nanoTime()` 可读取绑定的宿主单调时钟。
+- 可用 `bindVisual(channel, state, updater)` 在同一节点叠加多个动画，并用 `unbindVisual(channel)` 单独移除某个效果。
 
 ### 变更
 
