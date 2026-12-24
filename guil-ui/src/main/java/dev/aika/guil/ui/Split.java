@@ -1,6 +1,9 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.BoxSizing;
+import dev.aika.guil.Edges;
 import dev.aika.guil.FlexDirection;
+import dev.aika.guil.Layout;
 import dev.aika.guil.Length;
 import dev.aika.guil.Node;
 import dev.aika.guil.Overflow;
@@ -12,7 +15,7 @@ import java.util.function.Consumer;
 /**
  * Two clipped, retained panes with a focusable resize divider. The first pane starts at the
  * inline start (right in RTL), or at the top in vertical mode. Percentages refer to the
- * space left after the divider. Give the split a definite size, as for {@link Ui#responsive}.
+ * space left after the divider and gaps. Give the split a definite size, as for {@link Ui#responsive}.
  */
 public final class Split extends FluentNode<Split> {
     @Override Split self() { return this; }
@@ -26,6 +29,7 @@ public final class Split extends FluentNode<Split> {
     private Length size = Length.percent(50);
     private Length min = Length.ZERO;
     private Length max = Length.percent(100);
+    private float reserved = DEFAULT_DIVIDER_SIZE;
     private State<Length> boundState;
     private Consumer<Length> onChange, onCommit, onDragStart, onDragMove, onDragEnd;
 
@@ -57,8 +61,6 @@ public final class Split extends FluentNode<Split> {
         checkMutation();
         if (this.vertical == vertical) return this;
         this.vertical = vertical;
-        // The main axis can change without a style change on the divider.
-        if (divider.style.layoutStyle().flexBasis().isAuto()) updateBasis();
         style(s -> s.flexDirection(vertical ? FlexDirection.COLUMN : FlexDirection.ROW));
         attribute("orientation", vertical ? "vertical" : "horizontal");
         divider.dragCursor(vertical ? CursorShape.RESIZE_NS : CursorShape.RESIZE_EW);
@@ -80,7 +82,6 @@ public final class Split extends FluentNode<Split> {
         if (this.disabled == disabled) return this;
         setDisabled(disabled);
         divider.visible(!disabled);
-        updateBasis();
         return this;
     }
 
@@ -160,37 +161,52 @@ public final class Split extends FluentNode<Split> {
         throw new IllegalArgumentException("Split requires non-negative pixels or 0–100 percent: " + value);
     }
 
-    private Length dividerThickness(UiStyle style) {
-        var layout = style.layoutStyle();
-        if (!layout.flexBasis().isAuto()) return layout.flexBasis();
-        return vertical ? layout.height() : layout.width();
+    private float extent(Layout box) { return vertical ? box.height() : box.width(); }
+    private float extent(Edges edges) { return vertical ? edges.verticalSum() : edges.horizontalSum(); }
+
+    private float contentExtent() {
+        Layout box = layout.unroundedLayout();
+        return extent(box) - extent(box.padding()) - extent(box.border())
+            - (vertical ? box.scrollbarHeight() : box.scrollbarWidth());
     }
 
-    // Flex percentages include the divider. Keep the adjustment in the layout expression so
-    // resizing a parent (including another split) never needs a second layout pass.
+    // Only the space outside the two pane border boxes affects the percentage basis.
+    // Never derive this from the panes' rounded sizes: those depend on the very ratio we set.
+    @Override void onAfterLayout() {
+        var axis = style.layoutStyle();
+        float gap = (vertical ? axis.gapY() : axis.gapX()).resolve(contentExtent());
+        float next = gap + extent(first.layout.unroundedLayout().margin()) + extent(second.layout.unroundedLayout().margin());
+        if (divider.isEffectivelyVisible()) {
+            Layout bar = divider.layout.unroundedLayout();
+            next += gap + extent(bar) + extent(bar.margin());
+        }
+        if (reserved != next) {
+            reserved = next;
+            runtime.afterGeometry(this);
+        }
+    }
+
+    @Override void onGeometryReady() { updateBasis(); }
+
+    // Flex percentages use the whole content box. Keep the min/max expression in layout
+    // so a resize can change the winning constraint without feeding pane sizes back into it.
     private Length basis(Length value) {
-        if (disabled || value.isPx()) return value;
-        Length thickness = dividerThickness(divider.style);
-        if (thickness.isPercent() || thickness.isCalc()) return value.plus(thickness.times(-value.percent() / 100));
-        return Length.calc(-value.resolve(thickness.isPx() ? thickness.pixels() : dividerSize), value.percent());
+        return value.isPx() ? value : Length.calc(-value.resolve(reserved), value.percent());
     }
 
     private void updateBasis() {
         Length preferred = basis(size);
         if (min != Length.ZERO) preferred = preferred.max(basis(min));
-        // A non-growing first pane already shrinks to fit when its request exceeds 100%.
         Length constrained = max.percent() == 100 ? preferred : preferred.min(basis(max));
-        first.style(s -> s.flexBasis(constrained));
+        first.style(s -> s.boxSizing(BoxSizing.BORDER_BOX).flexBasis(constrained));
     }
 
-    private int extent(UiRect rect) { return vertical ? rect.height() : rect.width(); }
-
-    private boolean updateFromUser(double pixels) {
-        int available = extent(first.bounds) + extent(second.bounds);
-        if (available == 0) return false;
+    private boolean updateFromUser(double pixels, double current) {
+        float available = contentExtent() - reserved;
+        if (available <= 0) return false;
         double clamped = Math.min(available, Math.min(max.resolve(available), Math.max(min.resolve(available), pixels)));
-        // A cross-axis drag must not turn a rounded or constrained layout back into a new request.
-        if (clamped == extent(first.bounds)) return false;
+        // The displayed edge did not move. Keep the original request, even at a fractional limit.
+        if (Math.round((clamped - current) * (vertical || !isRtl() ? 1 : -1)) == 0) return false;
         Length next = size.isPx() ? Length.px((float) clamped) : Length.percent((float) (100 * clamped / available));
         if (size.equals(next)) return false;
         size(next);
@@ -207,10 +223,6 @@ public final class Split extends FluentNode<Split> {
             super(Node.column().center().overflow(Overflow.HIDDEN).flexBasis(DEFAULT_DIVIDER_SIZE).flexShrink(0), List.of());
         }
 
-        @Override void onStyleChanged(UiStyle previous) {
-            if (!dividerThickness(previous).equals(dividerThickness(style))) updateBasis();
-        }
-
         @Override boolean isFocusableNode() { return true; }
         @Override boolean interceptsPointer(double x, double y) { return true; }
         @Override CursorShape defaultCursor(double x, double y) {
@@ -223,9 +235,19 @@ public final class Split extends FluentNode<Split> {
             return Split.this.isRtl() ? content.right() - x : x - content.left();
         }
 
+        // Layout snaps absolute edges, not widths. Anchor edits at the centre of the
+        // divider's displayed pixel, including fractional gaps and parent offsets.
+        private double currentSize() {
+            var rect = layout.unroundedAbsoluteBounds();
+            boolean reverse = !vertical && Split.this.isRtl();
+            float edge = vertical ? rect.y() : reverse ? rect.right() : rect.x();
+            double correction = Math.round(edge) - (double) edge;
+            return extent(first.layout.unroundedLayout()) + (reverse ? -correction : correction);
+        }
+
         @Override boolean onMouseDown(double x, double y, int button) {
             if (button != 0) return false;
-            grabOffset = position(x, y) - extent(first.bounds);
+            grabOffset = position(x, y) - currentSize();
             return true;
         }
 
@@ -238,7 +260,7 @@ public final class Split extends FluentNode<Split> {
 
         @Override boolean onMouseDrag(double x, double y, int button, double dx, double dy) {
             if (!resizing) return false;
-            changed |= updateFromUser(position(x, y) - grabOffset);
+            changed |= updateFromUser(position(x, y) - grabOffset, currentSize());
             if (resizing && onDragMove != null) onDragMove.accept(size);
             return true;
         }
@@ -263,17 +285,17 @@ public final class Split extends FluentNode<Split> {
         }
 
         @Override boolean onKeyDown(UiKey key, int modifiers) {
-            int current = extent(first.bounds);
+            double current = currentSize();
             int step = KeyModifiers.has(modifiers, KeyModifiers.SHIFT) ? 10 : 1;
-            int next;
+            double next;
             if (key == UiKey.HOME) next = 0;
-            else if (key == UiKey.END) next = current + extent(second.bounds);
+            else if (key == UiKey.END) next = contentExtent() - reserved;
             else if (vertical && key == UiKey.UP) next = current - step;
             else if (vertical && key == UiKey.DOWN) next = current + step;
             else if (!vertical && key == UiKey.LEFT) next = current + (Split.this.isRtl() ? step : -step);
             else if (!vertical && key == UiKey.RIGHT) next = current + (Split.this.isRtl() ? -step : step);
             else return false;
-            if (updateFromUser(next) && onCommit != null) onCommit.accept(size);
+            if (updateFromUser(next, current) && onCommit != null) onCommit.accept(size);
             return true;
         }
 

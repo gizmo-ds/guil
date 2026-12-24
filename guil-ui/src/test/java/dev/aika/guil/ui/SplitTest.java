@@ -178,6 +178,161 @@ class SplitTest {
     }
 
     @Test
+    void arrowsAndDraggingUseThePaneSpaceBetweenGaps() {
+        var split = Ui.split(Ui.row(), Ui.row());
+        split.styleSheet(CssStyleSheet.parse("split { gap: 10px; }"));
+        try (var runtime = new UiRuntime(scope -> split, HOST, 203, 40)) {
+            assertEquals(new UiRect(0, 0, 90, 40), split.firstPane().bounds());
+            assertEquals(new UiRect(113, 0, 203, 40), split.secondPane().bounds());
+            assertTrue(runtime.focus(split.divider()));
+            assertTrue(runtime.keyDown(UiKey.LEFT));
+            runtime.layout();
+            assertEquals(89, split.firstPane().bounds().width());
+            assertEquals(91, split.secondPane().bounds().width());
+
+            int x = split.divider().bounds().left() + 1;
+            assertTrue(runtime.mouseDown(x, 10, 0));
+            assertTrue(runtime.mouseDrag(x + 46, 10, 0, 46, 0));
+            assertTrue(runtime.mouseUp(x + 46, 10, 0));
+            runtime.layout();
+            assertEquals(Length.percent(75), split.size());
+            assertEquals(new UiRect(0, 0, 135, 40), split.firstPane().bounds());
+            assertEquals(new UiRect(158, 0, 203, 40), split.secondPane().bounds());
+        }
+    }
+
+    @Test
+    void arrowStepAccountsForTheDividersMinimumWidth() {
+        var split = Ui.split(Ui.row(), Ui.row());
+        split.styleSheet(CssStyleSheet.parse("split::part(divider) { min-width: 11px; }"));
+        try (var runtime = new UiRuntime(scope -> split, HOST, 111, 40)) {
+            assertEquals(new UiRect(50, 0, 61, 40), split.divider().bounds());
+            assertTrue(runtime.focus(split.divider()));
+            assertTrue(runtime.keyDown(UiKey.RIGHT));
+            runtime.layout();
+            assertEquals(Length.percent(51), split.size());
+            assertEquals(51, split.firstPane().bounds().width());
+            assertEquals(49, split.secondPane().bounds().width());
+        }
+    }
+
+    @Test
+    void verticalLimitsTrackRemainingHeightAsTheDividerAndGapsChange() {
+        var split = Ui.split(Ui.row(), Ui.row()).vertical(true)
+            .size(Length.px(50)).min(Length.px(60)).max(Length.percent(75));
+        split.styleSheet(CssStyleSheet.parse("""
+            split { gap: 8px; }
+            split::part(divider) { min-height: 12px; }
+            """));
+        try (var runtime = new UiRuntime(scope -> split, HOST, 40, 148)) {
+            assertEquals(60, split.firstPane().bounds().height());
+            assertEquals(new UiRect(0, 88, 40, 148), split.secondPane().bounds());
+            runtime.resize(40, 88);
+            runtime.layout();
+            assertEquals(45, split.firstPane().bounds().height());
+            assertEquals(new UiRect(0, 73, 40, 88), split.secondPane().bounds());
+            split.disabled(true);
+            runtime.layout();
+            assertEquals(60, split.firstPane().bounds().height());
+            assertEquals(new UiRect(0, 68, 40, 88), split.secondPane().bounds());
+        }
+    }
+
+    @Test
+    void fractionalGapsDoNotSwitchBackAndForthBetweenPixelsAndPercent() {
+        var split = Ui.split(Ui.row(), Ui.row()).size(Length.percent(25)).min(Length.px(25.6f))
+            .style(s -> s.paddingLeft(0.6f).gap(0.1f));
+        try (var runtime = new UiRuntime(scope -> split, HOST, 107, 40)) {
+            assertEquals(new UiRect(1, 0, 26, 40), split.firstPane().bounds());
+            assertEquals(30, split.secondPane().bounds().left());
+            runtime.resize(90, 40);
+            runtime.layout();
+            assertEquals(29, split.secondPane().bounds().left());
+            runtime.resize(107, 40);
+            runtime.layout();
+            assertEquals(30, split.secondPane().bounds().left());
+            assertEquals(Length.percent(25), split.size());
+        }
+    }
+
+    @Test
+    void paneDecorationsDoNotConsumePartOfTheOtherPanesShare() {
+        for (String rule : List.of("split::part(first) { padding: 0 10px; }",
+                "split::part(second) { border: 5px solid red; }")) {
+            var split = Ui.split(Ui.row(), Ui.row()).styleSheet(CssStyleSheet.parse(rule));
+            try (var runtime = new UiRuntime(scope -> split, HOST, 203, 40)) {
+                assertEquals(100, split.firstPane().bounds().width());
+                assertEquals(100, split.secondPane().bounds().width());
+                assertTrue(runtime.focus(split.divider()));
+                assertTrue(runtime.keyDown(UiKey.LEFT));
+                runtime.layout();
+                assertEquals(99, split.divider().bounds().left());
+                assertEquals(101, split.secondPane().bounds().width());
+            }
+        }
+    }
+
+    @Test
+    void arrowsMoveOneVisiblePixelWithFractionalDividerAndParentOffsets() {
+        for (boolean rtl : new boolean[]{false, true}) {
+            var split = Ui.split(Ui.row(), Ui.row()).size(Length.percent(85));
+            split.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 10%; }"));
+            if (rtl) split.style(s -> s.direction(Direction.RTL).paddingRight(0.6f));
+            try (var runtime = new UiRuntime(scope -> split, HOST, 116, 40)) {
+                int edge = rtl ? split.divider().bounds().right() : split.divider().bounds().left();
+                assertTrue(runtime.focus(split.divider()));
+                assertTrue(runtime.keyDown(UiKey.RIGHT));
+                runtime.layout();
+                assertEquals(edge + 1, rtl ? split.divider().bounds().right() : split.divider().bounds().left());
+                assertTrue(runtime.keyDown(UiKey.LEFT));
+                runtime.layout();
+                assertEquals(edge, rtl ? split.divider().bounds().right() : split.divider().bounds().left());
+            }
+        }
+    }
+
+    @Test
+    void crossAxisDragsDoNotCommitOrOverwriteRequestsAtFractionalLimits() {
+        for (boolean lower : new boolean[]{true, false}) {
+            var split = Ui.split(Ui.row(), Ui.row());
+            var changes = new ArrayList<Length>();
+            var commits = new ArrayList<Length>();
+            var state = new AtomicReference<State<Length>>();
+            Length request = Length.px(lower ? 10 : 80);
+            if (lower) split.min(Length.percent(30));
+            else split.max(Length.px(50.5f));
+            try (var runtime = new UiRuntime(scope -> {
+                state.set(scope.state(request));
+                return split.size(state.get()).onChange(changes::add).onCommit(commits::add);
+            }, HOST, 104, 40)) {
+                int x = split.divider().bounds().left() + 1;
+                assertTrue(runtime.mouseDown(x, 10, 0));
+                assertTrue(runtime.mouseDrag(x, 30, 0, 0, 20));
+                assertTrue(runtime.mouseUp(x, 30, 0));
+                assertEquals(request, state.get().get());
+                assertTrue(changes.isEmpty());
+                assertTrue(commits.isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void lostPointerAndOutsideReleaseHaveDistinctCommitSemantics() {
+        var events = new ArrayList<String>();
+        var split = Ui.split(Ui.row(), Ui.row()).onDragEnd(v -> events.add("end")).onCommit(v -> events.add("commit"));
+        try (var runtime = new UiRuntime(scope -> split, HOST, 103, 40)) {
+            assertTrue(runtime.mouseDown(51, 10, 0));
+            assertTrue(runtime.mouseDrag(61, 10, 0, 10, 0));
+            assertTrue(runtime.mouseUp(Double.NaN, Double.NaN, 0));
+            assertEquals(List.of("end"), events);
+            assertTrue(runtime.mouseDown(61, 10, 0));
+            assertTrue(runtime.mouseDrag(71, 10, 0, 10, 0));
+            assertTrue(runtime.mouseUp(120, 10, 0));
+            assertEquals(List.of("end", "commit", "end"), events);
+        }
+    }
+
+    @Test
     void dividerCssOverridesComponentThicknessAndLeavesThePanesTheirShare() {
         for (int pixels : new int[]{3, 7}) {
             var split = Ui.split(Ui.row(), Ui.row()).dividerSize(pixels);

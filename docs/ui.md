@@ -181,12 +181,12 @@ Element workspace = scope -> {
 };
 ```
 
-- **Sizing:** The first pane defaults to 50% of the space left after the divider. Resizing the container clamps the displayed size without changing the bound state. Dragging or using the keyboard updates the state in its original unit.
+- **Sizing:** The first pane defaults to 50% of the space left after the divider, margins and gaps along the split axis. Each pane’s share includes its padding and borders. Resizing the container clamps the displayed size without changing the bound state. Dragging or using the keyboard updates the state in its original unit.
 - **Divider:** Focus the divider and use the arrow keys along the split axis to move one logical pixel, or hold Shift to move ten. Home/End jumps to the minimum/maximum. `.disabled(true)` hides the divider but leaves both panes interactive.
 
 `onChange` reports user edits; `onCommit` fires once on release after a change, or after each keyboard adjustment. `onDragStart`, `onDragMove` and `onDragEnd` report the size on press, movement and release, including gestures that never change the size. Losing capture (for example, on resize or disable) also fires `onDragEnd` once, preserving the latest size without firing `onCommit`. Use `split.divider().add(...)` for custom divider content, or nest another split in either pane.
 
-Use `split::part(divider) { flex-basis: 6px; }` to override the 3px default or `.dividerSize(...)` without `!important`. With `flex-basis: auto`, set `width` for a horizontal split or `height` for a vertical split. Pane percentages exclude that thickness.
+Use `split::part(divider) { flex-basis: 6px; }` to override the 3px default or `.dividerSize(...)` without `!important`. With `flex-basis: auto`, set `width` for a horizontal split or `height` for a vertical split. For example, a 203px horizontal split with a 3px divider and `gap: 10px` gives each pane 90px at 50%.
 
 ## Infinite canvas
 
