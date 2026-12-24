@@ -14,7 +14,9 @@ import dev.aika.guil.ui.UiRuntime;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static dev.aika.guil.graph.GraphEditorTest.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -184,10 +186,16 @@ class GraphVirtualizationTest {
         var destination = graph.node(target).port("in");
         graph.connect(graph.node(source).port("out"), destination);
         var before = graph.snapshot();
-        try (var ui = open(editor)) {
+        var connectedPorts = new HashSet<Graph.Endpoint>();
+        var theme = GraphTheme.builder().portPainter((ctx, node, port, connected) -> {
+            if (connected) connectedPorts.add(node.port(port.id()));
+        }).build();
+        try (var ui = open(GraphEditor.builder(graph).virtualize(240, 120).theme(theme).build())) {
             assertEquals("true", socket(cardAt(ui, 20, 180), false).attribute("connected"));
+            connectedPorts.clear();
             pan(ui, -FAR, 0);
-            ui.layout();
+            ui.render(canvas);
+            assertEquals(Set.of(graph.node(source).port("out"), destination), connectedPorts);
             var output = socket(cardAt(ui, 20, 30), false);
             var input = socket(cardAt(ui, 340, 30), true);
             var other = socket(cardAt(ui, 20, 180), false);

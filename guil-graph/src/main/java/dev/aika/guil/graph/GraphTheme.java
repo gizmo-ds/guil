@@ -25,7 +25,7 @@ public final class GraphTheme {
 
     @FunctionalInterface
     public interface PortPainter {
-        void paint(GraphPaintContext context, NodeType.Port port, boolean connected);
+        void paint(GraphPaintContext context, Graph.Node node, NodeType.Port port, boolean connected);
     }
 
     private final CanvasPainter canvas;
@@ -106,7 +106,7 @@ public final class GraphTheme {
         public Builder parametersPainter(NodePainter painter) { parameters = painter; return this; }
         /** Replaces the entire disclosure button, including its arrow and focus indication. */
         public Builder togglePainter(NodePainter painter) { toggle = painter; return this; }
-        /** Used for sockets without an explicit {@link NodeType.PortType#painter()}. */
+        /** Paints sockets without an explicit {@link NodeType.PortType#painter()}. */
         public Builder portPainter(PortPainter painter) { port = painter; return this; }
         /** Pass null to inherit the title color. */
         public Builder titleColor(Integer argb) { titleColor = argb; return this; }

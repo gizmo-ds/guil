@@ -280,7 +280,11 @@ class GraphThemeTest {
     @Test
     void portPainterTracksFanOutAndDefersToExplicitPainters() {
         List<String> events = new ArrayList<>();
-        var theme = GraphTheme.builder().portPainter((ctx, port, connected) -> events.add(port.id() + connected)).build();
+        var theme = GraphTheme.builder()
+            .portPainter((ctx, node, port, connected) -> {
+                var label = node.id() == id ? node.value(value) : port.id();
+                events.add(label + ":" + connected);
+            }).build();
         var special = new PortType("number", 0, ctx -> events.add("explicit"));
         var a = graph.node(graph.add(target, 270, 20)).port("in");
         var b = graph.node(graph.add(NodeType.builder("Special").input("other", special).build(), 500, 40)).port("other");
@@ -288,15 +292,16 @@ class GraphThemeTest {
             graph.connect(out, a);
             graph.connect(out, b);
             ui.render(canvas);
-            assertEquals(List.of("outtrue", "intrue", "explicit"), events);
+            assertEquals(List.of("initial:true", "in:true", "explicit"), events);
             events.clear();
+            graph.set(id, value, "updated");
             graph.disconnect(new Graph.Edge(out, a));
             ui.render(canvas);
-            assertEquals(List.of("outtrue", "infalse", "explicit"), events);
+            assertEquals(List.of("updated:true", "in:false", "explicit"), events);
             events.clear();
             graph.remove(b.node());
             ui.render(canvas);
-            assertEquals(List.of("outfalse", "infalse"), events);
+            assertEquals(List.of("updated:false", "in:false"), events);
         }
     }
 
@@ -311,7 +316,8 @@ class GraphThemeTest {
         var theme = GraphTheme.builder().wire(ELBOW).titleColor(88).labelColor(89)
             .canvasPainter((ctx, view) -> { }).nodePainter((ctx, n, folded) -> { })
             .headerPainter((ctx, n, folded) -> { }).parametersPainter((ctx, n, folded) -> { })
-            .togglePainter((ctx, n, folded) -> { }).portPainter((ctx, port, connected) -> { }).build();
+            .togglePainter((ctx, n, folded) -> { })
+            .portPainter((ctx, node, port, connected) -> { }).build();
         var in = graph.node(graph.add(target, 330, 40)).port("in");
         graph.connect(out, in);
         var original = graph.snapshot();

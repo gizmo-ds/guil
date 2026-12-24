@@ -27,7 +27,7 @@ public final class GraphDemo {
             ctx.canvas().fillRect(r.left(), r.top(), r.right(), r.bottom(), 0x33000000 | (color & 0x00FFFFFF));
             ctx.canvas().fillRect(r.left(), r.top(), r.left() + METRICS.accentWidth(), r.bottom(), color);
         })
-        .portPainter((ctx, port, connected) -> {
+        .portPainter((ctx, node, port, connected) -> {
             var r = ctx.bounds();
             int x = r.left() + r.width() / 2, y = r.top() + r.height() / 2;
             if (ctx.hovered()) ctx.canvas().fillRect(x - 6, y - 6, x + 6, y + 6, 0xFFFFFFFF);

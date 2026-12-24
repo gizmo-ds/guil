@@ -483,7 +483,7 @@ public final class GraphEditor {
                 node.painter(CustomPainter.clipped(definition.type().painter()));
             } else if (theme.portPainter() != null) {
                 node.painter(CustomPainter.clipped(ctx ->
-                    theme.portPainter().paint(GraphPaintContext.from(ctx), definition, connected)));
+                    theme.portPainter().paint(GraphPaintContext.from(ctx), card.current, definition, connected)));
             } else {
                 node.defaultStyle(s -> s.backgroundColor(definition.type().color()));
             }

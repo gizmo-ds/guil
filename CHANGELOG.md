@@ -55,6 +55,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Breaking changes
 
+- `GraphTheme.PortPainter` now receives the current node before the port declaration.
 - CSS now cascades per property on mounted nodes; `CssStyleSheet.styleFor(...)` was removed.
 - `UiStyle` and its builder no longer expose `hoverBackgroundColor`, `pressedBackgroundColor`, `disabledBackgroundColor` or `disabledTextColor`.
 - `CssParser.register(...)` now takes a `CssProperty<?>`.

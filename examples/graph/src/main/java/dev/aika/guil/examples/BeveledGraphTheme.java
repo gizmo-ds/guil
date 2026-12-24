@@ -40,7 +40,7 @@ public final class BeveledGraphTheme {
                 ctx.canvas().fillRect(x - 4, y - 1, x + 4, y + 1, INK);
                 if (folded) ctx.canvas().fillRect(x - 1, y - 4, x + 1, y + 4, INK);
             })
-            .portPainter((ctx, port, connected) -> bevel(ctx.canvas(), ctx.bounds(),
+            .portPainter((ctx, node, port, connected) -> bevel(ctx.canvas(), ctx.bounds(),
                 ctx.hovered() ? LIGHT : connected ? port.type().color() : SHADE, true))
             .wire(wire).previewWire(wire.toBuilder().color(0xFFFFDD85).build()).build();
     }
