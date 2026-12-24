@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.LongSupplier;
 
 /** The demo's controls all inherit the startup locale's paragraph direction. */
 final class Java2dText implements UiHost, TextMeasurer {
@@ -31,7 +32,17 @@ final class Java2dText implements UiHost, TextMeasurer {
     private final FontRenderContext context = new FontRenderContext(null, true, true);
     private final Map<String, String> families = new HashMap<>();
     private final float height = font.getLineMetrics("Ag", context).getHeight();
+    private final LongSupplier clock;
 
+    Java2dText() {
+        this(System::nanoTime);
+    }
+
+    Java2dText(LongSupplier clock) {
+        this.clock = clock;
+    }
+
+    @Override public long nanoTime() { return clock.getAsLong(); }
     @Override public Direction defaultDirection() { return direction; }
     @Override public TextMeasurer textMeasurer() { return this; }
     @Override public float lineHeight() { return height; }

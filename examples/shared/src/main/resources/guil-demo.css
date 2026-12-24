@@ -13,6 +13,7 @@
     --hover: #4b5d73;
     --pressed: #263647;
     --disabled: #37404a;
+    --switch-thumb: #fff;
     color: var(--text);
 }
 
@@ -41,9 +42,9 @@ button {
 button:hover { background: var(--hover); }
 button:active { background: var(--pressed); }
 button:disabled { background: var(--disabled); color: var(--muted); cursor: not-allowed; }
-button, slider, checkbox, tabs, graph-toggle { focus-outline-color: var(--focus); }
+button, slider, checkbox, switch, tabs, graph-toggle { focus-outline-color: var(--focus); }
 
-checkbox { padding: 2px 4px; gap: 6px; cursor: pointer; }
+checkbox, switch { padding: 2px 4px; gap: 6px; cursor: pointer; }
 checkbox::part(indicator) {
     width: 12px;
     height: 12px;
@@ -54,6 +55,15 @@ checkbox::part(mark) { background: var(--accent); }
 checkbox:focus::part(indicator) { border-color: var(--focus); }
 checkbox:disabled, input:disabled, textarea:disabled { color: var(--muted); }
 checkbox:disabled::part(mark), slider:disabled::part(fill) { background: var(--muted); }
+
+switch::part(track) { background: var(--line); border-radius: 8px; }
+switch::part(thumb) { background: var(--switch-thumb); border-radius: 6px; }
+switch:checked::part(track) { background: var(--accent); }
+switch:hover::part(track) { border: 1px solid var(--text); }
+switch:focus::part(track) { border: 1px solid var(--focus); }
+switch:disabled { color: var(--muted); cursor: not-allowed; }
+switch:disabled::part(track) { background: var(--disabled); border: 1px solid var(--line); }
+switch:disabled::part(thumb) { background: var(--muted); }
 
 slider, progress { min-width: 80px; }
 slider::part(track), progress::part(track) { background: var(--field); }
@@ -117,6 +127,13 @@ tabs [role="tab"][aria-selected="true"] { background: var(--field); }
 /* Java2D draws the circle with its native Graphics2D, using the CSS foreground. */
 .desktop { padding: 16px; gap: 12px; background: var(--page); }
 .desktop .controls { align-items: center; gap: 10px; }
+.desktop switch::part(track) {
+    width: 58px;
+    height: 22px;
+    border-radius: 11px;
+    color: white;
+}
+.desktop switch::part(thumb) { border-radius: 9px; }
 .desktop input { height: 28px; }
 .desktop .preview {
     flex-grow: 1;

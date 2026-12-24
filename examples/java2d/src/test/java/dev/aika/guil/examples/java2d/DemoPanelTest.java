@@ -2,8 +2,8 @@ package dev.aika.guil.examples.java2d;
 
 import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Button;
-import dev.aika.guil.ui.Checkbox;
 import dev.aika.guil.ui.CustomNode;
+import dev.aika.guil.ui.Switch;
 import dev.aika.guil.ui.TextNode;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,7 +21,8 @@ class DemoPanelTest {
     @Test
     void liveDemoSwitchesCssVariablesForNativeAndPortableDrawing() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            DemoPanel panel = new DemoPanel();
+            var now = new AtomicLong();
+            DemoPanel panel = new DemoPanel(now::get);
             try {
                 panel.setSize(800, 500);
                 var dark = paint(panel, 1);
@@ -29,21 +31,70 @@ class DemoPanelTest {
                 int x = (preview.left() + preview.right()) / 2;
                 int y = (preview.top() + preview.bottom()) / 2;
                 assertNotEquals(dark.getRGB(1, 1), dark.getRGB(x, y));
-                assertTrue(panel.runtime.focus(find(root, Checkbox.class)));
+                var toggle = find(root, Switch.class);
+                var track = toggle.trackBounds();
+                int left = track.left() + track.height() / 2;
+                int right = track.right() - track.height() / 2;
+                int middle = (left + right) / 2;
+                int center = (track.top() + track.bottom()) / 2;
+                assertSun(dark, left, center);
+                assertTrackText(dark, middle, right, center);
+                assertTrue(panel.runtime.focus(toggle));
                 assertTrue(panel.runtime.keyDown(UiKey.SPACE));
+                var turningOn = paint(panel, 1);
+                assertSun(turningOn, left, center);
+                assertEquals(turningOn.getRGB(x, y), turningOn.getRGB(right, center));
+                now.addAndGet(80_000_000L);
+                var halfwayOn = paint(panel, 1);
+                assertSun(halfwayOn, middle, center);
+                now.addAndGet(80_000_000L);
                 var light = paint(panel, 1);
+                assertFalse(toggle.isAnimating());
+                assertSun(light, right, center);
+                assertTrackText(light, left, middle, center);
+                int offBackground = dark.getRGB(track.right() - 4, center);
+                int onBackground = light.getRGB(track.left() + 3, center);
+                assertEquals(light.getRGB(x, y), onBackground);
+                assertNotEquals(offBackground, onBackground);
                 assertNotEquals(dark.getRGB(1, 1), light.getRGB(1, 1));
                 assertNotEquals(dark.getRGB(x, y), light.getRGB(x, y));
                 assertEquals(find(root, CustomNode.class).style().textColor().intValue(), light.getRGB(x, y));
                 assertEquals(preview, find(root, CustomNode.class).bounds());
                 assertTrue(panel.runtime.keyDown(UiKey.SPACE));
+                var turningOff = paint(panel, 1);
+                assertSun(turningOff, right, center);
+                assertEquals(offBackground, turningOff.getRGB(left, center));
+                now.addAndGet(80_000_000L);
+                var halfwayOff = paint(panel, 1);
+                assertSun(halfwayOff, middle, center);
+                now.addAndGet(80_000_000L);
                 var restored = paint(panel, 1);
+                assertFalse(toggle.isAnimating());
+                assertEquals(dark.getRGB(left, center), restored.getRGB(left, center));
+                assertEquals(dark.getRGB(right, center), restored.getRGB(right, center));
                 assertEquals(dark.getRGB(1, 1), restored.getRGB(1, 1));
                 assertEquals(dark.getRGB(x, y), restored.getRGB(x, y));
             } finally {
                 panel.close();
             }
         });
+    }
+
+    private static void assertSun(BufferedImage image, int x, int y) {
+        assertEquals(0xff172236, image.getRGB(x, y));
+        assertEquals(Color.WHITE.getRGB(), image.getRGB(x + 4, y));
+        assertEquals(0xff172236, image.getRGB(x + 6, y));
+    }
+
+    private static void assertTrackText(BufferedImage image, int left, int right, int center) {
+        // Look for bright strokes inside the track without depending on a particular font rasterizer.
+        int bright = 0;
+        for (int y = center - 6; y < center + 6; y++) {
+            for (int x = left; x < right; x++) {
+                if (((image.getRGB(x, y) >> 16) & 255) > 200) bright++;
+            }
+        }
+        assertTrue(bright > 4, "Expected white state text on the exposed track");
     }
 
     @Test

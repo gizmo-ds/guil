@@ -3,11 +3,14 @@ package dev.aika.guil.examples.java2d;
 import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.examples.shared.DemoStyles;
 import dev.aika.guil.ui.CustomPainter;
+import dev.aika.guil.ui.Easing;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.KeyModifiers;
+import dev.aika.guil.ui.Motion;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
+import dev.aika.guil.ui.Switch;
 import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
@@ -16,6 +19,7 @@ import dev.aika.guil.ui.UiRuntime;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -34,13 +38,17 @@ import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /** Draws a GUIL tree into a Swing component and forwards pointer and keyboard input to it. */
 final class DemoPanel extends JPanel implements PaintCanvas {
-    private final Java2dText host = new Java2dText();
+    private final Java2dText host;
+    private final Switch lightMode;
+    private final Timer nextFrame = new Timer(16, event -> repaint());
     // Plain labels use one font, direction and FontRenderContext for the life of the panel.
     private final Java2dText.Line[] plainLines = new Java2dText.Line[16];
     private int paintedLines;
@@ -57,14 +65,22 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     private double mouseY = Double.NaN;
 
     DemoPanel() {
-        this(scope -> {
+        this(System::nanoTime);
+    }
+
+    DemoPanel(LongSupplier clock) {
+        this(null, new Java2dText(clock));
+    }
+
+    private static Element demo(Switch lightMode) {
+        return scope -> {
             State<Integer> count = scope.state(0);
             var light = scope.state(false);
             return Ui.column(
                 Ui.row(
                     Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
                     Ui.text(count, value -> "Count: " + value),
-                    Ui.checkbox("Light mode", light)
+                    lightMode.checked(light)
                 ).addClass("controls"),
                 Ui.textField(scope.state("Hello שלום 123 world")).placeholder("Type here to test text input"),
                 Ui.row(
@@ -73,10 +89,43 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                     DemoScenes.tree(scope).style(s -> s.widthPercent(45))
                 ).style(s -> s.fillWidth().flexBasis(0).grow(1).minHeight(0).gap(12))
             ).addClass("desktop").bindClass("light", light).style(style -> style.fill());
-        });
+        };
+    }
+
+    private static void paintSun(PaintContext context) {
+        UiRect thumb = context.bounds();
+        int x = (thumb.left() + thumb.right()) / 2;
+        int y = (thumb.top() + thumb.bottom()) / 2;
+        PaintCanvas canvas = context.canvas();
+        int ink = 0xff172236;
+        canvas.fillRect(x - 3, y - 2, x + 3, y + 2, ink);
+        canvas.fillRect(x - 2, y - 3, x + 2, y + 3, ink);
+        for (int side = -1; side <= 1; side += 2) {
+            int ray = side * 6;
+            canvas.fillRect(x + ray - 1, y - 1, x + ray + 1, y + 1, ink);
+            canvas.fillRect(x - 1, y + ray - 1, x + 1, y + ray + 1, ink);
+            int diagonal = side * 4;
+            canvas.fillRect(x + diagonal - 1, y - 5, x + diagonal + 1, y - 3, ink);
+            canvas.fillRect(x + diagonal - 1, y + 3, x + diagonal + 1, y + 5, ink);
+        }
     }
 
     DemoPanel(Element content) {
+        this(content, new Java2dText());
+    }
+
+    private DemoPanel(Element content, Java2dText host) {
+        this.host = host;
+        if (content == null) {
+            lightMode = Ui.toggleSwitch("Light mode")
+                .checkedLabel("On").uncheckedLabel("Off")
+                .thumbPainter(DemoPanel::paintSun)
+                .thumbMotion(Motion.tween(Duration.ofMillis(160), Easing.EASE_IN_OUT));
+            content = demo(lightMode);
+        } else {
+            lightMode = null;
+        }
+        nextFrame.setRepeats(false);
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
 
@@ -188,6 +237,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     }
 
     void close() {
+        nextFrame.stop();
         removeComponentListener(resizeListener);
         runtime.close();
     }
@@ -222,6 +272,8 @@ final class DemoPanel extends JPanel implements PaintCanvas {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             runtime.render(this, mouseX, mouseY);
+            if (lightMode != null && lightMode.isAnimating()) nextFrame.start();
+            else if (nextFrame.isRunning()) nextFrame.stop();
             int cursor = switch (runtime.cursorAt(mouseX, mouseY)) {
                 case POINTER, GRAB -> Cursor.HAND_CURSOR;
                 case GRABBING -> Cursor.MOVE_CURSOR;
