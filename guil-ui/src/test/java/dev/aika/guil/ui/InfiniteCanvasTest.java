@@ -246,6 +246,38 @@ class InfiniteCanvasTest {
     }
 
     @Test
+    void structuralCandidatesFollowItemIdentityAcrossCombinedSheets() {
+        var source = new Tiles();
+        source.keys = List.of(500, 1);
+        var canvas = Ui.infiniteCanvas(0, source);
+        var unrelated = CssStyleSheet.parse("h1 + p, .row + #row, row:empty { color: red; }");
+        var byIdentity = CssStyleSheet.parse("""
+            #active:is(:nth-child(2)), .tile.selected:where(:last-child) { min-width: 30px; }
+            """);
+        try (var ui = mount(canvas)) {
+            ui.styleSheet(CssStyleSheet.combine(unrelated, byIdentity));
+            ui.layout();
+            var world = canvas.world();
+            assertEquals(1, world.children().size());
+            var tile = world.children().get(0);
+            tile.id("active");
+            ui.layout();
+            assertEquals(2, world.children().size());
+            assertEquals(30, tile.bounds().width());
+            tile.id(null).addClass("tile");
+            ui.layout();
+            assertEquals(List.of(tile), world.children());
+            tile.addClass("selected");
+            ui.layout();
+            assertEquals(2, world.children().size());
+            assertEquals(30, tile.bounds().width());
+            ui.styleSheet(CssStyleSheet.combine(unrelated, CssStyleSheet.parse("* + * { min-width: 40px; }")));
+            ui.layout();
+            assertEquals(40, tile.bounds().width());
+        }
+    }
+
+    @Test
     void emptyWorldRuleCanObserveAnEntirelyOffscreenSource() {
         var source = new Items();
         source.keys = List.of(500);

@@ -12,7 +12,8 @@ final class CssStateIndex {
     static final int NEXT = 8, FOLLOWING = 16, NEXT_TREE = 32, FOLLOWING_TREE = 64;
     static final int SIBLINGS = NEXT | FOLLOWING | NEXT_TREE | FOLLOWING_TREE;
     private final Map<String, List<Entry>> buckets = new HashMap<>();
-    private final List<Structure> structure = new ArrayList<>();
+    private final StructureIndex empty = new StructureIndex();
+    private final StructureIndex positions = new StructureIndex();
 
     // Functional selectors share their subject with the enclosing compound, but not its predecessors.
     private record Candidate(CssSelector.Compound part, Candidate enclosing) {
@@ -29,7 +30,15 @@ final class CssStateIndex {
     }
 
     private record Entry(Candidate candidate, int impact, Predicate<UiRect> condition) { }
-    private record Structure(Candidate candidate, boolean empty, boolean siblings, Predicate<UiRect> condition) { }
+    private record Structure(Candidate candidate, Predicate<UiRect> condition) {
+        boolean matches(UiNode node, UiNode root) {
+            return candidate.matches(node, root) && CssStyleSheet.applies(condition, node);
+        }
+    }
+
+    private static <T> List<T> bucket(Map<String, List<T>> index, String key) {
+        return index.computeIfAbsent(key, ignored -> new ArrayList<>(1));
+    }
 
     void add(CssSelector selector, Predicate<UiRect> condition) {
         if (selector.states() == 0 && !selector.siblings()) return;
@@ -41,11 +50,11 @@ final class CssStateIndex {
             Candidate candidate = null;
             if (part.required() != 0) {
                 candidate = new Candidate(part, enclosing);
-                buckets.computeIfAbsent(candidate.key(), key -> new ArrayList<>()).add(new Entry(candidate, impact, condition));
+                bucket(buckets, candidate.key()).add(new Entry(candidate, impact, condition));
             }
-            boolean empty = false, siblings = part.combinator() == '+' || part.combinator() == '~';
+            boolean testsEmpty = false, siblings = part.combinator() == '+' || part.combinator() == '~';
             for (var test : part.tests()) {
-                if (test == CssSelector.Test.EMPTY) empty = true;
+                if (test == CssSelector.Test.EMPTY) testsEmpty = true;
                 else if (test instanceof CssSelector.PositionTest) siblings = true;
                 else if (test instanceof CssSelector.Alternatives alternatives) {
                     for (var option : alternatives.options()) {
@@ -55,9 +64,11 @@ final class CssStateIndex {
                     }
                 }
             }
-            if (empty || siblings) {
+            if (testsEmpty || siblings) {
                 if (candidate == null) candidate = new Candidate(part, enclosing);
-                structure.add(new Structure(candidate, empty, siblings, condition));
+                Structure rule = new Structure(candidate, condition);
+                if (testsEmpty) empty.add(rule);
+                if (siblings) positions.add(rule);
             }
             impact = precedingImpact(part.combinator(), impact);
             enclosing = null;
@@ -76,25 +87,78 @@ final class CssStateIndex {
     }
 
     void addAll(CssStateIndex other) {
-        structure.addAll(other.structure);
-        other.buckets.forEach((key, entries) -> buckets.computeIfAbsent(key, k -> new ArrayList<>()).addAll(entries));
+        other.buckets.forEach((key, entries) -> bucket(buckets, key).addAll(entries));
+        empty.addAll(other.empty);
+        positions.addAll(other.positions);
     }
 
-    boolean structural() { return !structure.isEmpty(); }
+    boolean structural() { return !empty.isEmpty() || !positions.isEmpty(); }
 
     // Only :empty on the parent and sibling/position tests on direct children can
     // observe eviction. The predecessor itself may be missing from this window.
     boolean readsChildren(UiNode parent, UiNode root) {
-        for (int i = 0; i < structure.size(); i++) {
-            Structure entry = structure.get(i);
-            if (!CssStyleSheet.applies(entry.condition, parent)) continue;
-            if (entry.empty && entry.candidate.matches(parent, root)) return true;
-            if (!entry.siblings) continue;
-            for (int j = 0; j < parent.children.size(); j++) {
-                if (entry.candidate.matches(parent.children.get(j), root)) return true;
+        if (empty.matches(parent, root)) return true;
+        if (positions.buckets == null) {
+            Structure rule = positions.single;
+            if (rule == null || !CssStyleSheet.applies(rule.condition, parent)) return false;
+            for (int i = 0; i < parent.children.size(); i++) {
+                if (rule.candidate.matches(parent.children.get(i), root)) return true;
+            }
+        } else {
+            for (int i = 0; i < parent.children.size(); i++) {
+                if (positions.matches(parent.children.get(i), root)) return true;
             }
         }
         return false;
+    }
+
+    // A lone selector costs less to match directly than to look up for every child.
+    private static final class StructureIndex {
+        private Structure single;
+        private Map<String, List<Structure>> buckets;
+
+        boolean isEmpty() { return single == null && buckets == null; }
+
+        void add(Structure rule) {
+            if (isEmpty()) {
+                single = rule;
+                return;
+            }
+            if (buckets == null) {
+                buckets = new HashMap<>();
+                bucket(buckets, single.candidate.key()).add(single);
+                single = null;
+            }
+            bucket(buckets, rule.candidate.key()).add(rule);
+        }
+
+        void addAll(StructureIndex other) {
+            if (other.single != null) add(other.single);
+            if (other.buckets != null) {
+                for (var entries : other.buckets.values()) {
+                    for (int i = 0; i < entries.size(); i++) add(entries.get(i));
+                }
+            }
+        }
+
+        boolean matches(UiNode node, UiNode root) {
+            if (buckets == null) return single != null && single.matches(node, root);
+            if (matches(null, node, root) || matches(node.cssType(), node, root)) return true;
+            if (node.cssId() != null && matches(node.cssId(), node, root)) return true;
+            if (!node.cssClasses().isEmpty()) {
+                for (String name : node.cssClasses()) if (matches(name, node, root)) return true;
+            }
+            return false;
+        }
+
+        private boolean matches(String key, UiNode node, UiNode root) {
+            List<Structure> entries = buckets.get(key);
+            if (entries == null) return false;
+            for (int i = 0; i < entries.size(); i++) {
+                if (entries.get(i).matches(node, root)) return true;
+            }
+            return false;
+        }
     }
 
     int impact(UiNode node, UiNode root, int bits) {
