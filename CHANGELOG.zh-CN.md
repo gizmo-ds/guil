@@ -4,7 +4,7 @@
 
 这里记录 GUIL 各版本的重要变动。
 格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/)。
-本项目遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。在 `1.0.0` 发布之前，公共 API 可能发生不兼容变更。
+本项目遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。下方的 `0.x` 条目记录开发版本的变动。
 
 ## [未发布]
 
@@ -24,6 +24,7 @@
 - [`Ui.split(...)`](docs/ui.zh-CN.md#分割面板) 支持左右或上下排列两个面板，可拖动分割条或用键盘调整面板尺寸。
 - [`Ui.infiniteCanvas(...)`](docs/ui.zh-CN.md#无限画布) 支持平移、以指针为中心缩放和可选的二维虚拟化。
 - [图编辑器](docs/graph.zh-CN.md#卡片虚拟化) 可用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)` 启用卡片虚拟化。
+- 节点参数支持 `TextContent` 类型的标签，默认使用参数 ID。
 - 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
 - `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针。
 - 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。
@@ -40,13 +41,19 @@
 
 ### 破坏性变更
 
-- [CSS 样式](docs/ui.zh-CN.md#css-样式)改为在已挂载节点上按属性层叠。用 `styleSheet(...)` 挂载样式表，不再使用 `styleFor(...)`。`UiStyle` 移除 `hoverBackgroundColor`、`pressedBackgroundColor`、`disabledBackgroundColor` 与 `disabledTextColor`——状态颜色改用伪类，占位文字改用 `::placeholder`。`CssParser.register` 改为接收 `CssProperty<?>`，`parseDeclarations(String)` 改为返回 `List<CssDeclaration>`。样式表支持可继承变量和 Markdown 语义选择器。
-- 控件、Markdown 和节点编辑器不再自带默认皮肤。请同时设置前景与背景，为部件和交互状态指定样式，需要自定义绘制时显式提供绘制器。`GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 改为返回可空 `Integer` / `Boolean`（`null` 表示继承）。见[迁移说明](docs/ui.zh-CN.md#无预设样式的控件)。
-- CSS 解析器默认从错误中恢复；需要遇错即停时使用 `new CssParser().strict(true)`。CSS 十六进制颜色的透明度在**末尾**（`#RRGGBBAA`），Java 颜色仍用 `0xAARRGGBB`。
-- `TextEditor.placeholder()`、`NodeType.title()`、`Port.label()`、`Parameter.label()` 均返回 `TextContent`，可直接传给 `Ui.text` 或 `Ui.button`。仍支持传入字符串。
-- `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`。仅覆盖原有三个值的 `switch` 表达式需在重新编译前补齐两个新值或添加 `default` 分支。`HostTextNode` 调用 `HostText.paint` 时仍只传入 `START`（左对齐）、`CENTER`（居中）或 `END`（右对齐）。
-- `TextNode.scale` 和 `HostTextNode.scale` 改为接收 `float`，请将 `scale(1.25)` 改为 `scale(1.25f)`。
-- `UiTheme.textAreaPainter()` 改为整框替换（与 `textFieldPainter()` 对齐）；仅替换背景与边框请改用 `textAreaSurfacePainter()`。
+- CSS 改为在已挂载的节点上按属性层叠，移除了 `CssStyleSheet.styleFor(...)`。
+- `UiStyle` 及其构建器移除了 `hoverBackgroundColor`、`pressedBackgroundColor`、`disabledBackgroundColor` 和 `disabledTextColor`。
+- `CssParser.register(...)` 的参数改为 `CssProperty<?>`。
+- `CssParser.parseDeclarations(String)` 的返回类型改为 `List<CssDeclaration>`。
+- CSS 解析器默认会从错误输入中恢复。
+- CSS 八位十六进制颜色的透明度改到末尾（`#RRGGBBAA`）。
+- 控件和节点编辑器不再自带默认皮肤。
+- `GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 的返回值改为可空，`null` 表示继承。
+- `TextField.placeholder()` 和 `TextArea.placeholder()` 的返回类型由 `String` 改为 `TextContent`。
+- `NodeType.title()` 和 `Port.label()` 的返回类型由 `String` 改为 `TextContent`。
+- `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`，只覆盖原有三个值的 `switch` 不再穷尽所有枚举值。
+- `TextNode.scale(...)` 和 `HostTextNode.scale(...)` 的参数类型由 `double` 改为 `float`。
+- `UiTheme.textAreaPainter()` 改为接管整个文本区域的绘制，包括文字、选区和光标。
 
 ## [0.4.0] - 2026-12-14
 
@@ -72,16 +79,26 @@
 
 ### 破坏性变更
 
-- `PaintContext` 和 `GraphPaintContext` 仅保留完整构造器，需传入 `focusVisible`。
-- 宿主实现 `PaintCanvas.drawText` 时需接收第五个参数 `shadow`，自定义 `drawSpan` 也需使用五参数签名。
-- `CustomInputHandler.onKeyDown` 改用 `KeyModifiers` 位掩码，`charTyped` 和 `onCharTyped` 改用 `int` 码点。
-- `CustomInputHandler.onMouseUp` 回调需接收 `inside`，`DragHandler.end` 需接收可为 `null` 的放置目标。
-- 按钮颜色和无效边框颜色改从 `UiTheme` 读取。`UiStyle` 背景色读取方法更名为 `*BackgroundColor()`，`UiStyle.Builder` 颜色设置、`ProgressBar.fillColor` 和 `NumberField.invalidBorderColor` 改用可空 `Integer` 以支持单项清除。
-- 动画类型（`AnimatedDouble`、`Easing`、`Keyframes`、`Motion`、`Presence`、`Transition`、`UiState`、`Visual`）从 `dev.aika.guil.ui.animation` 移入 `dev.aika.guil.ui`；`Track`（`MotionTrack`）和 `VisualMotion` 不再公开。
-- 方法更名：`UiRuntime.setViewport` → `viewport`、`UiNode.setChildren` → `replaceChildren`、`CustomNode.onPaint` → `painter`、`AnimatedDouble.setTarget` → `animateTo`、`AnimatedOverlay.setOpen` → 可链式调用的 `open`。
-- `TextArea` 构造器不再公开，请改用 `Ui.textArea(...)`。
-- `Tabs.Tab.label()` 返回 `TextContent`，`Ui.button`、`Ui.checkbox` 和 `Ui.collapsible` 将原 `RichText` / `HostText` 重载统一为 `TextContent`。
-- `Dropdown.button()` 和 `CycleButton.button()` 改为返回 `IndicatorButton`（提供 `indicatorBounds()`）。
+- `PaintContext` 和 `GraphPaintContext` 的构造器新增必填参数 `focusVisible`。
+- `PaintCanvas.drawText` 的实现和 `drawSpan` 的覆写均新增第五个参数 `shadow`。
+- `CustomInputHandler.onKeyDown` 改为接收 `KeyModifiers` 位掩码。
+- `charTyped` 和 `onCharTyped` 改为接收 `int` 码点。
+- `CustomInputHandler.onMouseUp` 新增 `inside` 参数。
+- `DragHandler.end` 新增可为 `null` 的放置目标参数。
+- 按钮颜色和无效状态边框颜色移至 `UiTheme`。
+- `UiStyle` 的背景色读取方法统一增加了 `Color` 后缀。
+- `UiStyle.Builder` 的颜色设置方法、`ProgressBar.fillColor` 和 `NumberField.invalidBorderColor` 改为接收可空的 `Integer`。
+- 公共动画类型从 `dev.aika.guil.ui.animation` 移至 `dev.aika.guil.ui`。
+- `Track` 和 `VisualMotion` 不再公开。
+- `UiRuntime.setViewport` 更名为 `viewport`。
+- `UiNode.setChildren` 更名为 `replaceChildren`。
+- `CustomNode.onPaint` 更名为 `painter`。
+- `AnimatedDouble.setTarget` 更名为 `animateTo`。
+- `AnimatedOverlay.setOpen` 更名为 `open`，并改为返回浮层自身。
+- `TextArea` 构造器不再公开。
+- `Tabs.Tab.label()` 的返回类型改为 `TextContent`。
+- `Ui.button`、`Ui.checkbox` 和 `Ui.collapsible` 将独立的 `RichText` 和 `HostText` 重载合并为 `TextContent` 重载。
+- `Dropdown.button()` 和 `CycleButton.button()` 的返回类型改为 `IndicatorButton`。
 
 ## [0.3.0] - 2026-12-13
 
@@ -104,8 +121,6 @@
 - 换行失败后重试时，不再误用其他宽度的缓存结果。
 
 ## [0.2.0] - 2026-12-11
-
-**首个公开版本。** `0.1.0` 移植自 Taffy `0.12.2`，从未发布。新版基于 Taffy `0.16.1+`。
 
 ### 新增
 

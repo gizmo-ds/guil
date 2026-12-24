@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md) · [Installation](#installation) · [Q
 
 Zero-dependency UI and layout library for Java 17, built primarily for Minecraft mods.
 
-| Module | What it provides | Guide | Release |
+| Module | What it provides | Guide | Maven |
 | --- | --- | --- | --- |
 | [`guil-layout`](guil-layout) | Flexbox, CSS Grid, and Block layout aligned with [Taffy](https://github.com/DioxusLabs/taffy) | [Layout](docs/layout.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
 | [`guil-ui`](guil-ui) | Host-independent UI runtime, reactive state, CSS styling, and controls | [UI runtime](docs/ui.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
@@ -15,7 +15,7 @@ Using GUIL in Minecraft? See the [Minecraft integration guide](docs/minecraft.md
 
 ## Installation
 
-Add the repository and pick the highest module you need in `build.gradle.kts` (higher-level modules include their dependencies; replace `<version>` with the badge version above):
+GUIL is in development. Use the version shown on the module's Maven badge for `<version>`. In `build.gradle.kts`, add the repository and the highest-level module you need; its dependencies are included automatically.
 
 ```kotlin
 repositories {

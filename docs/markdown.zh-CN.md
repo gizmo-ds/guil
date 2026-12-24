@@ -109,7 +109,9 @@ content.styleSheet(CssStyleSheet.parse("""
     """));
 ```
 
-行内的 `strong`、`em`、`del`、`a` 和 `code` 是语义元素，不是独立布局盒或指针目标。选择器按实际嵌套关系匹配：`a > strong` 匹配 `[**go**](page)`，但不匹配 `**[go](page)**`。变量和相对字号沿同一条链继承。用 `p code` 选中段落内的行内代码，用 `pre > code` 选中围栏代码块的内容。默认主题不添加块间距、不放大标题，也不限制单元格宽度。迁移 Java 渲染器时，请处理未设置的颜色和 `tableCellMaxWidth()` 返回的 `null`。
+行内的 `strong`、`em`、`del`、`a` 和 `code` 是语义元素，不是独立布局盒或指针目标。选择器按实际嵌套关系匹配：`a > strong` 匹配 `[**go**](page)`，但不匹配 `**[go](page)**`。变量和相对字号沿同一条链继承。用 `p code` 选中段落内的行内代码，用 `pre > code` 选中围栏代码块的内容。
+
+默认主题不添加块间距、不放大标题，也不限制单元格宽度。未设置时，颜色读取方法和 `tableCellMaxWidth()` 均返回 `null`。
 
 ## 自定义渲染
 

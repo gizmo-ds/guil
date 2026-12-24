@@ -4,7 +4,7 @@
 
 All notable changes to GUIL are documented here.
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
-GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before `1.0.0`, releases may introduce breaking changes to the public API.
+GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.x` entries document development builds.
 
 ## [Unreleased]
 
@@ -24,6 +24,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - [`Ui.split(...)`](docs/ui.md#split-panes) lets users resize side-by-side or stacked panes by dragging the divider or using the keyboard.
 - [`Ui.infiniteCanvas(...)`](docs/ui.md#infinite-canvas) supports panning, pointer-centered zoom and optional two-dimensional virtualization.
 - [Graph editors](docs/graph.md#virtualize-cards) can opt into card virtualization with `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)`.
+- Graph parameters support a `TextContent` label that defaults to the parameter ID.
 - Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
 - `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates.
 - Update semantic text in place with `TextNode.inlineContent(...)` or bind it to state with `Ui.inlineText(state, formatter)`.
@@ -40,13 +41,19 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Breaking changes
 
-- [CSS styles](docs/ui.md#css-styles) now resolve per property on mounted nodes. Attach sheets with `styleSheet(...)` instead of `styleFor(...)`. `UiStyle` removes `hoverBackgroundColor`, `pressedBackgroundColor`, `disabledBackgroundColor` and `disabledTextColor` — use pseudo-classes for state colors and `::placeholder` for editor hints. `CssParser.register` now takes a `CssProperty<?>` and `parseDeclarations(String)` returns `List<CssDeclaration>`. Sheets support inherited variables and semantic Markdown selectors.
-- Controls, Markdown and the graph editor no longer ship a default skin. Set foreground and surface colors together, style control parts and states, and supply any custom painters explicitly. `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` now return nullable `Integer` / `Boolean` (`null` to inherit). See [migration](docs/ui.md#unstyled-controls).
-- CSS parsing now recovers from invalid input by default. Use `new CssParser().strict(true)` to fail fast. CSS hex alpha comes **last** (`#RRGGBBAA`); Java colors remain `0xAARRGGBB`.
-- `TextEditor.placeholder()`, `NodeType.title()`, `Port.label()` and `Parameter.label()` return `TextContent`. Pass these values directly to `Ui.text` or `Ui.button`. String inputs remain supported.
-- `TextHorizontalAlign` adds `LEFT` and `RIGHT`. Before recompiling, update `switch` expressions that cover only the original three values to handle both new constants or add a `default` branch. `HostTextNode` still passes only `START` (left), `CENTER`, or `END` (right) to `HostText.paint`.
-- `TextNode.scale` and `HostTextNode.scale` now take `float` values; use `scale(1.25f)` instead of `scale(1.25)`.
-- `UiTheme.textAreaPainter()` now replaces full `TextArea` rendering like `textFieldPainter()`; use `textAreaSurfacePainter()` to paint only the background and border.
+- CSS now cascades per property on mounted nodes; `CssStyleSheet.styleFor(...)` was removed.
+- `UiStyle` and its builder no longer expose `hoverBackgroundColor`, `pressedBackgroundColor`, `disabledBackgroundColor` or `disabledTextColor`.
+- `CssParser.register(...)` now takes a `CssProperty<?>`.
+- `CssParser.parseDeclarations(String)` now returns `List<CssDeclaration>`.
+- The CSS parser now recovers from invalid input by default.
+- Eight-digit CSS hex colors now put alpha last (`#RRGGBBAA`).
+- Controls and the graph editor no longer include a default skin.
+- `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` now return nullable values, with `null` indicating inheritance.
+- `TextField.placeholder()` and `TextArea.placeholder()` now return `TextContent` rather than `String`.
+- `NodeType.title()` and `Port.label()` now return `TextContent` rather than `String`.
+- `TextHorizontalAlign` gained `LEFT` and `RIGHT`, so `switch` expressions covering only the original three values are no longer exhaustive.
+- `TextNode.scale(...)` and `HostTextNode.scale(...)` now take `float` rather than `double`.
+- `UiTheme.textAreaPainter()` now controls the entire text area, including text, selection and caret.
 
 ## [0.4.0] - 2026-12-14
 
@@ -72,16 +79,26 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 
 ### Breaking changes
 
-- `PaintContext` and `GraphPaintContext` require the full constructor, including `focusVisible`.
-- Hosts must implement five-argument `PaintCanvas.drawText` with `shadow`. Custom `drawSpan` overrides also need five arguments.
-- `CustomInputHandler.onKeyDown` takes a `KeyModifiers` bitmask. `charTyped` and `onCharTyped` take `int` code points.
-- `CustomInputHandler.onMouseUp` callbacks must accept `inside`. `DragHandler.end` must accept a drop target that may be `null`.
-- Read button and invalid border colors from `UiTheme`. `UiStyle` background getters are renamed to `*BackgroundColor()`, and `UiStyle.Builder` color setters, `ProgressBar.fillColor` and `NumberField.invalidBorderColor` accept nullable `Integer` to clear overrides.
-- Animation types (`AnimatedDouble`, `Easing`, `Keyframes`, `Motion`, `Presence`, `Transition`, `UiState`, `Visual`) moved from `dev.aika.guil.ui.animation` into `dev.aika.guil.ui`. `Track` (`MotionTrack`) and `VisualMotion` are no longer public.
-- Renamed `UiRuntime.setViewport` to `viewport`, `UiNode.setChildren` to `replaceChildren`, `CustomNode.onPaint` to `painter`, `AnimatedDouble.setTarget` to `animateTo`, and `AnimatedOverlay.setOpen` to chainable `open`.
-- Construct `TextArea` via `Ui.textArea(...)`; its constructor is no longer public.
-- `Tabs.Tab.label()` returns `TextContent`, and `Ui.button`, `Ui.checkbox` and `Ui.collapsible` unify `RichText` / `HostText` overloads on `TextContent`.
-- `Dropdown.button()` and `CycleButton.button()` return `IndicatorButton` (exposing `indicatorBounds()`).
+- `PaintContext` and `GraphPaintContext` constructors now require `focusVisible`.
+- `PaintCanvas.drawText` implementations and `drawSpan` overrides now take a fifth argument, `shadow`.
+- `CustomInputHandler.onKeyDown` now receives a `KeyModifiers` bitmask.
+- `charTyped` and `onCharTyped` now receive `int` code points.
+- `CustomInputHandler.onMouseUp` now receives an `inside` flag.
+- `DragHandler.end` now receives a drop target that may be `null`.
+- Button colors and the invalid border color moved to `UiTheme`.
+- `UiStyle` background color getters gained a `Color` suffix.
+- `UiStyle.Builder` color setters, `ProgressBar.fillColor` and `NumberField.invalidBorderColor` now accept nullable `Integer` values.
+- Public animation types moved from `dev.aika.guil.ui.animation` to `dev.aika.guil.ui`.
+- `Track` and `VisualMotion` are no longer public.
+- `UiRuntime.setViewport` was renamed to `viewport`.
+- `UiNode.setChildren` was renamed to `replaceChildren`.
+- `CustomNode.onPaint` was renamed to `painter`.
+- `AnimatedDouble.setTarget` was renamed to `animateTo`.
+- `AnimatedOverlay.setOpen` was renamed to `open` and now returns the overlay.
+- The `TextArea` constructor is no longer public.
+- `Tabs.Tab.label()` now returns `TextContent`.
+- `Ui.button`, `Ui.checkbox` and `Ui.collapsible` now accept `TextContent` in place of separate `RichText` and `HostText` overloads.
+- `Dropdown.button()` and `CycleButton.button()` now return `IndicatorButton`.
 
 ## [0.3.0] - 2026-12-13
 
@@ -104,8 +121,6 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 
 - Retrying a failed text wrap no longer reuses results for a different width.
 
 ## [0.2.0] - 2026-12-11
-
-**First public release.** The earlier `0.1.0` port of Taffy `0.12.2` was never released. This version is based on Taffy `0.16.1+`.
 
 ### Added
 

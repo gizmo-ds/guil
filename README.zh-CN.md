@@ -4,7 +4,7 @@
 
 面向 Java 17 的零依赖 UI 与布局库，主要用于 Minecraft 模组开发。
 
-| 模块 | 说明 | 指南 | 版本 |
+| 模块 | 说明 | 指南 | Maven |
 | --- | --- | --- | --- |
 | [`guil-layout`](guil-layout) | Flexbox、CSS Grid 与 Block 布局引擎，行为对齐 [Taffy](https://github.com/DioxusLabs/taffy) | [布局](docs/layout.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
 | [`guil-ui`](guil-ui) | 独立于宿主的 UI 运行时，提供响应式状态、CSS 样式与内置控件 | [UI 运行时](docs/ui.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
@@ -15,7 +15,7 @@ Minecraft 模组接入见 [Minecraft 接入指南](docs/minecraft.zh-CN.md)（Fa
 
 ## 安装
 
-在 `build.gradle.kts` 中添加仓库并按需引入最高层模块（上层模块会自动传递引入下层依赖，`<version>` 替换为上表徽章中的版本号）：
+GUIL 目前处于开发阶段。`<version>` 填写上表中对应模块的 Maven 徽章版本号。在 `build.gradle.kts` 中添加仓库，只需引入所需的最高层模块，下层依赖会自动引入。
 
 ```kotlin
 repositories {

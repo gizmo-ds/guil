@@ -109,7 +109,9 @@ content.styleSheet(CssStyleSheet.parse("""
     """));
 ```
 
-Inline `strong`, `em`, `del`, `a` and `code` are semantic elements, not layout boxes or independent pointer targets. Selectors follow actual nesting: `a > strong` matches `[**go**](page)` but not `**[go](page)**`. Variables and relative font sizes inherit through the same chain. Use `p code` for inline code in paragraphs and `pre > code` for a fenced block. The default theme has no block gap, heading enlargement or table width cap. When migrating Java renderers, handle `null` from unset color and `tableCellMaxWidth()` getters.
+Inline `strong`, `em`, `del`, `a` and `code` are semantic elements, not layout boxes or independent pointer targets. Selectors follow actual nesting: `a > strong` matches `[**go**](page)` but not `**[go](page)**`. Variables and relative font sizes inherit through the same chain. Use `p code` for inline code in paragraphs and `pre > code` for a fenced block.
+
+The default theme has no block gap, heading enlargement or table width cap. Color getters and `tableCellMaxWidth()` return `null` when unset.
 
 ## Custom renderers
 

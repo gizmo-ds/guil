@@ -6,7 +6,7 @@
 
 The [Fabric example](../examples/minecraft-fabric) targets Minecraft Java 1.20.1 with Mojang mappings. Its [client adapter](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric) lives in the example. Copy the adapter into your mod and add `guil-ui` as described in [Installation](../README.md#installation).
 
-> Copy the adapter from the Git tag matching your `guil-ui` release. The screenshots show example styling, not `UiTheme.DEFAULT`. If you copy only the adapter, supply your own [CSS or painters](ui.md#unstyled-controls), including a readable foreground over the game.
+> Use the same GUIL revision for the adapter and `guil-ui`. The screenshots show example styling, not `UiTheme.DEFAULT`. If you copy only the adapter, supply your own [CSS or painters](ui.md#unstyled-controls), including a readable foreground over the game.
 
 ## Run the demo
 
