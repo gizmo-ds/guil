@@ -256,13 +256,14 @@ public final class Split extends FluentNode<Split> {
 
         @Override boolean onKeyDown(UiKey key, int modifiers) {
             int current = extent(first.bounds);
+            int step = KeyModifiers.has(modifiers, KeyModifiers.SHIFT) ? 10 : 1;
             int next;
             if (key == UiKey.HOME) next = 0;
             else if (key == UiKey.END) next = current + extent(second.bounds);
-            else if (vertical && key == UiKey.UP) next = current - 1;
-            else if (vertical && key == UiKey.DOWN) next = current + 1;
-            else if (!vertical && key == UiKey.LEFT) next = current + (Split.this.isRtl() ? 1 : -1);
-            else if (!vertical && key == UiKey.RIGHT) next = current + (Split.this.isRtl() ? -1 : 1);
+            else if (vertical && key == UiKey.UP) next = current - step;
+            else if (vertical && key == UiKey.DOWN) next = current + step;
+            else if (!vertical && key == UiKey.LEFT) next = current + (Split.this.isRtl() ? step : -step);
+            else if (!vertical && key == UiKey.RIGHT) next = current + (Split.this.isRtl() ? -step : step);
             else return false;
             if (updateFromUser(next) && onCommit != null) onCommit.accept(size);
             return true;

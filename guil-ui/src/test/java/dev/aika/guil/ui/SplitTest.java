@@ -249,6 +249,26 @@ class SplitTest {
     }
 
     @Test
+    void shiftArrowsMoveTenLogicalPixelsOnTheActiveAxisAndRespectLimits() {
+        var commits = new ArrayList<Length>();
+        var split = Ui.split(Ui.row(), Ui.row()).max(Length.px(65)).onCommit(commits::add);
+        try (var runtime = new UiRuntime(scope -> split, HOST, 103, 103)) {
+            assertTrue(runtime.focus(split.divider()));
+            assertTrue(runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT));
+            assertEquals(Length.percent(60), split.size());
+            split.style(s -> s.direction(Direction.RTL));
+            assertTrue(runtime.keyDown(UiKey.LEFT, KeyModifiers.SHIFT));
+            assertEquals(Length.percent(65), split.size());
+            assertTrue(runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT));
+            split.vertical(true);
+            assertTrue(runtime.keyDown(UiKey.UP, KeyModifiers.SHIFT));
+            assertTrue(runtime.keyDown(UiKey.DOWN, KeyModifiers.SHIFT));
+            assertEquals(List.of(Length.percent(60), Length.percent(65), Length.percent(55),
+                Length.percent(45), Length.percent(55)), commits);
+        }
+    }
+
+    @Test
     void crossAxisMotionDoesNotWriteBackRoundedPercentageAndOversizedContentStaysClipped() {
         var large = Ui.button("Wide").style(s -> s.size(300, 40).flexShrink(0));
         var split = Ui.split(large, Ui.row());
