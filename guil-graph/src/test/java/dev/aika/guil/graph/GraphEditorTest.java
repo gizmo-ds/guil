@@ -4,6 +4,7 @@ import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
 import dev.aika.guil.ui.CursorShape;
+import dev.aika.guil.ui.InfiniteCanvas;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.State;
 import dev.aika.guil.ui.Ui;
@@ -282,10 +283,13 @@ class GraphEditorTest {
 
     @Test
     void customWheelZoomUpdatesHeaderHitsBeforeRenderInBothModes() {
+        var settings = new InfiniteCanvas.WheelZoom(0.5, 2.5, 2);
+        assertThrows(NullPointerException.class, () -> GraphEditor.builder(graph).wheelZoom(null));
         for (boolean virtual : new boolean[]{false, true}) {
             var presses = new ArrayList<GraphEditor.Context>();
-            var builder = GraphEditor.builder(graph).wheelZoom(0.5, 2.5, 2).onNodeContextMenu(presses::add);
-            if (virtual) builder.virtualize(320, 240);
+            var builder = GraphEditor.builder(graph).onNodeContextMenu(presses::add);
+            if (virtual) builder.virtualize(320, 240).wheelZoom(settings);
+            else builder.wheelZoom(settings.min(), settings.max(), settings.factor());
             try (var ui = new UiRuntime(builder.build(), () -> t -> new Size(t.length() * 6, 10), 37, 29, 720, 320)) {
                 ui.render(canvas);
                 // Anchor at world (10, 10), then scroll over the header at world (40, 38).

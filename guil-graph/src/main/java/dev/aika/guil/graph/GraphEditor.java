@@ -88,7 +88,12 @@ public final class GraphEditor {
 
         /** Sets the wheel zoom limits and multiplier per scroll unit for this view. */
         public Builder wheelZoom(double min, double max, double factor) {
-            wheelZoom = new InfiniteCanvas.WheelZoom(min, max, factor);
+            return wheelZoom(new InfiniteCanvas.WheelZoom(min, max, factor));
+        }
+
+        /** Reuses wheel zoom settings from a canvas or another editor. */
+        public Builder wheelZoom(InfiniteCanvas.WheelZoom settings) {
+            wheelZoom = Objects.requireNonNull(settings, "settings must not be null");
             return this;
         }
 

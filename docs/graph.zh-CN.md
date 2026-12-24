@@ -33,7 +33,7 @@ var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 嵌入已有页面时，给外层容器明确的尺寸。例如在 `Ui.column` 中用 `GraphEditor.create(graph).mount(scope).style(s -> s.grow(1).flexBasis(0))` 占满剩余高度。每次挂载独立保存平移、缩放、层级和折叠状态。节点位置由图共享。
 
 - 拖动空白区域平移，滚轮以指针为中心缩放。按下标题或端口置顶，拖标题移动。
-- `GraphEditor.builder(graph).wheelZoom(0.5, 4, 1.1).build()` 将滚轮缩放范围设为 50%–400%，每正向滚动一个单位放大到原来的 1.1 倍。普通和虚拟化视图均默认为 25%–300%、倍率 1.2。
+- `GraphEditor.builder(graph).wheelZoom(0.5, 4, 1.1).build()` 将滚轮缩放范围设为 50%–400%，每正向滚动一个单位放大到原来的 1.1 倍。用 `.wheelZoom(canvas.wheelZoom())` 可复用已有画布的配置。普通和虚拟化视图均默认为 25%–300%、倍率 1.2。
 - 折叠默认使用 `NodeType.CollapseMode.PORTS`，保留全部端口供接线。像示例中的 **Indicator** 一样，在节点类型上设置 `.collapseMode(NodeType.CollapseMode.TITLE_ONLY)` 可仅保留标题栏。已有连线接到标题栏两侧，左入右出。展开后恢复端口交互和参数值。
 - 从任一端口拖到相反方向的端口接线。从已连接的输入拖到另一输出可更换来源。松开时才校验，目标无效、按 Esc 或丢失捕获都会保留原边。
 - 默认右键单击输入断线。自定义策略允许多条入边时，重连和断开均针对最后添加的入边。全部断开后恢复本地编辑器及其值。
