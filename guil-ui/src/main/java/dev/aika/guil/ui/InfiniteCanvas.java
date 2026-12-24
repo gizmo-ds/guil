@@ -117,6 +117,8 @@ public final class InfiniteCanvas extends CustomNode {
     /** Apply the configured wheel gesture at a host position. Returns false for horizontal-only scrolling. */
     public boolean zoomOnScroll(double hostX, double hostY, double dy) {
         if (dy == 0) return false;
+        // A programmatic zoom can already be outside the wheel range. Never reverse the gesture.
+        if ((dy > 0 && zoom >= wheelZoom.max) || (dy < 0 && zoom <= wheelZoom.min)) return true;
         double next = Math.max(wheelZoom.min, Math.min(wheelZoom.max, zoom * Math.pow(wheelZoom.factor, dy)));
         if (next == zoom) return true;
         double factor = 1 - next / zoom;

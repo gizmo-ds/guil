@@ -128,6 +128,27 @@ class InfiniteCanvasTest {
     }
 
     @Test
+    void outwardScrollAtOrBeyondWheelLimitsConsumesTheGestureWithoutMovingTheCamera() {
+        for (var canvas : List.of(Ui.infiniteCanvas(), Ui.infiniteCanvas(0, new Items()))) {
+            try (var ui = mount(canvas)) {
+                ui.render(PAINT);
+                for (double zoom : new double[]{5, 3, 0.25, 0.1}) {
+                    canvas.camera(7, 9, zoom);
+                    double outward = zoom >= 3 ? 1 : -1;
+                    assertTrue(ui.mouseScroll(40, 30, 0, outward));
+                    assertEquals(zoom, canvas.zoom());
+                    assertEquals(7, canvas.panX());
+                    assertEquals(9, canvas.panY());
+                    assertTrue(ui.mouseScroll(40, 30, 0, -outward));
+                    assertTrue(outward > 0 ? canvas.zoom() < zoom : canvas.zoom() > zoom);
+                    assertEquals(33 / zoom, canvas.worldX(40), 1e-9);
+                    assertEquals(21 / zoom, canvas.worldY(30), 1e-9);
+                }
+            }
+        }
+    }
+
+    @Test
     void customWheelZoomKeepsThePointerFixedAcrossFractionalStepsAndExtremeScales() {
         for (var canvas : List.of(Ui.infiniteCanvas(), Ui.infiniteCanvas(0, new Items()))) {
             try (var ui = mount(canvas)) {
