@@ -212,9 +212,12 @@ public final class Ui {
     public static Collapsible collapsible(String label, UiNode content) { return new Collapsible(label, content); }
     public static Collapsible collapsible(TextContent label, UiNode content) { return new Collapsible(label, content); }
 
-    public static Checkbox checkbox(String label) { return new Checkbox(label); }
-    public static Checkbox checkbox(String label, State<Boolean> checked) { return new Checkbox(label).checked(checked); }
-    public static Checkbox checkbox(TextContent label) { return new Checkbox(label); }
+    /** A checkbox without a label, so no text line or label gap is reserved. */
+    public static Checkbox checkbox() { return new Checkbox(null); }
+    public static Checkbox checkbox(State<Boolean> checked) { return checkbox().checked(checked); }
+    public static Checkbox checkbox(String label) { return checkbox(RichText.plain(label)); }
+    public static Checkbox checkbox(String label, State<Boolean> checked) { return checkbox(label).checked(checked); }
+    public static Checkbox checkbox(TextContent label) { return new Checkbox(Labels.create(label)); }
     public static Checkbox checkbox(TextContent label, State<Boolean> checked) { return checkbox(label).checked(checked); }
 
     /** A boolean switch, optionally bound to a state and labelled like a checkbox. */

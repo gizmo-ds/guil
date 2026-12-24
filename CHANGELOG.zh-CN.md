@@ -15,6 +15,7 @@
 - [下拉菜单](docs/ui.zh-CN.md#虚拟化下拉菜单)可用 `.virtualize(20)` 开启固定行高的虚拟滚动，并配置视口上下额外挂载的行数。
 - `TextArea` 新增可拖动的水平和垂直滚动条，支持与 `ScrollView` 相同的 CSS 部件。
 - 新增[开关控件](docs/ui.zh-CN.md#开关)（`Ui.toggleSwitch(...)`），支持绑定布尔状态、可选的外部标签、响应式开关状态文字、键盘操作和滑块动画，可分别自定义滑轨和滑块的样式与绘制器。
+- `Ui.checkbox()` 和 `Ui.checkbox(checkedState)` 可创建无标签复选框，不再为标签预留空间。
 - [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
 - 可用 `runtime.styleSheet()` 和 `node.styleSheet()` 分别读取全局和局部样式表。

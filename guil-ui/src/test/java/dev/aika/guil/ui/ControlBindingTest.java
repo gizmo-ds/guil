@@ -36,6 +36,21 @@ class ControlBindingTest {
     }
 
     @Test
+    void boundCheckboxReservesTextAndGapOnlyAfterAddingALabel() {
+        try (var runtime = new UiRuntime(scope -> Ui.row(Ui.checkbox(scope.state(true)).style("gap: 6px"))
+            .style("align-items: center"), () -> text -> new Size(text.length(), 20), 100, 30)) {
+            var box = (Checkbox) runtime.root().children().get(0);
+            assertTrue(box.checked());
+            assertEquals(box.indicatorBounds(), box.bounds());
+            box.label("Keep");
+            runtime.layout();
+            assertEquals(box.indicatorBounds().right() + 6, box.children().get(1).bounds().left());
+            assertEquals(20, box.bounds().height());
+            assertTrue(box.checked());
+        }
+    }
+
+    @Test
     void sliderRebindingReplacesItsTwoWayState() {
         AtomicReference<State<Double>> first = new AtomicReference<>();
         AtomicReference<State<Double>> second = new AtomicReference<>();

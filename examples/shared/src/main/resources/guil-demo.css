@@ -101,6 +101,7 @@ collapsible::part(content) { padding: 4px 6px 6px; }
 .tree-demo { background: var(--surface); }
 .tree-demo tree::part(prefix) { margin-inline-end: 0; }
 .tree-demo .folder-icon, .tree-demo .stack-check { margin-inline-end: 8px; }
+.tree-demo .stack-check { padding: 0; }
 .tree-demo tree:not(.show-icons) .folder-icon,
 .tree-demo tree:not(.show-checkboxes) .stack-check { display: none; }
 .tree-demo tree [role="treeitem"][aria-selected="true"] { background: var(--button); }

@@ -235,7 +235,7 @@ class TreeTest {
         List<Tree.Line> lines = new ArrayList<>();
         var theme = UiTheme.builder().metrics(m -> m.treeIndent(20))
             .treeLinePainter((context, line) -> lines.add(line)).build();
-        var prefix = Ui.checkbox("");
+        var prefix = Ui.checkbox();
         var tree = Ui.tree(new Tree.Item("Blocks", new Tree.Item("Stone",
             new Tree.Item("Cobblestone").prefix(prefix)))).expanded(0, true).expanded(1, true).showLines(true);
         try (var runtime = new UiRuntime(scope -> tree, host(theme), 240, 120)) {

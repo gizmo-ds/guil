@@ -65,7 +65,7 @@ public final class DemoScenes {
 
     private static Tree.Item stack(String label, int quantity) {
         return new Tree.Item(label)
-            .prefix(Ui.checkbox("").addClass("stack-check").style("padding: 0; gap: 0"))
+            .prefix(Ui.checkbox().addClass("stack-check"))
             .suffix(Ui.text("× " + quantity));
     }
 

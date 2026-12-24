@@ -180,7 +180,7 @@ class CollapsibleTest {
         try (UiRuntime runtime = new UiRuntime(scope -> {
             State<Boolean> checked = scope.state(false);
             checkedRef.set(checked);
-            Checkbox box = new Checkbox("Keep").checked(checked);
+            Checkbox box = Ui.checkbox("Keep", checked);
             boxRef.set(box);
             Collapsible collapsible = new Collapsible("More", box).expanded(true);
             ref.set(collapsible);

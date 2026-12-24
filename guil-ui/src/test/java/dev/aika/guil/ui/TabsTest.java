@@ -246,7 +246,7 @@ class TabsTest {
         try (UiRuntime runtime = new UiRuntime(scope -> {
             State<Boolean> checked = scope.state(false);
             checkedRef.set(checked);
-            Checkbox box = new Checkbox("Keep").checked(checked);
+            Checkbox box = Ui.checkbox("Keep", checked);
             boxRef.set(box);
             Tabs tabs = new Tabs(new Tabs.Tab("One", TextNode.plain("one", false)), new Tabs.Tab("Two", box));
             ref.set(tabs);

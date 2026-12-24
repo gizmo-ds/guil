@@ -1,9 +1,6 @@
 package dev.aika.guil.ui;
 
-import java.util.function.Consumer;
-import java.util.function.Function;
-
-/** A focusable boolean toggle control with a checkbox indicator and label. */
+/** A focusable boolean toggle control with a checkbox indicator and an optional label. */
 public final class Checkbox extends ToggleControl<Checkbox> {
     @Override
     Checkbox self() { return this; }
@@ -13,12 +10,8 @@ public final class Checkbox extends ToggleControl<Checkbox> {
     private boolean indeterminate;
     private State<Boolean> boundIndeterminate;
 
-    Checkbox(String label) {
-        this(RichText.plain(label));
-    }
-
-    Checkbox(TextContent label) {
-        super(BOX_SIZE, BOX_SIZE, Labels.create(label));
+    Checkbox(UiNode label) {
+        super(BOX_SIZE, BOX_SIZE, label);
         registerParts("indicator", "mark");
     }
 

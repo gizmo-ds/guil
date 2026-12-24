@@ -324,6 +324,8 @@ var palette = new CssParser().register(accent).parse("panel { accent-color: #72d
 
 在文本编辑器上使用 `validator(text -> !text.isBlank())` 可校验当前文本及后续更改。`valid(boolean)` 或 `valid(state)` 可提供额外条件。两种条件同时设置时，必须全部通过。校验会保留输入的文本。未设置校验条件的编辑器、禁用的编辑器和只读编辑器均不匹配 `:valid` 或 `:invalid`。数字框与内部编辑器共享数值校验结果。
 
+树行等只需要复选框、不需要标签的场景可用 `Ui.checkbox()` 或 `Ui.checkbox(checkedState)`。与 `Ui.checkbox("")` 不同，无标签复选框不占用文字行高和标签间距。之后仍可用 `label(...)` 添加标签。
+
 `checkbox.indeterminate(true)` 显示横线，且不改变 `checked`。`:checked` 和 `:indeterminate` 可以同时匹配。用户激活复选框时会清除混合状态，更新绑定的 `State<Boolean>`，并切换选中状态。
 
 切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可选中已展开的下拉框与折叠区。
