@@ -12,6 +12,7 @@
 
 - 新增[树形控件](docs/ui.zh-CN.md#树形控件)（`Ui.tree(...)`），支持自定义前后缀组件、可选连接线（`showLines(true)`）、键盘导航、分别绑定选中与展开状态、CSS 部件和主题绘制器。
 - 树形控件可开启[虚拟滚动](docs/ui.zh-CN.md#虚拟滚动)，采用固定行高，可设置视口上下额外挂载的行数。
+- [下拉菜单](docs/ui.zh-CN.md#虚拟化下拉菜单)可用 `.virtualized(20)` 开启固定行高的虚拟滚动，无需挂载全部选项。
 - 新增[开关控件](docs/ui.zh-CN.md#开关)（`Ui.toggleSwitch(...)`），支持绑定布尔状态、可选的外部标签、响应式开关状态文字、键盘操作和滑块动画，可分别自定义滑轨和滑块的样式与绘制器。
 - [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
@@ -36,6 +37,10 @@
 - 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。
 - `TextNode.runIndexAt(x, y)` 和 `HostTextNode.runIndexAt(x, y)` 返回与 `onRunClick` 一致的源 run 下标。
 - `UiNode.nanoTime()` 可读取绑定的宿主单调时钟。
+
+### 变更
+
+- 下拉菜单改为首次使用时按索引格式化并缓存选项标签，不再预先格式化全部标签。
 
 ### 修复
 

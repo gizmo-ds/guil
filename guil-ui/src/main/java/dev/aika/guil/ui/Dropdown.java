@@ -1,7 +1,10 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.BoxSizing;
+import dev.aika.guil.Layout;
 import dev.aika.guil.Length;
 import dev.aika.guil.Node;
+import dev.aika.guil.Position;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +25,9 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     }
 
     private final List<T> options;
-    private final List<TextContent> labels;
+    private final Function<? super T, ? extends TextContent> formatter;
+    private final TextContent[] labels;
+    private FixedRows rows;
     private final IndicatorButton button;
     private int selectedIndex;
     private State<Integer> boundState;
@@ -38,9 +43,8 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         super(Node.column(button.layout).minWidth(0), List.of(button), false);
         if (options.isEmpty()) throw new IllegalArgumentException("Dropdown requires at least one option");
         this.options = options;
-        Objects.requireNonNull(label, "label must not be null");
-        this.labels = new ArrayList<>(options.size());
-        for (T option : options) labels.add(Objects.requireNonNull(label.apply(option), "label must not be null"));
+        formatter = Objects.requireNonNull(label, "label must not be null");
+        labels = new TextContent[options.size()];
         this.button = button;
         attribute("aria-expanded", "false");
         button.attachParts(this, "arrow");
@@ -55,14 +59,38 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     public T selected() { return options.get(selectedIndex); }
     public boolean isOpen() { return popup != null; }
 
+    /**
+     * Mounts only the visible rows plus one extra on either side. Call while the menu is closed.
+     * Row height includes padding and borders, excludes the menu gap, and clips taller content.
+     * The menu follows the trigger width unless styled explicitly.
+     */
+    public Dropdown<T> virtualized(int rowHeight) {
+        checkMutation();
+        if (isOpen()) throw new IllegalStateException("Choose the row height before opening the menu");
+        FixedRows fixed = new FixedRows(rowHeight);
+        fixed.extent(options.size(), rowHeight);
+        rows = fixed;
+        return this;
+    }
+
+    private TextContent labelAt(int index) {
+        TextContent label = labels[index];
+        if (label == null) {
+            label = Objects.requireNonNull(formatter.apply(options.get(index)), "label must not be null");
+            labels[index] = label;
+        }
+        return label;
+    }
+
     public Dropdown<T> label(int index, String label) { return label(index, RichText.plain(label)); }
 
     /** Updates one option without changing the selection or notifying the change listener. */
     public Dropdown<T> label(int index, TextContent label) {
         checkMutation();
-        labels.set(index, Objects.requireNonNull(label, "label must not be null"));
+        labels[index] = Objects.requireNonNull(label, "label must not be null");
         if (index == selectedIndex) button.label(label);
-        if (isOpen()) ((Button) menu.children.get(index)).label(label);
+        Button option = isOpen() ? menu.optionAt(index) : null;
+        if (option != null) option.label(label);
         return this;
     }
 
@@ -81,10 +109,10 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     /** Selects an option without firing the user change callback. */
     public Dropdown<T> selectedIndex(int index) {
         checkMutation();
-        button.label(labels.get(index));
+        button.label(labelAt(index));
         if (isOpen() && index != selectedIndex) {
-            menu.children.get(selectedIndex).attribute("aria-selected", null);
-            menu.children.get(index).attribute("aria-selected", "true");
+            menu.optionAttribute(selectedIndex, "aria-selected", null);
+            menu.optionAttribute(index, "aria-selected", "true");
         }
         selectedIndex = index;
         return this;
@@ -140,13 +168,16 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         else positionMenu();
     }
 
+    private Menu createMenu() {
+        if (rows != null) return new VirtualMenu();
+        Button[] items = new Button[options.size()];
+        for (int i = 0; i < items.length; i++) items[i] = new Option(i);
+        return new Menu(items);
+    }
+
     private void openMenu() {
         if (isOpen() || runtime == null || disabled() || button.visibleBounds().isEmpty()) return;
-        Button[] items = new Button[options.size()];
-        for (int i = 0; i < items.length; i++) {
-            items[i] = new Option(labels.get(i), i).managedFocus();
-        }
-        menu = new Menu(items);
+        menu = createMenu();
         popup = runtime.showModal(menu, 0, 0).dismissOnBackdropClick(true).onClose(() -> {
             popup = null;
             menu = null;
@@ -171,11 +202,11 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         int maxInset = Math.max(0, (Math.min(viewport.width(), viewport.height()) - 1) / 2);
         int inset = Math.min(runtime.themeFor(button).metrics().dropdownMenuInset(), maxInset);
         var layout = menu.style.layoutStyle();
-        float height = layout.height().resolve(viewport.height());
+        float height = menu.style.declares("height") ? layout.height().resolve(viewport.height()) : Float.NaN;
         int desired = Float.isFinite(height) ? Math.max(0, Math.round(height)) : menu.preferredHeight();
         boolean below = UiOverlay.placeBelow(anchor, desired, viewport);
         int available = below ? viewport.bottom() - anchor.bottom() : anchor.top() - viewport.top();
-        int minimum = menu.children.get(0).bounds.height() + menu.frameHeight();
+        int minimum = menu.rowHeight() + menu.frameHeight();
         int limit = Math.min(viewport.height(), Math.min(desired, Math.max(available, minimum)));
         int minimumWidth = menu.style.declares("width") && !layout.width().isAuto() ? 0 : anchor.width();
         menu.constrain(minimumWidth, viewport.width(), limit, inset);
@@ -209,14 +240,32 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     final class Option extends Button {
         private final int index;
 
-        Option(TextContent label, int index) {
-            super(label);
+        Option(int index) {
+            super(Dropdown.this.labelAt(index));
             this.index = index;
+            managedFocus();
             partOf(Dropdown.this, "option");
             attribute("role", "option");
             if (index == selectedIndex) attribute("aria-selected", "true");
-            defaultStyle(s -> s.flexShrink(0));
+            if (highlighted()) attribute("data-highlighted", "");
+            defaultStyle(s -> {
+                s.flexShrink(0);
+                if (rows != null) s.fillWidth().minWidth(0).height(rows.height()).clip();
+            });
             onClick(() -> choose(index));
+        }
+
+        @Override void syncLayoutStyle() {
+            super.syncLayoutStyle();
+            if (rows == null) return;
+            int height = rows.height();
+            layout.style(layout.style().toBuilder().boxSizing(BoxSizing.BORDER_BOX).position(Position.STATIC)
+                .height(height).minHeight(height).maxHeight(height).margin(0).flexBasis(height)
+                .flexGrow(0).flexShrink(0).build());
+        }
+
+        @Override UiRect clipChildrenTo(UiRect clip) {
+            return rows == null ? super.clipChildrenTo(clip) : clipPaddingBox(clip, true, true);
         }
 
         private boolean highlighted() { return menu != null && menu.highlighted == index; }
@@ -246,20 +295,33 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         }
     }
 
-    private final class Menu extends ScrollView {
-        private static final int VISIBLE_ROWS = 8;
-        private boolean revealHighlight;
+    private class Menu extends ScrollView {
+        static final int VISIBLE_ROWS = 8;
+        int first;
+        boolean revealHighlight;
         private int minWidth = -1;
         private int maxWidth;
         private int maxHeight;
         private int inset;
-        private int highlighted = -1;
+        int highlighted = -1;
 
-        Menu(Button[] items) {
+        Menu(Button... items) {
             super(false, true, items);
             partOf(Dropdown.this, "menu");
-            defaultStyle(s -> s.width(Length.maxContent()));
+            if (rows == null) defaultStyle(s -> s.width(Length.maxContent()));
         }
+
+        Button optionAt(int index) {
+            int offset = index - first;
+            return offset >= 0 && offset < children.size() ? (Button) children.get(offset) : null;
+        }
+
+        void optionAttribute(int index, String name, String value) {
+            Button option = optionAt(index);
+            if (option != null) option.attribute(name, value);
+        }
+
+        int rowHeight() { return children.get(0).bounds.height(); }
 
         int frameHeight() {
             var border = layoutSnapshot().border();
@@ -276,15 +338,17 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         }
 
         void constrain(int minWidth, int maxWidth, int maxHeight, int inset) {
-            int step = children.get(0).bounds.height();
-            if (step > 0) scrollStep(step);
+            if (rows == null && rowHeight() > 0) scrollStep(rowHeight());
             if (this.minWidth == minWidth && this.maxWidth == maxWidth && this.maxHeight == maxHeight && this.inset == inset) return;
             this.minWidth = minWidth;
             this.maxWidth = maxWidth;
             this.maxHeight = maxHeight;
             this.inset = inset;
             // ScrollView keeps its border fixed while padding scrolls with the rows.
-            defaultStyle(s -> s.minWidth(minWidth).maxWidth(maxWidth).maxHeight(maxHeight).border(inset));
+            defaultStyle(s -> {
+                s.minWidth(minWidth).maxWidth(maxWidth).maxHeight(maxHeight).border(inset);
+                if (rows != null) s.width(minWidth).height(maxHeight);
+            });
             revealHighlight = highlighted >= 0;
         }
 
@@ -312,13 +376,16 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         }
 
         void highlight(int index) {
-            UiNode option = children.get(index);
             if (index != highlighted) {
-                if (highlighted >= 0) children.get(highlighted).attribute("data-highlighted", null);
+                optionAttribute(highlighted, "data-highlighted", null);
                 highlighted = index;
-                option.attribute("data-highlighted", "");
+                optionAttribute(index, "data-highlighted", "");
             }
-            scrollIntoView(option);
+            if (rows == null) scrollIntoView(children.get(index));
+            else {
+                revealHighlight = true;
+                runtime.markBoundsDirty();
+            }
         }
 
         @Override
@@ -332,6 +399,74 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
                 default -> { return false; }
             }
             return true;
+        }
+    }
+
+    /** Lay out only the mounted slice, translating its origin into the full scroll range. */
+    private final class VirtualMenu extends Menu {
+        private float pitch;
+        private int paddingTop;
+        private int viewportHeight;
+
+        @Override int rowHeight() { return rows.height(); }
+
+        @Override void syncLayoutStyle() {
+            super.syncLayoutStyle();
+            FixedRows.configureContent(childContainerLayout(), Math.max(0, pitch - rowHeight()));
+        }
+
+        @Override int measuredContentHeight(Layout content) {
+            float step = rows.pitch(style.layoutStyle().gapY(), content);
+            int top = Math.round(content.padding().top());
+            int height = innerViewportHeight();
+            if (pitch != step || paddingTop != top || viewportHeight != height) {
+                pitch = step;
+                paddingTop = top;
+                viewportHeight = height;
+                scrollStep(step);
+                revealHighlight = highlighted >= 0;
+            }
+            return rows.contentHeight(options.size(), pitch, content);
+        }
+
+        @Override int preferredHeight() {
+            int count = Math.min(options.size(), VISIBLE_ROWS);
+            return rows.contentHeight(count, pitch, childContainerLayout().layout()) + frameHeight();
+        }
+
+        @Override int childOriginOffsetY() {
+            return super.childOriginOffsetY() + Math.round(first * pitch);
+        }
+
+        @Override void onAfterLayout() { runtime.afterGeometry(this); }
+
+        @Override void onGeometryReady() {
+            if (runtime == null) return;
+            // Percentage gaps resolve against the content width, not the height of the mounted slice.
+            float gap = pitch - rowHeight();
+            if (childContainerLayout().style().gapY().pixels() != gap) {
+                FixedRows.configureContent(childContainerLayout(), gap);
+                markDirty();
+            }
+            int height = viewportHeight;
+            if (height <= 0) return;
+            if (revealHighlight) {
+                revealHighlight = false;
+                float top = paddingTop + highlighted * pitch;
+                if (top < scrollY() || rowHeight() > height) scrollTo(0, top);
+                else if (top + rowHeight() > scrollY() + height) scrollTo(0, top + rowHeight() - height);
+            }
+            int start = Math.round(scrollY()) - paddingTop;
+            int next = rows.first(options.size(), pitch, start);
+            int end = rows.end(options.size(), pitch, (long) start + height);
+            if (next == first && end - next == children.size()) return;
+            List<Button> window = new ArrayList<>(end - next);
+            for (int index = next; index < end; index++) {
+                Button option = optionAt(index);
+                window.add(option != null ? option : new Option(index));
+            }
+            first = next;
+            replaceChildrenInternal(window);
         }
     }
 }

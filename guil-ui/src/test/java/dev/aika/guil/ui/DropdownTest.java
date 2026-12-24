@@ -4,6 +4,7 @@ import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
@@ -11,6 +12,120 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DropdownTest {
+    @Test
+    void virtualRowsRequirePositiveHeight() {
+        var dropdown = Ui.dropdown("A", "B");
+        assertThrows(IllegalArgumentException.class, () -> dropdown.virtualized(0));
+        assertThrows(IllegalArgumentException.class, () -> dropdown.virtualized(-1));
+    }
+
+    @Test
+    void largeVirtualMenuFormatsOnlyVisitedWindowsAndPaintsAbsoluteIndices() {
+        var formatted = new HashSet<Integer>();
+        var dropdown = Ui.dropdown(IntStream.range(0, 100_000).boxed().toList(), i -> {
+            assertTrue(formatted.add(i), () -> "Formatted twice: " + i);
+            return "Option " + i;
+        }).virtualized(16).selectedIndex(50_000).style(s -> s.width(80));
+        assertTrue(formatted.size() <= 2);
+        record Row(int index, boolean selected, boolean highlighted) { }
+        List<Row> painted = new ArrayList<>();
+        RecordingCanvas canvas = new RecordingCanvas();
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(text.length() * 8, 10), 240, 220)) {
+            runtime.theme(UiTheme.builder().dropdownOptionPainter((ctx, i, selected, highlighted) ->
+                painted.add(new Row(i, selected, highlighted))).build());
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            runtime.render(canvas, -1, -1);
+            assertEquals(dropdown.button().bounds().width(), menu.bounds().width());
+            assertEquals(8 * 16, menu.bounds().height());
+            assertTrue(menu.children().size() <= 12);
+            assertTrue(formatted.size() <= 24);
+            assertEquals(8, painted.size());
+            assertTrue(painted.contains(new Row(50_000, true, true)));
+
+            painted.clear();
+            assertTrue(runtime.keyDown(UiKey.HOME, 0));
+            runtime.render(canvas, -1, -1);
+            assertTrue(painted.contains(new Row(0, false, true)));
+            dropdown.label(99_999, "Last").selectedIndex(99_999);
+            canvas.labels.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals("Last", canvas.labels.get(0));
+
+            painted.clear();
+            canvas.labels.clear();
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            runtime.render(canvas, -1, -1);
+            assertTrue(painted.contains(new Row(99_999, true, true)));
+            assertEquals(2, canvas.labels.stream().filter("Last"::equals).count());
+            assertTrue(menu.children().size() <= 12);
+            assertTrue(formatted.size() <= 48);
+            assertTrue(runtime.keyDown(UiKey.UP, 0));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertEquals(99_998, dropdown.selected());
+        }
+    }
+
+    @Test
+    void virtualRowsKeepTheirOuterHeightAndGapThroughWheelAndPointerSelection() {
+        var dropdown = Ui.dropdown(IntStream.range(0, 100).boxed().toList(), Object::toString)
+            .virtualized(18).style(s -> s.width(70));
+        dropdown.styleSheet(CssStyleSheet.parse("""
+            dropdown::part(menu) { width: 120px; height: 64px; border: 2px solid #123456; gap: 3px; }
+            dropdown::part(option) { height: 40px; padding: 2px; border: 1px solid #abcdef; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(10, 10), 200, 160)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            UiRect box = menu.bounds();
+            assertEquals(120, box.width());
+            assertEquals(64, box.height());
+            int x = box.left() + 5;
+            int y = box.top() + 2;
+            assertEquals(y, menu.children().get(0).bounds().top());
+            assertEquals(18, menu.children().get(0).bounds().height());
+            assertEquals(y + 21, menu.children().get(1).bounds().top());
+            assertTrue(runtime.mouseScroll(x, y, 0, -200));
+            runtime.layout();
+            click(runtime, x, y + 19);
+            assertTrue(dropdown.isOpen());
+            click(runtime, x, y + 21);
+            assertEquals(98, dropdown.selected());
+            assertFalse(dropdown.isOpen());
+        }
+    }
+
+    private static final class RecordingCanvas implements PaintCanvas {
+        final List<String> labels = new ArrayList<>();
+
+        @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { labels.add(text); }
+        @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
+        @Override public void pushClip(int left, int top, int right, int bottom) { }
+        @Override public void popClip() { }
+    }
+
+    @Test
+    void ordinaryDropdownDefersUnselectedLabelsAndCachesByIndexAcrossOpens() {
+        List<String> formatted = new ArrayList<>();
+        var dropdown = Ui.dropdown(List.of("A", "B", "B"), value -> {
+            formatted.add(value);
+            return value;
+        });
+        try (UiRuntime runtime = new UiRuntime(scope -> dropdown, () -> text -> new Size(8, 10), 120, 100)) {
+            assertEquals(List.of("A"), formatted);
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertEquals(List.of("A", "B", "B"), formatted);
+        }
+    }
+
     @Test
     void menuInsetReservesSpaceAndKeepsBorderClicksOutOfOptions() {
         Dropdown<String> dropdown = Ui.dropdown("First", "Second").style(s -> s.width(40));

@@ -524,7 +524,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         return Math.max(0, bounds.right() - bounds.left() - b);
     }
 
-    private int innerViewportHeight() {
+    final int innerViewportHeight() {
         int b = layout.hasLayout()
             ? Math.round(layout.layout().border().top()) + Math.round(layout.layout().border().bottom()) : 0;
         return Math.max(0, bounds.bottom() - bounds.top() - b);

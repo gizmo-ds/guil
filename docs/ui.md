@@ -99,6 +99,18 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
 
+### Virtualized dropdowns
+
+By default, opening a dropdown mounts every option and measures its content. Keep this mode for variable row heights or menus that need to fit the widest label. For long lists, set a fixed row height before opening the menu:
+
+```java
+var cities = Ui.dropdown(cityNames, name -> name).virtualized(20);
+```
+
+The height must be positive, in pixels, including option padding and borders. The menu `gap` is separate. By default the virtual menu matches the trigger width and shows up to eight rows. It mounts only visible options plus one extra on each side where available. Oversized labels can be clipped; increase the row height or set a wider menu. Use `dropdown::part(menu) { width: 240px; height: 120px; }` to override the menu dimensions.
+
+Both modes snapshot the option list and cache labels by index. The formatter runs once per index on first use: the initial trigger label is needed at construction, but other labels may not be formatted until selection, opening or scrolling. Use `dropdown.label(index, text)` to update a cached label.
+
 ### Trees
 
 `Ui.tree(...)` accepts one or more roots. Each `Tree.Item` takes a `String` or `TextContent` label followed by its children.

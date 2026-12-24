@@ -196,7 +196,7 @@ public final class Ui {
         return dropdownContent(options, Labels.plain(label));
     }
 
-    /** Formats each option once, retaining separate nodes for each appearance of its label. */
+    /** Formats each label on first use and caches it by index, independently of the mounted menu rows. */
     public static <T> Dropdown<T> dropdownContent(List<T> options,
             Function<? super T, ? extends TextContent> label) {
         return new Dropdown<>(options, label);

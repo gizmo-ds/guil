@@ -12,6 +12,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 - [Trees](docs/ui.md#trees) (`Ui.tree(...)`) support custom prefix and suffix components, optional connector lines (`showLines(true)`), keyboard navigation, independent selection and expansion bindings, CSS parts and theme painters.
 - Trees support opt-in [virtual scrolling](docs/ui.md#virtual-scrolling) with fixed row heights and configurable overscan.
+- [Dropdowns](docs/ui.md#virtualized-dropdowns) support `.virtualized(20)` to display long menus with fixed-height rows without mounting every option.
 - [Switches](docs/ui.md#switches) (`Ui.toggleSwitch(...)`) support boolean state binding, an optional outer label, reactive on/off labels, keyboard controls, animated thumb movement and separate styles and painters for the track and thumb.
 - The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
@@ -36,6 +37,10 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Update semantic text in place with `TextNode.inlineContent(...)` or bind it to state with `Ui.inlineText(state, formatter)`.
 - `TextNode.runIndexAt(x, y)` and `HostTextNode.runIndexAt(x, y)` return the source run index used by `onRunClick`.
 - `UiNode.nanoTime()` reads the bound host clock.
+
+### Changed
+
+- Dropdowns now format and cache option labels by index on first use instead of formatting every label at construction.
 
 ### Fixed
 

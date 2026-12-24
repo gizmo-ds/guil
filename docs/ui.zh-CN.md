@@ -99,6 +99,18 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
 
+### 虚拟化下拉菜单
+
+默认情况下，打开下拉菜单时会挂载全部选项并测量内容。若各行高度不同，或菜单需要按最宽的标签自动调整宽度，请保留默认模式。选项较多时，可在打开菜单前设置固定行高：
+
+```java
+var cities = Ui.dropdown(cityNames, name -> name).virtualized(20);
+```
+
+行高必须为正数，单位为像素，包含选项的内边距和边框，菜单的 `gap` 另计。虚拟化菜单默认与触发按钮等宽，最多显示八行。除可见选项外，视口上下方各额外挂载一行（如有）。标签过大时可能被裁剪，可增大行高或加宽菜单。用 `dropdown::part(menu) { width: 240px; height: 120px; }` 可指定菜单宽高。
+
+两种模式都会保存选项列表的快照，并按索引缓存标签。每个索引仅在首次需要标签时调用一次格式化函数：构造时就需要触发按钮的初始标签，其他标签可能直到切换选项、打开或滚动菜单时才会格式化。用 `dropdown.label(index, text)` 可更新已缓存的标签。
+
 ### 树形控件
 
 `Ui.tree(...)` 可接收多个根节点。每个 `Tree.Item` 的首个参数是 `String` 或 `TextContent` 标签，其后依次传入子节点。
