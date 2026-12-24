@@ -67,19 +67,11 @@ final class CanvasWindow<K> extends UiNode {
         if (structural) next = CanvasViewport.ALL;
         else if (clip.isEmpty()) next = CanvasViewport.EMPTY;
         else {
-            // The initial layout runs before the host publishes visuals. A pre-positioned
-            // camera must not construct (and immediately discard) the origin's whole window.
-            VisualGeometry projection = geometry;
-            double scale = localGeometry.scale;
-            if (visuals.displayed == Visual.EMPTY && visuals.base != Visual.EMPTY) {
-                projection = canvas.geometry.append(VisualGeometry.local(bounds, visuals.base, 0, 0));
-                scale = visuals.base.zoom();
-            }
-            double left = projection.localX(clip.left()) - bounds.left() + canvas.originX();
-            double top = projection.localY(clip.top()) - bounds.top() + canvas.originY();
-            double right = projection.localX(clip.right()) - bounds.left() + canvas.originX();
-            double bottom = projection.localY(clip.bottom()) - bounds.top() + canvas.originY();
-            double pad = overscan / scale;
+            double left = geometry.localX(clip.left()) - bounds.left() + canvas.originX();
+            double top = geometry.localY(clip.top()) - bounds.top() + canvas.originY();
+            double right = geometry.localX(clip.right()) - bounds.left() + canvas.originX();
+            double bottom = geometry.localY(clip.bottom()) - bounds.top() + canvas.originY();
+            double pad = overscan / localGeometry.scale;
             if (!dirty && area != null && area.left() <= left && area.top() <= top && area.right() >= right && area.bottom() >= bottom
                     && area.right() - area.left() <= right - left + 4 * pad
                     && area.bottom() - area.top() <= bottom - top + 4 * pad) return;

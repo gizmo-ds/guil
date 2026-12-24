@@ -54,6 +54,55 @@ class InfiniteCanvasTest {
     }
 
     @Test
+    void cameraChangesReachProjectionsAndHitsWithoutAnInterveningPaint() {
+        for (boolean virtual : new boolean[]{false, true}) {
+            var canvas = virtual ? Ui.infiniteCanvas(0, new Tiles()) : Ui.infiniteCanvas();
+            if (!virtual) canvas.world().add(Ui.row().style(s -> s.absolute().left(1).top(1).size(16, 16)));
+            try (var ui = mount(canvas)) {
+                var marker = canvas.world().children().get(0);
+                canvas.camera(40, 10, 2);
+                assertProjected(ui, canvas, marker, 64, 34, 12);
+                ui.render(PAINT);
+                canvas.panBy(-30, 20);
+                assertProjected(ui, canvas, marker, 34, 54, 12);
+                assertTrue(canvas.zoomOnScroll(10, 30, 1));
+                assertProjected(ui, canvas, marker, 46, 66, 15);
+                ui.render(PAINT);
+                assertProjected(ui, canvas, marker, 46, 66, 15);
+            }
+        }
+    }
+
+    private static void assertProjected(UiRuntime ui, InfiniteCanvas canvas, UiNode marker,
+                                        double x, double y, double coordinate) {
+        assertEquals(coordinate, canvas.worldX(x), 1e-9);
+        assertEquals(coordinate, canvas.worldY(y), 1e-9);
+        assertEquals(x, canvas.hostFromWorldX(coordinate), 1e-9);
+        assertEquals(y, canvas.hostFromWorldY(coordinate), 1e-9);
+        assertSame(marker, ui.hitTest(x, y));
+    }
+
+    @Test
+    void pendingOuterCameraIsIncludedWhenZoomingAnInnerCanvas() {
+        var outer = Ui.infiniteCanvas();
+        var inner = Ui.infiniteCanvas();
+        inner.style(s -> s.absolute().left(5).top(4).size(40, 30));
+        outer.world().add(inner);
+        try (var ui = mount(outer)) {
+            ui.render(PAINT);
+            outer.camera(10, 8, 2);
+            assertEquals(10, inner.worldX(40), 1e-9);
+            assertEquals(10, inner.worldY(36), 1e-9);
+            assertTrue(inner.zoomOnScroll(40, 36, 1));
+            assertEquals(10, inner.worldX(40), 1e-9);
+            assertEquals(10, inner.worldY(36), 1e-9);
+            ui.render(PAINT);
+            assertEquals(40, inner.hostFromWorldX(10), 1e-9);
+            assertEquals(36, inner.hostFromWorldY(10), 1e-9);
+        }
+    }
+
+    @Test
     void cameraProjectionAndWheelLimitsAgreeWithTheRenderedWorld() {
         var canvas = Ui.infiniteCanvas();
         try (var ui = mount(canvas)) {
@@ -375,6 +424,10 @@ class InfiniteCanvasTest {
         try (UiRuntime runtime = mount(canvas)) {
             for (int base : new int[]{1_000_000_000, -1_000_000_000}) {
                 canvas.camera(10 - base, 20 - base, 1);
+                assertEquals(base, canvas.worldX(10));
+                assertEquals(base, canvas.worldY(20));
+                assertEquals(11, canvas.hostFromWorldX(base + 1));
+                assertSame(runtime.hitTest(10, 20), canvas.world().children().get(0));
                 runtime.render(PAINT);
                 assertEquals(List.of(runtime.hitTest(10, 20), runtime.hitTest(11, 21)), canvas.world().children());
                 assertEquals(base + 1, canvas.worldX(11));

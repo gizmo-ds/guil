@@ -130,7 +130,7 @@ board.add(Ui.button("Reset").onClick(() -> board.camera(0, 0, 1))
     .style(s -> s.absolute().left(8).top(8)));
 ```
 
-The host must support clipping and transforms. Render after camera changes before hit testing. `camera(x, y, scale)` sets translation in viewport pixels and zoom (0.001–1024; the wheel uses 0.25–3). Convert host coordinates with `worldX()` / `worldY()` and back with `hostFromWorldX()` / `hostFromWorldY()`. Virtual canvases rebase layout near the camera for precision: supply absolute world coordinates, not offsets from `originX()` / `originY()`.
+The host must support clipping and transforms. `camera(x, y, scale)` sets translation in viewport pixels and zoom (0.001–1024). Coordinate queries and hit tests see camera changes before the next paint in both modes. Convert host coordinates with `worldX()` / `worldY()` and back with `hostFromWorldX()` / `hostFromWorldY()`. Virtual canvases rebase layout near the camera for precision: supply absolute world coordinates, not offsets from `originX()` / `originY()`.
 
 For a virtual board, let the source own the world children. This example preloads 64 viewport pixels around the visible area:
 

@@ -2,8 +2,9 @@ package dev.aika.guil.ui;
 
 /**
  * Clipped viewport with an unbounded world. Drag the background to pan; the wheel zooms
- * around the pointer. Requires a transform-capable host. As with other visuals, render
- * before hit testing a changed camera. Create one instance per view via {@link Ui#infiniteCanvas()}.
+ * around the pointer. Requires a transform-capable host. Camera changes are available to
+ * coordinate queries and hit testing before the next paint. Create one instance per view
+ * via {@link Ui#infiniteCanvas()}.
  */
 public final class InfiniteCanvas extends CustomNode {
     private final UiNode world;
@@ -27,11 +28,26 @@ public final class InfiniteCanvas extends CustomNode {
     public double originX() { return originX; }
     public double originY() { return originY; }
 
+    @Override void onMount(UiRuntime owner) {
+        // The initial layout selects virtual items before the first paint.
+        world.visuals.publish();
+    }
+
+    private VisualGeometry projection(UiNode node) {
+        return runtime == null ? node.geometry : runtime.currentGeometry(node);
+    }
+
     /** Inverse projection from host coordinates, including transforms outside this viewport. */
-    public double worldX(double hostX) { return world.localX(hostX) - world.bounds.left() + originX; }
-    public double worldY(double hostY) { return world.localY(hostY) - world.bounds.top() + originY; }
-    public double hostFromWorldX(double x) { return world.hostX(world.bounds.left() + (x - originX)); }
-    public double hostFromWorldY(double y) { return world.hostY(world.bounds.top() + (y - originY)); }
+    public double worldX(double hostX) { return projection(world).localX(hostX) - world.bounds.left() + originX; }
+    public double worldY(double hostY) { return projection(world).localY(hostY) - world.bounds.top() + originY; }
+    public double hostFromWorldX(double x) {
+        VisualGeometry g = projection(world);
+        return g.x + g.scale * (world.bounds.left() + (x - originX));
+    }
+    public double hostFromWorldY(double y) {
+        VisualGeometry g = projection(world);
+        return g.y + g.scale * (world.bounds.top() + (y - originY));
+    }
 
     /** Project a world child's untransformed layout coordinate for a painter on the viewport. */
     public double projectX(double layoutX) { return panX + zoom * originX + (1 - zoom) * world.bounds.left() + zoom * layoutX; }
@@ -59,11 +75,7 @@ public final class InfiniteCanvas extends CustomNode {
         panX = x;
         panY = y;
         zoom = scale;
-        if (world instanceof CanvasWindow<?> && runtime != null) {
-            // A query and hit test may run between pointer events, before the next paint.
-            world.visuals.resolve(world, runtime.themeFor(world), false, false, false, runtime.nanoTime());
-            if (world.visuals.publish()) runtime.markBoundsDirty();
-        }
+        if (runtime != null) runtime.publishCamera(world);
         if (ox != originX || oy != originY) {
             originX = ox;
             originY = oy;
@@ -76,8 +88,9 @@ public final class InfiniteCanvas extends CustomNode {
         if (dy == 0) return false;
         double next = Math.max(0.25, Math.min(3, zoom * Math.pow(1.2, dy)));
         double factor = 1 - next / zoom;
-        double px = localX(hostX) - world.bounds.left();
-        double py = localY(hostY) - world.bounds.top();
+        VisualGeometry viewport = projection(this);
+        double px = viewport.localX(hostX) - world.bounds.left();
+        double py = viewport.localY(hostY) - world.bounds.top();
         camera(panX + (px - panX) * factor, panY + (py - panY) * factor, next);
         return true;
     }

@@ -57,7 +57,8 @@ public final class UiRuntime implements AutoCloseable {
     private double hoverX = Double.NaN;
     private double hoverY = Double.NaN;
     private boolean needsViewportClip;
-    private boolean transforms;
+    // Cameras can publish before the host supplies its first PaintCanvas.
+    private boolean transforms = true;
     private UiNode tooltipAnchor;
     private Object tooltipContent;
     private UiOverlay hoverTooltip;
@@ -642,6 +643,23 @@ public final class UiRuntime implements AutoCloseable {
         } finally {
             phase = PHASE_IDLE;
         }
+    }
+
+    void publishCamera(UiNode world) {
+        world.visuals.resolve(world, themeFor(world), hovered == world, isPressed(world, hoverX, hoverY),
+            focused == world, nanoTime());
+        publishVisual(world);
+    }
+
+    // Projection queries may run in an input callback. Compose just the published
+    // path, without laying out the tree or mounting a new window mid-dispatch.
+    VisualGeometry currentGeometry(UiNode node) {
+        if (!boundsDirty || !transforms) return node.geometry;
+        VisualGeometry result = VisualGeometry.IDENTITY;
+        for (UiNode cur = node; cur != null; cur = cur.parent) {
+            if (cur.visuals != null) result = VisualGeometry.local(cur.bounds, cur.visuals).append(result);
+        }
+        return result;
     }
 
     private void publishVisual(UiNode node) {
