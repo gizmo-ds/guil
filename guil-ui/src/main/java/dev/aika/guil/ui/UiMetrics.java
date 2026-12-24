@@ -70,7 +70,7 @@ public record UiMetrics(
             treeIndent = metrics.treeIndent;
         }
 
-        /** Positive track thickness (default 4). Use {@link ScrollView#showScrollbar} to hide tracks. */
+        /** Positive track thickness (default 4). Hide tracks with {@link ScrollView#showScrollbar} or {@link TextArea#showScrollbar}. */
         public Builder scrollbarThickness(int pixels) { scrollbarThickness = pixels; return this; }
         /** Defaults to {@link UiMetrics#AUTO_INDICATOR}. Use -1 for a natural glyph or 0 to hide the slot. */
         public Builder dropdownArrowWidth(int pixels) { dropdownArrowWidth = pixels; return this; }

@@ -379,7 +379,9 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
 | `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
 
-Each scroll axis has its own `scrollbar` selector and part state. `scrollView.scrollbarTrack(true)` and `scrollView.scrollbarThumb(true)` return the vertical handles. Pass `false` for horizontal.
+`TextArea` enables scrollbars by default on each axis where text overflows. Users can click the track or drag the thumb. Call `textArea.showScrollbar(false)` to turn off both bars. A custom painter for the entire editor replaces the built-in scrollbars, while a `surfacePainter` keeps them.
+
+On both `ScrollView` and `TextArea`, each axis has its own `scrollbar` selector and part state. `scrollbarTrack(true)` and `scrollbarThumb(true)` return the vertical handles. Pass `false` for horizontal. The default theme uses transparent colors, so set the track and thumb backgrounds to make the bars visible:
 
 ```css
 scrollbar::part(track) { background: #202830; }

@@ -19,6 +19,20 @@ public final class TextArea extends TextEditor<TextArea> {
 
     private int scrollX;
     private int scrollY;
+    private int maxScrollX;
+    private int maxScrollY;
+    private UiRect viewport = UiRect.EMPTY;
+    private boolean showScrollbar = true;
+    private final Scrollbars scrollbars = new Scrollbars(this, true, true) {
+        @Override int viewportSpan(boolean vertical) { return vertical ? viewport.height() : viewport.width(); }
+        @Override float maxScroll(boolean vertical) { return vertical ? maxScrollY : maxScrollX; }
+        @Override float offset(boolean vertical) { return vertical ? scrollY : scrollX; }
+        @Override void scrollTo(boolean vertical, float offset) {
+            int target = Math.round(offset);
+            if (vertical) setScroll(scrollX, clamp(target, 0, maxScrollY));
+            else setScroll(clamp(target, 0, maxScrollX), scrollY);
+        }
+    };
     private int desiredCaretX = -1;
     private int[] lineStarts = {0};
     private int[] lineWidths;
@@ -39,13 +53,39 @@ public final class TextArea extends TextEditor<TextArea> {
     /** Number of hard lines, including a trailing empty line after a final newline. */
     public int lineCount() { return lineStarts().length; }
 
+    /** Show tracks on overflowing axes (the default). Hiding them does not disable scrolling. */
+    public TextArea showScrollbar(boolean show) {
+        checkMutation();
+        if (showScrollbar != show) {
+            showScrollbar = show;
+            if (runtime != null) runtime.markBoundsDirty();
+        }
+        return this;
+    }
+
+    public StylePart scrollbarThumb(boolean vertical) { return scrollbars.thumb(vertical); }
+    public StylePart scrollbarTrack(boolean vertical) { return scrollbars.track(vertical); }
+
+    @Override public TextArea painter(CustomPainter painter) {
+        boolean changed = (this.painter == null) != (painter == null);
+        super.painter(painter);
+        if (changed && runtime != null) runtime.markBoundsDirty();
+        return this;
+    }
+
+    @Override void preparePartHosts() { scrollbars.preparePartHosts(); }
+    @Override boolean activatesPart(StylePart part) { return scrollbars.activates(part); }
+    @Override CursorShape defaultCursor(double x, double y) {
+        return scrollbars.contains(x, y) ? CursorShape.DEFAULT : CursorShape.TEXT;
+    }
+
     @Override int rows() { return lineCount(); }
     @Override String sanitizeText(String value) { return TextEditing.normalizeLineEndings(value); }
     @Override String sanitizePaste(String value) { return TextEditing.normalizeMultiline(value); }
     @Override void onTextUnchanged() { ensureCaretVisible(); }
     @Override void onFullTextChanged() { rebuildLineStarts(); desiredCaretX = -1; }
-    @Override void onAfterTextReset() { ensureCaretVisible(); }
-    @Override void onAfterCommit() { desiredCaretX = -1; ensureCaretVisible(); }
+    @Override void onAfterTextReset() { updateViewport(); ensureCaretVisible(); }
+    @Override void onAfterCommit() { desiredCaretX = -1; updateViewport(); ensureCaretVisible(); }
     @Override void onAfterCursorMove() { ensureCaretVisible(); }
     @Override void onBeforeCharTyped() { desiredCaretX = -1; }
     @Override void onBeforeSelectAll() { desiredCaretX = -1; }
@@ -55,6 +95,7 @@ public final class TextArea extends TextEditor<TextArea> {
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || disabled) return false;
+        if (scrollbars.press(x, y)) return true;
         desiredCaretX = -1;
         moveCursor(cursorAt(x, y), false);
         return true;
@@ -63,19 +104,36 @@ public final class TextArea extends TextEditor<TextArea> {
     @Override
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         if (button != 0 || disabled) return false;
+        if (scrollbars.drag(x, y)) return true;
         desiredCaretX = -1;
         moveCursor(cursorAt(x, y), true);
         return true;
     }
 
+    @Override boolean onMouseUp(double x, double y, int button, boolean inside) {
+        if (button == 0) scrollbars.release();
+        return super.onMouseUp(x, y, button, inside);
+    }
+
+    @Override void onMouseCancel(int button) { scrollbars.release(); }
+
+    @Override void onUnmount() {
+        scrollbars.release();
+        super.onUnmount();
+    }
+
     @Override
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) {
         if (disabled || runtime == null) return false;
-        int nextX = scrollTarget(scrollX, isRtl() ? -deltaX : deltaX, maxScrollX());
-        int nextY = scrollTarget(scrollY, deltaY, maxScrollY());
-        if (nextX == scrollX && nextY == scrollY) return false;
-        scrollX = nextX;
-        scrollY = nextY;
+        return setScroll(scrollTarget(scrollX, isRtl() ? -deltaX : deltaX, maxScrollX),
+            scrollTarget(scrollY, deltaY, maxScrollY));
+    }
+
+    private boolean setScroll(int x, int y) {
+        if (x == scrollX && y == scrollY) return false;
+        scrollX = x;
+        scrollY = y;
+        runtime.invalidateHover();
         return true;
     }
 
@@ -246,12 +304,11 @@ public final class TextArea extends TextEditor<TextArea> {
 
     private int pageLines() {
         if (runtime == null) return 1;
-        int height = contentBounds().height();
-        return Math.max(1, height / lineHeight(runtime.textMeasurer()));
+        return Math.max(1, viewport.height() / lineHeight(runtime.textMeasurer()));
     }
 
     private TextCaret cursorAt(double x, double y) {
-        UiRect content = contentBounds();
+        UiRect content = viewport;
         TextMeasurer measurer = runtime.textMeasurer();
         int[] starts = lineStarts();
         int lineHeight = lineHeight(measurer);
@@ -263,7 +320,7 @@ public final class TextArea extends TextEditor<TextArea> {
 
     private TextCaret indexAtLineX(int[] starts, int line, double localX, TextMeasurer measurer) {
         TextEditing.Line row = row(starts, line, measurer, isRtl());
-        return row.hitTest(localX - row.alignment(contentBounds().width()));
+        return row.hitTest(localX - row.alignment(viewport.width()));
     }
 
     private TextEditing.Line row(int[] starts, int line, TextMeasurer measurer, boolean rtl) {
@@ -277,7 +334,7 @@ public final class TextArea extends TextEditor<TextArea> {
         int line = lineIndex(starts, cursor());
         TextEditing.Line row = row(starts, line, measurer, rtl);
         visibleRows.put(line, row);
-        return row.offset(caret) + row.alignment(contentBounds().width());
+        return row.offset(caret) + row.alignment(viewport.width());
     }
 
     private int caretLine() {
@@ -318,13 +375,6 @@ public final class TextArea extends TextEditor<TextArea> {
         return low;
     }
 
-    private int maxScrollX() {
-        if (runtime == null) return 0;
-        int contentWidth = contentBounds().width();
-        if (contentWidth <= 0) return 0;
-        return Math.max(0, textWidth(runtime.textMeasurer()) - contentWidth + 1);
-    }
-
     @Override
     int textWidth(TextMeasurer measurer) {
         boolean rtl = isRtl();
@@ -347,18 +397,21 @@ public final class TextArea extends TextEditor<TextArea> {
         return widestLineWidth;
     }
 
-    private int maxScrollY() {
-        if (runtime == null) return 0;
-        int contentHeight = contentBounds().height();
-        if (contentHeight <= 0) return 0;
-        int lineHeight = lineHeight(runtime.textMeasurer());
-        long max = (long) lineStarts().length * lineHeight - contentHeight;
-        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, max));
+    private void updateViewport() {
+        if (runtime == null || !hasLayout()) return;
+        scrollbars.shown = showScrollbar && painter == null && runtime.themeFor(this).textAreaPainter() == null;
+        scrollbars.updateBounds();
+        TextMeasurer measurer = runtime.textMeasurer();
+        long width = (long) textWidth(measurer) + 1; // Include the trailing caret.
+        long height = (long) lineCount() * lineHeight(measurer);
+        viewport = scrollbars.insetViewport(contentBounds(), width, height);
+        maxScrollX = viewport.width() == 0 ? 0 : (int) Math.max(0, width - viewport.width());
+        maxScrollY = viewport.height() == 0 ? 0 : (int) Math.max(0, Math.min(Integer.MAX_VALUE, height - viewport.height()));
     }
 
     private void ensureCaretVisible() {
         if (runtime == null || !hasLayout()) return;
-        UiRect content = contentBounds();
+        UiRect content = viewport;
         if (content.width() <= 0 || content.height() <= 0) return;
         TextMeasurer measurer = runtime.textMeasurer();
         int lineHeight = lineHeight(measurer);
@@ -371,12 +424,7 @@ public final class TextArea extends TextEditor<TextArea> {
         int nextY = scrollY;
         if (caretTop < nextY) nextY = caretTop;
         else if (caretBottom > nextY + content.height()) nextY = caretBottom - content.height();
-        nextX = clamp(nextX, 0, maxScrollX());
-        nextY = clamp(nextY, 0, maxScrollY());
-        if (nextX != scrollX || nextY != scrollY) {
-            scrollX = nextX;
-            scrollY = nextY;
-        }
+        setScroll(clamp(nextX, 0, maxScrollX), clamp(nextY, 0, maxScrollY));
     }
 
     private static int clamp(int value, int min, int max) {
@@ -403,10 +451,12 @@ public final class TextArea extends TextEditor<TextArea> {
 
     @Override
     void onAfterLayout() {
-        if (runtime == null || !hasLayout()) return;
-        scrollX = clamp(scrollX, 0, maxScrollX());
-        scrollY = clamp(scrollY, 0, maxScrollY());
+        updateViewport();
+        scrollX = clamp(scrollX, 0, maxScrollX);
+        scrollY = clamp(scrollY, 0, maxScrollY);
     }
+
+    @Override void paintOverlay(PaintContext context) { scrollbars.paint(context); }
 
     @Override
     void paintSelf(PaintContext context) {
@@ -415,7 +465,7 @@ public final class TextArea extends TextEditor<TextArea> {
         UiTheme theme = context.theme();
         if (!paintEditorSurface(context, theme.textAreaPainter(), theme.textAreaSurfacePainter())) return;
 
-        UiRect content = contentBounds();
+        UiRect content = viewport;
         UiRect inner = content.intersect(visible);
         if (inner.isEmpty()) return;
 

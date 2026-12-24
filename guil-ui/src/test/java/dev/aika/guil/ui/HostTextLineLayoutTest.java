@@ -144,11 +144,13 @@ class HostTextLineLayoutTest {
             assertEquals(1, area.cursor(), "the first stop after f is at 3 natural pixels, 6 scaled");
             assertTrue(runtime.mouseUp(box.left() + 6, box.top() + 14, 0));
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
-            assertEquals(6 * metrics.advance * 2 - box.width() + 1, area.scrollX());
+            // Both lines exactly fill the height before the horizontal track takes space.
+            int visibleWidth = box.width() - UiMetrics.DEFAULT.scrollbarThickness();
+            assertEquals(6 * metrics.advance * 2 - visibleWidth + 1, area.scrollX());
             area.removeClass("zoom");
             runtime.layout();
             assertEquals(20, area.contentBounds().height());
-            assertEquals(6 * metrics.advance - box.width() + 1, area.scrollX());
+            assertEquals(6 * metrics.advance - visibleWidth + 1, area.scrollX());
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Direction;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
@@ -180,6 +181,150 @@ class TextAreaTest {
 
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             assertEquals(81, area.scrollX());
+        }
+    }
+
+    private static TextArea overflowingArea() {
+        return new TextArea().text("abcdefghijklmnopqrst\n".repeat(9) + "abcdefghijklmnopqrst")
+            .style(s -> s.size(100, 60).padding(10, 10));
+    }
+
+    @Test
+    void draggingBothThumbsPreservesSelectionAndReleasesBackToText() {
+        for (boolean readOnly : List.of(false, true)) {
+            TextArea area = overflowingArea().readOnly(readOnly);
+            AtomicReference<String> clipboard = new AtomicReference<>("");
+            try (UiRuntime runtime = new UiRuntime(scope -> area, clipboardHost(clipboard), 100, 60)) {
+                assertTrue(runtime.focus(area));
+                assertTrue(runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT));
+                assertTrue(runtime.mouseDown(98, 5, 0));
+                assertTrue(runtime.mouseDrag(98, 80, 0, 0, 75));
+                assertTrue(runtime.mouseUp(98, 80, 0));
+                assertEquals(60, area.scrollY());
+                assertTrue(runtime.mouseDown(5, 58, 0));
+                assertTrue(runtime.mouseDrag(120, 58, 0, 115, 0));
+                assertTrue(runtime.mouseUp(120, 58, 0));
+                assertEquals(121, area.scrollX());
+                assertEquals(60, area.scrollY());
+                assertEquals(1, area.cursor());
+                assertTrue(runtime.keyDown(UiKey.C, KeyModifiers.CONTROL));
+                assertEquals("a", clipboard.get());
+
+                assertTrue(runtime.mouseDown(29, 15, 0));
+                assertTrue(runtime.mouseDrag(49, 15, 0, 20, 0));
+                assertTrue(runtime.mouseUp(49, 15, 0));
+                assertTrue(runtime.keyDown(UiKey.C, KeyModifiers.CONTROL));
+                assertEquals("op", clipboard.get());
+            }
+        }
+    }
+
+    @Test
+    void rtlThumbMovesLeftAndVerticalTrackUsesTheLeftEdge() {
+        TextArea area = overflowingArea().style(s -> s.direction(Direction.RTL));
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 100, 60)) {
+            assertTrue(runtime.mouseDown(95, 58, 0));
+            assertTrue(runtime.mouseDrag(2, 58, 0, -93, 0));
+            assertTrue(runtime.mouseUp(2, 58, 0));
+            assertEquals(121, area.scrollX());
+            assertEquals(0, area.scrollY());
+            assertTrue(runtime.mouseDown(2, 50, 0));
+            assertTrue(runtime.mouseUp(2, 50, 0));
+            assertTrue(area.scrollY() > 0);
+            assertEquals(0, area.cursor());
+        }
+    }
+
+    @Test
+    void scrollbarPartsStyleOnlyTheHoveredOrCapturedAxis() {
+        TextArea area = overflowingArea();
+        area.styleSheet(CssStyleSheet.parse("""
+            scrollbar[orientation=vertical]::part(track) { width: 10px; }
+            scrollbar[orientation=horizontal]::part(track) { height: 10px; }
+            scrollbar::part(thumb):hover { background-color: #112233; }
+            scrollbar::part(thumb):active { background-color: #445566; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 100, 60)) {
+            StylePart vertical = area.scrollbarThumb(true);
+            StylePart horizontal = area.scrollbarThumb(false);
+            runtime.mouseMove(92, 5);
+            assertEquals(0xff112233, vertical.style().backgroundColor());
+            assertTrue(runtime.mouseDown(92, 5, 0));
+            assertTrue(runtime.mouseDrag(50, 25, 0, -42, 20));
+            assertEquals(0xff445566, vertical.style().backgroundColor());
+            assertFalse(horizontal.active());
+            assertTrue(runtime.mouseUp(50, 25, 0));
+            assertFalse(vertical.active());
+            runtime.mouseMove(5, 52);
+            assertEquals(0xff112233, horizontal.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void hidingScrollbarsRemovesPaintAndTrackHitsButKeepsWheelScrolling() {
+        record Bar(boolean vertical, UiRect track, UiRect thumb) { }
+        List<Bar> bars = new ArrayList<>();
+        TextArea area = overflowingArea();
+        area.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(6))
+            .scrollbarPainter((context, vertical, track, thumb) -> bars.add(new Bar(vertical, track, thumb)))
+            .build());
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 100, 60)) {
+            runtime.render(new RecordingCanvas());
+            assertEquals(List.of(
+                new Bar(true, new UiRect(94, 0, 100, 60), new UiRect(94, 0, 100, 24)),
+                new Bar(false, new UiRect(0, 54, 100, 60), new UiRect(0, 54, 40, 60))), bars);
+            bars.clear();
+            area.showScrollbar(false);
+            runtime.render(new RecordingCanvas());
+            assertTrue(bars.isEmpty());
+            assertTrue(runtime.mouseDown(98, 45, 0));
+            assertTrue(runtime.mouseUp(98, 45, 0));
+            assertTrue(area.cursor() > 0);
+            assertEquals(0, area.scrollY());
+            assertTrue(runtime.mouseScroll(50, 30, 0, -1));
+            assertEquals(20, area.scrollY());
+        }
+    }
+
+    @Test
+    void overflowingRowsMakeRoomForBothTracksAndReleaseItWhenTextShrinks() {
+        TextArea area = Ui.textArea().text("123456789\n".repeat(3) + "123456789").style(s -> s.size(94, 40));
+        area.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(6)).build());
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 94, 40)) {
+            assertTrue(runtime.focus(area));
+            assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
+            assertEquals(0, area.scrollX());
+            assertEquals(0, area.scrollY());
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertTrue(runtime.keyDown(UiKey.UP, 0));
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            assertEquals(3, area.scrollX(), "vertical track leaves 88 px for text and caret");
+            assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
+            assertEquals(16, area.scrollY(), "horizontal track leaves 34 px for five rows");
+            assertTrue(runtime.keyDown(UiKey.BACKSPACE, 0));
+            assertEquals(0, area.scrollX());
+            assertEquals(0, area.scrollY());
+            assertEquals(CursorShape.TEXT, runtime.cursorAt(93, 39));
+        }
+    }
+
+    @Test
+    void fullPainterReplacesScrollbarHitsAndHidingDuringDragDoesNotSelectText() {
+        TextArea area = overflowingArea();
+        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 100, 60)) {
+            assertEquals(CursorShape.DEFAULT, runtime.cursorAt(98, 5));
+            assertTrue(runtime.mouseDown(98, 5, 0));
+            area.showScrollbar(false);
+            assertTrue(runtime.mouseDrag(30, 30, 0, -68, 25));
+            assertTrue(runtime.mouseUp(30, 30, 0));
+            assertEquals(0, area.cursor());
+            assertEquals(0, area.scrollY());
+            area.showScrollbar(true).painter(ctx -> ctx.canvas().fillRect(0, 0, 100, 60, 0xff112233));
+            assertEquals(CursorShape.TEXT, runtime.cursorAt(98, 5));
+            area.painter(null);
+            assertEquals(CursorShape.DEFAULT, runtime.cursorAt(98, 5));
+            area.theme(UiTheme.builder().textAreaPainter(ctx -> ctx.canvas().drawText("custom", 0, 0, -1, false)).build());
+            assertEquals(CursorShape.TEXT, runtime.cursorAt(98, 5));
         }
     }
 

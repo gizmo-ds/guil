@@ -104,6 +104,7 @@ public final class UiTheme {
 
     boolean layoutDiffers(UiTheme other) {
         return !metrics.equals(other.metrics)
+            || (textAreaPainter == null) != (other.textAreaPainter == null)
             || (dropdownArrowPainter == null) != (other.dropdownArrowPainter == null)
             || (cycleIndicatorPainter == null) != (other.cycleIndicatorPainter == null);
     }
@@ -170,7 +171,7 @@ public final class UiTheme {
     public CustomPainter cycleIndicatorPainter() { return cycleIndicatorPainter; }
     /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
     public CustomPainter panelPainter() { return panelPainter; }
-    /** Optional painter for {@link ScrollView} scrollbars. A {@code null} value uses track and thumb colors. */
+    /** Optional painter for {@link ScrollView} and {@link TextArea} scrollbars. Null uses track and thumb colors. */
     public ScrollbarPainter scrollbarPainter() { return scrollbarPainter; }
 
     public static final class Builder {
