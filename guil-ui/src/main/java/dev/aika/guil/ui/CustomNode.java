@@ -3,24 +3,15 @@ package dev.aika.guil.ui;
 import dev.aika.guil.Measure;
 import dev.aika.guil.Node;
 
-import java.util.List;
-import java.util.function.Consumer;
-
-/** Extensible UI node with custom measurement, painting, post-layout callbacks, and input hooks. */
-public sealed class CustomNode extends FluentNode<CustomNode> permits InfiniteCanvas {
+/** UI node with custom measurement, painting, post-layout callbacks, and input hooks. */
+public final class CustomNode extends CustomControl<CustomNode> {
     @Override
     CustomNode self() { return this; }
 
-    private CustomPainter painter;
-    private CustomInputHandler inputHandler;
-    private Consumer<CustomNode> onLayout;
-    private boolean focusable;
-
-    CustomNode() { super(Node.leaf(), List.of(), true); }
+    CustomNode() { this(null, null); }
 
     CustomNode(Measure measure, CustomPainter painter) {
-        super(measure == null ? Node.leaf() : Node.leaf(measure), List.of(), true);
-        this.painter = painter;
+        super(measure == null ? Node.leaf() : Node.leaf(measure), painter);
     }
 
     /** Sets or clears the measurement callback (requires no children). */
@@ -40,49 +31,4 @@ public sealed class CustomNode extends FluentNode<CustomNode> permits InfiniteCa
         markDirty();
         return this;
     }
-
-    /** Sets or clears the painter for this node. */
-    public CustomNode painter(CustomPainter painter) { checkMutation(); this.painter = painter; return this; }
-
-    /** Invoked after layout updates this node's bounds. */
-    public CustomNode onLayout(Consumer<CustomNode> callback) { checkMutation(); this.onLayout = callback; return this; }
-
-    public CustomNode onInput(CustomInputHandler handler) {
-        checkMutation();
-        this.inputHandler = handler;
-        notifyAvailability();
-        return this;
-    }
-
-    /** Controls whether this node participates in Tab focus traversal. */
-    public CustomNode focusable(boolean focusable) {
-        checkMutation();
-        if (this.focusable != focusable) { this.focusable = focusable; notifyAvailability(); }
-        return this;
-    }
-
-    public boolean focusable() { return focusable; }
-    public CustomNode disabled(boolean disabled) { setDisabled(disabled); return this; }
-    public CustomNode disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
-    public boolean disabled() { return disabled; }
-
-    @Override boolean isFocusableNode() { return focusable; }
-    @Override boolean capturesTextInput() { return inputHandler != null && inputHandler.capturesTextInput(this); }
-    @Override boolean isInteractiveHit() { return focusable || inputHandler != null; }
-    @Override boolean isScrollable() { return inputHandler != null; }
-    @Override void onAfterLayout() { if (onLayout != null) onLayout.accept(this); }
-
-    @Override
-    void paintSelf(PaintContext context) {
-        super.paintSelf(context);
-        if (painter != null && !context.visibleBounds().isEmpty()) painter.paint(context);
-    }
-
-    @Override boolean onMouseDown(double x, double y, int button) { return inputHandler != null && !disabled && inputHandler.onMouseDown(this, x, y, button); }
-    @Override boolean onMouseUp(double x, double y, int button, boolean inside) { return inputHandler != null && inputHandler.onMouseUp(this, x, y, button, inside); }
-    @Override boolean onMouseMove(double x, double y) { return inputHandler != null && !disabled && inputHandler.onMouseMove(this, x, y); }
-    @Override boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return inputHandler != null && !disabled && inputHandler.onMouseDrag(this, x, y, button, deltaX, deltaY); }
-    @Override boolean onMouseScroll(double x, double y, double deltaX, double deltaY) { return inputHandler != null && !disabled && inputHandler.onMouseScroll(this, x, y, deltaX, deltaY); }
-    @Override boolean onKeyDown(UiKey key, int modifiers) { return inputHandler != null && !disabled && inputHandler.onKeyDown(this, key, modifiers); }
-    @Override boolean onCharTyped(int codePoint) { return inputHandler != null && !disabled && inputHandler.onCharTyped(this, codePoint); }
 }

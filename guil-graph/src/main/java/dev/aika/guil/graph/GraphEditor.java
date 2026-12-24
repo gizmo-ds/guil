@@ -182,7 +182,7 @@ public final class GraphEditor {
     private UiNode mount(UiScope scope) {
         viewport.replaceChildren(Ui.custom(CustomPainter.clipped(this::paint)).styleType("graph-wires")
             .defaultStyle(s -> s.absolute().inset(0)), world);
-        new Surface(Part.CANVAS, null, null).attach(viewport);
+        viewport.focusable(options.input != null).onInput(new Surface(Part.CANVAS, null, null));
         scope.onDispose(() -> {
             edges = null; // An earlier listener may detach this view during dispatch.
             if (menuOwner != null) menuOwner.closeMenu();

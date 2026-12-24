@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.Node;
+
 import java.util.Objects;
 
 /**
@@ -8,7 +10,10 @@ import java.util.Objects;
  * coordinate queries and hit testing before the next paint. Create one instance per view
  * via {@link Ui#infiniteCanvas()}.
  */
-public final class InfiniteCanvas extends CustomNode {
+public final class InfiniteCanvas extends CustomControl<InfiniteCanvas> {
+    @Override
+    InfiniteCanvas self() { return this; }
+
     private final UiNode world;
     private double panX, panY, zoom = 1;
     private double originX, originY;
@@ -30,6 +35,7 @@ public final class InfiniteCanvas extends CustomNode {
     }
 
     InfiniteCanvas(UiNode world) {
+        super(Node.leaf(), null);
         this.world = world.styleType("canvas-world").defaultStyle(s -> s.absolute().inset(0)).transformOrigin(0, 0);
         styleType("infinite-canvas").defaultStyle(s -> s.relative().fill().clip());
         add(world);
