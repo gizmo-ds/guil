@@ -117,6 +117,8 @@ Element workspace = scope -> {
 
 `onChange` reports user edits; `onCommit` fires once on release after a change, or after each keyboard adjustment. `onDragStart`, `onDragMove` and `onDragEnd` report the size on press, movement and release, including gestures that never change the size. Losing capture (for example, on resize or disable) also fires `onDragEnd` once, preserving the latest size without firing `onCommit`. Use `split.divider().add(...)` for custom divider content, or nest another split in either pane.
 
+Use `split::part(divider) { flex-basis: 6px; }` to override the 3px default or `.dividerSize(...)` without `!important`.
+
 ## Infinite canvas
 
 Mount `board` in a sized parent. Drag the background to pan and turn the wheel to zoom around the pointer. Children of `world()` move with the camera; add fixed controls directly to the clipped viewport.

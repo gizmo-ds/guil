@@ -178,6 +178,29 @@ class SplitTest {
     }
 
     @Test
+    void dividerCssOverridesComponentThicknessAndLeavesThePanesTheirShare() {
+        for (int pixels : new int[]{3, 7}) {
+            var split = Ui.split(Ui.row(), Ui.row()).dividerSize(pixels);
+            try (var runtime = new UiRuntime(scope -> split, HOST, 211, 200)) {
+                runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 11px; }"));
+                runtime.layout();
+                assertEquals(new UiRect(100, 0, 111, 200), split.divider().bounds());
+                split.dividerSize(9);
+                runtime.layout();
+                assertEquals(100, split.secondPane().bounds().width());
+                assertEquals(11, split.divider().bounds().width());
+                runtime.styleSheet(null);
+                runtime.layout();
+                assertEquals(new UiRect(101, 0, 110, 200), split.divider().bounds());
+                split.vertical(true).size(Length.percent(25));
+                runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 10%; }"));
+                runtime.layout();
+                assertEquals(new UiRect(0, 45, 211, 65), split.divider().bounds());
+            }
+        }
+    }
+
+    @Test
     void nestedVerticalDividerUsesItsOwnAxisAndAvailableSpace() {
         Split inner = Ui.split(Ui.row(), Ui.row()).vertical(true).size(Length.percent(25));
         Split outer = Ui.split(Ui.row(), inner);

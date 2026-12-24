@@ -68,8 +68,7 @@ public final class Split extends FluentNode<Split> {
         if (pixels <= 0) throw new IllegalArgumentException("dividerSize must be positive");
         if (dividerSize == pixels) return this;
         dividerSize = pixels;
-        divider.style(s -> s.flexBasis(pixels));
-        updateBasis();
+        divider.defaultStyle(s -> s.flexBasis(pixels));
         return this;
     }
 
@@ -163,7 +162,9 @@ public final class Split extends FluentNode<Split> {
     // resizing a parent (including another split) never needs a second layout pass.
     private Length basis(Length value) {
         if (disabled || value.isPx()) return value;
-        return Length.calc(-value.resolve(dividerSize), value.percent());
+        Length thickness = divider.style.layoutStyle().flexBasis();
+        if (thickness.isPercent() || thickness.isCalc()) return value.plus(thickness.times(-value.percent() / 100));
+        return Length.calc(-value.resolve(thickness.isPx() ? thickness.pixels() : dividerSize), value.percent());
     }
 
     private void updateBasis() {
@@ -196,6 +197,10 @@ public final class Split extends FluentNode<Split> {
 
         Divider() {
             super(Node.column().center().overflow(Overflow.HIDDEN).flexBasis(DEFAULT_DIVIDER_SIZE).flexShrink(0), List.of());
+        }
+
+        @Override void onStyleChanged(UiStyle previous) {
+            if (!previous.layoutStyle().flexBasis().equals(style.layoutStyle().flexBasis())) updateBasis();
         }
 
         @Override boolean isFocusableNode() { return true; }
