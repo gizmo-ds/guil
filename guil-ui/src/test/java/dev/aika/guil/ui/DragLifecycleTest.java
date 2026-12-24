@@ -56,7 +56,7 @@ class DragLifecycleTest {
     @Test
     void captureLossCancelsOnceEvenWhenCallbackClearsFocus() {
         for (Consumer<UiRuntime> interrupt : List.<Consumer<UiRuntime>>of(
-            UiRuntime::clearFocus, r -> r.resize(81, 50), r -> r.mouseDown(2, 2, 0),
+            UiRuntime::clearFocus, UiRuntime::cancelPointerCapture, r -> r.resize(81, 50), r -> r.mouseDown(2, 2, 0),
             r -> r.mouseUp(Double.NaN, 2, 0), r -> r.mouseDrag(2, 2, 0, Double.NaN, 1),
             r -> r.showModal(Ui.row(), 0, 0))) {
             Probe probe = new Probe();

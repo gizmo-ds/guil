@@ -63,7 +63,11 @@ final class BrowserInput {
             UiRuntime ui = runtime.get();
             if (ui.focused() == null) ui.keyDown(UiKey.TAB);
         });
-        canvas.addEventListener("blur", event -> runtime.get().clearFocus());
+        canvas.addEventListener("blur", event -> {
+            UiRuntime ui = runtime.get();
+            cancelPointer(ui);
+            ui.clearFocus();
+        });
         canvas.addEventListener("keydown", (EventListener<KeyboardEvent>) event -> {
             UiKey key = switch (event.getKey()) {
                 case "Enter" -> UiKey.ENTER;
@@ -87,11 +91,9 @@ final class BrowserInput {
     }
 
     private void cancelPointer(UiRuntime ui) {
-        if (capturedPointer != -1) {
-            capturedPointer = -1;
-            ui.mouseUp(Double.NaN, Double.NaN, 0);
-        }
+        capturedPointer = -1;
         clearPointer();
+        ui.cancelPointerCapture();
     }
 
     double mouseX() { return mouseX; }

@@ -718,12 +718,14 @@ public final class UiRuntime implements AutoCloseable {
                             if (closed || node.runtime != this || !isCaptureValid(node) || !inFocusScope(node)) return true;
                         }
                         capture = node;
-                        if (node.css != null) for (StylePart part : node.css.handles.values()) part.captured(true);
                         dragging = false;
                         captureButton = button;
                         updateActive();
                         try {
                             node.onMouseCapture(button);
+                            if (capture == node && node.css != null) {
+                                for (StylePart part : node.css.handles.values()) part.captured(true);
+                            }
                         } catch (RuntimeException | Error failure) {
                             cleanup(failure, this::clearCapture);
                             throw failure;
@@ -740,11 +742,41 @@ public final class UiRuntime implements AutoCloseable {
         }
     }
 
-    /** Releases a pointer capture; controls decide activation based on whether release occurred in bounds. */
+    /** Cancels the pointer gesture and clears hover without changing keyboard focus. */
+    public void cancelPointerCapture() {
+        checkDispatch();
+        if (closed) return;
+        phase = PHASE_INPUT;
+        try {
+            dismissingWithPointer = false;
+            Throwable failure = cleanup(null, this::clearCapture);
+            if (!closed) failure = cleanup(failure, this::clearPointerHover);
+            rethrow(failure);
+        } finally {
+            phase = PHASE_IDLE;
+        }
+    }
+
+    private void clearPointerHover() {
+        updatePointer(Double.NaN, Double.NaN);
+        updatePointerHover(hoverX, hoverY);
+        if (!closed) trackTooltip(nanoTime());
+    }
+
+    /** Releases the matching capture, or cancels it if either coordinate is non-finite. */
     public boolean mouseUp(double x, double y, int button) {
         checkDispatch();
         if (closed) return false;
-        if (button == 0 && dismissingWithPointer) { dismissingWithPointer = false; return true; }
+        if (button == 0 && dismissingWithPointer) {
+            dismissingWithPointer = false;
+            if (!isFinite(x, y) && capture == null) cancelPointerCapture();
+            return true;
+        }
+        if (!isFinite(x, y)) {
+            if (capture == null || button != captureButton) return false;
+            cancelPointerCapture();
+            return true;
+        }
         updatePointer(x, y);
         if (capture == null || button != captureButton) return pointerRoot(x, y) != root;
         phase = PHASE_INPUT;
@@ -753,8 +785,7 @@ public final class UiRuntime implements AutoCloseable {
             UiNode.DragHandler drag = activeDrag;
             boolean inside = drag == null && target.containsPointer(x, y);
             double localX = target.geometry.localX(x), localY = target.geometry.localY(y);
-            boolean validDrop = drag != null && isFinite(x, y);
-            UiNode drop = validDrop ? hoverDeepest : null;
+            UiNode drop = hoverDeepest;
             resetCapture();
             boolean handled;
             try {
@@ -763,8 +794,7 @@ public final class UiRuntime implements AutoCloseable {
                 if (drag != null) cleanup(failure, drag::cancel);
                 throw failure;
             }
-            if (validDrop) drag.end(x, y, drop);
-            else if (drag != null) drag.cancel();
+            if (drag != null) drag.end(x, y, drop);
             if (!handled && inside && target.runtime == this && target.isEnabled() && target.isInputEnabledInTree()
                     && acceptsPointer(target)) {
                 target.pointerClick(button);
@@ -1040,8 +1070,11 @@ public final class UiRuntime implements AutoCloseable {
         int button = captureButton;
         UiNode.DragHandler drag = activeDrag;
         resetCapture();
-        if (drag != null) drag.cancel();
-        if (target != null) target.onMouseCancel(button);
+        try {
+            if (drag != null) drag.cancel();
+        } finally {
+            if (target != null) target.onMouseCancel(button);
+        }
     }
 
     private void checkDispatch() {

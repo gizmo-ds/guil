@@ -257,6 +257,14 @@ class TextAreaTest {
             assertFalse(vertical.active());
             runtime.mouseMove(5, 52);
             assertEquals(0xff112233, horizontal.style().backgroundColor());
+            assertTrue(runtime.mouseDown(5, 52, 0));
+            assertTrue(runtime.mouseDown(5, 52, 0));
+            assertTrue(horizontal.active());
+            assertTrue(runtime.mouseDrag(40, 52, 0, 35, 0));
+            assertTrue(area.scrollX() > 0);
+            assertTrue(runtime.mouseUp(Double.NaN, 52, 0));
+            assertFalse(horizontal.active());
+            assertFalse(runtime.mouseDrag(50, 52, 0, 10, 0));
         }
     }
 
@@ -451,6 +459,21 @@ class TextAreaTest {
             assertFalse(runtime.charTyped('x'));
             assertFalse(runtime.keyDown(UiKey.ENTER, 0));
             assertEquals("one", area.text());
+        }
+    }
+
+    @Test
+    void trackClickWaitsForCaptureBeforeScrolling() {
+        TextArea area = overflowingArea();
+        Split split = Ui.split(Ui.row(), Ui.row()).style(s -> s.size(100, 20));
+        split.onDragEnd(size -> area.disabled(true));
+        UiNode root = Ui.column(split, area).style(s -> s.size(100, 80));
+        try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 100, 80)) {
+            int dividerX = split.divider().bounds().left() + 1;
+            assertTrue(runtime.mouseDown(dividerX, 5, 0));
+            assertTrue(runtime.mouseDown(98, area.bounds().top() + 50, 0));
+            assertTrue(area.disabled());
+            assertEquals(0, area.scrollY());
         }
     }
 

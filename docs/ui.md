@@ -524,6 +524,7 @@ boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
 }
 ```
 
+- **Lost pointer capture:** Call `runtime.cancelPointerCapture()` when the host cancels a gesture. This preserves keyboard focus and ends the gesture without committing. For an actual release, call `mouseUp` with the pointer coordinates even if they are outside the control.
 - **Keys & text:** Use `keyDown(key)`, `keyDown(key, shift)`, or a `KeyModifiers` bitmask (`CONTROL | SHIFT`), and forward Unicode code points via `charTyped(int)`. Custom focusable editors can override `CustomInputHandler.capturesTextInput(UiNode)`.
 - **Cursors:** Map `runtime.cursorAt(mouseX, mouseY)` to native cursors (see [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)). Override per node with `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)` or per coordinate with `node.cursorResolver((x, y) -> ...)` (`null` falls back / clears).
 - **Text hits:** `runIndexAt(x, y)` takes layout coordinates and returns the source index used by `onRunClick`, or `-1` for a miss. For inline text it indexes `InlineContent.runs()`; for `RichText` it indexes `RichText.spans()`.

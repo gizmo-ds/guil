@@ -186,6 +186,17 @@ class ConsumerCssTest {
             assertFalse(vertical.active());
             runtime.mouseUp(5, 75, 0);
             assertFalse(horizontal.active());
+
+            assertTrue(runtime.mouseDown(95, 5, 0));
+            assertTrue(runtime.mouseDown(5, 75, 0));
+            assertFalse(vertical.active());
+            assertTrue(horizontal.active());
+            assertTrue(runtime.mouseDrag(40, 75, 0, 35, 0));
+            assertTrue(view.scrollX() > 0);
+            assertEquals(0, view.scrollY());
+            runtime.cancelPointerCapture();
+            assertFalse(horizontal.active());
+            assertFalse(horizontal.hovered());
         }
     }
 

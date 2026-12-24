@@ -23,6 +23,7 @@ public final class Slider extends FluentNode<Slider> {
     private DoubleConsumer onChange;
     private DoubleConsumer onCommit;
     private CustomPainter painter;
+    private double pressX;
     private boolean pointerGestureActive;
     private boolean pointerGestureChanged;
 
@@ -110,7 +111,7 @@ public final class Slider extends FluentNode<Slider> {
     public boolean disabled() { return disabled; }
 
     @Override
-    void onDisabled() {
+    void onMouseCancel(int button) {
         pointerGestureActive = false;
         pointerGestureChanged = false;
     }
@@ -164,10 +165,16 @@ public final class Slider extends FluentNode<Slider> {
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || disabled) return false;
+        pressX = x;
+        return true;
+    }
+
+    @Override
+    void onMouseCapture(int button) {
+        if (button != 0) return;
         pointerGestureActive = true;
         pointerGestureChanged = false;
-        updateFromPointer(x);
-        return true;
+        updateFromPointer(pressX);
     }
 
     @Override

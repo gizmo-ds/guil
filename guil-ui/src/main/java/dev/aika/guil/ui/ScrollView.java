@@ -222,7 +222,7 @@ public class ScrollView extends FluentNode<ScrollView> {
     @Override
     void onUnmount() {
         geometryReady = false;
-        scrollbars.release();
+        scrollbars.reset();
     }
 
     @Override
@@ -365,6 +365,7 @@ public class ScrollView extends FluentNode<ScrollView> {
         return button == 0 && scrollbars.release();
     }
 
+    @Override void onMouseCapture(int button) { if (button == 0) scrollbars.capture(); }
     @Override void onMouseCancel(int button) { scrollbars.release(); }
 
     @Override

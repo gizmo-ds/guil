@@ -115,10 +115,11 @@ public final class TextArea extends TextEditor<TextArea> {
         return super.onMouseUp(x, y, button, inside);
     }
 
+    @Override void onMouseCapture(int button) { if (button == 0) scrollbars.capture(); }
     @Override void onMouseCancel(int button) { scrollbars.release(); }
 
     @Override void onUnmount() {
-        scrollbars.release();
+        scrollbars.reset();
         super.onUnmount();
     }
 

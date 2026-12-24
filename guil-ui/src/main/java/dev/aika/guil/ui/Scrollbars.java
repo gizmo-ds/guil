@@ -6,7 +6,9 @@ import java.util.Map;
 abstract class Scrollbars {
     private final UiNode owner;
     private final Bar verticalBar, horizontalBar;
-    private Bar dragging;
+    private Bar pressed, dragging;
+    private double pressX, pressY;
+    private boolean pressTrack;
     private float dragOffset;
     private UiRect box = UiRect.EMPTY;
     boolean shown = true;
@@ -83,15 +85,23 @@ abstract class Scrollbars {
     boolean contains(double x, double y) { return pick(x, y) != null; }
 
     boolean press(double x, double y) {
-        dragging = pick(x, y);
-        if (dragging == null) return false;
-        if (dragging.contains(x, y, true)) {
-            dragOffset = (float) ((dragging.vertical ? y : x) - dragging.thumbStart);
-        } else {
-            dragOffset = dragging.thumbLength / 2f;
-            dragging.scrollFromPointer(x, y);
-        }
+        pressed = pick(x, y);
+        if (pressed == null) return false;
+        pressX = x;
+        pressY = y;
+        pressTrack = !pressed.contains(x, y, true);
+        if (!pressTrack) dragOffset = (float) ((pressed.vertical ? y : x) - pressed.thumbStart);
         return true;
+    }
+
+    // The previous gesture can still be cancelled between press and capture.
+    void capture() {
+        dragging = pressed;
+        pressed = null;
+        if (dragging != null && pressTrack && shown && dragging.layout()) {
+            dragOffset = dragging.thumbLength / 2f;
+            dragging.scrollFromPointer(pressX, pressY);
+        }
     }
 
     boolean drag(double x, double y) {
@@ -106,6 +116,8 @@ abstract class Scrollbars {
         dragging = null;
         return true;
     }
+
+    void reset() { pressed = dragging = null; }
 
     void paint(PaintContext context) {
         if (!shown || context.visibleBounds().isEmpty()) return;

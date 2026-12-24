@@ -30,6 +30,41 @@ class ControlFeedbackTest {
     }
 
     @Test
+    void sliderCancellationKeepsLiveChangesButOnlyFiniteReleasesCommit() {
+        List<Double> commits = new ArrayList<>();
+        List<Boolean> hover = new ArrayList<>();
+        Slider slider = Ui.slider(0, 10).onCommit(commits::add).style(s -> s.size(100, 20));
+        slider.onHover(hover::add);
+        try (UiRuntime runtime = new UiRuntime(scope -> slider, () -> text -> Size.ZERO, 100, 20)) {
+            StylePart thumb = slider.partHandle("thumb");
+            runtime.mouseMove(1, 10);
+            assertTrue(runtime.mouseDown(1, 10, 0));
+            assertTrue(thumb.hovered());
+            assertTrue(thumb.active());
+            runtime.cancelPointerCapture();
+            assertFalse(thumb.active());
+            assertFalse(thumb.hovered());
+            assertEquals(List.of(true, false), hover);
+            assertSame(slider, runtime.focused());
+            assertFalse(runtime.mouseUp(1, 10, 0));
+
+            assertTrue(runtime.mouseDown(99, 10, 0));
+            assertFalse(runtime.mouseUp(Double.NaN, 10, 1));
+            assertTrue(thumb.active());
+            assertTrue(runtime.mouseUp(99, Double.POSITIVE_INFINITY, 0));
+            assertFalse(thumb.active());
+            assertEquals(10, slider.value());
+            assertTrue(commits.isEmpty());
+
+            assertTrue(runtime.mouseDown(1, 10, 0));
+            assertTrue(runtime.mouseDown(99, 10, 0));
+            assertTrue(thumb.active());
+            assertTrue(runtime.mouseUp(120, 10, 0));
+            assertEquals(List.of(10.0), commits);
+        }
+    }
+
+    @Test
     void controlsEmitSemanticFeedbackAndSliderCommitsPointerAndKeyboardChanges() {
         List<UiHost.Feedback> feedback = new ArrayList<>();
         List<Double> changes = new ArrayList<>();

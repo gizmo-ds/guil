@@ -416,6 +416,18 @@ class OverlayInteractionTest {
     }
 
     @Test
+    void cancellingBackdropPressStopsConsumingThePointerSequence() {
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(), HOST, 300, 200)) {
+            UiOverlay overlay = runtime.showOverlay(content(), 100, 100).dismissOnBackdropClick(true);
+            assertTrue(runtime.mouseDown(50, 50, 0));
+            assertTrue(overlay.isClosed());
+            runtime.cancelPointerCapture();
+            assertFalse(runtime.mouseDrag(51, 50, 0, 1, 0));
+            assertFalse(runtime.mouseUp(51, 50, 0));
+        }
+    }
+
+    @Test
     void backdropDismissalClearsOldPointerCapture() {
         AtomicInteger clicks = new AtomicInteger();
         Button button = Ui.button("lower").onClick(clicks::incrementAndGet)

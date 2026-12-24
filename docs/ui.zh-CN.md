@@ -524,6 +524,7 @@ boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
 }
 ```
 
+- **指针捕获丢失：** 宿主取消手势时调用 `runtime.cancelPointerCapture()`，保留键盘焦点并结束手势，不触发提交。正常松开时，即使指针已移出控件，也应将实际坐标传给 `mouseUp`。
 - **按键与字符：** 使用 `keyDown(key)`、`keyDown(key, shift)` 或 `KeyModifiers` 位掩码（如 `CONTROL | SHIFT`），并将 Unicode 码点以 `int` 传给 `charTyped(int)`。可聚焦的自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`。
 - **指针形状：** 将 `runtime.cursorAt(mouseX, mouseY)` 映射为系统指针（见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)）。单节点覆盖用 `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`，按坐标动态返回用 `node.cursorResolver((x, y) -> ...)`（返回或传入 `null` 回退/清除）。
 - **文字命中：** `runIndexAt(x, y)` 接收布局坐标，返回与 `onRunClick` 一致的源 run 下标，未命中时返回 `-1`。行内文字对应 `InlineContent.runs()`，普通富文本对应 `RichText.spans()`。
