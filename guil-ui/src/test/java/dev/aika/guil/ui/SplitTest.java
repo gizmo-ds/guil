@@ -65,6 +65,63 @@ class SplitTest {
     }
 
     @Test
+    void cancellingCaptureEndsTheGestureOnceWithoutCommitting() {
+        for (boolean resize : new boolean[]{true, false}) {
+            var events = new ArrayList<String>();
+            var split = Ui.split(Ui.row(), Ui.row())
+                .onDragStart(value -> events.add("start"))
+                .onDragEnd(value -> events.add("end " + value))
+                .onCommit(value -> events.add("commit"));
+            try (var runtime = new UiRuntime(scope -> split, HOST, 103, 40)) {
+                assertTrue(runtime.mouseDown(51, 10, 0));
+                assertTrue(runtime.mouseDrag(76, 10, 0, 25, 0));
+                if (resize) runtime.resize(203, 40);
+                else split.disabled(true);
+                assertEquals(List.of("start", "end " + Length.percent(75)), events);
+                assertFalse(runtime.mouseUp(76, 10, 0));
+            }
+            assertEquals(2, events.size());
+        }
+    }
+
+    @Test
+    void disablingInsideStartCancelsEvenBeforeTheFirstMove() {
+        var events = new ArrayList<String>();
+        var split = Ui.split(Ui.row(), Ui.row());
+        split.onDragStart(value -> {
+            events.add("start");
+            split.disabled(true);
+        }).onDragEnd(value -> events.add("end"));
+        try (var runtime = new UiRuntime(scope -> split, HOST, 103, 40)) {
+            assertTrue(runtime.mouseDown(51, 10, 0));
+            assertFalse(runtime.mouseDrag(60, 10, 0, 9, 0));
+            assertFalse(runtime.mouseUp(60, 10, 0));
+            assertEquals(List.of("start", "end"), events);
+        }
+    }
+
+    @Test
+    void dividerStaysHighlightedOutsideItsBoundsUntilRelease() {
+        var split = Ui.split(Ui.row(), Ui.row()).max(Length.px(60));
+        var canvas = new TransformCanvas() {
+            int color;
+            @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
+                if (left <= 61 && 61 < right && top <= 20 && 20 < bottom) color = argb;
+            }
+        };
+        try (var runtime = new UiRuntime(scope -> split, HOST, 103, 40)) {
+            assertTrue(runtime.mouseDown(51, 10, 0));
+            assertTrue(runtime.mouseDrag(95, 10, 0, 44, 0));
+            runtime.render(canvas, 95, 10);
+            assertEquals(new UiRect(60, 0, 63, 40), split.divider().bounds());
+            assertEquals(runtime.theme().accentColor(), canvas.color);
+            assertTrue(runtime.mouseUp(95, 10, 0));
+            runtime.render(canvas, 95, 10);
+            assertEquals(runtime.theme().controlBorder(), canvas.color);
+        }
+    }
+
+    @Test
     void resizeResolvesConflictingLimitsWithoutLosingTheBoundRequest() {
         AtomicReference<State<Length>> request = new AtomicReference<>();
         List<Length> changes = new ArrayList<>();
@@ -204,7 +261,7 @@ class SplitTest {
         assertThrows(IllegalArgumentException.class, () -> split.dividerSize(0));
     }
 
-    private static final class TransformCanvas implements PaintCanvas {
+    private static class TransformCanvas implements PaintCanvas {
         @Override public boolean supportsTransforms() { return true; }
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
         @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }

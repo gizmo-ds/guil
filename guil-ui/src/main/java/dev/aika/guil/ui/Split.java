@@ -146,6 +146,7 @@ public final class Split extends FluentNode<Split> {
         return this;
     }
 
+    /** Called once on release or loss of capture. Cancellation does not commit the size. */
     public Split onDragEnd(Consumer<Length> listener) {
         checkMutation();
         onDragEnd = Objects.requireNonNull(listener);
@@ -191,7 +192,7 @@ public final class Split extends FluentNode<Split> {
 
     private final class Divider extends UiNode {
         private double grabOffset;
-        private boolean changed;
+        private boolean resizing, changed;
 
         Divider() {
             super(Node.column().center().overflow(Overflow.HIDDEN).flexBasis(DEFAULT_DIVIDER_SIZE).flexShrink(0), List.of());
@@ -212,21 +213,40 @@ public final class Split extends FluentNode<Split> {
         @Override boolean onMouseDown(double x, double y, int button) {
             if (button != 0) return false;
             grabOffset = position(x, y) - extent(first.bounds);
-            changed = false;
-            if (onDragStart != null) onDragStart.accept(size);
             return true;
         }
 
+        @Override void onMouseCapture(int button) {
+            if (button != 0) return;
+            resizing = true;
+            changed = false;
+            if (onDragStart != null) onDragStart.accept(size);
+        }
+
         @Override boolean onMouseDrag(double x, double y, int button, double dx, double dy) {
+            if (!resizing) return false;
             changed |= updateFromUser(position(x, y) - grabOffset);
-            if (onDragMove != null) onDragMove.accept(size);
+            if (resizing && onDragMove != null) onDragMove.accept(size);
             return true;
         }
 
         @Override boolean onMouseUp(double x, double y, int button, boolean inside) {
-            if (changed && onCommit != null) onCommit.accept(size);
-            if (onDragEnd != null) onDragEnd.accept(size);
+            if (!resizing) return false;
+            finish(true);
             return true;
+        }
+
+        @Override void onMouseCancel(int button) {
+            if (resizing) finish(false);
+        }
+
+        private void finish(boolean released) {
+            resizing = false;
+            try {
+                if (released && changed && onCommit != null) onCommit.accept(size);
+            } finally {
+                if (onDragEnd != null) onDragEnd.accept(size);
+            }
         }
 
         @Override boolean onKeyDown(UiKey key, int modifiers) {
@@ -245,7 +265,7 @@ public final class Split extends FluentNode<Split> {
 
         @Override Integer backgroundColor(UiTheme theme, UiState state) {
             if (style.backgroundColor() != null) return style.backgroundColor();
-            return (cssStates() & CssData.HOVER) != 0 ? theme.accentColor() : theme.controlBorder();
+            return resizing || (cssStates() & CssData.HOVER) != 0 ? theme.accentColor() : theme.controlBorder();
         }
 
         @Override void paintOverlay(PaintContext context) { paintFocusOutline(context); }

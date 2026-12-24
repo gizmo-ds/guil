@@ -115,7 +115,7 @@ Element workspace = scope -> {
 - **Sizing:** The first pane defaults to 50% of the space left after the divider. Resizing the container clamps the displayed size without changing the bound state. Dragging or using the keyboard updates the state in its original unit.
 - **Divider:** Give `split::part(divider)` a background to make it visible. Focus it and use the arrow keys along the split axis to move one logical pixel, or Home/End to jump to the minimum/maximum. `.disabled(true)` hides the divider but leaves both panes interactive.
 
-`onChange` reports user edits; `onCommit` fires once on release after a change, or after each keyboard adjustment. `onDragStart`, `onDragMove` and `onDragEnd` report the size on press, movement and release, including gestures that never change the size. Use `split.divider().add(...)` for custom divider content, or nest another split in either pane.
+`onChange` reports user edits; `onCommit` fires once on release after a change, or after each keyboard adjustment. `onDragStart`, `onDragMove` and `onDragEnd` report the size on press, movement and release, including gestures that never change the size. Losing capture (for example, on resize or disable) also fires `onDragEnd` once, preserving the latest size without firing `onCommit`. Use `split.divider().add(...)` for custom divider content, or nest another split in either pane.
 
 ## Infinite canvas
 

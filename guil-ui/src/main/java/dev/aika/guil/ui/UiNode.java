@@ -1269,6 +1269,8 @@ public class UiNode {
     }
 
     boolean onMouseDown(double x, double y, int button) { return false; }
+    void onMouseCapture(int button) { }
+    void onMouseCancel(int button) { }
     boolean onMouseUp(double x, double y, int button, boolean inside) { return false; }
     boolean onMouseMove(double x, double y) { return false; }
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return false; }

@@ -676,7 +676,7 @@ public final class UiRuntime implements AutoCloseable {
                     && (node.onMouseDown(node.geometry.localX(x), node.geometry.localY(y), button)
                         || node.acceptsPointerButton(button))) {
                     if (node.runtime == this && node.isInputEnabledInTree() && acceptsPointer(node) && inFocusScope(node)) {
-                        if (activeDrag != null) {
+                        if (capture != null) {
                             clearCapture();
                             if (closed || node.runtime != this || !isCaptureValid(node) || !inFocusScope(node)) return true;
                         }
@@ -685,7 +685,13 @@ public final class UiRuntime implements AutoCloseable {
                         dragging = false;
                         captureButton = button;
                         updateActive();
-                        if (canFocus(node)) setFocus(node, false);
+                        try {
+                            node.onMouseCapture(button);
+                        } catch (RuntimeException | Error failure) {
+                            cleanup(failure, this::clearCapture);
+                            throw failure;
+                        }
+                        if (capture == node && canFocus(node)) setFocus(node, false);
                     }
                     return true;
                 }
@@ -993,9 +999,12 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     private void clearCapture() {
+        UiNode target = capture;
+        int button = captureButton;
         UiNode.DragHandler drag = activeDrag;
         resetCapture();
         if (drag != null) drag.cancel();
+        if (target != null) target.onMouseCancel(button);
     }
 
     private void checkDispatch() {
