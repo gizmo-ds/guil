@@ -670,6 +670,11 @@ public final class UiRuntime implements AutoCloseable {
         publishVisual(world);
     }
 
+    VisualGeometry currentLocalGeometry(UiNode node) {
+        return boundsDirty && transforms && node.visuals != null
+            ? VisualGeometry.local(node.bounds, node.visuals) : node.localGeometry;
+    }
+
     // Projection queries may run in an input callback. Compose just the published
     // path, without laying out the tree or mounting a new window mid-dispatch.
     VisualGeometry currentGeometry(UiNode node) {

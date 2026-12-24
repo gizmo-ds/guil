@@ -83,6 +83,58 @@ class InfiniteCanvasTest {
     }
 
     @Test
+    void worldProjectionIncludesBoundAndCssTransformsButNotTheViewportTransform() {
+        var canvas = Ui.infiniteCanvas().visual(v -> v.translateX(3).translateY(4));
+        var marker = Ui.row().style(s -> s.absolute().left(4).top(5).size(4, 4));
+        canvas.world().add(marker);
+        try (var ui = new UiRuntime(scope -> {
+            canvas.world().bindVisual(scope.state(20), (x, v) -> v.translateX(x).scale(1.5));
+            return canvas;
+        }, () -> text -> new Size(text.length(), 8), 10, 9, 100, 80)) {
+            double x = marker.bounds().left() + 1;
+            double y = marker.bounds().top() + 1;
+            assertEquals(37.5, canvas.projectX(x));
+            assertEquals(18, canvas.projectY(y));
+            assertSame(marker, ui.hitTest(37.5, 18));
+
+            canvas.world().style("transform: translateY(6px)");
+            ui.render(PAINT);
+            canvas.camera(2, 3, 2);
+            // The viewport painter already inherits the canvas's own translation.
+            assertEquals(47, canvas.projectX(x));
+            assertEquals(36, canvas.projectY(y));
+            assertEquals(50, canvas.hostFromWorldX(5));
+            assertEquals(40, canvas.hostFromWorldY(6));
+            assertSame(marker, ui.hitTest(50, 40));
+            ui.render(PAINT);
+            assertEquals(47, canvas.projectX(x));
+            assertEquals(36, canvas.projectY(y));
+
+            canvas.world().transformOrigin(0.125, 0.125);
+            assertEquals(22, canvas.projectX(x));
+            assertEquals(16, canvas.projectY(y));
+            assertSame(marker, ui.hitTest(25, 20));
+        }
+    }
+
+    @Test
+    void canvasFluentHooksPreserveTheCameraApiAndCanInterceptWheelZoom() {
+        InfiniteCanvas canvas = Ui.infiniteCanvas().addClass("board").wheelZoom(0.25, 4, 2)
+            .style(s -> s.fill()).focusable(true).onInput(new CustomInputHandler() {
+                @Override public boolean onMouseScroll(UiNode node, double x, double y, double dx, double dy) {
+                    return dy < 0;
+                }
+            }).onLayout(node -> assertEquals(node.bounds(), node.world().bounds()));
+        try (var ui = mount(canvas)) {
+            assertTrue(ui.focus(canvas));
+            assertTrue(ui.mouseScroll(20, 10, 0, 1));
+            assertEquals(2, canvas.zoom());
+            assertTrue(ui.mouseScroll(20, 10, 0, -1));
+            assertEquals(2, canvas.zoom());
+        }
+    }
+
+    @Test
     void pendingOuterCameraIsIncludedWhenZoomingAnInnerCanvas() {
         var outer = Ui.infiniteCanvas();
         var inner = Ui.infiniteCanvas();
@@ -473,6 +525,8 @@ class InfiniteCanvasTest {
         source.keys = List.of(1, 5_000, 5_060);
         InfiniteCanvas canvas = Ui.infiniteCanvas(0, source);
         canvas.camera(-10_000, -10_000, 2);
+        assertEquals(1, canvas.projectX(5000.5));
+        assertEquals(1, canvas.hostFromWorldY(5000.5));
         try (UiRuntime runtime = mount(canvas)) {
             runtime.render(PAINT);
             assertEquals(List.of(runtime.hitTest(1, 1)), canvas.world().children());
@@ -520,6 +574,9 @@ class InfiniteCanvasTest {
                 assertEquals(base, canvas.worldY(20));
                 assertEquals(11, canvas.hostFromWorldX(base + 1));
                 assertSame(runtime.hitTest(10, 20), canvas.world().children().get(0));
+                var adjacent = canvas.world().children().get(1).bounds();
+                assertEquals(11, canvas.projectX(adjacent.left()));
+                assertEquals(21, canvas.projectY(adjacent.top()));
                 runtime.render(PAINT);
                 assertEquals(List.of(runtime.hitTest(10, 20), runtime.hitTest(11, 21)), canvas.world().children());
                 assertEquals(base + 1, canvas.worldX(11));

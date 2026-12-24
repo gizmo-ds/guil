@@ -40,6 +40,8 @@ final class VisualGeometry {
         return new VisualGeometry(x + scale * local.x, y + scale * local.y, scale * local.scale);
     }
 
+    double screenX(double localX) { return x + scale * localX; }
+    double screenY(double localY) { return y + scale * localY; }
     double localX(double screenX) { return (screenX - x) / scale; }
     double localY(double screenY) { return (screenY - y) / scale; }
 
@@ -51,7 +53,7 @@ final class VisualGeometry {
 
     UiRect screenRect(UiRect local) {
         if (this == IDENTITY || local.isEmpty()) return local;
-        return new UiRect((int) Math.floor(x + scale * local.left()), (int) Math.floor(y + scale * local.top()),
-            (int) Math.ceil(x + scale * local.right()), (int) Math.ceil(y + scale * local.bottom()));
+        return new UiRect((int) Math.floor(screenX(local.left())), (int) Math.floor(screenY(local.top())),
+            (int) Math.ceil(screenX(local.right())), (int) Math.ceil(screenY(local.bottom())));
     }
 }

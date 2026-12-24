@@ -65,30 +65,30 @@ public final class InfiniteCanvas extends CustomControl<InfiniteCanvas> {
     public double originX() { return originX; }
     public double originY() { return originY; }
 
-    @Override void onMount(UiRuntime owner) {
-        // The initial layout selects virtual items before the first paint.
+    @Override void beforeChildBounds() {
+        // The initial window needs the camera and the world's bindings, attached after onMount.
         world.visuals.publish(world);
     }
 
-    private VisualGeometry projection(UiNode node) {
-        return runtime == null ? node.geometry : runtime.currentGeometry(node);
+    private VisualGeometry localProjection() {
+        if (runtime != null) return runtime.currentLocalGeometry(world);
+        NodeVisuals visuals = world.visuals;
+        return VisualGeometry.local(world.bounds, visuals.base, visuals.originX, visuals.originY);
+    }
+
+    private VisualGeometry worldProjection() {
+        return runtime == null ? localProjection() : runtime.currentGeometry(world);
     }
 
     /** Inverse projection from host coordinates, including transforms outside this viewport. */
-    public double worldX(double hostX) { return projection(world).localX(hostX) - world.bounds.left() + originX; }
-    public double worldY(double hostY) { return projection(world).localY(hostY) - world.bounds.top() + originY; }
-    public double hostFromWorldX(double x) {
-        VisualGeometry g = projection(world);
-        return g.x + g.scale * (world.bounds.left() + (x - originX));
-    }
-    public double hostFromWorldY(double y) {
-        VisualGeometry g = projection(world);
-        return g.y + g.scale * (world.bounds.top() + (y - originY));
-    }
+    public double worldX(double hostX) { return worldProjection().localX(hostX) - world.bounds.left() + originX; }
+    public double worldY(double hostY) { return worldProjection().localY(hostY) - world.bounds.top() + originY; }
+    public double hostFromWorldX(double x) { return worldProjection().screenX(world.bounds.left() + (x - originX)); }
+    public double hostFromWorldY(double y) { return worldProjection().screenY(world.bounds.top() + (y - originY)); }
 
     /** Project a world child's untransformed layout coordinate for a painter on the viewport. */
-    public double projectX(double layoutX) { return panX + zoom * originX + (1 - zoom) * world.bounds.left() + zoom * layoutX; }
-    public double projectY(double layoutY) { return panY + zoom * originY + (1 - zoom) * world.bounds.top() + zoom * layoutY; }
+    public double projectX(double layoutX) { return localProjection().screenX(layoutX); }
+    public double projectY(double layoutY) { return localProjection().screenY(layoutY); }
 
     /** Translate in viewport pixels, independent of zoom. */
     public void panBy(double dx, double dy) { camera(panX + dx, panY + dy, zoom); }
@@ -128,7 +128,7 @@ public final class InfiniteCanvas extends CustomControl<InfiniteCanvas> {
         double next = Math.max(wheelZoom.min, Math.min(wheelZoom.max, zoom * Math.pow(wheelZoom.factor, dy)));
         if (next == zoom) return true;
         double factor = 1 - next / zoom;
-        VisualGeometry viewport = projection(this);
+        VisualGeometry viewport = runtime == null ? geometry : runtime.currentGeometry(this);
         double px = viewport.localX(hostX) - world.bounds.left();
         double py = viewport.localY(hostY) - world.bounds.top();
         camera(panX + (px - panX) * factor, panY + (py - panY) * factor, next);
