@@ -128,6 +128,45 @@ class InfiniteCanvasTest {
     }
 
     @Test
+    void customWheelZoomKeepsThePointerFixedAcrossFractionalStepsAndExtremeScales() {
+        for (var canvas : List.of(Ui.infiniteCanvas(), Ui.infiniteCanvas(0, new Items()))) {
+            try (var ui = mount(canvas)) {
+                ui.render(PAINT);
+                canvas.wheelZoom(0.001, 1024, 4);
+                assertFalse(canvas.zoomOnScroll(20, 12, 0));
+                assertTrue(ui.mouseScroll(20, 12, 0, 0.5));
+                assertEquals(2, canvas.zoom());
+                assertTrue(ui.mouseScroll(20, 12, 0, -1000));
+                assertEquals(0.001, canvas.zoom());
+                assertEquals(20, canvas.worldX(20), 1e-8);
+                assertTrue(ui.mouseScroll(20, 12, 0, 1000));
+                assertEquals(1024, canvas.zoom());
+                assertEquals(12, canvas.worldY(12), 1e-8);
+                canvas.wheelZoom(InfiniteCanvas.WheelZoom.DEFAULT);
+                assertEquals(1024, canvas.zoom());
+                canvas.camera(0, 0, 0.01);
+                assertEquals(0.01, canvas.zoom());
+            }
+        }
+    }
+
+    @Test
+    void rejectsInvalidWheelSettingsWithoutReconfiguringTheCanvas() {
+        var canvas = Ui.infiniteCanvas().wheelZoom(0.05, 8, 2);
+        var settings = canvas.wheelZoom();
+        for (double min : new double[]{0, 0.0009, 9, Double.NaN}) {
+            assertThrows(IllegalArgumentException.class, () -> canvas.wheelZoom(min, 8, 2));
+        }
+        for (double max : new double[]{0, 1025, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> canvas.wheelZoom(0.1, max, 2));
+        }
+        for (double factor : new double[]{0, 0.5, 1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> canvas.wheelZoom(0.1, 8, factor));
+        }
+        assertSame(settings, canvas.wheelZoom());
+    }
+
+    @Test
     void overscanAbsorbsSmallPansAndReusesOverlappingKeys() {
         var source = new Items() {
             @Override public void query(CanvasViewport area, Set<Integer> pinned, Sink<Integer> sink) {

@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import java.util.Objects;
+
 /**
  * Clipped viewport with an unbounded world. Drag the background to pan; the wheel zooms
  * around the pointer. Requires a transform-capable host. Camera changes are available to
@@ -10,6 +12,22 @@ public final class InfiniteCanvas extends CustomNode {
     private final UiNode world;
     private double panX, panY, zoom = 1;
     private double originX, originY;
+    private WheelZoom wheelZoom = WheelZoom.DEFAULT;
+
+    /** Wheel-only zoom bounds and multiplier per notch. Programmatic camera moves are independent. */
+    public record WheelZoom(double min, double max, double factor) {
+        public static final WheelZoom DEFAULT = new WheelZoom(0.25, 3, 1.2);
+
+        public WheelZoom {
+            if (!(min >= VisualMotion.MIN_SCALE && min <= max && max <= VisualMotion.MAX_SCALE)) {
+                throw new IllegalArgumentException("Wheel zoom requires " + VisualMotion.MIN_SCALE
+                    + " <= min <= max <= " + VisualMotion.MAX_SCALE);
+            }
+            if (!Double.isFinite(factor) || factor <= 1) {
+                throw new IllegalArgumentException("Wheel zoom factor must be finite and greater than one");
+            }
+        }
+    }
 
     InfiniteCanvas(UiNode world) {
         this.world = world.styleType("canvas-world").defaultStyle(s -> s.absolute().inset(0)).transformOrigin(0, 0);
@@ -23,6 +41,19 @@ public final class InfiniteCanvas extends CustomNode {
     public double panX() { return panX; }
     public double panY() { return panY; }
     public double zoom() { return zoom; }
+
+    public WheelZoom wheelZoom() { return wheelZoom; }
+
+    /** Configures subsequent wheel gestures without moving the current camera. */
+    public InfiniteCanvas wheelZoom(double min, double max, double factor) {
+        return wheelZoom(new WheelZoom(min, max, factor));
+    }
+
+    public InfiniteCanvas wheelZoom(WheelZoom settings) {
+        checkMutation();
+        wheelZoom = Objects.requireNonNull(settings, "settings must not be null");
+        return this;
+    }
 
     /** World coordinate of the local layout origin. Zero for non-virtual canvases. */
     public double originX() { return originX; }
@@ -83,10 +114,11 @@ public final class InfiniteCanvas extends CustomNode {
         }
     }
 
-    /** Apply the default wheel gesture at a host position. Returns false for horizontal-only scrolling. */
+    /** Apply the configured wheel gesture at a host position. Returns false for horizontal-only scrolling. */
     public boolean zoomOnScroll(double hostX, double hostY, double dy) {
         if (dy == 0) return false;
-        double next = Math.max(0.25, Math.min(3, zoom * Math.pow(1.2, dy)));
+        double next = Math.max(wheelZoom.min, Math.min(wheelZoom.max, zoom * Math.pow(wheelZoom.factor, dy)));
+        if (next == zoom) return true;
         double factor = 1 - next / zoom;
         VisualGeometry viewport = projection(this);
         double px = viewport.localX(hostX) - world.bounds.left();

@@ -123,6 +123,8 @@ Use `split::part(divider) { flex-basis: 6px; }` to override the 3px default or `
 
 Mount `board` in a sized parent. Drag the background to pan and turn the wheel to zoom around the pointer. Children of `world()` move with the camera; add fixed controls directly to the clipped viewport.
 
+The wheel defaults to 0.25–3× with a multiplier of 1.2 per notch. Use `board.wheelZoom(0.05, 8, 1.1)` to change the minimum, maximum and multiplier. Bounds must satisfy `0.001 <= min <= max <= 1024`, and the multiplier must be finite and greater than 1. Changing these settings neither moves nor restricts the programmatic camera.
+
 ```java
 var board = Ui.infiniteCanvas();
 board.world().add(Ui.text("Start").style(s -> s.absolute().left(120).top(80)));

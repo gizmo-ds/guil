@@ -59,6 +59,7 @@ public final class GraphEditor {
         window = options.maxWidth == 0 ? null : new GraphWindow(options.maxWidth, options.maxHeight, theme.wire(), this::item);
         cards = window == null ? new HashMap<>() : null;
         viewport = window == null ? Ui.infiniteCanvas() : window.canvas;
+        viewport.wheelZoom(options.wheelZoom);
         viewport.styleType("graph-canvas");
         world = viewport.world().styleType("graph-world");
     }
@@ -69,19 +70,27 @@ public final class GraphEditor {
     public static Builder builder(Graph graph) { return new Builder(Objects.requireNonNull(graph)); }
 
     private record Options(Consumer<Context> canvas, Consumer<Context> node, Consumer<Context> port,
-                           GraphInput input, GraphTheme theme, double maxWidth, double maxHeight) { }
+                           GraphInput input, GraphTheme theme, InfiniteCanvas.WheelZoom wheelZoom,
+                           double maxWidth, double maxHeight) { }
 
     public static final class Builder {
         private final Graph graph;
         private Consumer<Context> canvas, node, port;
         private GraphInput input;
         private GraphTheme theme = GraphTheme.DEFAULT;
+        private InfiniteCanvas.WheelZoom wheelZoom = InfiniteCanvas.WheelZoom.DEFAULT;
         private double maxWidth, maxHeight;
 
         private Builder(Graph graph) { this.graph = graph; }
 
         /** Sets the appearance for this editor without changing the graph or its other views. */
         public Builder theme(GraphTheme theme) { this.theme = Objects.requireNonNull(theme); return this; }
+
+        /** Sets the wheel zoom limits and multiplier per scroll unit for this view. */
+        public Builder wheelZoom(double min, double max, double factor) {
+            wheelZoom = new InfiniteCanvas.WheelZoom(min, max, factor);
+            return this;
+        }
 
         /**
          * Mounts only nearby cards and dependencies. The rectangle from each parameter-free
@@ -111,7 +120,7 @@ public final class GraphEditor {
         public Builder onInput(GraphInput handler) { input = handler; return this; }
 
         public Element build() {
-            Options options = new Options(canvas, node, port, input, theme, maxWidth, maxHeight);
+            Options options = new Options(canvas, node, port, input, theme, wheelZoom, maxWidth, maxHeight);
             return scope -> Ui.switchOn(scope.state(graph), g -> child -> new GraphEditor(g, options).mount(child))
                 .styleType("graph-editor").defaultStyle(s -> s.fill().minSize(0, 0));
         }

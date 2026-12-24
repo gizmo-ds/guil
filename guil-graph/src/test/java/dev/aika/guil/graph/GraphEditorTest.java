@@ -280,6 +280,35 @@ class GraphEditorTest {
         }
     }
 
+    @Test
+    void customWheelZoomUpdatesHeaderHitsBeforeRenderInBothModes() {
+        for (boolean virtual : new boolean[]{false, true}) {
+            var presses = new ArrayList<GraphEditor.Context>();
+            var builder = GraphEditor.builder(graph).wheelZoom(0.5, 2.5, 2).onNodeContextMenu(presses::add);
+            if (virtual) builder.virtualize(320, 240);
+            try (var ui = new UiRuntime(builder.build(), () -> t -> new Size(t.length() * 6, 10), 37, 29, 720, 320)) {
+                ui.render(canvas);
+                // Anchor at world (10, 10), then scroll over the header at world (40, 38).
+                assertTrue(ui.mouseScroll(47, 39, 0, 1));
+                assertHeaderPress(ui, presses, 107, 95, 40);
+                assertTrue(ui.mouseScroll(107, 95, 0, 1));
+                assertHeaderPress(ui, presses, 132, 95, 50);
+                assertTrue(ui.mouseScroll(107, 95, 0, -4));
+                assertHeaderPress(ui, presses, 112, 95, 50);
+            }
+        }
+    }
+
+    private void assertHeaderPress(UiRuntime ui, List<GraphEditor.Context> presses, int x, int y, int worldX) {
+        assertTrue(ui.mouseDown(x, y, 1));
+        ui.mouseUp(x, y, 1);
+        var ctx = presses.remove(0);
+        assertEquals(GraphEditor.Part.HEADER, ctx.part());
+        assertEquals(graph.node(a), ctx.node());
+        assertEquals(worldX, ctx.worldX(), 1e-6);
+        assertEquals(38, ctx.worldY(), 1e-6);
+    }
+
     static int x(UiNode node) { return node.bounds().left() + 8; }
     static int y(UiNode node) { return node.bounds().top() + 8; }
 
