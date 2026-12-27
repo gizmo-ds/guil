@@ -17,6 +17,9 @@ public interface UiHost {
     /** Default for an inheriting root. Return LTR or RTL and call {@link UiRuntime#invalidateDirection()} on change. */
     default Direction defaultDirection() { return Direction.LTR; }
 
+    /** Return false to let Tab leave the UI at either end of the focus order. Modals always wrap. */
+    default boolean wrapTabFocus() { return true; }
+
     /** Receives semantic interaction feedback events from built-in controls. */
     default void onFeedback(Feedback feedback, UiNode node) { }
 

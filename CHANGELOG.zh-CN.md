@@ -17,6 +17,7 @@
 - `TextArea` 新增可拖动的水平和垂直滚动条，支持与 `ScrollView` 相同的 CSS 部件。
 - 单行和多行文本框支持撤销（Ctrl+Z）和重做（Ctrl+Y 或 Ctrl+Shift+Z），macOS 上也可用 Command 代替 Ctrl。
 - 数字框支持撤销和重做草稿编辑、回车格式化及步进操作。
+- 嵌入式宿主可覆写 `UiHost.wrapTabFocus()` 返回 `false`，在焦点到达首尾时通过 Tab 和 Shift+Tab 将焦点交回宿主。
 - 获得焦点的自定义控件和图编辑区域可通过 `UiRuntime.keyUp(...)`、`CustomInputHandler.onKeyUp` 和 `GraphInput.onKeyUp` 响应按键释放事件。
 - `UiKey` 新增字母键、数字键、功能键、小键盘、标点、修饰键和 `UNKNOWN`。
 - `UiKeyEvent` 将宿主提供的原始键码、扫描码和长按重复标记传递给自定义控件和图编辑区域，包括未映射的按键。

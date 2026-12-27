@@ -17,6 +17,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `TextArea` supports draggable horizontal and vertical scrollbars with the same CSS parts as `ScrollView`.
 - Text fields and text areas support undo (Ctrl+Z) and redo (Ctrl+Y or Ctrl+Shift+Z), with Command equivalents on macOS.
 - Number fields support undo and redo for draft edits, Enter formatting and step changes.
+- Embedded hosts can override `UiHost.wrapTabFocus()` to return `false` so Tab and Shift+Tab hand focus back at either end of the focus order.
 - Focused custom controls and graph surfaces can respond to key releases via `UiRuntime.keyUp(...)`, `CustomInputHandler.onKeyUp` and `GraphInput.onKeyUp`.
 - `UiKey` adds letters, digits, function keys, keypad keys, punctuation, modifier keys and `UNKNOWN`.
 - `UiKeyEvent` forwards host key codes, scan codes and repeat flags to custom controls and graph surfaces, including unmapped keys.

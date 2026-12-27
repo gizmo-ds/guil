@@ -175,6 +175,36 @@ class RuntimeHostApiTest {
     }
 
     @Test
+    void embeddedTabFocusYieldsAtEdgesButStaysInsideModals() {
+        UiHost host = new UiHost() {
+            @Override public TextMeasurer textMeasurer() { return HOST.textMeasurer(); }
+            @Override public boolean wrapTabFocus() { return false; }
+        };
+        Button first = Ui.button("first"), last = Ui.button("last");
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(first, last), host, 200, 100)) {
+            assertTrue(runtime.keyDown(UiKey.TAB));
+            assertSame(first, runtime.focused());
+            assertFalse(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+            assertSame(first, runtime.focused());
+            assertTrue(runtime.keyDown(UiKey.TAB));
+            assertFalse(runtime.keyDown(UiKey.TAB));
+            assertSame(last, runtime.focused());
+            runtime.clearFocus();
+            assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+            assertSame(last, runtime.focused());
+            assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+            assertSame(first, runtime.focused());
+            Button inside = Ui.button("inside");
+            try (var modal = runtime.showModal(inside, 0, 0)) {
+                assertTrue(runtime.focus(inside));
+                assertTrue(runtime.keyDown(UiKey.TAB));
+                assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
+                assertSame(inside, runtime.focused());
+            }
+        }
+    }
+
+    @Test
     void keyUpFollowsCurrentFocusWithoutNavigationOrActivation() {
         Button button = Ui.button("action").onClick(() -> fail("release activated button"));
         CustomNode target = Ui.custom().focusable(true).style(s -> s.size(80, 20));

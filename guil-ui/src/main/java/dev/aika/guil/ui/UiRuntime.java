@@ -1453,8 +1453,11 @@ public final class UiRuntime implements AutoCloseable {
         }
         if (focusables.isEmpty()) { setFocus(null, false); return false; }
         int index = focusables.indexOf(navigationTarget(focused));
-        int next = index < 0 ? (backwards ? focusables.size() - 1 : 0)
-            : Math.floorMod(index + (backwards ? -1 : 1), focusables.size());
+        int next = index + (backwards ? -1 : 1);
+        if (index < 0 || next < 0 || next == focusables.size()) {
+            if (index >= 0 && modal == null && !host.wrapTabFocus()) return false;
+            next = backwards ? focusables.size() - 1 : 0;
+        }
         setFocus(focusables.get(next), true);
         return true;
     }
