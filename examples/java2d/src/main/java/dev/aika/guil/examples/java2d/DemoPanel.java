@@ -1,5 +1,6 @@
 package dev.aika.guil.examples.java2d;
 
+import dev.aika.guil.examples.shared.DemoKeys;
 import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.examples.shared.DemoStyles;
 import dev.aika.guil.ui.CustomPainter;
@@ -14,6 +15,7 @@ import dev.aika.guil.ui.Switch;
 import dev.aika.guil.ui.TextSpan;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiKeyEvent;
 import dev.aika.guil.ui.UiRect;
 import dev.aika.guil.ui.UiRuntime;
 
@@ -194,27 +196,19 @@ final class DemoPanel extends JPanel implements PaintCanvas {
             private char highSurrogate;
 
             @Override
-            public void keyPressed(KeyEvent event) {
-                UiKey key = switch (event.getKeyCode()) {
-                    case KeyEvent.VK_TAB -> UiKey.TAB;
-                    case KeyEvent.VK_ENTER -> UiKey.ENTER;
-                    case KeyEvent.VK_SPACE -> UiKey.SPACE;
-                    case KeyEvent.VK_BACK_SPACE -> UiKey.BACKSPACE;
-                    case KeyEvent.VK_DELETE -> UiKey.DELETE;
-                    case KeyEvent.VK_LEFT -> UiKey.LEFT;
-                    case KeyEvent.VK_RIGHT -> UiKey.RIGHT;
-                    case KeyEvent.VK_UP -> UiKey.UP;
-                    case KeyEvent.VK_DOWN -> UiKey.DOWN;
-                    case KeyEvent.VK_HOME -> UiKey.HOME;
-                    case KeyEvent.VK_END -> UiKey.END;
-                    default -> null;
-                };
-                if (key == null) return;
+            public void keyPressed(KeyEvent event) { dispatchKey(event, true); }
+
+            @Override
+            public void keyReleased(KeyEvent event) { dispatchKey(event, false); }
+
+            private void dispatchKey(KeyEvent event, boolean pressed) {
                 int modifiers = (event.isShiftDown() ? KeyModifiers.SHIFT : 0)
                     | (event.isControlDown() ? KeyModifiers.CONTROL : 0)
-                    | (event.isAltDown() ? KeyModifiers.ALT : 0)
+                    | (event.isAltDown() || event.isAltGraphDown() ? KeyModifiers.ALT : 0)
                     | (event.isMetaDown() ? KeyModifiers.META : 0);
-                if (runtime.keyDown(key, modifiers)) {
+                int code = event.getKeyCode();
+                var key = new UiKeyEvent(mapKey(code, event.getKeyLocation()), code, UiKeyEvent.NO_CODE, modifiers, false);
+                if (pressed ? runtime.keyDown(key) : runtime.keyUp(key)) {
                     event.consume();
                     repaint();
                 }
@@ -237,6 +231,62 @@ final class DemoPanel extends JPanel implements PaintCanvas {
                 }
             }
         });
+    }
+
+    private static UiKey mapKey(int code, int location) {
+        if (code >= KeyEvent.VK_A && code <= KeyEvent.VK_Z) return DemoKeys.LETTERS.get(code - KeyEvent.VK_A);
+        if (code >= KeyEvent.VK_0 && code <= KeyEvent.VK_9) return DemoKeys.DIGITS.get(code - KeyEvent.VK_0);
+        if (code >= KeyEvent.VK_NUMPAD0 && code <= KeyEvent.VK_NUMPAD9) return DemoKeys.NUMPAD.get(code - KeyEvent.VK_NUMPAD0);
+        if (code >= KeyEvent.VK_F1 && code <= KeyEvent.VK_F12) return DemoKeys.FUNCTION_KEYS.get(code - KeyEvent.VK_F1);
+        if (code >= KeyEvent.VK_F13 && code <= KeyEvent.VK_F24) return DemoKeys.FUNCTION_KEYS.get(12 + code - KeyEvent.VK_F13);
+
+        boolean right = location == KeyEvent.KEY_LOCATION_RIGHT;
+        boolean numpad = location == KeyEvent.KEY_LOCATION_NUMPAD;
+        return switch (code) {
+            case KeyEvent.VK_TAB -> UiKey.TAB;
+            case KeyEvent.VK_ENTER -> numpad ? UiKey.KP_ENTER : UiKey.ENTER;
+            case KeyEvent.VK_SPACE -> UiKey.SPACE;
+            case KeyEvent.VK_ESCAPE -> UiKey.ESCAPE;
+            case KeyEvent.VK_BACK_SPACE -> UiKey.BACKSPACE;
+            case KeyEvent.VK_DELETE -> UiKey.DELETE;
+            case KeyEvent.VK_INSERT -> UiKey.INSERT;
+            case KeyEvent.VK_LEFT, KeyEvent.VK_KP_LEFT -> UiKey.LEFT;
+            case KeyEvent.VK_RIGHT, KeyEvent.VK_KP_RIGHT -> UiKey.RIGHT;
+            case KeyEvent.VK_UP, KeyEvent.VK_KP_UP -> UiKey.UP;
+            case KeyEvent.VK_DOWN, KeyEvent.VK_KP_DOWN -> UiKey.DOWN;
+            case KeyEvent.VK_HOME -> UiKey.HOME;
+            case KeyEvent.VK_END -> UiKey.END;
+            case KeyEvent.VK_PAGE_UP -> UiKey.PAGE_UP;
+            case KeyEvent.VK_PAGE_DOWN -> UiKey.PAGE_DOWN;
+            case KeyEvent.VK_QUOTE -> UiKey.APOSTROPHE;
+            case KeyEvent.VK_COMMA -> UiKey.COMMA;
+            case KeyEvent.VK_MINUS -> UiKey.MINUS;
+            case KeyEvent.VK_PERIOD -> UiKey.PERIOD;
+            case KeyEvent.VK_SLASH -> UiKey.SLASH;
+            case KeyEvent.VK_SEMICOLON -> UiKey.SEMICOLON;
+            case KeyEvent.VK_EQUALS -> numpad ? UiKey.KP_EQUAL : UiKey.EQUAL;
+            case KeyEvent.VK_OPEN_BRACKET -> UiKey.LEFT_BRACKET;
+            case KeyEvent.VK_BACK_SLASH -> UiKey.BACKSLASH;
+            case KeyEvent.VK_CLOSE_BRACKET -> UiKey.RIGHT_BRACKET;
+            case KeyEvent.VK_BACK_QUOTE -> UiKey.GRAVE_ACCENT;
+            case KeyEvent.VK_CAPS_LOCK -> UiKey.CAPS_LOCK;
+            case KeyEvent.VK_SCROLL_LOCK -> UiKey.SCROLL_LOCK;
+            case KeyEvent.VK_NUM_LOCK -> UiKey.NUM_LOCK;
+            case KeyEvent.VK_PRINTSCREEN -> UiKey.PRINT_SCREEN;
+            case KeyEvent.VK_PAUSE -> UiKey.PAUSE;
+            case KeyEvent.VK_DECIMAL, KeyEvent.VK_SEPARATOR -> UiKey.KP_DECIMAL;
+            case KeyEvent.VK_DIVIDE -> UiKey.KP_DIVIDE;
+            case KeyEvent.VK_MULTIPLY -> UiKey.KP_MULTIPLY;
+            case KeyEvent.VK_SUBTRACT -> UiKey.KP_SUBTRACT;
+            case KeyEvent.VK_ADD -> UiKey.KP_ADD;
+            case KeyEvent.VK_SHIFT -> right ? UiKey.RIGHT_SHIFT : UiKey.LEFT_SHIFT;
+            case KeyEvent.VK_CONTROL -> right ? UiKey.RIGHT_CONTROL : UiKey.LEFT_CONTROL;
+            case KeyEvent.VK_ALT -> right ? UiKey.RIGHT_ALT : UiKey.LEFT_ALT;
+            case KeyEvent.VK_ALT_GRAPH -> UiKey.RIGHT_ALT;
+            case KeyEvent.VK_META, KeyEvent.VK_WINDOWS -> right ? UiKey.RIGHT_META : UiKey.LEFT_META;
+            case KeyEvent.VK_CONTEXT_MENU -> UiKey.MENU;
+            default -> UiKey.UNKNOWN;
+        };
     }
 
     void close() {

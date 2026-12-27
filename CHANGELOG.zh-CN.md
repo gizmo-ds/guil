@@ -69,6 +69,7 @@
 - `CustomInputHandler` 和 `GraphInput` 的按键回调（`onKeyDown` / `onKeyUp`）改为接收 `UiKeyEvent`，不再分别传入 `UiKey` 和修饰键。
 - 移除了 `UiRuntime.keyDown(UiKey, boolean)`，改为传入 `KeyModifiers` 位掩码（如 `KeyModifiers.SHIFT`）。
 - `UiKey` 扩充了常用标准键常量和 `UNKNOWN`，原先仅覆盖旧常量的 `switch` 表达式不再穷举。
+- Minecraft 示例适配器中的 `MinecraftUi.keyPressed(keyCode, scanCode, modifiers)` 改为在键码和修饰键之间传入扫描码。
 - `GraphTheme.PortPainter` 在端口声明前新增当前节点参数。
 - 复选框和开关统一发送 `UiHost.Feedback.TOGGLE`，取代 `CHECKBOX_TOGGLE`。
 - `UiMetrics` 构造器的最后一个参数需指定树形控件的缩进宽度。

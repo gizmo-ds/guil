@@ -125,7 +125,9 @@ public void removed() {
 }
 ```
 
-按 [MinecraftScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java) 转发其余事件，包括鼠标释放、移动、拖动和滚动。键盘和字符事件分别调用 `ui.keyPressed(key, modifiers)` 和 `ui.charTyped(character)`。未处理的事件交给原版。
+按 [MinecraftScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java) 转发其余事件，包括鼠标释放、移动、拖动和滚动。按下和松开按键时分别调用 `ui.keyPressed(key, scanCode, modifiers)` 和 `ui.keyReleased(key, scanCode, modifiers)`，字符输入调用 `ui.charTyped(character)`。普通界面和容器界面都应把未处理的事件交给原版。
+
+未映射的 GLFW 按键会以 `UiKey.UNKNOWN` 交给聚焦的自定义控件，并保留原始键码和扫描码。Minecraft 1.20.1 的界面回调不区分首次按下与长按重复；能区分的宿主可调用 `ui.keyPressed(key, scanCode, modifiers, repeat)`。
 
 ## 绑定物品栏槽位
 

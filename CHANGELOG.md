@@ -69,6 +69,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `CustomInputHandler` and `GraphInput` keyboard callbacks (`onKeyDown` / `onKeyUp`) now receive `UiKeyEvent` instead of separate `UiKey` and modifier arguments.
 - Removed `UiRuntime.keyDown(UiKey, boolean)`; pass a `KeyModifiers` bitmask such as `KeyModifiers.SHIFT` instead.
 - `UiKey` gained standard keyboard constants and `UNKNOWN`, so `switch` expressions covering only the original keys are no longer exhaustive.
+- In the Minecraft example adapter, `MinecraftUi.keyPressed(keyCode, scanCode, modifiers)` now requires the screen's `scanCode` between the key code and modifiers.
 - `GraphTheme.PortPainter` now receives the current node before the port declaration.
 - Checkboxes and switches now emit `UiHost.Feedback.TOGGLE` instead of `CHECKBOX_TOGGLE`.
 - The `UiMetrics` constructor now requires the tree indentation as its last argument.

@@ -4,6 +4,8 @@ import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.CssStyleSheet;
 import dev.aika.guil.ui.CursorShape;
 import dev.aika.guil.ui.Element;
+import dev.aika.guil.ui.TextMeasurer;
+import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiRuntime;
 import org.teavm.jso.browser.Window;
 import org.teavm.jso.dom.html.HTMLCanvasElement;
@@ -43,7 +45,10 @@ public final class WebDemo {
             case "Block" -> scope -> DemoScenes.block();
             default -> DemoScenes::counter;
         };
-        UiRuntime next = new UiRuntime(scene, () -> surface, canvas.getClientWidth(), canvas.getClientHeight());
+        UiRuntime next = new UiRuntime(scene, new UiHost() {
+            @Override public TextMeasurer textMeasurer() { return surface; }
+            @Override public boolean wrapTabFocus() { return false; }
+        }, canvas.getClientWidth(), canvas.getClientHeight());
         next.root().addClass("web");
         next.styleSheet(sheet);
         if (runtime != null) runtime.close();

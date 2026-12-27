@@ -83,7 +83,14 @@ public abstract class MinecraftScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
-        return (ui != null && ui.keyPressed(key, modifiers)) || super.keyPressed(key, scanCode, modifiers);
+        return (ui != null && ui.keyPressed(key, scanCode, modifiers))
+            || super.keyPressed(key, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scanCode, int modifiers) {
+        return (ui != null && ui.keyReleased(key, scanCode, modifiers))
+            || super.keyReleased(key, scanCode, modifiers);
     }
 
     @Override

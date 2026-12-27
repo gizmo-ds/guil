@@ -3,6 +3,7 @@ package dev.aika.guil.minecraft.fabric;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiKeyEvent;
 import dev.aika.guil.ui.UiRuntime;
 import dev.aika.guil.ui.UiTheme;
 import net.minecraft.client.Minecraft;
@@ -95,24 +96,38 @@ public final class MinecraftUi implements AutoCloseable {
     }
 
     /**
-     * Forwards a vanilla key press.
+     * Forwards a vanilla key press. Screen does not distinguish repeats.
      *
-     * <p>Mapped keys that the UI handled are consumed. Unhandled keys are still consumed while a
-     * text editor has focus or a modal layer captures the keyboard, so vanilla does not act on them
-     * (for example closing a container screen or dropping the hovered slot). {@code ESC} always
-     * falls back to the caller when the UI did not handle it.</p>
+     * <p>Unhandled keys are still consumed while a text editor has focus or a modal layer captures
+     * the keyboard, so vanilla does not act on them (for example closing a container screen or
+     * dropping the hovered slot). Unhandled {@code ESC} always falls back to the caller.</p>
      *
      * @return whether the caller should treat the key as handled
      */
-    public boolean keyPressed(int key, int modifiers) {
-        UiRuntime current = runtime;
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return dispatchKey(runtime, GLFW.GLFW_PRESS, keyCode, scanCode, modifiers);
+    }
+
+    /** Forwards a press from a host that can distinguish GLFW repeats. */
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers, boolean repeat) {
+        return dispatchKey(runtime, repeat ? GLFW.GLFW_REPEAT : GLFW.GLFW_PRESS, keyCode, scanCode, modifiers);
+    }
+
+    /** Uses the same capture and fallback rules as {@link #keyPressed(int, int, int)}. */
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return dispatchKey(runtime, GLFW.GLFW_RELEASE, keyCode, scanCode, modifiers);
+    }
+
+    static boolean dispatchKey(UiRuntime current, int action, int keyCode, int scanCode, int modifiers) {
         if (current == null) return false;
-        UiKey mapped = mapKey(key);
-        if (mapped != null) {
-            if (current.keyDown(mapped, mapModifiers(modifiers))) return true;
-            if (mapped == UiKey.ESCAPE) return false;
-        }
-        return capturesUnhandledKeys(current);
+        UiKeyEvent event = new UiKeyEvent(mapKey(keyCode), keyCode, scanCode,
+            mapModifiers(modifiers), action == GLFW.GLFW_REPEAT);
+        boolean handled = switch (action) {
+            case GLFW.GLFW_PRESS, GLFW.GLFW_REPEAT -> current.keyDown(event);
+            case GLFW.GLFW_RELEASE -> current.keyUp(event);
+            default -> throw new IllegalArgumentException("Unknown GLFW key action: " + action);
+        };
+        return handled || (event.key() != UiKey.ESCAPE && capturesUnhandledKeys(current));
     }
 
     /**
@@ -158,25 +173,132 @@ public final class MinecraftUi implements AutoCloseable {
 
     private static UiKey mapKey(int key) {
         return switch (key) {
-            case GLFW.GLFW_KEY_TAB -> UiKey.TAB;
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> UiKey.ENTER;
             case GLFW.GLFW_KEY_SPACE -> UiKey.SPACE;
+            case GLFW.GLFW_KEY_APOSTROPHE -> UiKey.APOSTROPHE;
+            case GLFW.GLFW_KEY_COMMA -> UiKey.COMMA;
+            case GLFW.GLFW_KEY_MINUS -> UiKey.MINUS;
+            case GLFW.GLFW_KEY_PERIOD -> UiKey.PERIOD;
+            case GLFW.GLFW_KEY_SLASH -> UiKey.SLASH;
+            case GLFW.GLFW_KEY_0 -> UiKey.DIGIT_0;
+            case GLFW.GLFW_KEY_1 -> UiKey.DIGIT_1;
+            case GLFW.GLFW_KEY_2 -> UiKey.DIGIT_2;
+            case GLFW.GLFW_KEY_3 -> UiKey.DIGIT_3;
+            case GLFW.GLFW_KEY_4 -> UiKey.DIGIT_4;
+            case GLFW.GLFW_KEY_5 -> UiKey.DIGIT_5;
+            case GLFW.GLFW_KEY_6 -> UiKey.DIGIT_6;
+            case GLFW.GLFW_KEY_7 -> UiKey.DIGIT_7;
+            case GLFW.GLFW_KEY_8 -> UiKey.DIGIT_8;
+            case GLFW.GLFW_KEY_9 -> UiKey.DIGIT_9;
+            case GLFW.GLFW_KEY_SEMICOLON -> UiKey.SEMICOLON;
+            case GLFW.GLFW_KEY_EQUAL -> UiKey.EQUAL;
+            case GLFW.GLFW_KEY_A -> UiKey.A;
+            case GLFW.GLFW_KEY_B -> UiKey.B;
+            case GLFW.GLFW_KEY_C -> UiKey.C;
+            case GLFW.GLFW_KEY_D -> UiKey.D;
+            case GLFW.GLFW_KEY_E -> UiKey.E;
+            case GLFW.GLFW_KEY_F -> UiKey.F;
+            case GLFW.GLFW_KEY_G -> UiKey.G;
+            case GLFW.GLFW_KEY_H -> UiKey.H;
+            case GLFW.GLFW_KEY_I -> UiKey.I;
+            case GLFW.GLFW_KEY_J -> UiKey.J;
+            case GLFW.GLFW_KEY_K -> UiKey.K;
+            case GLFW.GLFW_KEY_L -> UiKey.L;
+            case GLFW.GLFW_KEY_M -> UiKey.M;
+            case GLFW.GLFW_KEY_N -> UiKey.N;
+            case GLFW.GLFW_KEY_O -> UiKey.O;
+            case GLFW.GLFW_KEY_P -> UiKey.P;
+            case GLFW.GLFW_KEY_Q -> UiKey.Q;
+            case GLFW.GLFW_KEY_R -> UiKey.R;
+            case GLFW.GLFW_KEY_S -> UiKey.S;
+            case GLFW.GLFW_KEY_T -> UiKey.T;
+            case GLFW.GLFW_KEY_U -> UiKey.U;
+            case GLFW.GLFW_KEY_V -> UiKey.V;
+            case GLFW.GLFW_KEY_W -> UiKey.W;
+            case GLFW.GLFW_KEY_X -> UiKey.X;
+            case GLFW.GLFW_KEY_Y -> UiKey.Y;
+            case GLFW.GLFW_KEY_Z -> UiKey.Z;
+            case GLFW.GLFW_KEY_LEFT_BRACKET -> UiKey.LEFT_BRACKET;
+            case GLFW.GLFW_KEY_BACKSLASH -> UiKey.BACKSLASH;
+            case GLFW.GLFW_KEY_RIGHT_BRACKET -> UiKey.RIGHT_BRACKET;
+            case GLFW.GLFW_KEY_GRAVE_ACCENT -> UiKey.GRAVE_ACCENT;
+            case GLFW.GLFW_KEY_WORLD_1 -> UiKey.WORLD_1;
+            case GLFW.GLFW_KEY_WORLD_2 -> UiKey.WORLD_2;
+
             case GLFW.GLFW_KEY_ESCAPE -> UiKey.ESCAPE;
+            case GLFW.GLFW_KEY_ENTER -> UiKey.ENTER;
+            case GLFW.GLFW_KEY_TAB -> UiKey.TAB;
             case GLFW.GLFW_KEY_BACKSPACE -> UiKey.BACKSPACE;
+            case GLFW.GLFW_KEY_INSERT -> UiKey.INSERT;
             case GLFW.GLFW_KEY_DELETE -> UiKey.DELETE;
-            case GLFW.GLFW_KEY_LEFT -> UiKey.LEFT;
             case GLFW.GLFW_KEY_RIGHT -> UiKey.RIGHT;
-            case GLFW.GLFW_KEY_UP -> UiKey.UP;
+            case GLFW.GLFW_KEY_LEFT -> UiKey.LEFT;
             case GLFW.GLFW_KEY_DOWN -> UiKey.DOWN;
-            case GLFW.GLFW_KEY_HOME -> UiKey.HOME;
-            case GLFW.GLFW_KEY_END -> UiKey.END;
+            case GLFW.GLFW_KEY_UP -> UiKey.UP;
             case GLFW.GLFW_KEY_PAGE_UP -> UiKey.PAGE_UP;
             case GLFW.GLFW_KEY_PAGE_DOWN -> UiKey.PAGE_DOWN;
-            case GLFW.GLFW_KEY_A -> UiKey.A;
-            case GLFW.GLFW_KEY_C -> UiKey.C;
-            case GLFW.GLFW_KEY_V -> UiKey.V;
-            case GLFW.GLFW_KEY_X -> UiKey.X;
-            default -> null;
+            case GLFW.GLFW_KEY_HOME -> UiKey.HOME;
+            case GLFW.GLFW_KEY_END -> UiKey.END;
+
+            case GLFW.GLFW_KEY_CAPS_LOCK -> UiKey.CAPS_LOCK;
+            case GLFW.GLFW_KEY_SCROLL_LOCK -> UiKey.SCROLL_LOCK;
+            case GLFW.GLFW_KEY_NUM_LOCK -> UiKey.NUM_LOCK;
+            case GLFW.GLFW_KEY_PRINT_SCREEN -> UiKey.PRINT_SCREEN;
+            case GLFW.GLFW_KEY_PAUSE -> UiKey.PAUSE;
+
+            case GLFW.GLFW_KEY_F1 -> UiKey.F1;
+            case GLFW.GLFW_KEY_F2 -> UiKey.F2;
+            case GLFW.GLFW_KEY_F3 -> UiKey.F3;
+            case GLFW.GLFW_KEY_F4 -> UiKey.F4;
+            case GLFW.GLFW_KEY_F5 -> UiKey.F5;
+            case GLFW.GLFW_KEY_F6 -> UiKey.F6;
+            case GLFW.GLFW_KEY_F7 -> UiKey.F7;
+            case GLFW.GLFW_KEY_F8 -> UiKey.F8;
+            case GLFW.GLFW_KEY_F9 -> UiKey.F9;
+            case GLFW.GLFW_KEY_F10 -> UiKey.F10;
+            case GLFW.GLFW_KEY_F11 -> UiKey.F11;
+            case GLFW.GLFW_KEY_F12 -> UiKey.F12;
+            case GLFW.GLFW_KEY_F13 -> UiKey.F13;
+            case GLFW.GLFW_KEY_F14 -> UiKey.F14;
+            case GLFW.GLFW_KEY_F15 -> UiKey.F15;
+            case GLFW.GLFW_KEY_F16 -> UiKey.F16;
+            case GLFW.GLFW_KEY_F17 -> UiKey.F17;
+            case GLFW.GLFW_KEY_F18 -> UiKey.F18;
+            case GLFW.GLFW_KEY_F19 -> UiKey.F19;
+            case GLFW.GLFW_KEY_F20 -> UiKey.F20;
+            case GLFW.GLFW_KEY_F21 -> UiKey.F21;
+            case GLFW.GLFW_KEY_F22 -> UiKey.F22;
+            case GLFW.GLFW_KEY_F23 -> UiKey.F23;
+            case GLFW.GLFW_KEY_F24 -> UiKey.F24;
+            case GLFW.GLFW_KEY_F25 -> UiKey.F25;
+
+            case GLFW.GLFW_KEY_KP_0 -> UiKey.KP_0;
+            case GLFW.GLFW_KEY_KP_1 -> UiKey.KP_1;
+            case GLFW.GLFW_KEY_KP_2 -> UiKey.KP_2;
+            case GLFW.GLFW_KEY_KP_3 -> UiKey.KP_3;
+            case GLFW.GLFW_KEY_KP_4 -> UiKey.KP_4;
+            case GLFW.GLFW_KEY_KP_5 -> UiKey.KP_5;
+            case GLFW.GLFW_KEY_KP_6 -> UiKey.KP_6;
+            case GLFW.GLFW_KEY_KP_7 -> UiKey.KP_7;
+            case GLFW.GLFW_KEY_KP_8 -> UiKey.KP_8;
+            case GLFW.GLFW_KEY_KP_9 -> UiKey.KP_9;
+            case GLFW.GLFW_KEY_KP_DECIMAL -> UiKey.KP_DECIMAL;
+            case GLFW.GLFW_KEY_KP_DIVIDE -> UiKey.KP_DIVIDE;
+            case GLFW.GLFW_KEY_KP_MULTIPLY -> UiKey.KP_MULTIPLY;
+            case GLFW.GLFW_KEY_KP_SUBTRACT -> UiKey.KP_SUBTRACT;
+            case GLFW.GLFW_KEY_KP_ADD -> UiKey.KP_ADD;
+            case GLFW.GLFW_KEY_KP_ENTER -> UiKey.KP_ENTER;
+            case GLFW.GLFW_KEY_KP_EQUAL -> UiKey.KP_EQUAL;
+
+            case GLFW.GLFW_KEY_LEFT_SHIFT -> UiKey.LEFT_SHIFT;
+            case GLFW.GLFW_KEY_LEFT_CONTROL -> UiKey.LEFT_CONTROL;
+            case GLFW.GLFW_KEY_LEFT_ALT -> UiKey.LEFT_ALT;
+            case GLFW.GLFW_KEY_LEFT_SUPER -> UiKey.LEFT_META;
+            case GLFW.GLFW_KEY_RIGHT_SHIFT -> UiKey.RIGHT_SHIFT;
+            case GLFW.GLFW_KEY_RIGHT_CONTROL -> UiKey.RIGHT_CONTROL;
+            case GLFW.GLFW_KEY_RIGHT_ALT -> UiKey.RIGHT_ALT;
+            case GLFW.GLFW_KEY_RIGHT_SUPER -> UiKey.RIGHT_META;
+            case GLFW.GLFW_KEY_MENU -> UiKey.MENU;
+            default -> UiKey.UNKNOWN;
         };
     }
 }

@@ -223,8 +223,14 @@ public abstract class MinecraftContainerScreen<T extends AbstractContainerMenu> 
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (ui != null && ui.keyPressed(keyCode, modifiers)) return true;
+        if (ui != null && ui.keyPressed(keyCode, scanCode, modifiers)) return true;
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (ui != null && ui.keyReleased(keyCode, scanCode, modifiers)) return true;
+        return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override

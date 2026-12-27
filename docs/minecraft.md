@@ -125,7 +125,9 @@ public void removed() {
 }
 ```
 
-Forward the remaining events as in [MinecraftScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java), including mouse release, movement, dragging and scrolling. Pass `ui.keyPressed(key, modifiers)` and `ui.charTyped(character)` only the arguments shown. Give vanilla any unhandled events.
+Forward the remaining events as in [MinecraftScreen](../examples/minecraft-fabric/src/main/java/dev/aika/guil/minecraft/fabric/MinecraftScreen.java), including mouse release, movement, dragging and scrolling. Forward presses to `ui.keyPressed(key, scanCode, modifiers)`, releases to `ui.keyReleased(key, scanCode, modifiers)` and characters to `ui.charTyped(character)`. Both regular and container screens should pass unhandled events to vanilla.
+
+Unmapped GLFW keys reach focused custom controls as `UiKey.UNKNOWN` with the original key and scan codes. Minecraft 1.20.1 screen callbacks do not identify repeats; hosts that can distinguish them may use `ui.keyPressed(key, scanCode, modifiers, repeat)`.
 
 ## Bind inventory slots
 

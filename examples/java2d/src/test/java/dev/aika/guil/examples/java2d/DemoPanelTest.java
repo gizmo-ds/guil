@@ -3,6 +3,7 @@ package dev.aika.guil.examples.java2d;
 import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Button;
 import dev.aika.guil.ui.Checkbox;
+import dev.aika.guil.ui.CustomInputHandler;
 import dev.aika.guil.ui.CustomNode;
 import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.Slider;
@@ -11,17 +12,105 @@ import dev.aika.guil.ui.TextNode;
 import dev.aika.guil.ui.Tree;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiKeyEvent;
 import dev.aika.guil.ui.UiNode;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class DemoPanelTest {
+    @Test
+    void historyShortcutsAreAppliedOnlyOnPress() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var field = Ui.textField();
+            var panel = new DemoPanel(scope -> field);
+            try {
+                assertTrue(panel.runtime.focus(field));
+                var listener = panel.getKeyListeners()[0];
+                var press = new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_A, 'a');
+                listener.keyPressed(press);
+                assertFalse(press.isConsumed());
+                assertEquals("", field.text());
+                var typed = new KeyEvent(panel, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, 'a');
+                listener.keyTyped(typed);
+                assertTrue(typed.isConsumed());
+                listener.keyTyped(new KeyEvent(panel, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, 'b'));
+                assertEquals("ab", field.text());
+                listener.keyPressed(new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, KeyEvent.CTRL_DOWN_MASK,
+                    KeyEvent.VK_Z, 'z'));
+                assertEquals("a", field.text());
+                listener.keyReleased(new KeyEvent(panel, KeyEvent.KEY_RELEASED, 0, KeyEvent.CTRL_DOWN_MASK,
+                    KeyEvent.VK_Z, 'z'));
+                assertEquals("a", field.text());
+                listener.keyPressed(new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, KeyEvent.META_DOWN_MASK,
+                    KeyEvent.VK_Y, 'y'));
+                assertEquals("ab", field.text());
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void keyEventsPreserveHostDataAndConsumeOnlyHandledPressesAndReleases() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            class Handler implements CustomInputHandler {
+                UiKeyEvent down, up;
+
+                @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                    down = event;
+                    return event.key() != UiKey.UNKNOWN;
+                }
+
+                @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+                    up = event;
+                    return event.key() == UiKey.UNKNOWN;
+                }
+            }
+            var handler = new Handler();
+            var target = Ui.custom().focusable(true).onInput(handler).style(s -> s.fill());
+            var panel = new DemoPanel(scope -> target);
+            try {
+                assertTrue(panel.runtime.focus(target));
+                var listener = panel.getKeyListeners()[0];
+                record Key(int code, int location, UiKey expected) { }
+                for (var key : new Key[] {
+                    new Key(KeyEvent.VK_B, KeyEvent.KEY_LOCATION_STANDARD, UiKey.B),
+                    new Key(KeyEvent.VK_7, KeyEvent.KEY_LOCATION_STANDARD, UiKey.DIGIT_7),
+                    new Key(KeyEvent.VK_F13, KeyEvent.KEY_LOCATION_STANDARD, UiKey.F13),
+                    new Key(KeyEvent.VK_BACK_QUOTE, KeyEvent.KEY_LOCATION_STANDARD, UiKey.GRAVE_ACCENT),
+                    new Key(KeyEvent.VK_PAGE_DOWN, KeyEvent.KEY_LOCATION_STANDARD, UiKey.PAGE_DOWN),
+                    new Key(KeyEvent.VK_SHIFT, KeyEvent.KEY_LOCATION_RIGHT, UiKey.RIGHT_SHIFT),
+                    new Key(KeyEvent.VK_NUMPAD7, KeyEvent.KEY_LOCATION_NUMPAD, UiKey.KP_7),
+                    new Key(KeyEvent.VK_ENTER, KeyEvent.KEY_LOCATION_NUMPAD, UiKey.KP_ENTER),
+                    new Key(KeyEvent.VK_HELP, KeyEvent.KEY_LOCATION_UNKNOWN, UiKey.UNKNOWN)
+                }) {
+                    var press = new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, KeyEvent.SHIFT_DOWN_MASK | KeyEvent.CTRL_DOWN_MASK,
+                        key.code(), KeyEvent.CHAR_UNDEFINED, key.location());
+                    listener.keyPressed(press);
+                    assertEquals(new UiKeyEvent(key.expected(), key.code(), UiKeyEvent.NO_CODE,
+                        KeyModifiers.SHIFT | KeyModifiers.CONTROL, false), handler.down);
+                    assertEquals(key.expected() != UiKey.UNKNOWN, press.isConsumed());
+
+                    var release = new KeyEvent(panel, KeyEvent.KEY_RELEASED, 0, KeyEvent.ALT_DOWN_MASK | KeyEvent.META_DOWN_MASK,
+                        key.code(), KeyEvent.CHAR_UNDEFINED, key.location());
+                    listener.keyReleased(release);
+                    assertEquals(new UiKeyEvent(key.expected(), key.code(), UiKeyEvent.NO_CODE,
+                        KeyModifiers.ALT | KeyModifiers.META, false), handler.up);
+                    assertEquals(key.expected() == UiKey.UNKNOWN, release.isConsumed());
+                }
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
     @Test
     void liveDemoSwitchesCssVariablesForNativeAndPortableDrawing() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
