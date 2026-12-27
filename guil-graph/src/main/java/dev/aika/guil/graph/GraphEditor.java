@@ -15,7 +15,7 @@ import dev.aika.guil.ui.InfiniteCanvas;
 import dev.aika.guil.ui.PaintContext;
 import dev.aika.guil.ui.State;
 import dev.aika.guil.ui.Ui;
-import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiKeyEvent;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiOverlay;
 import dev.aika.guil.ui.UiRect;
@@ -462,9 +462,17 @@ public final class GraphEditor {
             return part != Part.CANVAS && viewport.zoomOnScroll(node.hostX(x), node.hostY(y), dy);
         }
 
-        @Override public boolean onKeyDown(UiNode node, UiKey key, int modifiers) {
+        @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+            return input != null && input.onKeyDown(keyContext(node), event);
+        }
+
+        @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+            return input != null && input.onKeyUp(keyContext(node), event);
+        }
+
+        private Context keyContext(UiNode node) {
             UiRect r = node.bounds();
-            return input != null && input.onKeyDown(new Context(this, node, centerX(r), centerY(r)), key, modifiers);
+            return new Context(this, node, centerX(r), centerY(r));
         }
     }
 

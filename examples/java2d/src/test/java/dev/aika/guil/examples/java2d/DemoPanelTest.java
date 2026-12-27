@@ -4,6 +4,7 @@ import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Button;
 import dev.aika.guil.ui.Checkbox;
 import dev.aika.guil.ui.CustomNode;
+import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.Slider;
 import dev.aika.guil.ui.Switch;
 import dev.aika.guil.ui.TextNode;
@@ -151,7 +152,7 @@ class DemoPanelTest {
                 assertTrue(box.checked());
                 assertTrue(runtime.keyDown(UiKey.TAB));
                 assertSame(find(runtime.root(), Slider.class), runtime.focused());
-                assertTrue(runtime.keyDown(UiKey.TAB, true));
+                assertTrue(runtime.keyDown(UiKey.TAB, KeyModifiers.SHIFT));
                 assertSame(tree, runtime.focused());
                 assertTrue(runtime.keyDown(UiKey.UP));
                 assertTrue(runtime.keyDown(UiKey.SPACE));

@@ -521,15 +521,17 @@ close.onClick(dialog::close);
 在宿主按键回调中，当 GUIL 消费按键、存在模态层或文本编辑器聚焦时返回 `true` 拦截宿主快捷键：
 
 ```java
-boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
-    return runtime.keyDown(key, modifiers)
+boolean handleKey(UiRuntime runtime, UiKey key, int keyCode, int scanCode,
+                  int modifiers, boolean pressed, boolean repeat) {
+    var event = new UiKeyEvent(key, keyCode, scanCode, modifiers, pressed && repeat);
+    return (pressed ? runtime.keyDown(event) : runtime.keyUp(event))
         || runtime.capturesKeyboard()
         || runtime.capturesTextInput();
 }
 ```
 
 - **指针捕获丢失：** 宿主取消手势时调用 `runtime.cancelPointerCapture()`，保留键盘焦点并结束手势，不触发提交。正常松开时，即使指针已移出控件，也应将实际坐标传给 `mouseUp`。
-- **按键与字符：** 使用 `keyDown(key)`、`keyDown(key, shift)` 或 `KeyModifiers` 位掩码（如 `CONTROL | SHIFT`），并将 Unicode 码点以 `int` 传给 `charTyped(int)`。可聚焦的自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`。
+- **按键与字符：** `keyDown` 和 `keyUp` 接受 `UiKeyEvent`，也可传入 `UiKey` 和可选的 `KeyModifiers` 位掩码。标准键用 `UiKey` 表示（如 `Q`、`DIGIT_5`、`F8`、`KP_ENTER`、`RIGHT_SHIFT`），未映射的按键传入 `UiKey.UNKNOWN` 并保留宿主键码和扫描码（缺失用 `UiKeyEvent.NO_CODE`，不区分长按重复时传 `false`；`keyUp` 不接受 `repeat() == true`）。自定义控件通过 `CustomInputHandler.onKeyDown(UiNode, UiKeyEvent)` 和 `onKeyUp(UiNode, UiKeyEvent)` 处理按键，其中 `onKeyUp` 投递给当前焦点且不会重复触发 Tab 导航或 Esc 关闭。Unicode 码点交给 `charTyped(int)`，自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`。
 - **指针形状：** 将 `runtime.cursorAt(mouseX, mouseY)` 映射为系统指针（见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)）。单节点覆盖用 `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`，按坐标动态返回用 `node.cursorResolver((x, y) -> ...)`（返回或传入 `null` 回退/清除）。
 - **文字命中：** `runIndexAt(x, y)` 接收布局坐标，返回与 `onRunClick` 一致的源 run 下标，未命中时返回 `-1`。行内文字对应 `InlineContent.runs()`，普通富文本对应 `RichText.spans()`。
 - **焦点框：** 绘制键盘焦点框看 `ctx.focusVisible()`，编辑态看 `ctx.focused()`。Tab/方向键导航与 `runtime.focus(node, true)` 显示焦点框，鼠标聚焦与 `runtime.focus(node)` 默认隐藏。

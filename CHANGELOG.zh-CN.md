@@ -15,6 +15,9 @@
 - 树形控件可开启[虚拟滚动](docs/ui.zh-CN.md#虚拟滚动)，采用固定行高，可设置视口上下额外挂载的行数。
 - [下拉菜单](docs/ui.zh-CN.md#虚拟化下拉菜单)可用 `.virtualize(20)` 开启固定行高的虚拟滚动，并配置视口上下额外挂载的行数。
 - `TextArea` 新增可拖动的水平和垂直滚动条，支持与 `ScrollView` 相同的 CSS 部件。
+- 获得焦点的自定义控件和图编辑区域可通过 `UiRuntime.keyUp(...)`、`CustomInputHandler.onKeyUp` 和 `GraphInput.onKeyUp` 响应按键释放事件。
+- `UiKey` 新增字母键、数字键、功能键、小键盘、标点、修饰键和 `UNKNOWN`。
+- `UiKeyEvent` 将宿主提供的原始键码、扫描码和长按重复标记传递给自定义控件和图编辑区域，包括未映射的按键。
 - 新增[开关控件](docs/ui.zh-CN.md#开关)（`Ui.toggleSwitch(...)`），支持绑定布尔状态、可选的外部标签、响应式开关状态文字、键盘操作和滑块动画，可分别自定义滑轨和滑块的样式与绘制器。
 - `Ui.checkbox()` 和 `Ui.checkbox(checkedState)` 可创建无标签复选框，不再为标签预留空间。
 - [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
@@ -59,6 +62,9 @@
 
 ### 破坏性变更
 
+- `CustomInputHandler` 和 `GraphInput` 的按键回调（`onKeyDown` / `onKeyUp`）改为接收 `UiKeyEvent`，不再分别传入 `UiKey` 和修饰键。
+- 移除了 `UiRuntime.keyDown(UiKey, boolean)`，改为传入 `KeyModifiers` 位掩码（如 `KeyModifiers.SHIFT`）。
+- `UiKey` 扩充了常用标准键常量和 `UNKNOWN`，原先仅覆盖旧常量的 `switch` 表达式不再穷举。
 - `GraphTheme.PortPainter` 在端口声明前新增当前节点参数。
 - 复选框和开关统一发送 `UiHost.Feedback.TOGGLE`，取代 `CHECKBOX_TOGGLE`。
 - `UiMetrics` 构造器的最后一个参数需指定树形控件的缩进宽度。

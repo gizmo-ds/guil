@@ -599,8 +599,8 @@ class UiRuntimeTest {
         AtomicInteger codePoint = new AtomicInteger();
         CustomNode target = Ui.custom().focusable(true).style(style -> style.size(20, 10))
             .onInput(new CustomInputHandler() {
-                @Override public boolean onKeyDown(UiNode node, UiKey key, int mask) {
-                    modifiers.set(mask);
+                @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                    modifiers.set(event.modifiers());
                     return true;
                 }
 
@@ -613,9 +613,9 @@ class UiRuntimeTest {
             assertTrue(runtime.keyDown(UiKey.TAB));
             assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.CONTROL | KeyModifiers.SHIFT));
             assertEquals(KeyModifiers.CONTROL | KeyModifiers.SHIFT, modifiers.get());
-            assertTrue(runtime.keyDown(UiKey.A, false));
+            assertTrue(runtime.keyDown(UiKey.A, 0));
             assertEquals(0, modifiers.get());
-            assertTrue(runtime.keyDown(UiKey.A, true));
+            assertTrue(runtime.keyDown(UiKey.A, KeyModifiers.SHIFT));
             assertEquals(KeyModifiers.SHIFT, modifiers.get());
             assertTrue(runtime.keyDown(UiKey.A));
             assertEquals(0, modifiers.get());

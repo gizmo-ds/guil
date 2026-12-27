@@ -9,6 +9,7 @@ import dev.aika.guil.ui.TextMeasurer;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiHost;
 import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiKeyEvent;
 import dev.aika.guil.ui.UiNode;
 import dev.aika.guil.ui.UiOverlay;
 import dev.aika.guil.ui.UiRect;
@@ -197,8 +198,8 @@ class GraphInputTest {
                 actions.add("double " + ctx.part());
                 return true;
             }
-            @Override public boolean onKeyDown(Context ctx, UiKey key, int modifiers) {
-                actions.add(key + " " + ctx.node().id() + " " + modifiers);
+            @Override public boolean onKeyDown(Context ctx, UiKeyEvent event) {
+                actions.add(event.key() + " " + ctx.node().id() + " " + event.modifiers());
                 return true;
             }
             @Override public boolean onMouseScroll(Context ctx, double dx, double dy) {
@@ -230,6 +231,57 @@ class GraphInputTest {
             assertTrue(ui.capturesTextInput());
             ui.keyDown(UiKey.C, KeyModifiers.CONTROL);
             assertEquals(List.of("double HEADER", "C 1 2", "wheel HEADER"), actions);
+        }
+    }
+
+    @Test
+    void graphHooksCanUseHostCodesEvenForUnmappedKeys() {
+        var events = new ArrayList<UiKeyEvent>();
+        var editor = GraphEditor.builder(graph).onInput(new GraphInput() {
+            @Override public boolean onKeyDown(Context ctx, UiKeyEvent event) {
+                assertEquals(Part.PORT, ctx.part());
+                events.add(event);
+                return event.repeat();
+            }
+            @Override public boolean onKeyUp(Context ctx, UiKeyEvent event) {
+                events.add(event);
+                return false;
+            }
+        }).build();
+        try (var ui = open(editor)) {
+            assertTrue(ui.focus(socket(world(ui).children().get(1), true)));
+            var press = new UiKeyEvent(UiKey.UNKNOWN, 900, 21, KeyModifiers.META, true);
+            var release = new UiKeyEvent(UiKey.UNKNOWN, 900, 21, 0, false);
+            assertTrue(ui.keyDown(press));
+            assertFalse(ui.keyUp(release));
+            assertEquals(List.of(press, release), events);
+        }
+    }
+
+    @Test
+    void keyUpUsesTheFocusedPortCenterAndForwardsConsumption() {
+        var releases = new ArrayList<Context>();
+        var editor = GraphEditor.builder(graph).onInput(new GraphInput() {
+            @Override public boolean onKeyUp(Context ctx, UiKeyEvent event) {
+                releases.add(ctx);
+                assertEquals(KeyModifiers.CONTROL, event.modifiers());
+                return event.key() == UiKey.C;
+            }
+        }).build();
+        try (var ui = open(editor)) {
+            UiNode input = socket(world(ui).children().get(1), true);
+            assertTrue(ui.focus(input));
+            assertTrue(ui.keyUp(UiKey.C, KeyModifiers.CONTROL));
+            assertFalse(ui.keyUp(UiKey.A, KeyModifiers.CONTROL));
+            ui.clearFocus();
+            assertFalse(ui.keyUp(UiKey.C, KeyModifiers.CONTROL));
+            assertEquals(2, releases.size());
+            Context ctx = releases.get(0);
+            assertEquals(Part.PORT, ctx.part());
+            assertEquals(graph.node(b).port("in"), ctx.port());
+            UiRect r = input.bounds();
+            assertEquals(input.hostX(r.left() + r.width() / 2.0), ctx.hostX());
+            assertEquals(input.hostY(r.top() + r.height() / 2.0), ctx.hostY());
         }
     }
 

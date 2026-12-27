@@ -58,6 +58,7 @@ abstract class CustomControl<S extends CustomControl<S>> extends FluentNode<S> {
     @Override boolean onMouseMove(double x, double y) { return inputHandler != null && !disabled && inputHandler.onMouseMove(this, x, y); }
     @Override boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return inputHandler != null && !disabled && inputHandler.onMouseDrag(this, x, y, button, deltaX, deltaY); }
     @Override boolean onMouseScroll(double x, double y, double deltaX, double deltaY) { return inputHandler != null && !disabled && inputHandler.onMouseScroll(this, x, y, deltaX, deltaY); }
-    @Override boolean onKeyDown(UiKey key, int modifiers) { return inputHandler != null && !disabled && inputHandler.onKeyDown(this, key, modifiers); }
+    @Override boolean onKeyDown(UiKeyEvent event) { return inputHandler != null && !disabled && inputHandler.onKeyDown(this, event); }
+    @Override boolean onKeyUp(UiKeyEvent event) { return inputHandler != null && !disabled && inputHandler.onKeyUp(this, event); }
     @Override boolean onCharTyped(int codePoint) { return inputHandler != null && !disabled && inputHandler.onCharTyped(this, codePoint); }
 }

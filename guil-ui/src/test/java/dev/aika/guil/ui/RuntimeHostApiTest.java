@@ -110,6 +110,161 @@ class RuntimeHostApiTest {
     }
 
     @Test
+    void keyEventsReachCurrentFocusOnceWithHostDataIntact() {
+        var events = new ArrayList<UiKeyEvent>();
+        var target = Ui.custom().focusable(true).style(s -> s.size(80, 20)).onInput(new CustomInputHandler() {
+            @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                events.add(event);
+                return event.scanCode() == 771;
+            }
+            @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+                events.add(event);
+                return event.keyCode() == 910;
+            }
+        });
+        var down = new UiKeyEvent(UiKey.UNKNOWN, 910, 771, KeyModifiers.META | KeyModifiers.ALT, true);
+        var up = new UiKeyEvent(UiKey.UNKNOWN, 910, 771, KeyModifiers.ALT, false);
+        try (UiRuntime runtime = new UiRuntime(scope -> target, HOST, 200, 100)) {
+            assertFalse(runtime.keyDown(down));
+            assertTrue(runtime.focus(target));
+            assertTrue(runtime.keyDown(down));
+            assertThrows(IllegalArgumentException.class, () -> runtime.keyUp(down));
+            assertTrue(runtime.keyUp(up));
+            assertFalse(runtime.keyDown(UiKey.F8, KeyModifiers.SHIFT));
+            assertFalse(runtime.keyUp(UiKey.F8));
+            target.disabled(true);
+            assertFalse(runtime.keyDown(down));
+            assertFalse(runtime.keyUp(up));
+            assertEquals(List.of(down, up,
+                new UiKeyEvent(UiKey.F8, UiKeyEvent.NO_CODE, UiKeyEvent.NO_CODE, KeyModifiers.SHIFT, false),
+                new UiKeyEvent(UiKey.F8, UiKeyEvent.NO_CODE, UiKeyEvent.NO_CODE, 0, false)), events);
+        }
+    }
+
+    @Test
+    void customHandlersDistinguishKeypadEnterWhileEditorsAcceptBoth() {
+        var seen = new ArrayList<UiKey>();
+        var custom = Ui.custom().focusable(true).style(s -> s.size(80, 20)).onInput(new CustomInputHandler() {
+            @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                seen.add(event.key());
+                return event.modifiers() == KeyModifiers.CONTROL;
+            }
+            @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+                seen.add(event.key());
+                return event.modifiers() == 0;
+            }
+        });
+        TextArea editor = Ui.textArea();
+        var enter = new UiKeyEvent(UiKey.KP_ENTER, 335, 96, 0, false);
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(editor, custom), HOST, 200, 100)) {
+            assertTrue(runtime.keyDown(new UiKeyEvent(UiKey.TAB, 258, 15, KeyModifiers.SHIFT, false)));
+            assertSame(custom, runtime.focused());
+            assertTrue(runtime.keyDown(new UiKeyEvent(UiKey.F25, 314, 300, KeyModifiers.CONTROL, true)));
+            assertTrue(runtime.keyUp(new UiKeyEvent(UiKey.F25, 314, 300, 0, false)));
+            assertFalse(runtime.keyDown(enter));
+            assertEquals(List.of(UiKey.F25, UiKey.F25, UiKey.KP_ENTER), seen);
+            assertTrue(runtime.focus(editor));
+            assertFalse(runtime.keyDown(new UiKeyEvent(UiKey.UNKNOWN, 335, 96, 0, false)));
+            assertFalse(runtime.keyDown(new UiKeyEvent(UiKey.Q, 81, 16, 0, false)));
+            assertEquals("", editor.text());
+            assertTrue(runtime.charTyped('q'));
+            assertTrue(runtime.keyDown(enter));
+            assertFalse(runtime.keyUp(enter));
+            assertEquals("q\n", editor.text());
+        }
+    }
+
+    @Test
+    void keyUpFollowsCurrentFocusWithoutNavigationOrActivation() {
+        Button button = Ui.button("action").onClick(() -> fail("release activated button"));
+        CustomNode target = Ui.custom().focusable(true).style(s -> s.size(80, 20));
+        List<Integer> masks = new ArrayList<>();
+        target.onInput(new CustomInputHandler() {
+            @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                return fail("release replayed a press");
+            }
+            @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+                assertSame(target, node);
+                masks.add(event.modifiers());
+                return event.key() == UiKey.LEFT;
+            }
+        });
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(button, target), HOST, 200, 100)) {
+            assertFalse(runtime.keyUp(UiKey.TAB));
+            assertNull(runtime.focused());
+            assertTrue(runtime.focus(button));
+            assertFalse(runtime.keyUp(UiKey.ENTER));
+            assertFalse(runtime.keyDown(UiKey.LEFT));
+            assertTrue(runtime.focus(target));
+            assertTrue(runtime.keyUp(UiKey.LEFT, KeyModifiers.CONTROL | KeyModifiers.ALT));
+            assertFalse(runtime.focusVisible());
+            assertFalse(runtime.keyUp(UiKey.TAB, KeyModifiers.SHIFT));
+            assertSame(target, runtime.focused());
+            assertFalse(runtime.keyUp(UiKey.A, 0));
+            assertFalse(runtime.keyUp(UiKey.A));
+            assertEquals(List.of(KeyModifiers.CONTROL | KeyModifiers.ALT, KeyModifiers.SHIFT, 0, 0), masks);
+        }
+    }
+
+    @Test
+    void keyUpIsConsumedAcrossModalTransitionsWithoutDismissingOnEscape() {
+        CustomNode base = Ui.custom().focusable(true).style(s -> s.size(80, 20));
+        CustomNode content = Ui.custom().focusable(true).style(s -> s.size(80, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> base, HOST, 200, 100)) {
+            CustomInputHandler handler = new CustomInputHandler() {
+                UiOverlay modal;
+
+                @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+                    if (node == base) modal = runtime.showModal(content, 0, 0);
+                    if (node == content && event.key() == UiKey.ENTER) modal.close();
+                    return false;
+                }
+            };
+            base.onInput(handler);
+            content.onInput(handler);
+            assertTrue(runtime.focus(base));
+            assertTrue(runtime.keyUp(UiKey.A));
+            assertNull(runtime.focused());
+            assertTrue(runtime.keyUp(UiKey.TAB));
+            assertNull(runtime.focused());
+            assertTrue(runtime.focus(content));
+            assertTrue(runtime.keyUp(UiKey.ESCAPE));
+            assertSame(content, runtime.focused());
+            assertTrue(runtime.keyUp(UiKey.ENTER));
+            assertFalse(runtime.capturesKeyboard());
+            assertSame(base, runtime.focused());
+        }
+    }
+
+    @Test
+    void keyUpGuardsDispatchAndRecoversAfterHandlerFailure() {
+        CustomNode target = Ui.custom().focusable(true).style(s -> s.size(80, 20));
+        UiRuntime runtime = new UiRuntime(scope -> target, HOST, 200, 100);
+        try (runtime) {
+            target.onInput(new CustomInputHandler() {
+                @Override public boolean onKeyUp(UiNode node, UiKeyEvent event) {
+                    if (event.key() == UiKey.A) {
+                        assertThrows(IllegalStateException.class, () -> runtime.keyUp(UiKey.C));
+                        throw new IllegalArgumentException();
+                    }
+                    return true;
+                }
+            });
+            assertTrue(runtime.focus(target));
+            assertThrows(NullPointerException.class, () -> runtime.keyUp((UiKey) null));
+            assertThrows(NullPointerException.class, () -> runtime.keyUp((UiKeyEvent) null));
+            assertThrows(NullPointerException.class, () -> runtime.keyDown((UiKeyEvent) null));
+            assertThrows(NullPointerException.class, () -> new UiKeyEvent(null, 0));
+            assertThrows(IllegalArgumentException.class, () -> runtime.keyUp(UiKey.A));
+            assertTrue(runtime.keyUp(UiKey.C));
+            target.style("visibility: hidden");
+            assertFalse(runtime.keyUp(UiKey.C));
+            assertNull(runtime.focused());
+        }
+        assertFalse(runtime.keyUp(UiKey.C));
+    }
+
+    @Test
     void textInputCaptureFollowsFocusedEditorsIndependentlyOfModalKeyboardCapture() {
         TextField field = Ui.textField();
         TextArea area = Ui.textArea();

@@ -348,8 +348,8 @@ class OverlayInteractionTest {
         AtomicReference<UiOverlay> opened = new AtomicReference<>();
         AtomicReference<UiRuntime> runtimeRef = new AtomicReference<>();
         CustomNode keyTarget = Ui.custom().focusable(true).onInput(new CustomInputHandler() {
-            @Override public boolean onKeyDown(UiNode node, UiKey key, int modifiers) {
-                if (key == UiKey.ESCAPE) {
+            @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                if (event.key() == UiKey.ESCAPE) {
                     opened.set(runtimeRef.get().showOverlay(content(), 200, 150).dismissOnEscape(true));
                 }
                 return false;
@@ -371,8 +371,8 @@ class OverlayInteractionTest {
     void escapeConsumedWhenFocusedControlClosesModal() {
         AtomicReference<UiOverlay> modal = new AtomicReference<>();
         CustomNode keyTarget = Ui.custom().focusable(true).onInput(new CustomInputHandler() {
-            @Override public boolean onKeyDown(UiNode node, UiKey key, int modifiers) {
-                if (key == UiKey.ESCAPE) modal.get().close();
+            @Override public boolean onKeyDown(UiNode node, UiKeyEvent event) {
+                if (event.key() == UiKey.ESCAPE) modal.get().close();
                 return false;
             }
         }).style(style -> style.size(40, 20));

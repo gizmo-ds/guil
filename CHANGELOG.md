@@ -15,6 +15,9 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Trees support opt-in [virtual scrolling](docs/ui.md#virtual-scrolling) with fixed row heights and configurable overscan.
 - [Dropdowns](docs/ui.md#virtualized-dropdowns) support `.virtualize(20)` to display long menus with fixed-height rows and configurable overscan.
 - `TextArea` supports draggable horizontal and vertical scrollbars with the same CSS parts as `ScrollView`.
+- Focused custom controls and graph surfaces can respond to key releases via `UiRuntime.keyUp(...)`, `CustomInputHandler.onKeyUp` and `GraphInput.onKeyUp`.
+- `UiKey` adds letters, digits, function keys, keypad keys, punctuation, modifier keys and `UNKNOWN`.
+- `UiKeyEvent` forwards host key codes, scan codes and repeat flags to custom controls and graph surfaces, including unmapped keys.
 - [Switches](docs/ui.md#switches) (`Ui.toggleSwitch(...)`) support boolean state binding, an optional outer label, reactive on/off labels, keyboard controls, animated thumb movement and separate styles and painters for the track and thumb.
 - `Ui.checkbox()` and `Ui.checkbox(checkedState)` create a checkbox without reserving space for a label.
 - The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
@@ -59,6 +62,9 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Breaking changes
 
+- `CustomInputHandler` and `GraphInput` keyboard callbacks (`onKeyDown` / `onKeyUp`) now receive `UiKeyEvent` instead of separate `UiKey` and modifier arguments.
+- Removed `UiRuntime.keyDown(UiKey, boolean)`; pass a `KeyModifiers` bitmask such as `KeyModifiers.SHIFT` instead.
+- `UiKey` gained standard keyboard constants and `UNKNOWN`, so `switch` expressions covering only the original keys are no longer exhaustive.
 - `GraphTheme.PortPainter` now receives the current node before the port declaration.
 - Checkboxes and switches now emit `UiHost.Feedback.TOGGLE` instead of `CHECKBOX_TOGGLE`.
 - The `UiMetrics` constructor now requires the tree indentation as its last argument.

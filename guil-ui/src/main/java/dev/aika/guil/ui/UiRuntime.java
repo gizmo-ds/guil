@@ -496,7 +496,7 @@ public final class UiRuntime implements AutoCloseable {
         return pointerRoot(x, y) != root || interactiveTarget(hitDeepest(root, x, y), x, y) != null;
     }
 
-    /** Reports whether a modal blocks keyboard input that the host cannot map to a {@link UiKey}. */
+    /** Reports whether a modal blocks otherwise unhandled keyboard input. */
     public boolean capturesKeyboard() {
         checkThread();
         return !closed && topModal() != null;
@@ -897,22 +897,27 @@ public final class UiRuntime implements AutoCloseable {
     /** Dispatches a key without modifiers. */
     public boolean keyDown(UiKey key) { return keyDown(key, 0); }
 
-    /** Dispatches a key when Shift is the only modifier tracked by the host. */
-    public boolean keyDown(UiKey key, boolean shift) { return keyDown(key, shift ? KeyModifiers.SHIFT : 0); }
-
     /** Handles Tab traversal and dispatches semantic keys with a {@link KeyModifiers} bitmask (0 for none). */
     public boolean keyDown(UiKey key, int modifiers) {
+        return keyDown(new UiKeyEvent(key, modifiers));
+    }
+
+    /** Dispatches a press or repeat, retaining host codes even for {@link UiKey#UNKNOWN}. */
+    public boolean keyDown(UiKeyEvent event) {
         checkDispatch();
-        Objects.requireNonNull(key, "key must not be null");
+        Objects.requireNonNull(event, "event must not be null");
         if (closed) return false;
         ensureGeometryReady();
         phase = PHASE_INPUT;
         try {
+            UiKey key = event.key();
             if (key == UiKey.ESCAPE && activeDrag != null && activeDrag.cancelOnEscape()) {
                 clearCapture();
                 return true;
             }
-            if (key == UiKey.TAB) return moveFocus((modifiers & KeyModifiers.SHIFT) != 0) || topModal() != null;
+            if (key == UiKey.TAB) {
+                return moveFocus(KeyModifiers.has(event.modifiers(), KeyModifiers.SHIFT)) || topModal() != null;
+            }
             boolean wasModal = topModal() != null;
             UiOverlay layerBefore = key == UiKey.ESCAPE ? topInteractiveLayer() : null;
             boolean navigation = switch (key) {
@@ -920,7 +925,7 @@ public final class UiRuntime implements AutoCloseable {
                 default -> false;
             };
             UiNode target = navigation ? navigationTarget(focused) : focused;
-            if (target != null && canFocus(target) && target.onKeyDown(key, modifiers)) {
+            if (target != null && canFocus(target) && target.onKeyDown(event)) {
                 // A modal may swallow unhandled keys or restore another control during dispatch.
                 if (navigation && focused == target) setFocus(target, true);
                 return true;
@@ -929,6 +934,31 @@ public final class UiRuntime implements AutoCloseable {
                 layerBefore.close();
                 return true;
             }
+            return wasModal || topModal() != null;
+        } finally {
+            phase = PHASE_IDLE;
+        }
+    }
+
+    /** Dispatches a key release without modifiers. */
+    public boolean keyUp(UiKey key) { return keyUp(key, 0); }
+
+    /** Forwards a release to the currently focused control without performing key-down actions. */
+    public boolean keyUp(UiKey key, int modifiers) {
+        return keyUp(new UiKeyEvent(key, modifiers));
+    }
+
+    /** Dispatches a release to the current focus. A release cannot be a repeated press. */
+    public boolean keyUp(UiKeyEvent event) {
+        checkDispatch();
+        Objects.requireNonNull(event, "event must not be null");
+        if (event.repeat()) throw new IllegalArgumentException("A key release cannot repeat");
+        if (closed) return false;
+        ensureGeometryReady();
+        phase = PHASE_INPUT;
+        try {
+            boolean wasModal = topModal() != null;
+            if (focused != null && canFocus(focused) && focused.onKeyUp(event)) return true;
             return wasModal || topModal() != null;
         } finally {
             phase = PHASE_IDLE;

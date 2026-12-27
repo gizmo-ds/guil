@@ -1316,7 +1316,12 @@ public class UiNode {
     boolean onMouseMove(double x, double y) { return false; }
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) { return false; }
     boolean onMouseScroll(double x, double y, double deltaX, double deltaY) { return false; }
+    // Built-in controls treat both Enter keys alike; event handlers can distinguish them.
+    boolean onKeyDown(UiKeyEvent event) {
+        return onKeyDown(event.key() == UiKey.KP_ENTER ? UiKey.ENTER : event.key(), event.modifiers());
+    }
     boolean onKeyDown(UiKey key, int modifiers) { return false; }
+    boolean onKeyUp(UiKeyEvent event) { return false; }
     boolean capturesTextInput() { return false; }
     boolean onCharTyped(int codePoint) { return false; }
 

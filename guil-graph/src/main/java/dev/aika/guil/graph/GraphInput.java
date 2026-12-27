@@ -1,7 +1,7 @@
 package dev.aika.guil.graph;
 
 import dev.aika.guil.graph.GraphEditor.Context;
-import dev.aika.guil.ui.UiKey;
+import dev.aika.guil.ui.UiKeyEvent;
 
 /** Optional per-editor input hooks. Return true to consume an event before built-in handling. */
 public interface GraphInput {
@@ -21,5 +21,8 @@ public interface GraphInput {
     default boolean onDoubleClick(Context ctx) { return false; }
 
     /** Only when a graph surface has focus. Coordinates refer to its center. */
-    default boolean onKeyDown(Context ctx, UiKey key, int modifiers) { return false; }
+    default boolean onKeyDown(Context ctx, UiKeyEvent event) { return false; }
+
+    /** Sent to the surface focused at release, using its center as for a press. */
+    default boolean onKeyUp(Context ctx, UiKeyEvent event) { return false; }
 }

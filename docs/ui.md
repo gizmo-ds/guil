@@ -521,15 +521,17 @@ For reusable `AnimatedOverlay`, toggle visibility with `overlay.open(true)` / `o
 Return `true` in the host key handler when GUIL consumes the key, a modal is open, or a text editor has focus:
 
 ```java
-boolean handleKey(UiRuntime runtime, UiKey key, int modifiers) {
-    return runtime.keyDown(key, modifiers)
+boolean handleKey(UiRuntime runtime, UiKey key, int keyCode, int scanCode,
+                  int modifiers, boolean pressed, boolean repeat) {
+    var event = new UiKeyEvent(key, keyCode, scanCode, modifiers, pressed && repeat);
+    return (pressed ? runtime.keyDown(event) : runtime.keyUp(event))
         || runtime.capturesKeyboard()
         || runtime.capturesTextInput();
 }
 ```
 
 - **Lost pointer capture:** Call `runtime.cancelPointerCapture()` when the host cancels a gesture. This preserves keyboard focus and ends the gesture without committing. For an actual release, call `mouseUp` with the pointer coordinates even if they are outside the control.
-- **Keys & text:** Use `keyDown(key)`, `keyDown(key, shift)`, or a `KeyModifiers` bitmask (`CONTROL | SHIFT`), and forward Unicode code points via `charTyped(int)`. Custom focusable editors can override `CustomInputHandler.capturesTextInput(UiNode)`.
+- **Keys & text:** `keyDown` and `keyUp` accept a `UiKeyEvent` or a `UiKey` with an optional `KeyModifiers` bitmask. Map standard keys such as `Q`, `DIGIT_5`, `F8`, `KP_ENTER` or `RIGHT_SHIFT`, and forward unmapped keys as `UiKey.UNKNOWN` with host-specific codes (`UiKeyEvent.NO_CODE` when unavailable, `false` when repeats are not distinguished; `keyUp` rejects `repeat() == true`). Override `CustomInputHandler.onKeyDown(UiNode, UiKeyEvent)` or `onKeyUp(UiNode, UiKeyEvent)` to handle keys; `onKeyUp` runs on the current focus without repeating Tab traversal or Escape dismissal. Forward Unicode code points via `charTyped(int)`, and override `CustomInputHandler.capturesTextInput(UiNode)` for custom text editors.
 - **Cursors:** Map `runtime.cursorAt(mouseX, mouseY)` to native cursors (see [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)). Override per node with `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)` or per coordinate with `node.cursorResolver((x, y) -> ...)` (`null` falls back / clears).
 - **Text hits:** `runIndexAt(x, y)` takes layout coordinates and returns the source index used by `onRunClick`, or `-1` for a miss. For inline text it indexes `InlineContent.runs()`; for `RichText` it indexes `RichText.spans()`.
 - **Focus ring:** Check `ctx.focusVisible()` for keyboard focus rings and `ctx.focused()` for edit state. Tab/arrow navigation and `runtime.focus(node, true)` show the indicator; pointer focus and `runtime.focus(node)` hide it.
