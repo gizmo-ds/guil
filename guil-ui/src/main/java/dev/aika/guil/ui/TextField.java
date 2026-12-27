@@ -20,13 +20,6 @@ public final class TextField extends TextEditor<TextField> {
     @Override String sanitizePaste(String value) { return TextEditing.filterSingleLine(value); }
 
     @Override
-    void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
-        boolean shown = placeholderShown();
-        text = text.substring(0, start) + replacement + text.substring(end);
-        finishCommit(shown, start + replacement.length(), affinity);
-    }
-
-    @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || disabled) return false;
         moveCursor(cursorAt(x), false);
@@ -50,11 +43,7 @@ public final class TextField extends TextEditor<TextField> {
     }
 
     @Override
-    boolean onKeyDown(UiKey key, int modifiers) {
-        if (disabled) return false;
-        boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
-        boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL)
-            || KeyModifiers.has(modifiers, KeyModifiers.META);
+    boolean handleEditorKey(UiKey key, boolean shift, boolean command) {
         if (key == UiKey.LEFT || key == UiKey.RIGHT) {
             if (!command && runtime != null) {
                 TextEditing.Line row = line(runtime.textMeasurer());
@@ -70,7 +59,6 @@ public final class TextField extends TextEditor<TextField> {
             moveCursor(TextEditing.wordBoundary(text, cursor(), key == UiKey.LEFT ? -1 : 1), shift);
             return true;
         }
-        if (handleCommonEditKey(key, command)) return true;
         if (key == UiKey.LEFT) {
             moveCursor(!shift && cursor() != anchor.index()
                 ? Math.min(cursor(), anchor.index()) : TextEditing.previousBoundary(text, cursor()), shift);

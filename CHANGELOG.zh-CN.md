@@ -15,6 +15,8 @@
 - 树形控件可开启[虚拟滚动](docs/ui.zh-CN.md#虚拟滚动)，采用固定行高，可设置视口上下额外挂载的行数。
 - [下拉菜单](docs/ui.zh-CN.md#虚拟化下拉菜单)可用 `.virtualize(20)` 开启固定行高的虚拟滚动，并配置视口上下额外挂载的行数。
 - `TextArea` 新增可拖动的水平和垂直滚动条，支持与 `ScrollView` 相同的 CSS 部件。
+- 单行和多行文本框支持撤销（Ctrl+Z）和重做（Ctrl+Y 或 Ctrl+Shift+Z），macOS 上也可用 Command 代替 Ctrl。
+- 数字框支持撤销和重做草稿编辑、回车格式化及步进操作。
 - 获得焦点的自定义控件和图编辑区域可通过 `UiRuntime.keyUp(...)`、`CustomInputHandler.onKeyUp` 和 `GraphInput.onKeyUp` 响应按键释放事件。
 - `UiKey` 新增字母键、数字键、功能键、小键盘、标点、修饰键和 `UNKNOWN`。
 - `UiKeyEvent` 将宿主提供的原始键码、扫描码和长按重复标记传递给自定义控件和图编辑区域，包括未映射的按键。
@@ -54,6 +56,7 @@
 
 ### 修复
 
+- 宿主将 AltGr 上报为 Ctrl+Alt 时，输入字符不再误触文本编辑快捷键。
 - `TextNode` 和 `HostTextNode` 按内容宽度测量换行，避免 Markdown 表格等布局中因内边距和边框裁剪末行文字。
 - `TextNode` 在自定义行高或小数行高下保持多行布局、绘制与 run 命中范围一致。
 - `UiRuntime.advanceAnimations()` 在离场弹层回调中关闭其他弹层时不再崩溃。

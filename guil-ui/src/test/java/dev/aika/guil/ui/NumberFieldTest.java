@@ -61,6 +61,33 @@ class NumberFieldTest {
     }
 
     @Test
+    void synchronousNormalizationNotifiesOnlyForANetChange() {
+        for (boolean bindFirst : List.of(false, true)) {
+            var changes = new ArrayList<Double>();
+            NumberField field = new NumberField(0, 10).onChange(changes::add);
+            try (UiRuntime runtime = new UiRuntime(scope -> {
+                State<Double> state = scope.state(2.0);
+                if (bindFirst) field.value(state);
+                field.bind(state, value -> {
+                    if (value == 3.0) state.set(2.0);
+                    if (value == 5.0) state.set(4.0);
+                });
+                if (!bindFirst) field.value(state);
+                return field;
+            }, HOST, 240, 40)) {
+                replaceText(runtime, field, "3");
+                assertEquals(2.0, field.value());
+                assertEquals("2", field.text());
+                assertTrue(changes.isEmpty());
+                replaceText(runtime, field, "5");
+                assertEquals(4.0, field.value());
+                assertEquals("4", field.text());
+                assertEquals(List.of(4.0), changes);
+            }
+        }
+    }
+
+    @Test
     void batchedStateEchoPreservesTheUserDraft() {
         AtomicReference<State<Double>> stateRef = new AtomicReference<>();
         AtomicReference<NumberField> fieldRef = new AtomicReference<>();
@@ -149,6 +176,75 @@ class NumberFieldTest {
             assertTrue(field.valid());
             assertEquals("5.5", field.text());
             assertEquals(5.5, field.value());
+        }
+    }
+
+    @Test
+    void undoRestoresDraftAcrossNormalizationAndStepsWithoutDuplicateNotifications() {
+        var changes = new ArrayList<Double>();
+        var field = Ui.numberField(0, 10).onChange(changes::add);
+        try (UiRuntime runtime = new UiRuntime(scope -> field, HOST, 240, 40)) {
+            replaceText(runtime, field, "007");
+            runtime.keyDown(UiKey.ENTER);
+            assertEquals("7", field.text());
+            runtime.keyDown(UiKey.Z, KeyModifiers.CONTROL);
+            assertEquals("007", field.text());
+            assertEquals(7, field.value());
+            click(runtime, field.incrementButton());
+            assertEquals("8", field.text());
+            assertTrue(runtime.focus(field.textField()));
+            runtime.keyDown(UiKey.Z, KeyModifiers.CONTROL);
+            assertEquals("007", field.text());
+            assertEquals(7, field.value());
+            runtime.keyDown(UiKey.Y, KeyModifiers.CONTROL);
+            assertEquals("8", field.text());
+            assertEquals(List.of(7.0, 8.0, 7.0, 8.0), changes);
+        }
+    }
+
+    @Test
+    void undoToAnIncompleteOrInvalidDraftRestoresTheLastCommittedNumber() {
+        for (String draft : List.of("-", "x", "99")) {
+            var state = new AtomicReference<State<Double>>();
+            var changes = new ArrayList<Double>();
+            var field = Ui.numberField(0, 10).onChange(changes::add);
+            try (UiRuntime runtime = new UiRuntime(scope -> {
+                state.set(scope.state(5.0));
+                return field.value(state.get());
+            }, HOST, 240, 40)) {
+                assertTrue(runtime.focus(field.textField()));
+                runtime.keyDown(UiKey.A, KeyModifiers.CONTROL);
+                runtime.clipboardText(draft);
+                runtime.keyDown(UiKey.V, KeyModifiers.CONTROL);
+                assertEquals(5, field.value());
+                var box = field.textField().bounds();
+                assertTrue(runtime.mouseScroll(box.left() + 1, box.top() + 1, 0, 1));
+                assertEquals(6, field.value());
+                runtime.keyDown(UiKey.Z, KeyModifiers.CONTROL);
+                assertEquals(draft, field.text());
+                assertEquals(draft.equals("-"), field.valid());
+                assertEquals(5, field.value());
+                assertEquals(5.0, state.get().get());
+                runtime.keyDown(UiKey.Y, KeyModifiers.CONTROL);
+                assertEquals("6", field.text());
+                assertEquals(List.of(6.0, 5.0, 6.0), changes);
+            }
+        }
+    }
+
+    @Test
+    void rebindingTheSameNumberCannotUndoIntoThePreviousModel() {
+        var next = new AtomicReference<State<Double>>();
+        var field = Ui.numberField(0, 10);
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            next.set(scope.state(7.0));
+            return field.value(scope.state(3.0));
+        }, HOST, 240, 40)) {
+            replaceText(runtime, field, "7");
+            field.value(next.get());
+            runtime.keyDown(UiKey.Z, KeyModifiers.CONTROL);
+            assertEquals("7", field.text());
+            assertEquals(7.0, next.get().get());
         }
     }
 

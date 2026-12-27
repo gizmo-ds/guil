@@ -532,6 +532,8 @@ boolean handleKey(UiRuntime runtime, UiKey key, int keyCode, int scanCode,
 
 - **指针捕获丢失：** 宿主取消手势时调用 `runtime.cancelPointerCapture()`，保留键盘焦点并结束手势，不触发提交。正常松开时，即使指针已移出控件，也应将实际坐标传给 `mouseUp`。
 - **按键与字符：** `keyDown` 和 `keyUp` 接受 `UiKeyEvent`，也可传入 `UiKey` 和可选的 `KeyModifiers` 位掩码。标准键用 `UiKey` 表示（如 `Q`、`DIGIT_5`、`F8`、`KP_ENTER`、`RIGHT_SHIFT`），未映射的按键传入 `UiKey.UNKNOWN` 并保留宿主键码和扫描码（缺失用 `UiKeyEvent.NO_CODE`，不区分长按重复时传 `false`；`keyUp` 不接受 `repeat() == true`）。自定义控件通过 `CustomInputHandler.onKeyDown(UiNode, UiKeyEvent)` 和 `onKeyUp(UiNode, UiKeyEvent)` 处理按键，其中 `onKeyUp` 投递给当前焦点且不会重复触发 Tab 导航或 Esc 关闭。Unicode 码点交给 `charTyped(int)`，自定义编辑器可覆写 `CustomInputHandler.capturesTextInput(UiNode)`。
+- **撤销与重做：** 为 `TextField` 和 `TextArea` 映射 `UiKey.Z` 和 `UiKey.Y`。Ctrl+Z 撤销一次编辑并恢复选区，Ctrl+Y 或 Ctrl+Shift+Z 重做。macOS 上将 Command 映射为 `META`。每个编辑器保留最近 100 次编辑，新编辑会清除重做记录。外部替换文本、改绑其他状态或卸载控件会清空历史。调低 `maxLength` 时，只要当前文本未被截断，就保留历史；撤销或重做会在超长编辑前停止。
+- **数字框：** 输入区聚焦时，还可撤销回车格式化、按钮和滚轮步进，同时恢复草稿及当时已提交的数值。
 - **指针形状：** 将 `runtime.cursorAt(mouseX, mouseY)` 映射为系统指针（见 [DemoPanel](../examples/java2d/src/main/java/dev/aika/guil/examples/java2d/DemoPanel.java)）。单节点覆盖用 `node.cursor(CursorShape.GRAB).dragCursor(CursorShape.GRABBING)`，按坐标动态返回用 `node.cursorResolver((x, y) -> ...)`（返回或传入 `null` 回退/清除）。
 - **文字命中：** `runIndexAt(x, y)` 接收布局坐标，返回与 `onRunClick` 一致的源 run 下标，未命中时返回 `-1`。行内文字对应 `InlineContent.runs()`，普通富文本对应 `RichText.spans()`。
 - **焦点框：** 绘制键盘焦点框看 `ctx.focusVisible()`，编辑态看 `ctx.focused()`。Tab/方向键导航与 `runtime.focus(node, true)` 显示焦点框，鼠标聚焦与 `runtime.focus(node)` 默认隐藏。

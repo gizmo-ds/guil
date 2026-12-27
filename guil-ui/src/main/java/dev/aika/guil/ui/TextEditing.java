@@ -230,7 +230,7 @@ final class TextEditing {
     }
 
     static String limitCodePoints(String value, int limit) {
-        return value.codePointCount(0, value.length()) <= limit
+        return value.length() <= limit || value.codePointCount(0, value.length()) <= limit
             ? value : value.substring(0, value.offsetByCodePoints(0, limit));
     }
 

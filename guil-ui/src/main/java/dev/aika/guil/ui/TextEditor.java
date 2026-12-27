@@ -4,6 +4,7 @@ import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Node;
 import dev.aika.guil.Size;
 
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -13,6 +14,13 @@ import java.util.function.Predicate;
 public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentNode<S>
         permits TextField, TextArea {
     static final long CARET_BLINK_NANOS = 500_000_000L;
+
+    // Store only the changed range, not a copy of the entire document per keystroke.
+    private static final int HISTORY_LIMIT = 100;
+    private record Edit(int start, String removed, String inserted, TextCaret caretBefore,
+                        TextCaret anchorBefore, TextAffinity affinity, Runnable restoreDraft) { }
+    private final ArrayDeque<Edit> undo = new ArrayDeque<>(1);
+    private final ArrayDeque<Edit> redo = new ArrayDeque<>(1);
 
     String text = "";
     private boolean readOnly;
@@ -30,10 +38,12 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     private int lineInset;
     TextCaret caret = new TextCaret(0);
     TextCaret anchor = caret;
-    int maxLength = Integer.MAX_VALUE;
-    State<String> boundState;
-    Consumer<String> onChange;
+    private int maxLength = Integer.MAX_VALUE;
+    private State<String> boundState;
+    private Consumer<String> onChange;
     Consumer<String> onSubmit;
+    // A composite control may have committed state that cannot be parsed from its draft.
+    Runnable restoreDraft;
     CustomPainter painter;
     long lastEditNanos;
     boolean wasFocused;
@@ -155,7 +165,12 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     /** Two-way reactive binding to a string {@link State}. */
     public S text(State<String> state) {
         Objects.requireNonNull(state, "state must not be null");
-        bindReplacing("text", state, v -> text(v == null ? "" : v));
+        bindReplacing("text", state, ignored -> {
+            // An earlier observer may have replaced the value during this notification.
+            String current = state.get();
+            if (current != text) text(current == null ? "" : current);
+        });
+        if (boundState != state) clearHistory();
         this.boundState = state;
         return self();
     }
@@ -299,37 +314,91 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
 
     abstract String sanitizeText(String value);
     abstract String sanitizePaste(String value);
-    abstract void commitEdit(int start, int end, String replacement, TextAffinity affinity);
+    abstract boolean handleEditorKey(UiKey key, boolean shift, boolean command);
+    void onRangeReplaced(String previous, int start, int end, String replacement) { }
 
     void onTextUnchanged() { }
     void onFullTextChanged() { }
-    void onAfterTextReset() { }
     void onAfterCommit() { }
     void onAfterCursorMove() { }
     void onBeforeCharTyped() { }
     void onBeforeSelectAll() { }
 
+    final void clearHistory() {
+        undo.clear();
+        redo.clear();
+    }
+
     private void replaceFullText(String next) {
+        clearHistory();
         boolean shown = placeholderShown();
         text = next;
         onFullTextChanged();
         caret = new TextCaret(TextEditing.floorBoundary(text, Math.min(cursor(), text.length())));
         anchor = caret;
         contentChanged(shown);
-        onAfterTextReset();
+        onAfterCommit();
     }
 
-    final void finishCommit(boolean wasShown, int nextCursor, TextAffinity affinity) {
-        String next = text;
-        int offset = TextEditing.floorBoundary(next, Math.max(0, Math.min(next.length(), nextCursor)));
-        TextAffinity resolved = offset == 0 || next.charAt(offset - 1) == '\n' ? TextAffinity.DOWNSTREAM : affinity;
-        caret = new TextCaret(offset, resolved);
-        anchor = caret;
+    /** A formatted value committed by a composite control is a user edit, not a model reset. */
+    final void replaceFromUser(String next) {
+        if (!text.equals(next)) commitEdit(0, text.length(), next, TextAffinity.UPSTREAM);
+    }
+
+    private void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
+        String removed = text.substring(start, end);
+        if (removed.equals(replacement)) {
+            moveCursor(insertionCaret(end, affinity), false);
+            // The editor may show a truncated or sanitized version of the model.
+            if (boundState != null && !text.equals(boundState.get())) {
+                boundState.set(text);
+                if (onChange != null) onChange.accept(text);
+            }
+            return;
+        }
+        Edit edit = new Edit(start, removed, replacement, caret, anchor, affinity, restoreDraft);
+        redo.clear();
+        if (undo.size() == HISTORY_LIMIT) undo.removeFirst();
+        applyEdit(edit, false);
+    }
+
+    private TextCaret insertionCaret(int index, TextAffinity affinity) {
+        int offset = TextEditing.floorBoundary(text, index);
+        return new TextCaret(offset, offset == 0 || text.charAt(offset - 1) == '\n' ? TextAffinity.DOWNSTREAM : affinity);
+    }
+
+    private void replayEdit(boolean backwards) {
+        Edit edit = (backwards ? undo : redo).pollLast();
+        if (edit != null) applyEdit(edit, backwards);
+    }
+
+    private void applyEdit(Edit edit, boolean backwards) {
+        int start = edit.start;
+        int end = start + (backwards ? edit.inserted : edit.removed).length();
+        String replacement = backwards ? edit.removed : edit.inserted;
+        // A lower maxLength can make older edits unreachable. Never replay a partial edit.
+        if (limitInsertion(start, end, replacement).length() != replacement.length()) {
+            (backwards ? undo : redo).clear();
+            return;
+        }
+        (backwards ? redo : undo).addLast(edit);
+        boolean wasShown = placeholderShown();
+        String previous = text;
+        String next = previous.substring(0, start) + replacement + previous.substring(end);
+        text = next;
+        onRangeReplaced(previous, start, end, replacement);
+        caret = backwards ? edit.caretBefore : insertionCaret(start + replacement.length(), edit.affinity);
+        anchor = backwards ? edit.anchorBefore : caret;
         resetBlink();
         contentChanged(wasShown);
         onAfterCommit();
         if (boundState != null) boundState.set(next);
-        if (onChange != null) onChange.accept(next);
+        if (backwards && edit.restoreDraft != null) {
+            restoreDraft = edit.restoreDraft;
+            restoreDraft.run();
+        } else if (onChange != null) {
+            onChange.accept(text);
+        }
     }
 
     final void moveCursor(int target, boolean extend) {
@@ -343,7 +412,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
         onAfterCursorMove();
     }
 
-    final boolean deleteSelection(TextAffinity affinity) {
+    private boolean deleteSelection(TextAffinity affinity) {
         if (cursor() == anchor.index()) return false;
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
         commitEdit(start, end, "", affinity);
@@ -352,13 +421,19 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
 
     final void replaceSelection(String insertion) {
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
-        int available = maxLength - (text.codePointCount(0, start) + text.codePointCount(end, text.length()));
-        String accepted = TextEditing.limitCodePoints(insertion, Math.max(0, available));
+        String accepted = limitInsertion(start, end, insertion);
         if (accepted.isEmpty()) return;
         commitEdit(start, end, accepted, TextAffinity.UPSTREAM);
     }
 
-    final void copySelection(boolean cut) {
+    private String limitInsertion(int start, int end, String insertion) {
+        // The UTF-16 length is an upper bound; most edits need no code point scan.
+        if (insertion.length() <= maxLength - (text.length() - (end - start))) return insertion;
+        int available = maxLength - text.codePointCount(0, start) - text.codePointCount(end, text.length());
+        return TextEditing.limitCodePoints(insertion, Math.max(0, available));
+    }
+
+    private void copySelection(boolean cut) {
         if (cursor() == anchor.index()) return;
         int start = Math.min(cursor(), anchor.index()), end = Math.max(cursor(), anchor.index());
         runtime.clipboardText(text.substring(start, end));
@@ -366,16 +441,27 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
         if (cut) deleteSelection(TextAffinity.DOWNSTREAM);
     }
 
-    final void paste(String value) {
+    private void paste(String value) {
         if (value == null || value.isEmpty()) return;
         String clean = sanitizePaste(value);
         if (!clean.isEmpty()) replaceSelection(clean);
     }
 
-    final boolean handleCommonEditKey(UiKey key, boolean command) {
+    @Override
+    final boolean onKeyDown(UiKey key, int modifiers) {
+        if (disabled) return false;
+        boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
+        boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL | KeyModifiers.META);
+        // Some layouts report AltGr text input as Ctrl+Alt. Never treat it as a shortcut.
+        if (command && KeyModifiers.has(modifiers, KeyModifiers.ALT)) return false;
         if (readOnly && (key == UiKey.DELETE || key == UiKey.BACKSPACE
                 || command && (key == UiKey.X || key == UiKey.V))) return false;
         if (command) {
+            if (key == UiKey.Z || key == UiKey.Y) {
+                if (readOnly || key == UiKey.Y && shift) return false;
+                replayEdit(key == UiKey.Z && !shift);
+                return true;
+            }
             if (key == UiKey.A) {
                 onBeforeSelectAll();
                 anchor = new TextCaret(0);
@@ -403,7 +489,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
             }
             return true;
         }
-        return false;
+        return handleEditorKey(key, shift, command);
     }
 
     final void resetBlink() { lastEditNanos = nanoTime(); }
@@ -468,7 +554,10 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     @Override boolean capturesTextInput() { return !readOnly; }
     @Override int defaultTextColor(UiTheme theme) { return theme.inputTextColor(); }
     @Override boolean onMouseUp(double x, double y, int button, boolean inside) { return button == 0; }
-    @Override void onUnmount() { onInvalidateTextMetrics(); }
+    @Override void onUnmount() {
+        clearHistory();
+        onInvalidateTextMetrics();
+    }
 
     @Override
     boolean onCharTyped(int codePoint) {

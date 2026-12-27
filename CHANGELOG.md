@@ -15,6 +15,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Trees support opt-in [virtual scrolling](docs/ui.md#virtual-scrolling) with fixed row heights and configurable overscan.
 - [Dropdowns](docs/ui.md#virtualized-dropdowns) support `.virtualize(20)` to display long menus with fixed-height rows and configurable overscan.
 - `TextArea` supports draggable horizontal and vertical scrollbars with the same CSS parts as `ScrollView`.
+- Text fields and text areas support undo (Ctrl+Z) and redo (Ctrl+Y or Ctrl+Shift+Z), with Command equivalents on macOS.
+- Number fields support undo and redo for draft edits, Enter formatting and step changes.
 - Focused custom controls and graph surfaces can respond to key releases via `UiRuntime.keyUp(...)`, `CustomInputHandler.onKeyUp` and `GraphInput.onKeyUp`.
 - `UiKey` adds letters, digits, function keys, keypad keys, punctuation, modifier keys and `UNKNOWN`.
 - `UiKeyEvent` forwards host key codes, scan codes and repeat flags to custom controls and graph surfaces, including unmapped keys.
@@ -54,6 +56,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Fixed
 
+- AltGr input reported as Ctrl+Alt no longer triggers text editing shortcuts.
 - `TextNode` and `HostTextNode` measure wrapped lines using content width so padding and borders no longer clip text in Markdown tables and other layouts.
 - `TextNode` uses consistent multiline heights for layout, painting and run hit testing with custom or fractional line heights.
 - `UiRuntime.advanceAnimations()` no longer crashes when an exiting overlay closes another overlay.

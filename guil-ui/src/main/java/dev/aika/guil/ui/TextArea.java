@@ -83,8 +83,7 @@ public final class TextArea extends TextEditor<TextArea> {
     @Override String sanitizeText(String value) { return TextEditing.normalizeLineEndings(value); }
     @Override String sanitizePaste(String value) { return TextEditing.normalizeMultiline(value); }
     @Override void onTextUnchanged() { ensureCaretVisible(); }
-    @Override void onFullTextChanged() { rebuildLineStarts(); desiredCaretX = -1; }
-    @Override void onAfterTextReset() { updateViewport(); ensureCaretVisible(); }
+    @Override void onFullTextChanged() { rebuildLineStarts(); }
     @Override void onAfterCommit() { desiredCaretX = -1; updateViewport(); ensureCaretVisible(); }
     @Override void onAfterCursorMove() { ensureCaretVisible(); }
     @Override void onBeforeCharTyped() { desiredCaretX = -1; }
@@ -139,11 +138,7 @@ public final class TextArea extends TextEditor<TextArea> {
     }
 
     @Override
-    boolean onKeyDown(UiKey key, int modifiers) {
-        if (disabled) return false;
-        boolean shift = KeyModifiers.has(modifiers, KeyModifiers.SHIFT);
-        boolean command = KeyModifiers.has(modifiers, KeyModifiers.CONTROL)
-            || KeyModifiers.has(modifiers, KeyModifiers.META);
+    boolean handleEditorKey(UiKey key, boolean shift, boolean command) {
         if (key == UiKey.LEFT || key == UiKey.RIGHT) {
             desiredCaretX = -1;
             moveHorizontally(key, shift, command);
@@ -157,7 +152,6 @@ public final class TextArea extends TextEditor<TextArea> {
                 return true;
             }
         }
-        if (handleCommonEditKey(key, command)) return true;
         if (key == UiKey.ENTER && !readOnly()) { replaceSelection("\n"); return true; }
         if (key == UiKey.UP) { moveVertically(-1, shift); return true; }
         if (key == UiKey.DOWN) { moveVertically(1, shift); return true; }
@@ -180,18 +174,12 @@ public final class TextArea extends TextEditor<TextArea> {
     }
 
     @Override
-    void commitEdit(int start, int end, String replacement, TextAffinity affinity) {
-        boolean shown = placeholderShown();
-        String prev = text;
-        String next = prev.substring(0, start) + replacement + prev.substring(end);
-        boolean singleLine = !containsNewline(prev, start, end) && replacement.indexOf('\n') < 0;
-        text = next;
-        if (singleLine) {
+    void onRangeReplaced(String prev, int start, int end, String replacement) {
+        if (!containsNewline(prev, start, end) && replacement.indexOf('\n') < 0) {
             updateSingleLine(prev, start, replacement.length() - (end - start));
         } else {
             rebuildLineStarts();
         }
-        finishCommit(shown, start + replacement.length(), affinity);
     }
 
     private void updateSingleLine(String prev, int start, int delta) {

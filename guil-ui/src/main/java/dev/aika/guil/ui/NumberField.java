@@ -73,7 +73,9 @@ public final class NumberField extends FluentNode<NumberField> {
         cssState(CssData.READ_WRITE, true);
         setValid(true);
         field.onChange(this::onTextEdited);
-        field.onSubmit(this::commitText);
+        field.onSubmit(ignored -> {
+            if (!readOnly()) field.replaceFromUser(formatValue(value));
+        });
         decrementButton.onClick(() -> adjust(-1));
         incrementButton.onClick(() -> adjust(1));
     }
@@ -97,6 +99,7 @@ public final class NumberField extends FluentNode<NumberField> {
     public NumberField value(double value) {
         checkMutation();
         this.value = clamp(value);
+        field.restoreDraft = null;
         field.text(formatValue(this.value));
         setValid(true);
         return this;
@@ -105,13 +108,15 @@ public final class NumberField extends FluentNode<NumberField> {
     /** Two-way reactive binding to a numeric {@link State}; external writes are clamped. */
     public NumberField value(State<Double> state) {
         Objects.requireNonNull(state, "state must not be null");
-        bindReplacing("value", state, value -> {
+        bindReplacing("value", state, ignored -> {
+            Double value = state.get();
             if (value == null) return;
             // Ignore numerically identical emissions, including deferred batched echoes, so a draft
             // such as "07" is not normalized just because the bound state observed the same value.
             if (Double.doubleToLongBits(value) == Double.doubleToLongBits(this.value)) return;
             NumberField.this.value(value);
         });
+        if (boundState != state) field.clearHistory();
         this.boundState = state;
         return this;
     }
@@ -219,7 +224,9 @@ public final class NumberField extends FluentNode<NumberField> {
 
     private boolean adjust(double direction) {
         if (disabled || readOnly()) return false;
-        return applyUserValue(steppedValue(direction));
+        double previous = value;
+        field.replaceFromUser(formatValue(steppedValue(direction)));
+        return value != previous;
     }
 
     private double steppedValue(double direction) {
@@ -232,45 +239,31 @@ public final class NumberField extends FluentNode<NumberField> {
         return next.doubleValue();
     }
 
-    private boolean applyUserValue(double next) {
-        double clamped = clamp(next);
-        setValid(true);
-        field.text(formatValue(clamped));
-        return commitParsedValue(clamped);
-    }
-
     private void onTextEdited(String text) {
         Double parsed = parseFinite(text);
-        if (parsed == null) {
-            setValid(isIntermediate(text));
+        if (parsed == null || parsed < min || parsed > max) {
+            setValid(parsed == null && isIntermediate(text));
+            // This draft alone cannot reconstruct the last valid number on undo.
+            double committed = value;
+            boolean wasValid = valid;
+            field.restoreDraft = () -> {
+                setValid(wasValid);
+                commitValue(committed);
+            };
             return;
         }
-        if (parsed < min || parsed > max) {
-            setValid(false);
-            return;
-        }
+        field.restoreDraft = null;
         setValid(true);
-        commitParsedValue(parsed);
+        commitValue(clamp(parsed));
     }
 
-    private void commitText(String text) {
-        if (readOnly()) return;
-        Double parsed = parseFinite(text);
-        if (parsed != null && parsed >= min && parsed <= max) {
-            commitParsedValue(parsed);
-        }
-        setValid(true);
-        field.text(formatValue(value));
-    }
-
-    private boolean commitParsedValue(double next) {
-        double clamped = clamp(next);
-        boolean changed = Double.doubleToLongBits(clamped) != Double.doubleToLongBits(value);
-        value = clamped;
-        if (!changed) return false;
-        if (boundState != null) boundState.set(clamped);
-        if (onChange != null) onChange.accept(clamped);
-        return true;
+    private void commitValue(double next) {
+        long previous = Double.doubleToLongBits(value);
+        if (Double.doubleToLongBits(next) == previous) return;
+        value = next;
+        if (boundState != null) boundState.set(next);
+        // A synchronous observer may have normalized the value back to the previous one.
+        if (onChange != null && Double.doubleToLongBits(value) != previous) onChange.accept(value);
     }
 
     private void setValid(boolean valid) {
