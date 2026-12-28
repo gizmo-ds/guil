@@ -51,6 +51,31 @@ class RootConstraintsAndRoundingTest {
     }
 
     @Test
+    void snappedContentIgnoresFractionalAncestorOffsets() {
+        Node label = Node.leaf().size(9.5f, 9);
+        Node button = Node.row(label).center().size(40, 20);
+        Node first = Node.leaf().size(10, 10.4f);
+        Node second = Node.leaf().size(10, 10.4f);
+        Node fractional = Node.column(first, second);
+        Node root = Node.column(button, fractional);
+        for (float offset : new float[]{0, 0.4f, 0.5f, 0.9f}) {
+            root.editStyle(b -> b.padding(offset));
+            root.computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent(), LayoutOptions.SNAPPED);
+            assertEquals(20f, button.layout().height());
+            assertEquals(6f, label.layout().y(), "offset " + offset);
+            assertEquals(15f, label.layout().x(), "offset " + offset);
+            // Boxes with a fractional height still round cumulatively, leaving no gap between siblings.
+            assertEquals(first.layout().y() + first.layout().height(), second.layout().y());
+            assertEquals(fractional.layout().height(), second.layout().y() + second.layout().height());
+        }
+        // Switching options must republish a clean tree.
+        root.editStyle(b -> b.padding(0.5f));
+        root.computeLayout(AvailableSpace.maxContent(), AvailableSpace.maxContent(), LayoutOptions.SNAPPED);
+        root.computeLayout();
+        assertEquals(5f, label.layout().y());
+    }
+
+    @Test
     void rtlRootOffsetInDefiniteViewport() {
         Node root = Node.leaf().size(100, 40).editStyle(b -> b.direction(Direction.RTL));
         Layout l = root.computeLayout(300, 200);

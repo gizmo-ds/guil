@@ -15,7 +15,7 @@ public final class LayoutEngine {
         NodeState root,
         AvailableSpace availableWidth,
         AvailableSpace availableHeight,
-        boolean round
+        LayoutOptions options
     ) {
         float knownW = Float.NaN;
         float knownH = Float.NaN;
@@ -27,7 +27,7 @@ public final class LayoutEngine {
         if (rootStyle.display != Display.NONE && rootStyle.position.isOutOfFlow()
             && FloatMath.isDefined(parentW) && FloatMath.isDefined(parentH)) {
             PositionedLayout.layoutRoot(tx, root, rootDirection, parentW, parentH);
-            publish(tx, root, round);
+            publish(tx, root, options);
             return;
         }
 
@@ -125,7 +125,7 @@ public final class LayoutEngine {
         tx.stageUnrounded(root, layout);
         PositionedLayout.resolveInitial(tx, root, rootDirection, layout, parentW, parentH);
 
-        publish(tx, root, round);
+        publish(tx, root, options);
     }
 
     public static LayoutOutput performChildLayout(LayoutTransaction tx, NodeState node, LayoutInput input) {
@@ -198,10 +198,10 @@ public final class LayoutEngine {
         }
     }
 
-    public static void publish(LayoutTransaction tx, NodeState root, boolean round) {
+    public static void publish(LayoutTransaction tx, NodeState root, LayoutOptions options) {
         Direction direction = root.resolveDirection();
-        if (round) {
-            roundInner(tx, root, direction, 0.0f, 0.0f, 0.0f, 0.0f);
+        if (options.round()) {
+            roundInner(tx, root, direction, options.snapContent(), 0.0f, 0.0f, 0.0f, 0.0f);
         } else {
             publishUnroundedInner(tx, root, direction);
         }
@@ -215,7 +215,7 @@ public final class LayoutEngine {
     }
 
     private static void roundInner(
-        LayoutTransaction tx, NodeState node, Direction direction, float cumulativeX, float cumulativeY,
+        LayoutTransaction tx, NodeState node, Direction direction, boolean snap, float cumulativeX, float cumulativeY,
         float parentRCumX, float parentRCumY
     ) {
         Layout u = tx.getUnroundedForRounding(node);
@@ -223,8 +223,12 @@ public final class LayoutEngine {
         float cumY = cumulativeY + u.y();
         float rCumX = FloatMath.round(cumX);
         float rCumY = FloatMath.round(cumY);
+        // A whole-pixel box keeps its size wherever it lands, so its content can round from the snapped edge.
+        // Otherwise a half-pixel ancestor offset shifts centered labels by a pixel inside identical controls.
+        if (snap && u.width() == Math.rint(u.width())) cumX = rCumX;
+        if (snap && u.height() == Math.rint(u.height())) cumY = rCumY;
         for (NodeState child : node.children) {
-            roundInner(tx, child, childDirection(child, direction), cumX, cumY, rCumX, rCumY);
+            roundInner(tx, child, childDirection(child, direction), snap, cumX, cumY, rCumX, rCumY);
         }
         u = OverflowLayout.update(tx, node, direction);
         float uw = u.width();

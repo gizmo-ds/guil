@@ -4,6 +4,7 @@ import dev.aika.guil.AvailableSpace;
 import dev.aika.guil.DetailedGridInfo;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Layout;
+import dev.aika.guil.LayoutOptions;
 import dev.aika.guil.Measure;
 
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ public final class NodeState {
     public boolean rootClean = false;
     public AvailableSpace lastRootAvailableWidth;
     public AvailableSpace lastRootAvailableHeight;
-    public boolean lastRootRound = true;
+    public LayoutOptions lastRootOptions = LayoutOptions.DEFAULT;
 
     public Layout stagedUnrounded;
     public Layout stagedFinal;

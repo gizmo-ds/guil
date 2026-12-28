@@ -488,7 +488,7 @@ public final class Node {
         boolean cleanInputs = state.rootClean
             && width.equals(state.lastRootAvailableWidth)
             && height.equals(state.lastRootAvailableHeight);
-        if (cleanInputs && options.round() == state.lastRootRound && state.publishedFinal != null) {
+        if (cleanInputs && options.equals(state.lastRootOptions) && state.publishedFinal != null) {
             return state.publishedFinal;
         }
 
@@ -496,15 +496,15 @@ public final class Node {
         try {
             tx.begin();
             if (cleanInputs && state.publishedUnrounded != null) {
-                LayoutEngine.publish(tx, state, options.round());
+                LayoutEngine.publish(tx, state, options);
             } else {
-                LayoutEngine.computeRootLayout(tx, state, width, height, options.round());
+                LayoutEngine.computeRootLayout(tx, state, width, height, options);
             }
             tx.commit();
             state.rootClean = true;
             state.lastRootAvailableWidth = width;
             state.lastRootAvailableHeight = height;
-            state.lastRootRound = options.round();
+            state.lastRootOptions = options;
             return state.publishedFinal;
         } catch (RuntimeException | Error ex) {
             tx.rollback();

@@ -53,6 +53,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Update semantic text in place with `TextNode.inlineContent(...)` or bind it to state with `Ui.inlineText(state, formatter)`.
 - `TextNode.runIndexAt(x, y)` and `HostTextNode.runIndexAt(x, y)` return the source run index used by `onRunClick`.
 - `UiNode.nanoTime()` reads the bound host clock.
+- `LayoutOptions.SNAPPED` keeps rounded content still inside whole-pixel boxes when an ancestor lands on a fractional offset.
 - Combine animations on one node with `bindVisual(channel, state, updater)` and remove individual effects with `unbindVisual(channel)`.
 
 ### Changed
