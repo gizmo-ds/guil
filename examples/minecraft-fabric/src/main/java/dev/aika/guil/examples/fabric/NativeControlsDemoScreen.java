@@ -59,7 +59,8 @@ final class NativeControlsDemoScreen extends DemoScreen {
                 Ui.checkbox(new MinecraftText(font, CommonComponents.GUI_YES.copy().withStyle(ChatFormatting.YELLOW)))
                     .checked(confirmed),
                 Ui.button(new MinecraftText(font, CommonComponents.GUI_DONE))
-                    .style(style -> style.minWidth(96).height(20))
+                    // The vanilla texture already highlights the focused button.
+                    .style(style -> style.minWidth(96).height(20).focusOutlineColor(0))
                     .disabled(scope.derived(confirmed, value -> !value))
                     .onClick(this::onClose)
             ).style(style -> style.width(180).maxSize(Length.percent(100), Length.percent(100))

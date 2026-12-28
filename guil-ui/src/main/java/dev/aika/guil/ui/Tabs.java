@@ -89,28 +89,25 @@ public final class Tabs extends FluentNode<Tabs> {
                 return;
             }
             Tabs tabs = (Tabs) partOwner;
-            UiRect clip = context.visibleBounds();
-            PaintCanvas canvas = context.canvas();
-            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-            try {
-                painter.paint(tabs.tabContext(context, index, clip), index, index == tabs.selection);
-            } finally {
-                canvas.popClip();
-            }
+            tabs.tabContext(context, index, context.visibleBounds()).paintClipped(paintClip(), null,
+                ctx -> painter.paint(ctx, index, index == tabs.selection), ignored -> super.paintSelf(context));
         }
 
         @Override void paintOverlay(PaintContext context) {
             Tabs tabs = (Tabs) partOwner;
             UiTheme theme = context.theme();
-            if (index != tabs.selection || context.visibleBounds().isEmpty() || theme.tabPainter() != null) return;
+            if (index != tabs.selection || context.visibleBounds().isEmpty()) return;
+            boolean custom = tabs.hasPartPainter(theme, "indicator");
+            if (theme.tabPainter() != null && !custom) return;
             UiStyle indicator = tabs.partStyle("indicator");
             int accent = theme.accentColor();
-            if (indicator != UiStyle.DEFAULT || (accent >>> 24) != 0) {
+            if (indicator != UiStyle.DEFAULT || (accent >>> 24) != 0 || custom) {
                 int width = ControlPart.size(indicator, true, bounds.width(), bounds.width());
                 int height = ControlPart.size(indicator, false, bounds.height(), 2);
                 int left = bounds.left() + (bounds.width() - width) / 2;
                 UiRect bar = new UiRect(left, bounds.bottom() - height, left + width, bounds.bottom());
-                ControlPart.paint(context, tabs, "indicator", indicator, bar,
+                PaintContext tab = custom ? tabs.tabContext(context, index, context.visibleBounds()) : context;
+                ControlPart.paint(tab, tabs, "indicator", indicator, bar,
                     tabs.disabled && (accent >>> 24) != 0 ? theme.disabledTextColor() : accent);
             }
             if (runtime.focused() == tabs && !tabs.disabled) {
@@ -233,6 +230,7 @@ public final class Tabs extends FluentNode<Tabs> {
         this.contentArea = parts.contentArea;
         this.bodies = parts.bodies;
         registerParts("indicator", "arrow");
+        declareChildPart("icon");
         headerRow.partOf(this, "list");
         contentArea.partOf(this, "content");
         for (int i = 0; i < headers.length; i++) {
@@ -483,27 +481,24 @@ public final class Tabs extends FluentNode<Tabs> {
         if ("hidden".equals(arrowStyle.property("visibility", String.class))) return;
         int color = arrowStyle.textColor() != null ? arrowStyle.textColor()
             : enabled || context.disabled() || style.textColor() != null ? context.textColor() : theme.disabledTextColor();
-        canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-        try {
-            if (theme.tabArrowPainter() != null) {
-                PaintContext part = new PaintContext(canvas, this, button, clip, hovered, false, pressed,
-                    !enabled, context.mouseX(), context.mouseY(), color, context.textShadow(),
-                    context.nanoTime(), theme, context.opacity(), false);
-                theme.tabArrowPainter().paint(part, left);
-                return;
-            }
-            int background = pressed ? theme.buttonPressedBackground()
-                : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
-            ControlPart.paint(context, this, "arrow", arrowStyle, button, background);
-            int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
-            if (radius < 1) return;
-            int x = button.left() + button.width() / 2;
-            int y = button.top() + button.height() / 2;
-            double dx = (left ? -0.5 : 0.5) * radius;
-            canvas.strokePolyline(new double[]{x - dx, y - radius, x + dx, y, x - dx, y + radius},
-                3, 1, color);
-        } finally {
-            canvas.popClip();
-        }
+        PaintContext part = new PaintContext(canvas, this, button, clip, hovered, false, pressed,
+            !enabled, context.mouseX(), context.mouseY(), color, context.textShadow(),
+            context.nanoTime(), theme, context.opacity(), false, partHandle("arrow"));
+        int background = pressed ? theme.buttonPressedBackground()
+            : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
+        ArrowPainter painter = theme.tabArrowPainter();
+        ControlPart.paint(part, this, "arrow", arrowStyle, button, background, 0,
+            painter == null ? null : ctx -> painter.paint(ctx, left), ctx -> paintChevron(ctx, left));
+    }
+
+    private static void paintChevron(PaintContext context, boolean left) {
+        UiRect button = context.bounds();
+        int radius = Math.min(4, Math.min(button.width() - 2, (button.height() - 2) / 2));
+        if (radius < 1) return;
+        int x = button.left() + button.width() / 2;
+        int y = button.top() + button.height() / 2;
+        double dx = (left ? -0.5 : 0.5) * radius;
+        context.canvas().strokePolyline(new double[]{x - dx, y - radius, x + dx, y, x - dx, y + radius},
+            3, 1, context.textColor());
     }
 }

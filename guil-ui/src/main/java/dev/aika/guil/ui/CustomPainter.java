@@ -7,7 +7,7 @@ import java.util.Objects;
 public interface CustomPainter {
     void paint(PaintContext context);
 
-    /** Wraps a painter that needs the canvas clipped to the node's visible bounds. */
+    /** Strictly clips to the current node or part's visible bounds, including any delegated drawing. */
     static CustomPainter clipped(CustomPainter painter) {
         Objects.requireNonNull(painter, "painter must not be null");
         return context -> {

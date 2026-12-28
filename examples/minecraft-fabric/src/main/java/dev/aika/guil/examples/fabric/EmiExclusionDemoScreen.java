@@ -52,7 +52,8 @@ final class EmiExclusionDemoScreen extends MinecraftContainerScreen<InventoryMen
         boolean hasRoom = panelWidth >= 72;
         panel.style(style -> style.left(panelX).top(topPos + 24).width(panelWidth));
         panel.visible(hasRoom && panelShown);
-        toggle.style(style -> style.absolute().left(leftPos + 100).top(topPos + 57).size(68, 16));
+        // The vanilla texture already highlights the focused button.
+        toggle.style(style -> style.absolute().left(leftPos + 100).top(topPos + 57).size(68, 16).focusOutlineColor(0));
         toggle.visible(hasRoom);
         registerPanel(panel);
     }

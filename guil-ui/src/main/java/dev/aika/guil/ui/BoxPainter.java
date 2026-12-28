@@ -9,6 +9,11 @@ final class BoxPainter {
     private BoxPainter() { }
 
     static void paint(PaintContext context, UiStyle style, UiRect bounds, UiRect visible, Integer background) {
+        paint(context, style, bounds, visible, background, null);
+    }
+
+    static void paint(PaintContext context, UiStyle style, UiRect bounds, UiRect visible, Integer background,
+                      UiRect partClip) {
         if (bounds.isEmpty() || visible.isEmpty()) return;
         int current = style.textColor() != null ? style.textColor() : context.textColor();
         int fill = style.property("background-color", Boolean.class) == Boolean.TRUE ? current : background == null ? 0 : background;
@@ -30,10 +35,10 @@ final class BoxPainter {
         }
         PaintCanvas canvas = context.canvas();
         BoxShape box = BoxShape.of(style, bounds);
-        boolean ownBox = style == context.node().style() && bounds.equals(context.bounds());
+        boolean ownBox = partClip == null && style == context.node().style() && bounds.equals(context.bounds());
         UiRect clip = visible;
         if (hasOutline || hasShadows) {
-            clip = ownBox ? context.node().geometry.localClip(context.node().screenClip) : context.visibleBounds();
+            clip = partClip != null ? partClip : ownBox ? context.node().geometry.localClip(context.node().screenClip) : context.visibleBounds();
         }
         if (hasShadows) shadows(canvas, box, clip, shadows, false, current);
         if ((fill >>> 24) != 0) background(canvas, box, visible, fill);
@@ -55,16 +60,50 @@ final class BoxPainter {
             if (border != null && !widths.empty()) stroke(canvas, box, inner, visible, widths, border);
         }
         if (hasOutline) {
-            Length value = style.property("outline-width", Length.class);
-            int width = Math.round((value == null ? MEDIUM : value).pixels());
+            int width = outlineWidth(style);
             if (width == 0) return;
-            Length offset = style.property("outline-offset", Length.class);
-            int gap = offset == null ? 0 : Math.round(offset.pixels());
+            int gap = outlineOffset(style);
             Ink ink = style.property("outline-color", Ink.class);
             Pen pen = new Pen(outline, ink == null ? current : ink.resolve(current));
             stroke(canvas, box.expand(gap + width), box.expand(gap), clip, new Edges(width, width, width, width),
                 new Stroke(pen, pen, pen, pen));
         }
+    }
+
+    /** The bounds grown to cover outer shadows and the outline, or the same instance if neither extends past them. */
+    static UiRect overflow(UiStyle style, UiRect bounds) {
+        int left = bounds.left(), top = bounds.top(), right = bounds.right(), bottom = bounds.bottom();
+        Shadows shadows = style.property("box-shadow", Shadows.class);
+        if (shadows != null) {
+            for (Shadow shadow : shadows.layers()) {
+                if (shadow.inset()) continue;
+                int grow = shadow.spread() + shadow.blur();
+                left = Math.min(left, bounds.left() + shadow.x() - grow);
+                top = Math.min(top, bounds.top() + shadow.y() - grow);
+                right = Math.max(right, bounds.right() + shadow.x() + grow);
+                bottom = Math.max(bottom, bounds.bottom() + shadow.y() + grow);
+            }
+        }
+        Line outline = style.property("outline-style", Line.class);
+        if (outline != null && !outline.hidden()) {
+            int grow = outlineWidth(style) + outlineOffset(style);
+            left = Math.min(left, bounds.left() - grow);
+            top = Math.min(top, bounds.top() - grow);
+            right = Math.max(right, bounds.right() + grow);
+            bottom = Math.max(bottom, bounds.bottom() + grow);
+        }
+        UiRect area = new UiRect(left, top, right, bottom);
+        return area.equals(bounds) ? bounds : area;
+    }
+
+    private static int outlineWidth(UiStyle style) {
+        Length value = style.property("outline-width", Length.class);
+        return Math.round((value == null ? MEDIUM : value).pixels());
+    }
+
+    private static int outlineOffset(UiStyle style) {
+        Length offset = style.property("outline-offset", Length.class);
+        return offset == null ? 0 : Math.round(offset.pixels());
     }
 
     private static boolean hasRadius(UiStyle style) {

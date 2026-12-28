@@ -102,6 +102,7 @@ public final class Tree extends FluentNode<Tree> {
         rows = new Row[model.size()];
         styleType("tree");
         registerParts("line");
+        for (String name : List.of("row", "indicator", "prefix", "label", "suffix")) declareChildPart(name);
         attribute("role", "tree");
     }
 
@@ -682,13 +683,13 @@ public final class Tree extends FluentNode<Tree> {
                 || left >= clip.right() || top >= clip.bottom()) return;
         LinePainter painter = context.theme().treeLinePainter();
         UiStyle style = context.node().partStyle("line");
-        if (painter != null) {
-            painter.paint(context, new Line(index, new UiRect(left, top, right, bottom), vertical, color));
-        } else if (style == UiStyle.DEFAULT) {
+        if (painter == null && style == UiStyle.DEFAULT && !context.node().hasPartPainter(context.theme(), "line")) {
             context.canvas().fillRect(left, top, right, bottom, color);
-        } else {
-            ControlPart.paint(context, context.node(), "line", style, new UiRect(left, top, right, bottom), color);
+            return;
         }
+        UiRect bounds = new UiRect(left, top, right, bottom);
+        ControlPart.paint(context, context.node(), "line", style, bounds, color, 0,
+            painter == null ? null : ctx -> painter.paint(ctx, new Line(index, bounds, vertical, color)), null);
     }
 
     private final class Row extends UiNode {
@@ -757,19 +758,14 @@ public final class Tree extends FluentNode<Tree> {
             Tree tree = (Tree) partOwner;
             RowPainter painter = context.theme().treeRowPainter();
             boolean focused = focused(tree);
-            if (painter == null) {
-                super.paintSelf(context);
-                if (focused && runtime.focusVisible()) paintFocusOutline(tree.partContext(context, this, true));
-            } else {
-                UiRect clip = context.visibleBounds();
-                PaintCanvas canvas = context.canvas();
-                canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-                try {
-                    painter.paint(tree.partContext(context, this, focused), index, tree.selection == index);
-                } finally {
-                    canvas.popClip();
-                }
-            }
+            if (painter == null) paintRow(context, tree, focused);
+            else tree.partContext(context, this, focused).paintClipped(paintClip(), null,
+                ctx -> painter.paint(ctx, index, tree.selection == index), ignored -> paintRow(context, tree, focused));
+        }
+
+        private void paintRow(PaintContext context, Tree tree, boolean focused) {
+            super.paintSelf(context);
+            if (focused && runtime.focusVisible()) paintFocusOutline(tree.partContext(context, this, true));
         }
     }
 
@@ -788,27 +784,23 @@ public final class Tree extends FluentNode<Tree> {
             Row row = (Row) parent;
             if (!row.branch()) return;
             IndicatorPainter painter = context.theme().treeIndicatorPainter();
-            UiRect clip = context.visibleBounds();
+            Tree tree = (Tree) partOwner;
+            if (painter == null) context.paintClipped(paintClip(), null, null, this::paintIndicator);
+            else tree.partContext(context, row, row.focused(tree)).paintClipped(paintClip(), null,
+                ctx -> painter.paint(ctx, row.expanded), ignored -> paintIndicator(context));
+        }
+
+        private void paintIndicator(PaintContext context) {
+            super.paintSelf(context);
             PaintCanvas canvas = context.canvas();
-            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-            try {
-                if (painter != null) {
-                    Tree tree = (Tree) partOwner;
-                    painter.paint(tree.partContext(context, row, row.focused(tree)), row.expanded);
-                    return;
-                }
-                super.paintSelf(context);
-                int x = bounds.left() + bounds.width() / 2;
-                int y = bounds.top() + bounds.height() / 2;
-                int color = context.textColor();
-                for (int i = 0; i < 4; i++) {
-                    int r = 3 - i;
-                    int dx = isRtl() ? 1 - i : i - 2;
-                    if (row.expanded) canvas.fillRect(x - r, y + i - 2, x + r + 1, y + i - 1, color);
-                    else canvas.fillRect(x + dx, y - r, x + dx + 1, y + r + 1, color);
-                }
-            } finally {
-                canvas.popClip();
+            int x = bounds.left() + bounds.width() / 2;
+            int y = bounds.top() + bounds.height() / 2;
+            int color = context.textColor();
+            for (int i = 0; i < 4; i++) {
+                int r = 3 - i;
+                int dx = isRtl() ? 1 - i : i - 2;
+                if (((Row) parent).expanded) canvas.fillRect(x - r, y + i - 2, x + r + 1, y + i - 1, color);
+                else canvas.fillRect(x + dx, y - r, x + dx + 1, y + r + 1, color);
             }
         }
     }

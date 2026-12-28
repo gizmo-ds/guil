@@ -27,7 +27,9 @@
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
 - 可用 `runtime.styleSheet()` 和 `node.styleSheet()` 分别读取全局和局部样式表。
 - 可用 `id()`、`styleType()`、`hasClass(name)` 和 `classes()` 查询节点的 CSS 身份。
-- 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`），并支持通过 `surfacePainter`、`overlayPainter` 和 `PaintContext.paintCssBox(...)` 自定义绘制。
+- 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`）。
+- 主题和节点可分别[定制背景、部件和顶层装饰](docs/ui.zh-CN.md#绘制器)，保留控件其余部分的默认外观。
+- `ProgressBar.trackBounds()` 和 `Slider.trackBounds()` 提供完整轨道边界，便于在已填充段内显示固定比例的纹理。
 - [自定义绘制器](docs/ui.zh-CN.md#绘制器)可用 `PaintCanvas.fillCircle(...)` 和 `PaintCanvas.fillRing(...)` 绘制实心圆和圆环。
 - 自定义绘制器可用 `PaintCanvas.fillRoundedRect(...)` 和 `PaintCanvas.strokeRoundedRect(...)` 填充圆角矩形或绘制其边框。
 - 宿主可覆写圆角矩形方法，用原生方式绘制四角为相同圆角的 CSS 盒子。
@@ -82,6 +84,9 @@
 - CSS 解析器默认会从错误输入中恢复。
 - CSS 八位十六进制颜色的透明度改到末尾（`#RRGGBBAA`）。
 - 控件和节点编辑器不再自带默认皮肤。
+- `PaintContext` 不再提供公开构造器。
+- 主题自定义按钮表面时不再隐藏焦点轮廓，可在按钮样式上设置 `focusOutlineColor(0)` 将其隐藏。
+- `UiTheme` 及其构建器改用 `surfacePainter(type, ...)` 和 `partPainter(type, name, ...)`，取代以下专用绘制器的读写方法：`buttonPainter`、`checkboxPainter`、`sliderPainter`、`progressBarPainter`、`textFieldSurfacePainter`、`dropdownButtonPainter`、`dropdownMenuPainter`、`dropdownArrowPainter`、`cycleIndicatorPainter` 和 `panelPainter`。
 - `UiTheme.Builder.disabledTextColor`、`focusOutlineColor` 和 `placeholderColor` 的参数类型由 `int` 改为 `Integer`，传入 `null` 时跟随主题文字颜色。
 - `GraphTheme.Builder.titleColor` 和 `labelColor` 的参数类型由 `int` 改为 `Integer`，`textShadow` 的参数类型由 `boolean` 改为 `Boolean`。
 - `GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 的返回值改为可空，`null` 表示继承。

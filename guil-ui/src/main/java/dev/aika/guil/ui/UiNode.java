@@ -43,6 +43,8 @@ public class UiNode {
     private boolean panelBackground;
     CustomPainter surfacePainter;
     CustomPainter overlayPainter;
+    private Map<String, CustomPainter> partPainters;
+    private StylePart realPart;
 
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
@@ -238,8 +240,8 @@ public class UiNode {
     final void refreshCss() { if (runtime != null) CssStyleResolver.refresh(this); }
     final UiStyle baseStyle() { return css == null || css.base == null ? style : css.base; }
 
-    private static void requireIdentifier(String name) {
-        if (!CssSelector.isIdentifier(name)) throw new IllegalArgumentException("Invalid CSS identifier: " + name);
+    static void requireIdentifier(String name) {
+        if (name == null || !CssSelector.isIdentifier(name)) throw new IllegalArgumentException("Invalid CSS identifier: " + name);
     }
 
     /** Associates metadata with this node for attribute selectors. Null removes the attribute. */
@@ -279,6 +281,8 @@ public class UiNode {
         if (runtime != null) CssStyleResolver.unlink(this);
         partOwner = owner;
         partName = name;
+        realPart = null;
+        owner.declareChildPart(name);
         if (runtime != null) {
             CssStyleResolver.link(this);
             refreshCss();
@@ -371,6 +375,7 @@ public class UiNode {
         if (!Objects.equals(styleType, type)) {
             if (type != null) requireIdentifier(type);
             styleType = type;
+            if (runtime != null && (this instanceof Dropdown || this instanceof CycleButton)) markDirty();
             if (parent != null && parent.css != null) parent.css.childIndex = null;
             CssStyleResolver.identityChanged(this);
         }
@@ -644,8 +649,7 @@ public class UiNode {
     }
 
     /**
-     * Opts this node's background into the theme panel painter, for example a nine-slice frame
-     * supplied through {@link UiTheme.Builder#panelPainter(CustomPainter)}.
+     * Opts a container into the theme's "panel" surface when its CSS type has no surface.
      *
      * <p>Off by default. When enabled and the active theme provides a panel painter, that painter
      * replaces this node's style background and border painting, and the runtime clips it to the
@@ -653,8 +657,7 @@ public class UiNode {
      * painter, or this flag is off, the node keeps painting its style background and border.
      *
      * <p>Intended for surfaces that own a rectangular area, such as {@code Ui.column(...)},
-     * {@code Ui.row(...)} or scroll views. Controls that override {@code paintSelf} without calling
-     * {@code super} (for example {@code Ui.button(...)}) keep their own painting and ignore this flag.
+     * {@code Ui.row(...)} or scroll views. Buttons keep their own surface.
      */
     public UiNode panelBackground(boolean enabled) {
         checkMutation();
@@ -667,6 +670,37 @@ public class UiNode {
         checkMutation();
         surfacePainter = painter;
         return this;
+    }
+
+    /** Replaces one virtual or child part by its CSS name. Null restores the theme painter. */
+    public UiNode partPainter(String name, CustomPainter painter) {
+        checkMutation();
+        requireIdentifier(name);
+        if (css == null || !css.parts.contains(name) && (css.childParts == null || !css.childParts.contains(name))) {
+            throw new IllegalArgumentException("Unknown part " + styleType() + "::part(" + name + ")");
+        }
+        if (painter == null && partPainters == null) return this;
+        if (partPainters == null) partPainters = new HashMap<>();
+        CustomPainter previous = painter == null ? partPainters.remove(name) : partPainters.put(name, painter);
+        if (partPainters.isEmpty()) partPainters = null;
+        if ((previous == null) != (painter == null)) partPainterChanged(name);
+        return this;
+    }
+
+    void partPainterChanged(String name) { }
+
+    final void declareChildPart(String name) {
+        CssData data = cssData();
+        if (data.childParts == null) data.childParts = new HashSet<>();
+        data.childParts.add(name);
+    }
+
+    final CustomPainter localPartPainter(String name) {
+        return partPainters == null ? null : partPainters.get(name);
+    }
+
+    final boolean hasPartPainter(UiTheme theme, String name) {
+        return localPartPainter(name) != null || theme.partPainter(styleType(), name) != null;
     }
 
     /** Draws above this node's children and control overlay. */
@@ -1277,33 +1311,50 @@ public class UiNode {
         return visuals == null ? backgroundColor(context.theme(), null) : visuals.displayed.backgroundColor();
     }
 
-    void paintSelf(PaintContext context) {
-        UiRect visible = context.visibleBounds();
-        if (visible.isEmpty()) return;
-        if (surfacePainter != null) {
-            surfacePainter.paint(context);
-            return;
-        }
-        if (panelBackground) {
-            CustomPainter panel = context.theme().panelPainter();
-            if (panel != null) {
-                PaintCanvas canvas = context.canvas();
-                canvas.pushClip(visible.left(), visible.top(), visible.right(), visible.bottom());
-                try {
-                    panel.paint(context);
-                } finally {
-                    canvas.popClip();
-                }
+    // A real ::part replaces this node's own drawing, not its descendants or overlay.
+    final void paintAsPart(PaintContext context) {
+        if (partOwner != null) {
+            CustomPainter local = partOwner.localPartPainter(partName);
+            CustomPainter themed = context.theme().partPainter(partOwner.styleType(), partName);
+            if (local != null || themed != null) {
+                if (realPart == null) realPart = StylePart.child(partOwner, partName, this);
+                PaintContext slot = childPartContext(context, realPart);
+                slot.paintClipped(paintClip(), local, themed, ignored -> paintSelf(context));
                 return;
             }
         }
-        CssBox.paint(context, style, context.bounds(), visible, paintedBackground(context));
+        paintSelf(context);
     }
 
+    PaintContext childPartContext(PaintContext context, StylePart part) {
+        return context.withPart(part);
+    }
+
+    void paintSelf(PaintContext context) {
+        if (context.visibleBounds().isEmpty()) return;
+        CustomPainter themed = context.theme().surfacePainter(styleType());
+        if (themed == null && panelBackground && !(this instanceof Button)) {
+            themed = context.theme().surfacePainter("panel");
+        }
+        if (surfacePainter == null && themed == null) paintDefaultSurface(context);
+        else context.paintClipped(paintClip(), surfacePainter, themed, this::paintDefaultSurface);
+    }
+
+    /** Contains custom drawing without cutting off this node's own outer CSS shadows and outline. */
+    final UiRect paintClip() {
+        UiRect area = BoxPainter.overflow(style, bounds);
+        return area == bounds ? visibleBounds : area.intersect(geometry.localClip(screenClip));
+    }
+
+    void paintDefaultSurface(PaintContext context) {
+        context.paintCssBox();
+    }
+
+    boolean paintChildren() { return true; }
     void paintOverlay(PaintContext context) { }
 
     final void paintFocusOutline(PaintContext context) {
-        if (surfacePainter == null && context.focused() && !context.disabled()) {
+        if (context.focused() && !context.disabled()) {
             int color = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
             if ((color >>> 24) != 0) drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), color);
         }

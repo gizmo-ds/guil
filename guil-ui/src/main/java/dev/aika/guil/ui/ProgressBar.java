@@ -25,7 +25,8 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
         this.min = min;
         this.max = max;
         this.value = min;
-        registerParts("track", "fill");
+        createPart("track").bounds(this::trackBounds);
+        createPart("fill").bounds(() -> fillBounds(trackBounds()));
     }
 
     public double min() { return min; }
@@ -42,7 +43,9 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
     /** Clamps values to the configured range. NaN resets the bar to its minimum. */
     public ProgressBar value(double value) {
         checkMutation();
-        this.value = Double.isNaN(value) ? min : Math.max(min, Math.min(max, value));
+        double next = Double.isNaN(value) ? min : Math.max(min, Math.min(max, value));
+        if (this.value != next && runtime != null) runtime.invalidateHover();
+        this.value = next;
         return this;
     }
 
@@ -62,7 +65,14 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
         return this;
     }
 
-    /** Overrides the theme's track and fill painter. Pass null to use the theme again. */
+    /** Unclipped track in the same untransformed space as {@link #bounds()}. */
+    public UiRect trackBounds() {
+        if (bounds.isEmpty()) return UiRect.EMPTY;
+        UiRect content = contentBounds();
+        return ControlPart.center(partStyle("track"), content, content.width(), content.height());
+    }
+
+    /** Replaces surface, track and fill painting. Pass null to restore default painting. */
     public ProgressBar painter(CustomPainter painter) {
         checkMutation();
         this.painter = painter;
@@ -71,19 +81,22 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
 
     @Override
     void paintSelf(PaintContext context) {
-        UiRect visible = context.visibleBounds();
-        if (visible.isEmpty()) return;
-        CustomPainter delegate = painter != null ? painter : context.theme().progressBarPainter();
-        if (delegate != null) { delegate.paint(context); return; }
+        if (context.visibleBounds().isEmpty()) return;
+        if (painter == null) paintControl(context);
+        else context.paintWith(painter, null, this::paintControl);
+    }
+
+    private void paintControl(PaintContext context) {
         super.paintSelf(context);
-        UiStyle trackStyle = partStyle("track");
-        UiStyle fillStyle = partStyle("fill");
-        int background = surfacePainter == null && style.backgroundColor() == null ? context.theme().controlBackground() : 0;
-        int fill = fillColor != null ? fillColor : context.theme().accentColor();
-        if (trackStyle == UiStyle.DEFAULT && fillStyle == UiStyle.DEFAULT && ((background | fill) >>> 24) == 0) return;
-        UiRect content = contentBounds();
-        UiRect track = ControlPart.center(trackStyle, content, content.width(), content.height());
-        ControlPart.paint(context, this, "track", trackStyle, track, background);
-        ControlPart.fill(context, this, "fill", fillStyle, track, (int) Math.round(track.width() * progress()), isRtl(), fill);
+        UiTheme theme = context.theme();
+        int background = style.backgroundColor() == null ? theme.controlBackground() : 0;
+        int fill = fillColor != null ? fillColor : theme.accentColor();
+        UiRect track = trackBounds();
+        ControlPart.paint(context, this, "track", partStyle("track"), track, background);
+        ControlPart.paint(context, this, "fill", partStyle("fill"), fillBounds(track), fill);
+    }
+
+    private UiRect fillBounds(UiRect track) {
+        return ControlPart.fillBounds(partStyle("fill"), track, (int) Math.round(track.width() * progress()), isRtl());
     }
 }

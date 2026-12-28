@@ -153,7 +153,7 @@ var tree = Ui.tree(
 tree::part(line) { background-color: #8090a0; width: 2px; }
 ```
 
-`width` 同时设置横线和竖线的粗细。`background-color` 覆盖 `UiTheme.treeLineColor()`（默认使用不透明度为 20% 的文字颜色）。如需自定义绘制，可将 `Tree.LinePainter` 传给 `UiTheme.treeLinePainter(...)`。其 `paint(context, line)` 接收的 `Tree.Line` 提供 `bounds()`、`color()`、`vertical()` 和 `index()`（竖线对应父节点索引，横线对应子节点索引）。
+`width` 同时设置横线和竖线的粗细。`background-color` 覆盖 `UiTheme.treeLineColor()`（默认使用不透明度为 20% 的文字颜色）。如需自定义绘制，可将 `Tree.LinePainter` 传给 `UiTheme.Builder.treeLinePainter(...)`。其 `paint(context, line)` 接收的 `Tree.Line` 提供 `bounds()`、`color()`、`vertical()` 和 `index()`（竖线对应父节点索引，横线对应子节点索引）。
 
 #### 虚拟滚动
 
@@ -312,7 +312,7 @@ Element form = scope -> {
 - `source("color")` 表示取值方式（`SPECIFIED`、`INHERITED` 或 `INITIAL`）。例如，子节点内联声明 `color: inherit` 时，声明来源为 `INLINE`，取值方式为 `INHERITED`。
 - `sameValues(other)` 比较属性值。`layoutDiffers(other)` 比较盒布局和已注册的布局属性。文本测量还取决于字体度量。
 
-变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `CssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.node().computedStyle().get(accent)` 读取类型化的值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
+变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `CssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.computedStyle().get(accent)` 读取当前节点或部件的类型化属性值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
 
 ```java
 var accent = CssProperty.builder("accent-color", CssParser::parseColor)
@@ -347,11 +347,12 @@ Element audio = scope -> {
     var muted = scope.state(false);
     return Ui.toggleSwitch("静音", muted).styleSheet(switchStyle)
         .checkedLabel("开").uncheckedLabel("关")
-        .thumbPainter(ctx -> {
+        .thumbMotion(Motion.tween(java.time.Duration.ofMillis(160), Easing.EASE_IN_OUT))
+        .partPainter("thumb", ctx -> {
+            ctx.paintDefault();
             var b = ctx.bounds();
             ctx.canvas().fillRect(b.left() + 5, b.top() + 3, b.right() - 5, b.bottom() - 3, 0xFF142230);
-        })
-        .thumbMotion(Motion.tween(java.time.Duration.ofMillis(160), Easing.EASE_IN_OUT));
+        });
 };
 ```
 
@@ -359,7 +360,7 @@ Element audio = scope -> {
 
 滑轨默认至少为 28 × 16 px，宽度会自动适应较宽的标签。可在 `switch::part(track)` 上设置 `width` 和 `height` 固定尺寸。滑轨只显示当前状态的文字，位置在滑块目标位置的另一侧。滑块移动时，文字只在未被遮挡的区域内显示。滑块默认向内缩进 2 px。从右向左布局时，滑块和文字的位置左右镜像。
 
-用 `trackPainter` 在文字下方绘制装饰，用 `thumbPainter` 绘制随滑块移动的图标。两个 `CustomPainter` 都在对应部件的 CSS 背景之上绘制，绘制范围裁剪到该部件。`ctx.bounds()` 和 `ctx.visibleBounds()` 分别给出部件的完整边界和可见边界，`ctx.node()` 返回开关，`ctx.hovered()` 和 `ctx.pressed()` 反映部件的悬停和按下状态。可通过 `UiTheme.Builder.switchTrackPainter(...)` 和 `switchThumbPainter(...)` 设置主题默认值，在实例上传入 `null` 恢复默认值。要替换整个开关指示器，可使用 `painter` 或主题的 `switchPainter`，通过 `Switch.trackBounds()` 和 `Switch.thumbBounds()` 获取滑轨和滑块的边界。
+用 `.partPainter("track", p)` 在状态文字下方绘制滑轨，用 `.partPainter("thumb", p)` 绘制随滑块移动的图标。上例先调用 `ctx.paintDefault()` 保留滑块原有外观，再画图标。要为所有开关设置默认值，可在[主题](#绘制器)上注册 `partPainter("switch", "thumb", p)`。
 
 滑块默认瞬时切换。设置 `thumbMotion` 后，初始值直接显示；后续切换时状态立即生效，滑块从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`，`thumbBounds()` 会随动画更新。调用 `thumbMotion(null)` 可立即停在目标位置。滑轨颜色过渡由 CSS 单独控制。
 
@@ -406,7 +407,7 @@ scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
 
 用 `thumb.focused()` 判断部件是否获得焦点，用 `thumb.focusVisible()` 判断是否绘制焦点环。两者读取的都是该部件实例的状态，而非所属控件的状态。
 
-用 `ctx.paintCssBox(thumb, bounds)` 绘制部件当前的动画帧。每个实例都有独立的时间线。`transform-origin` 默认为 `bounds` 的中心，百分比按部件自身的宽高计算，而不是所属控件的宽高。
+在所属节点的绘制器中，用 `ctx.paintCssBox(thumb, bounds)` 绘制已注册的虚拟部件，包括其绘制器和当前动画帧。每个实例都有独立的时间线。`transform-origin` 默认为 `bounds` 的中心，百分比按部件自身的宽高计算，而不是所属控件的宽高。
 
 ### CSS 支持范围
 
@@ -435,41 +436,84 @@ button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
 var theme = runtime.theme().toBuilder()
     .inputTextColor(0xFFF0F4F8)
     .invalidBorderColor(0xFFFF7755)
+    .accentColor(0xFF77CCFF)
     .metrics(m -> m.scrollbarThickness(8)
         .dropdownArrowWidth(19).dropdownArrowLayout(IndicatorLayout.END)
         .dropdownMenuInset(1)
         .tabGap(4).tabPadding(5, 8).tabContentGap(8)
         .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
-    .textFieldSurfacePainter(ctx -> {
+    .surfacePainter("input", ctx -> {
         var b = ctx.bounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
     })
-    .sliderPainter(ctx -> {
+    .partPainter("checkbox", "indicator", ctx -> {
         var b = ctx.bounds();
-        var thumb = ((Slider) ctx.node()).thumbBounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF303840);
-        ctx.canvas().fillRect(thumb.left(), b.top(), thumb.right(), b.bottom(), 0xFF77CCFF);
-    })
-    .checkboxPainter(ctx -> {
-        var box = (Checkbox) ctx.node();
-        var b = box.indicatorBounds();
-        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(),
-            box.checked() ? 0xFF77CCFF : 0xFF303840);
     }).build();
 runtime.theme(theme);
 ```
 
-- **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`），仅改颜色或绘制器时不触发布局重算。
-- **输入框与进度条：** `textFieldSurfacePainter` 和 `textAreaSurfacePainter` 保留文字、选区与光标（控件自身的 `painter(...)` 以及主题的 `textFieldPainter` / `textAreaPainter` 为整框替换）。`inputTextColor` 设置输入框文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
-- **指示符与标签页：** `dropdownArrowPainter` 和 `cycleIndicatorPainter` 替换装饰槽绘制（`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘；按钮表面绘制器可用 `((IndicatorButton) ctx.node()).indicatorBounds()` 避让装饰槽）。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `tabArrowPainter((ctx, left) -> ...)`。
+- **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`）。为自动定宽的指示符添加或移除绘制器时，控件会调整预留空间。
+- **输入框与进度条：** `surfacePainter("input", p)` 和 `surfacePainter("textarea", p)` 只替换表面，保留文字、选区和光标。主题的 `textFieldPainter` / `textAreaPainter` 则接管整个编辑器。`inputTextColor` 设置文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
+- **指示符与标签页：** 用 `partPainter("dropdown", "arrow", p)` 或 `partPainter("cycle-button", "indicator", p)` 绘制指示符。`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `tabArrowPainter((ctx, left) -> ...)`。
 
 ### 绘制器
 
-- `node.surfacePainter(CustomPainter)` 替换 CSS 背景和边框，保留内置内容。若要在自绘时保留 CSS 表面，可在回调中调用 `ctx.paintCssBox()`。
-- 完整控件绘制器接管控件自身的全部内置绘制，包括表面。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 提供内容绘制回调，在表面之后执行。用 `ctx.paintCssBox(thumb, thumbBounds())` 在指定矩形内绘制属于 `ctx.node()` 的 `StylePart`。
-- `node.overlayPainter(CustomPainter)` 在子节点绘制完毕后执行，适合绘制覆盖整棵子树的装饰。
+在 `UiTheme.builder()` 上为各绘制位置设置默认值，也可在单个节点上覆盖。`type` 和 `name` 是字符串，`p` 是 `CustomPainter`，传 `null` 清除该项覆盖。在 `UiTheme` 上读取时去掉最后一个参数，例如 `theme.partPainter("slider", "thumb")`。
 
-绘制带外圈的状态点时，圆心和半径使用局部逻辑坐标，颜色使用 ARGB。`fillRing` 先传内半径，再传外半径，不会覆盖内圈以内的内容：
+| 绘制位置 | 主题构建器 | 节点 |
+| --- | --- | --- |
+| 背景和边框，保留内容 | `surfacePainter(type, p)` | `node.surfacePainter(p)` |
+| 单个[控件部件](#控件部件) | `partPainter(type, name, p)` | `node.partPainter(name, p)` |
+| 子节点绘制完毕后的装饰 | `overlayPainter(type, p)` | `node.overlayPainter(p)` |
+
+部件名与 CSS 一致。节点遇到未知部件名会抛出 `IllegalArgumentException`，自定义部件要先声明再设置绘制器。主题可以提前为尚未挂载的控件注册绘制器，因此只检查标识符语法。
+
+主题按 `styleType()` 精确匹配，不按 Java 类匹配。按钮背景用 `surfacePainter("button", p)`，若设置了 `.styleType("save")`，则改用 `surfacePainter("save", p)`。用 `panelBackground(true)` 启用主题的 `surfacePainter("panel", p)`。
+
+表面绘制器会保留控件的焦点轮廓。若贴图本身已体现焦点，可用 `style(s -> s.focusOutlineColor(0))` 或 CSS `focus-outline-color: transparent` 隐藏轮廓。绘制范围裁剪到节点的可见边界，仅在节点自身有 CSS 外阴影或轮廓时扩大到刚好容纳它们。
+
+要绘制 `dropdown::part(trigger)`，在主题上注册 `partPainter("dropdown", "trigger", p)`，或在所属控件上调用 `dropdown.partPainter("trigger", p)`。`menu` 和 `arrow` 同理。通过 `partOf` 公开的真实节点只替换自身绘制，触发按钮的标签仍独立绘制。`slider::part(thumb)` 等虚拟部件也按所属控件类型和部件名匹配。
+
+使用回调传入的 `PaintContext`，它没有公开构造器。`ctx.part()` 返回当前 `StylePart` 或 `null`。**替换**时直接绘制；**叠加**时先调用 `ctx.paintDefault()`。它只将当前槽位委托给下一层一次，顺序为实例 → 主题 → 内置绘制，跳过未设置的层。`ctx.paintCssBox()` 则直接绘制 CSS 盒。
+
+控件的 `.painter(...)` 接管自身绘制，包括表面和虚拟部件，不接管子节点和覆盖层。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 在表面之后绘制内容。需要额外参数时，仍可使用树、滚动条、标签页的专用回调以及 `Dropdown.OptionPainter`。
+
+**逐段显示纹理而不拉伸**
+
+`ctx.bounds()` 是当前部件的矩形，`ctx.visibleBounds()` 是其中可见的部分。隐藏或尺寸为零的部件会跳过绘制。普通虚拟部件只受节点可见范围的硬裁剪。若要严格限制在部件可见区域内，用 `CustomPainter.clipped(...)` 包装绘制器。
+
+`progress::part(fill)` 和 `slider::part(fill)` 的部件范围仅为已填充段。以 `ProgressBar.trackBounds()` 或 `Slider.trackBounds()` 的完整轨道为参照绘制纹理，进度变化时图案就不会伸缩。下例用主题将填充替换为条纹，在覆盖层绘制浮雕框。实例先委托主题绘制，再在填充前沿叠加火星，不受纹理的严格裁剪限制：
+
+```java
+var striped = UiTheme.builder()
+    .partPainter("progress", "fill", CustomPainter.clipped(ctx -> {
+        var t = ((ProgressBar) ctx.node()).trackBounds();
+        var c = ctx.canvas();
+        c.fillRect(t.left(), t.top(), t.right(), t.bottom(), 0xFFB54A12);
+        for (int x = t.left(); x < t.right(); x += 8) {
+            c.fillRect(x, t.top(), Math.min(x + 4, t.right()), t.bottom(), 0xFFFF9828);
+        }
+    }))
+    .overlayPainter("progress", ctx -> {
+        var b = ctx.bounds();
+        var c = ctx.canvas();
+        c.fillRect(b.left(), b.top(), b.right(), b.top() + 1, 0xFFFFDB99);
+        c.fillRect(b.left(), b.top(), b.left() + 1, b.bottom(), 0xFFFFDB99);
+        c.fillRect(b.left(), b.bottom() - 1, b.right(), b.bottom(), 0xFF552A19);
+        c.fillRect(b.right() - 1, b.top(), b.right(), b.bottom(), 0xFF552A19);
+    }).build();
+
+var bar = Ui.progressBar().value(0.65).theme(striped);
+bar.partPainter("fill", ctx -> {
+    ctx.paintDefault();
+    var f = ctx.bounds();
+    int x = ctx.node().isRtl() ? f.left() : f.right();
+    ctx.canvas().fillCircle(x, f.top() + f.height() / 2.0, 2, 0xFFFFF4C2);
+});
+```
+
+绘制带外圈的**状态点**时，圆心和半径使用局部逻辑坐标，颜色使用 ARGB。`fillRing` 先传内半径，再传外半径，不会覆盖内圈以内的内容：
 
 ```java
 node.overlayPainter(ctx -> {

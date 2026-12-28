@@ -37,7 +37,6 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
 
     abstract int indicatorWidth(UiMetrics metrics);
     abstract IndicatorLayout indicatorLayout(UiMetrics metrics);
-    abstract CustomPainter indicatorPainter(UiTheme theme);
 
     private String glyph() { return isRtl() ? rtlGlyph : ltrGlyph; }
 
@@ -82,7 +81,7 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
         @Override void applyMetrics(UiMetrics metrics) {
             IndicatorButton trigger = parent instanceof IndicatorButton button ? button : null;
             int width = trigger == null ? UiMetrics.AUTO_INDICATOR : trigger.indicatorWidth(metrics);
-            painted = trigger != null && trigger.indicatorPainter(runtime.themeFor(trigger)) != null;
+            painted = trigger != null && partOwner.hasPartPainter(runtime.themeFor(this), partName);
             if (width == UiMetrics.AUTO_INDICATOR) width = styled || painted ? -1 : 0;
             boolean end = width != 0 && trigger != null && trigger.indicatorLayout(metrics) == IndicatorLayout.END;
             if (width == appliedWidth && end == appliedEnd) return;
@@ -100,28 +99,29 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
         }
 
         @Override UiRect clipChildrenTo(UiRect inheritedClip) {
-            // The retained text still supplies natural measurements for a host-painted slot.
-            return painted ? UiRect.EMPTY : super.clipChildrenTo(inheritedClip.intersect(bounds));
+            return super.clipChildrenTo(inheritedClip.intersect(bounds));
         }
 
-        @Override void paintSelf(PaintContext context) {
-            super.paintSelf(context);
-            UiRect clip = context.visibleBounds();
-            if (!painted || clip.isEmpty()) return;
+        @Override PaintContext childPartContext(PaintContext context, StylePart part) {
             IndicatorButton button = (IndicatorButton) parent;
-            UiTheme theme = runtime.themeFor(button);
             int state = button.cssStates();
             boolean focused = runtime.focused() == button;
-            PaintCanvas canvas = context.canvas();
-            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-            try {
-                button.indicatorPainter(theme).paint(new PaintContext(canvas, button, bounds, clip,
-                    !button.disabled && (state & CssData.HOVER) != 0, focused, (state & CssData.ACTIVE) != 0,
-                    button.disabled, context.mouseX(), context.mouseY(), context.textColor(), context.textShadow(),
-                    context.nanoTime(), theme, context.opacity(), focused && runtime.focusVisible()));
-            } finally {
-                canvas.popClip();
+            return new PaintContext(context.canvas(), button, bounds, context.visibleBounds(),
+                button.isEnabled() && (state & CssData.HOVER) != 0, focused, (state & CssData.ACTIVE) != 0,
+                !button.isEnabled(), context.mouseX(), context.mouseY(), context.textColor(), context.textShadow(),
+                context.nanoTime(), context.theme(), context.opacity(), focused && runtime.focusVisible(), part);
+        }
+
+        // The retained text measures the slot. With a painter, draw the glyph only via paintDefault().
+        @Override void paintSelf(PaintContext context) {
+            super.paintSelf(context);
+            if (painted && !glyph.visibleBounds.isEmpty()) {
+                glyph.paintSelf(new PaintContext(context.canvas(), glyph, glyph.bounds, glyph.visibleBounds,
+                    false, false, false, context.disabled(), context.mouseX(), context.mouseY(),
+                    context.textColor(), context.textShadow(), context.nanoTime(), context.theme(), context.opacity(), false));
             }
         }
+
+        @Override boolean paintChildren() { return !painted; }
     }
 }

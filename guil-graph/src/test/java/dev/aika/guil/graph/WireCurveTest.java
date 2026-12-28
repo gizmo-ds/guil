@@ -1,8 +1,12 @@
 package dev.aika.guil.graph;
 
+import dev.aika.guil.Size;
 import dev.aika.guil.ui.PaintCanvas;
 import dev.aika.guil.ui.PaintContext;
+import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiRect;
+import dev.aika.guil.ui.UiRuntime;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -24,11 +28,18 @@ class WireCurveTest {
         @Override public void pushClip(int l, int t, int r, int b) { }
         @Override public void popClip() { }
     };
-    private final UiRect bounds = new UiRect(0, 0, 100, 100);
-    private final PaintContext ctx = new PaintContext(canvas, null, bounds, bounds, false, false, false, false,
-            0, 0, 0, false, 0, null, 1.0, false);
+    private PaintContext ctx;
     private final WireCurve curve = new WireCurve();
     private final WireStyle orthogonal = WireStyle.builder().path(WirePath.ORTHOGONAL).build();
+
+    @BeforeEach
+    void captureViewport() {
+        var viewport = Ui.custom(context -> ctx = context).style(s -> s.size(100, 100));
+        try (var runtime = new UiRuntime(scope -> viewport, () -> text -> Size.ZERO, 100, 100)) {
+            runtime.render(canvas);
+            assertEquals(new UiRect(0, 0, 100, 100), ctx.visibleBounds());
+        }
+    }
 
     @Test
     void validatesDimensionsAndPreservesBuilderSnapshots() {

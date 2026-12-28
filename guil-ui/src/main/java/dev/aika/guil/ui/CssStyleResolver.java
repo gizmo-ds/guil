@@ -109,7 +109,7 @@ final class CssStyleResolver {
         node.onComputedStyleChanged();
         CssEffects.apply(node, previous, node.style);
         if (data.id == null && data.classes.isEmpty() && data.sheet == null && data.inline.isEmpty()
-                && data.parts.isEmpty() && data.attributes.isEmpty() && data.realParts == null) node.css = null;
+                && data.parts.isEmpty() && data.attributes.isEmpty() && data.realParts == null && data.childParts == null) node.css = null;
     }
 
     static void refresh(UiNode node) { refresh(node, true); }

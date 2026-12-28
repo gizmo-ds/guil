@@ -447,15 +447,12 @@ public final class TextArea extends TextEditor<TextArea> {
 
     @Override void paintOverlay(PaintContext context) { scrollbars.paint(context); }
 
-    @Override
-    void paintSelf(PaintContext context) {
-        UiRect visible = context.visibleBounds();
-        if (visible.isEmpty()) return;
-        UiTheme theme = context.theme();
-        if (!paintEditorSurface(context, theme.textAreaPainter(), theme.textAreaSurfacePainter())) return;
+    @Override CustomPainter editorPainter(UiTheme theme) { return theme.textAreaPainter(); }
 
+    @Override
+    void paintContent(PaintContext context) {
         UiRect content = viewport;
-        UiRect inner = content.intersect(visible);
+        UiRect inner = content.intersect(context.visibleBounds());
         if (inner.isEmpty()) return;
 
         PaintCanvas canvas = context.canvas();

@@ -505,28 +505,42 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
         return elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0;
     }
 
-    final boolean paintEditorSurface(PaintContext context, CustomPainter fullThemePainter,
-                                     CustomPainter surfaceThemePainter) {
-        CustomPainter delegate = painter != null ? painter : fullThemePainter;
-        if (delegate != null) {
-            delegate.paint(context);
-            return false;
-        }
-        if (surfacePainter != null) surfacePainter.paint(context);
-        else if (surfaceThemePainter != null) surfaceThemePainter.paint(context);
-        else {
-            super.paintSelf(context);
-            UiTheme theme = context.theme();
-            boolean focused = context.focused() && !context.disabled();
-            if (focused && style.focusOutlineColor() != null) paintFocusOutline(context);
-            else if (!hasBorderStyle()) {
-                int border = style.borderColor() != null ? style.borderColor()
-                    : focused ? theme.controlFocusedBorder() : theme.controlBorder();
-                if ((border >>> 24) != 0) drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), border);
-                else if (focused && context.focusVisible() && !style.declares("outline-style")) paintFocusOutline(context);
-            }
-        }
-        return true;
+    abstract CustomPainter editorPainter(UiTheme theme);
+    abstract void paintContent(PaintContext context);
+
+    @Override
+    final void paintSelf(PaintContext context) {
+        if (context.visibleBounds().isEmpty()) return;
+        CustomPainter themed = editorPainter(context.theme());
+        if (painter == null && themed == null) paintControl(context);
+        else context.paintWith(painter, themed, this::paintControl);
+    }
+
+    private void paintControl(PaintContext context) {
+        super.paintSelf(context);
+        if (context.focused() && !context.disabled() && needsFocusOutline(context)) paintFocusOutline(context);
+        paintContent(context);
+    }
+
+    private boolean needsFocusOutline(PaintContext context) {
+        if (style.focusOutlineColor() != null) return true;
+        if (!context.focusVisible() || style.declares("outline-style")) return false;
+        if (surfacePainter != null || context.theme().surfacePainter(styleType()) != null) return true;
+        return !hasBorderStyle() && (borderColor(context.theme(), true) >>> 24) == 0;
+    }
+
+    @Override
+    void paintDefaultSurface(PaintContext context) {
+        super.paintDefaultSurface(context);
+        boolean focused = context.focused() && !context.disabled();
+        if (focused && style.focusOutlineColor() != null || hasBorderStyle()) return;
+        int border = borderColor(context.theme(), focused);
+        if ((border >>> 24) != 0) drawOutline(context.canvas(), context.bounds(), context.visibleBounds(), border);
+    }
+
+    private int borderColor(UiTheme theme, boolean focused) {
+        if (style.borderColor() != null) return style.borderColor();
+        return focused ? theme.controlFocusedBorder() : theme.controlBorder();
     }
 
     private boolean hasBorderStyle() {

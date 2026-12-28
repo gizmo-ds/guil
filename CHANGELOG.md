@@ -27,7 +27,9 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
 - Inspect global and local stylesheets with `runtime.styleSheet()` and `node.styleSheet()`.
 - Query a node's CSS identity with `id()`, `styleType()`, `hasClass(name)` and `classes()`.
-- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`) and custom painting with `surfacePainter`, `overlayPainter` and `PaintContext.paintCssBox(...)`.
+- Controls add form states (`readOnly`, `validator`/`valid`, `Checkbox.indeterminate`).
+- Themes and nodes can [customize surfaces, individual parts and overlays](docs/ui.md#painters) without replacing the rest of a control.
+- `ProgressBar.trackBounds()` and `Slider.trackBounds()` expose the full track so fill painters can reveal a texture without rescaling it.
 - [Custom painters](docs/ui.md#painters) can draw solid circles and rings with `PaintCanvas.fillCircle(...)` and `PaintCanvas.fillRing(...)`.
 - Custom painters can fill and outline rounded rectangles with `PaintCanvas.fillRoundedRect(...)` and `PaintCanvas.strokeRoundedRect(...)`.
 - Hosts can override the rounded rectangle methods to draw CSS boxes with four equal circular corners natively.
@@ -82,6 +84,9 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - The CSS parser now recovers from invalid input by default.
 - Eight-digit CSS hex colors now put alpha last (`#RRGGBBAA`).
 - Controls and the graph editor no longer include a default skin.
+- `PaintContext` no longer has a public constructor.
+- Custom button surfaces from a theme no longer hide the focus outline; set `focusOutlineColor(0)` on the button's style to hide it.
+- Replaced the following painter getters and setters on `UiTheme` and its builder with `surfacePainter(type, ...)` and `partPainter(type, name, ...)`: `buttonPainter`, `checkboxPainter`, `sliderPainter`, `progressBarPainter`, `textFieldSurfacePainter`, `dropdownButtonPainter`, `dropdownMenuPainter`, `dropdownArrowPainter`, `cycleIndicatorPainter` and `panelPainter`.
 - `UiTheme.Builder.disabledTextColor`, `focusOutlineColor` and `placeholderColor` now take `Integer` instead of `int`, with `null` following the theme text color.
 - `GraphTheme.Builder.titleColor` and `labelColor` now take `Integer` instead of `int`, and `textShadow` takes `Boolean` instead of `boolean`.
 - `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` now return nullable values, with `null` indicating inheritance.

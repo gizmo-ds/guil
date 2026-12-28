@@ -12,7 +12,8 @@ public final class Checkbox extends ToggleControl<Checkbox> {
 
     Checkbox(UiNode label) {
         super(BOX_SIZE, BOX_SIZE, label);
-        registerParts("indicator", "mark");
+        createPart("indicator").bounds(this::indicatorBounds);
+        createPart("mark").bounds(() -> markBounds(indicatorBounds()));
     }
 
     @Override void onInvalidateTextMetrics() { sizeSlot("indicator", BOX_SIZE, BOX_SIZE); }
@@ -23,6 +24,7 @@ public final class Checkbox extends ToggleControl<Checkbox> {
     public Checkbox indeterminate(boolean value) {
         checkMutation();
         indeterminate = value;
+        if (runtime != null) runtime.invalidateHover();
         cssState(CssData.INDETERMINATE, value);
         return this;
     }
@@ -45,25 +47,23 @@ public final class Checkbox extends ToggleControl<Checkbox> {
         super.updateFromUser(next);
     }
 
-    @Override CustomPainter themePainter(UiTheme theme) { return theme.checkboxPainter(); }
-
     @Override
     void paintIndicator(PaintContext context) {
         UiStyle indicator = partStyle("indicator");
         UiTheme theme = context.theme();
         UiRect box = indicatorBounds();
-        ControlPart.paint(context, this, "indicator", indicator, box, theme.controlBackground());
         int border = context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder();
-        if (indicator == UiStyle.DEFAULT && (border >>> 24) != 0 && !box.isEmpty()) {
-            drawOutline(context.canvas(), box, context.visibleBounds().intersect(box), border);
-        }
+        ControlPart.paint(context, this, "indicator", indicator, box, theme.controlBackground(),
+            indicator == UiStyle.DEFAULT ? border : 0);
         if ((checked() || indeterminate) && !box.isEmpty()) {
             UiStyle mark = partStyle("mark");
             int color = mark.textColor() != null ? mark.textColor() : theme.accentColor();
-            if (mark != UiStyle.DEFAULT || (color >>> 24) != 0) {
-                UiRect rect = ControlPart.center(mark, box, box.width() - 4, indeterminate ? 2 : box.height() - 4);
-                ControlPart.paint(context, this, "mark", mark, rect, color);
-            }
+            ControlPart.paint(context, this, "mark", mark, markBounds(box), color);
         }
+    }
+
+    private UiRect markBounds(UiRect box) {
+        if (!checked() && !indeterminate || box.isEmpty()) return UiRect.EMPTY;
+        return ControlPart.center(partStyle("mark"), box, box.width() - 4, indeterminate ? 2 : box.height() - 4);
     }
 }

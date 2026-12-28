@@ -14,8 +14,6 @@ public final class Switch extends ToggleControl<Switch> {
     private boolean laidOut;
     private SwitchLabel checkedLabel;
     private SwitchLabel uncheckedLabel;
-    private CustomPainter trackPainter;
-    private CustomPainter thumbPainter;
 
     Switch(UiNode label) {
         super(TRACK_WIDTH, TRACK_HEIGHT, label);
@@ -134,12 +132,6 @@ public final class Switch extends ToggleControl<Switch> {
         return this;
     }
 
-    /** Paints over the track surface, beneath the state text and thumb. Null restores the theme painter. */
-    public Switch trackPainter(CustomPainter painter) { checkMutation(); trackPainter = painter; return this; }
-
-    /** Paints content such as an icon over the moving thumb. Null restores the theme painter. */
-    public Switch thumbPainter(CustomPainter painter) { checkMutation(); thumbPainter = painter; return this; }
-
     /** Unclipped track in the same untransformed space as {@link #bounds()}. */
     public UiRect trackBounds() { return slotBounds(); }
 
@@ -160,8 +152,6 @@ public final class Switch extends ToggleControl<Switch> {
         return new UiRect(left, top, left + width, top + height);
     }
 
-    @Override CustomPainter themePainter(UiTheme theme) { return theme.switchPainter(); }
-
     @Override
     void paintIndicator(PaintContext context) {
         UiTheme theme = context.theme();
@@ -170,20 +160,15 @@ public final class Switch extends ToggleControl<Switch> {
         if (track.isEmpty() || "hidden".equals(rail.property("visibility", String.class))) return;
         int background = checked() ? theme.accentColor() : theme.controlBackground();
         ControlPart.paint(context, this, "track", rail, track, background);
-        CustomPainter surface = trackPainter != null ? trackPainter : theme.switchTrackPainter();
-        if (surface != null) paintPart(context, "track", track, rail, surface);
 
         SwitchLabel label = checked() ? checkedLabel : uncheckedLabel;
         UiStyle thumb = partStyle("thumb");
-        CustomPainter icon = thumbPainter != null ? thumbPainter : theme.switchThumbPainter();
         int color = context.disabled() ? theme.buttonDisabledBackground()
             : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
-        if (label == null && icon == null && thumb == UiStyle.DEFAULT && (color >>> 24) == 0) return;
         UiRect knob = thumbBounds();
         if (label != null) paintLabel(context, rail, label, track, knob);
         if (knob.isEmpty() || "hidden".equals(thumb.property("visibility", String.class))) return;
         ControlPart.paint(context, this, "thumb", thumb, knob, color);
-        if (icon != null) paintPart(context, "thumb", knob, thumb, icon);
     }
 
     private void paintLabel(PaintContext context, UiStyle rail, SwitchLabel label, UiRect track, UiRect knob) {
@@ -198,22 +183,5 @@ public final class Switch extends ToggleControl<Switch> {
         }
         UiRect clip = context.visibleBounds().intersect(new UiRect(start, track.top(), end, track.bottom()));
         if (!clip.isEmpty()) label.paint(context, rail == UiStyle.DEFAULT ? style : rail, area, clip);
-    }
-
-    private void paintPart(PaintContext context, String name, UiRect bounds, UiStyle style, CustomPainter painter) {
-        UiRect clip = context.visibleBounds().intersect(bounds);
-        if (clip.isEmpty()) return;
-        StylePart part = partHandle(name);
-        PaintCanvas canvas = context.canvas();
-        canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
-        try {
-            painter.paint(new PaintContext(canvas, this, bounds, clip, part.hovered(), context.focused(), part.active(),
-                context.disabled(), context.mouseX(), context.mouseY(),
-                style.textColor() != null ? style.textColor() : context.textColor(),
-                style.textShadow() != null ? style.textShadow() : context.textShadow(),
-                context.nanoTime(), context.theme(), context.opacity(), context.focusVisible()));
-        } finally {
-            canvas.popClip();
-        }
     }
 }

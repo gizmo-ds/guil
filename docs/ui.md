@@ -153,7 +153,7 @@ Connector lines are off by default. Use `tree.showLines(true)` or bind a `ReadOn
 tree::part(line) { background-color: #8090a0; width: 2px; }
 ```
 
-`width` sets the thickness in both directions. `background-color` overrides `UiTheme.treeLineColor()` (by default, the text color at 20% opacity). For custom drawing, pass a `Tree.LinePainter` to `UiTheme.treeLinePainter(...)`. Its `paint(context, line)` receives a `Tree.Line` with `bounds()`, `color()`, `vertical()` and `index()` (the parent for a vertical line, the child for a horizontal line).
+`width` sets the thickness in both directions. `background-color` overrides `UiTheme.treeLineColor()` (by default, the text color at 20% opacity). For custom drawing, pass a `Tree.LinePainter` to `UiTheme.Builder.treeLinePainter(...)`. Its `paint(context, line)` receives a `Tree.Line` with `bounds()`, `color()`, `vertical()` and `index()` (the parent for a vertical line, the child for a horizontal line).
 
 #### Virtual scrolling
 
@@ -312,7 +312,7 @@ Use `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` to 
 - `source("color")` reports how the value was obtained (`SPECIFIED`, `INHERITED` or `INITIAL`). For example, inline `color: inherit` on a child has origin `INLINE` and source `INHERITED`.
 - `sameValues(other)` compares values. `layoutDiffers(other)` checks box layout and registered layout properties. Text measurement also depends on font metrics.
 
-Variables need no registration. For a typed extension, register the same `CssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.node().computedStyle().get(accent)` in a painter to get the typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
+Variables need no registration. For a typed extension, register the same `CssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.computedStyle().get(accent)` in a painter to get the current node’s or part’s typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
 
 ```java
 var accent = CssProperty.builder("accent-color", CssParser::parseColor)
@@ -347,11 +347,12 @@ Element audio = scope -> {
     var muted = scope.state(false);
     return Ui.toggleSwitch("Mute", muted).styleSheet(switchStyle)
         .checkedLabel("On").uncheckedLabel("Off")
-        .thumbPainter(ctx -> {
+        .thumbMotion(Motion.tween(java.time.Duration.ofMillis(160), Easing.EASE_IN_OUT))
+        .partPainter("thumb", ctx -> {
+            ctx.paintDefault();
             var b = ctx.bounds();
             ctx.canvas().fillRect(b.left() + 5, b.top() + 3, b.right() - 5, b.bottom() - 3, 0xFF142230);
-        })
-        .thumbMotion(Motion.tween(java.time.Duration.ofMillis(160), Easing.EASE_IN_OUT));
+        });
 };
 ```
 
@@ -359,7 +360,7 @@ Element audio = scope -> {
 
 The track starts at 28 × 16 px and widens to fit the longer label. Set `width` and `height` on `switch::part(track)` to fix its size. Only the current label appears, opposite the thumb’s destination. As the thumb moves, the text clips to the uncovered area. The thumb defaults to a 2 px inset. Both positions mirror in RTL.
 
-Use `trackPainter` for decoration beneath the text and `thumbPainter` for an icon that moves with the thumb. Each `CustomPainter` draws over its part’s CSS background and is clipped to that part. `ctx.bounds()` gives the full part bounds, `ctx.visibleBounds()` the visible portion and `ctx.node()` the switch. `ctx.hovered()` and `ctx.pressed()` describe the part. Set theme defaults with `UiTheme.Builder.switchTrackPainter(...)` and `switchThumbPainter(...)`. Passing `null` on an instance restores the theme default. To replace the whole indicator, use `painter` or the theme’s `switchPainter` with `Switch.trackBounds()` and `Switch.thumbBounds()`.
+Use `.partPainter("track", p)` to paint beneath the state text and `.partPainter("thumb", p)` for an icon that moves with the thumb. The example calls `ctx.paintDefault()` first to keep the thumb under the icon. Register `partPainter("switch", "thumb", p)` on the [theme](#painters) to set a default for all switches.
 
 The thumb moves instantly unless you supply a `Motion`. The initial value appears without animation. Later changes take effect immediately and the thumb slides from its current position. Render each frame while `isAnimating()` is true; `thumbBounds()` follows the animation. Use `thumbMotion(null)` to snap to the current state. The CSS transition controls the track color separately.
 
@@ -406,7 +407,7 @@ A painted part has no independent layout. `thumb.resolveBounds(area, 8, 12)` cen
 
 Use `thumb.focused()` to check whether the part has focus and `thumb.focusVisible()` to decide whether to draw its focus ring. Both refer to this instance, not its owner.
 
-Use `ctx.paintCssBox(thumb, bounds)` to paint a part with its current animation. Each instance has its own timeline. `transform-origin` defaults to the center of `bounds`; percentages use the part's dimensions, not the owner's.
+In the owner’s painter, `ctx.paintCssBox(thumb, bounds)` draws a registered virtual part with its painters and current animation. Each instance has its own timeline. `transform-origin` defaults to the center of `bounds`; percentages use the part's dimensions, not the owner's.
 
 ### CSS subset
 
@@ -435,41 +436,84 @@ Copy the active theme with `toBuilder()` to preserve host painters:
 var theme = runtime.theme().toBuilder()
     .inputTextColor(0xFFF0F4F8)
     .invalidBorderColor(0xFFFF7755)
+    .accentColor(0xFF77CCFF)
     .metrics(m -> m.scrollbarThickness(8)
         .dropdownArrowWidth(19).dropdownArrowLayout(IndicatorLayout.END)
         .dropdownMenuInset(1)
         .tabGap(4).tabPadding(5, 8).tabContentGap(8)
         .tabIconSize(14).tabIconGap(4).tabArrowWidth(22))
-    .textFieldSurfacePainter(ctx -> {
+    .surfacePainter("input", ctx -> {
         var b = ctx.bounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF202830);
     })
-    .sliderPainter(ctx -> {
+    .partPainter("checkbox", "indicator", ctx -> {
         var b = ctx.bounds();
-        var thumb = ((Slider) ctx.node()).thumbBounds();
         ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(), 0xFF303840);
-        ctx.canvas().fillRect(thumb.left(), b.top(), thumb.right(), b.bottom(), 0xFF77CCFF);
-    })
-    .checkboxPainter(ctx -> {
-        var box = (Checkbox) ctx.node();
-        var b = box.indicatorBounds();
-        ctx.canvas().fillRect(b.left(), b.top(), b.right(), b.bottom(),
-            box.checked() ? 0xFF77CCFF : 0xFF303840);
     }).build();
 runtime.theme(theme);
 ```
 
-- **Scope & metrics:** Use `panel.theme(theme)` for a subtree and `panel.theme(null)` to inherit (menus, tooltips, and anchored overlays follow their source node). `UiMetrics` holds layout and hit-testing dimensions (`scrollbarThickness`, `dropdownMenuInset`, `dropdownArrow*`, `cycleIndicator*`, `tab*`); color- or painter-only theme changes skip relayout.
-- **Editors & bars:** `textFieldSurfacePainter` and `textAreaSurfacePainter` keep text, selection, and caret (`painter(...)` on the control and `textFieldPainter` / `textAreaPainter` take full control). `inputTextColor` styles editor text and caret (`null` restores theme text color). `ProgressBar.fillColor()` and `NumberField.invalidBorderColor()` return explicit overrides (`null` = inherit/fallback, `0` = transparent).
-- **Indicators & tabs:** `dropdownArrowPainter` and `cycleIndicatorPainter` paint the indicator slot (`IndicatorLayout.INLINE` centers with the label; `END` pins to the trailing edge; read `((IndicatorButton) ctx.node()).indicatorBounds()` in button surface painters). `dropdownHighlightedTextColor` styles the keyboard-highlighted option. Add tab icons via `new Tabs.Tab("Grid", page, iconPainter)` and customize overflow arrows with `tabArrowPainter((ctx, left) -> ...)`.
+- **Scope & metrics:** Use `panel.theme(theme)` for a subtree and `panel.theme(null)` to inherit (menus, tooltips, and anchored overlays follow their source node). `UiMetrics` holds layout and hit-testing dimensions (`scrollbarThickness`, `dropdownMenuInset`, `dropdownArrow*`, `cycleIndicator*`, `tab*`); adding or removing a painter for an auto-sized indicator can change the space it reserves.
+- **Editors & bars:** `surfacePainter("input", p)` and `surfacePainter("textarea", p)` replace only the surface, preserving text, selection and caret. The theme’s `textFieldPainter` / `textAreaPainter` take over the entire editor. `inputTextColor` styles editor text and caret (`null` restores theme text color). `ProgressBar.fillColor()` and `NumberField.invalidBorderColor()` return explicit overrides (`null` = inherit/fallback, `0` = transparent).
+- **Indicators & tabs:** Use `partPainter("dropdown", "arrow", p)` or `partPainter("cycle-button", "indicator", p)` for the indicator. `IndicatorLayout.INLINE` centers it with the label; `END` pins it to the trailing edge. `dropdownHighlightedTextColor` styles the keyboard-highlighted option. Add tab icons via `new Tabs.Tab("Grid", page, iconPainter)` and customize overflow arrows with `tabArrowPainter((ctx, left) -> ...)`.
 
 ### Painters
 
-- `node.surfacePainter(CustomPainter)` replaces the CSS background and border while preserving built-in content. Call `ctx.paintCssBox()` inside the callback to include the CSS surface in your drawing.
-- A full control painter replaces all built-in drawing of the control itself, including its surface. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content drawn after the surface. Use `ctx.paintCssBox(thumb, thumbBounds())` to paint a `StylePart` owned by `ctx.node()` in the supplied rectangle.
-- `node.overlayPainter(CustomPainter)` runs after the children. Use it for decorations that should appear above the subtree.
+Choose a slot on `UiTheme.builder()` or override it on one node. `type` and `name` are strings; `p` is a `CustomPainter`. Pass `null` to clear that override. To read a registration on `UiTheme`, omit the last argument, e.g. `theme.partPainter("slider", "thumb")`.
 
-For a status dot with a separate outline, pass the center and radii in local logical coordinates and the color in ARGB. `fillRing` takes the inner radius first and leaves the center untouched:
+| Slot | Theme builder | Node |
+| --- | --- | --- |
+| Background and border, keeping content | `surfacePainter(type, p)` | `node.surfacePainter(p)` |
+| One [control part](#control-parts) | `partPainter(type, name, p)` | `node.partPainter(name, p)` |
+| Decoration after the children | `overlayPainter(type, p)` | `node.overlayPainter(p)` |
+
+Use the same names as in CSS. An unknown part on a node throws `IllegalArgumentException`; declare custom parts before registering their painters. A theme can target types not yet mounted, so it validates identifier syntax only.
+
+Theme keys match `styleType()` exactly, not the Java class. Use `surfacePainter("button", p)` for a button background, or `surfacePainter("save", p)` after `.styleType("save")`. `panelBackground(true)` opts into `surfacePainter("panel", p)`.
+
+A surface painter keeps the control’s focus outline. If your artwork already shows focus, hide the outline with `style(s -> s.focusOutlineColor(0))` or CSS `focus-outline-color: transparent`. Drawing is clipped to the node’s visible bounds, extended only to fit its own CSS outer shadows and outline.
+
+For `dropdown::part(trigger)`, register `partPainter("dropdown", "trigger", p)` on the theme or `dropdown.partPainter("trigger", p)` on the owner. The same rule applies to `menu` and `arrow`. A real node exposed via `partOf` replaces only its own drawing: the trigger’s label still paints independently. Virtual parts such as `slider::part(thumb)` use the same keys.
+
+Use the `PaintContext` supplied to the callback; it has no public constructor. `ctx.part()` returns the current `StylePart` or `null`. **To replace** the current slot, draw without delegating. **To decorate**, call `ctx.paintDefault()` first. It delegates the current slot once to the next layer (instance → theme → built-in), skipping missing painters. `ctx.paintCssBox()` draws the CSS box directly instead.
+
+A control’s `.painter(...)` takes over its own drawing, including the surface and virtual parts, but not children or the overlay. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content after the surface. Keep the dedicated tree, scrollbar, tab and `Dropdown.OptionPainter` callbacks when you need their extra arguments.
+
+**Reveal a texture without stretching it**
+
+`ctx.bounds()` is the current part’s rectangle; `ctx.visibleBounds()` is its visible portion. Hidden or zero-sized parts are skipped. Ordinary virtual parts are hard-clipped only to the node’s visible area. Wrap a painter in `CustomPainter.clipped(...)` to clip strictly to the visible part.
+
+For `progress::part(fill)` and `slider::part(fill)`, the part covers only the filled segment. Lay out the texture across `ProgressBar.trackBounds()` or `Slider.trackBounds()` so the pattern stays fixed as the value changes. Here the theme replaces the fill with stripes and draws a beveled frame above the bar. The instance delegates to the theme, then adds a spark at the leading edge, outside the texture’s strict clip:
+
+```java
+var striped = UiTheme.builder()
+    .partPainter("progress", "fill", CustomPainter.clipped(ctx -> {
+        var t = ((ProgressBar) ctx.node()).trackBounds();
+        var c = ctx.canvas();
+        c.fillRect(t.left(), t.top(), t.right(), t.bottom(), 0xFFB54A12);
+        for (int x = t.left(); x < t.right(); x += 8) {
+            c.fillRect(x, t.top(), Math.min(x + 4, t.right()), t.bottom(), 0xFFFF9828);
+        }
+    }))
+    .overlayPainter("progress", ctx -> {
+        var b = ctx.bounds();
+        var c = ctx.canvas();
+        c.fillRect(b.left(), b.top(), b.right(), b.top() + 1, 0xFFFFDB99);
+        c.fillRect(b.left(), b.top(), b.left() + 1, b.bottom(), 0xFFFFDB99);
+        c.fillRect(b.left(), b.bottom() - 1, b.right(), b.bottom(), 0xFF552A19);
+        c.fillRect(b.right() - 1, b.top(), b.right(), b.bottom(), 0xFF552A19);
+    }).build();
+
+var bar = Ui.progressBar().value(0.65).theme(striped);
+bar.partPainter("fill", ctx -> {
+    ctx.paintDefault();
+    var f = ctx.bounds();
+    int x = ctx.node().isRtl() ? f.left() : f.right();
+    ctx.canvas().fillCircle(x, f.top() + f.height() / 2.0, 2, 0xFFFFF4C2);
+});
+```
+
+For a **status dot** with a separate outline, pass the center and radii in local logical coordinates and the color in ARGB. `fillRing` takes the inner radius first and leaves the center untouched:
 
 ```java
 node.overlayPainter(ctx -> {

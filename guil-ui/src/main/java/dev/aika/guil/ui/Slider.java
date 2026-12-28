@@ -35,7 +35,8 @@ public final class Slider extends FluentNode<Slider> {
         this.min = min;
         this.max = max;
         this.value = min;
-        registerParts("track", "fill");
+        createPart("track").bounds(this::trackBounds);
+        createPart("fill").bounds(() -> fillBounds(trackBounds(), thumbBounds()));
         createPart("thumb").bounds(this::thumbBounds);
     }
 
@@ -43,6 +44,11 @@ public final class Slider extends FluentNode<Slider> {
     public double max() { return max; }
     public double value() { return value; }
     public double step() { return step; }
+
+    /** Unclipped track in the same untransformed space as {@link #bounds()}. */
+    public UiRect trackBounds() {
+        return bounds.isEmpty() ? UiRect.EMPTY : trackBounds(contentBounds());
+    }
 
     /** Unclipped thumb for the current value, in the same untransformed space as {@link #bounds()}. */
     public UiRect thumbBounds() {
@@ -143,7 +149,7 @@ public final class Slider extends FluentNode<Slider> {
     }
 
     private void updateFromPointer(double x) {
-        UiRect track = trackBounds(contentBounds());
+        UiRect track = trackBounds();
         int width = ControlPart.size(partStyle("thumb"), true, track.width(), THUMB_WIDTH);
         int usable = track.width() - width;
         if (usable == 0) return;
@@ -215,29 +221,28 @@ public final class Slider extends FluentNode<Slider> {
 
     @Override
     void paintSelf(PaintContext context) {
-        UiRect visible = context.visibleBounds();
-        if (visible.isEmpty()) return;
-        CustomPainter delegate = painter != null ? painter : context.theme().sliderPainter();
-        if (delegate != null) { delegate.paint(context); return; }
+        if (context.visibleBounds().isEmpty()) return;
+        if (painter == null) paintControl(context);
+        else context.paintWith(painter, null, this::paintControl);
+    }
+
+    private void paintControl(PaintContext context) {
         super.paintSelf(context);
         UiTheme theme = context.theme();
-        UiStyle trackStyle = partStyle("track");
-        UiStyle fillStyle = partStyle("fill");
-        UiStyle thumbStyle = partStyle("thumb");
         int thumbColor = context.disabled() ? theme.buttonDisabledBackground()
             : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
-        if (trackStyle != UiStyle.DEFAULT || fillStyle != UiStyle.DEFAULT || thumbStyle != UiStyle.DEFAULT
-                || ((theme.controlBackground() | theme.accentColor() | thumbColor) >>> 24) != 0) {
-            UiRect content = contentBounds();
-            UiRect track = trackBounds(content);
-            UiRect thumb = thumbBounds(content, track);
-            int center = thumb.left() + thumb.width() / 2;
-            boolean rtl = isRtl();
-            ControlPart.paint(context, this, "track", trackStyle, track, theme.controlBackground());
-            ControlPart.fill(context, this, "fill", fillStyle, track,
-                rtl ? track.right() - center : center - track.left(), rtl, theme.accentColor());
-            ControlPart.paint(context, this, "thumb", thumbStyle, thumb, thumbColor);
-        }
+        UiRect content = contentBounds();
+        UiRect track = trackBounds(content);
+        UiRect thumb = thumbBounds(content, track);
+        ControlPart.paint(context, this, "track", partStyle("track"), track, theme.controlBackground());
+        ControlPart.paint(context, this, "fill", partStyle("fill"), fillBounds(track, thumb), theme.accentColor());
+        ControlPart.paint(context, this, "thumb", partStyle("thumb"), thumb, thumbColor);
         paintFocusOutline(context);
+    }
+
+    private UiRect fillBounds(UiRect track, UiRect thumb) {
+        int center = thumb.left() + thumb.width() / 2;
+        boolean rtl = isRtl();
+        return ControlPart.fillBounds(partStyle("fill"), track, rtl ? track.right() - center : center - track.left(), rtl);
     }
 }

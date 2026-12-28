@@ -1,5 +1,7 @@
 package dev.aika.guil.ui;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -7,6 +9,9 @@ import java.util.function.Consumer;
 public final class UiTheme {
     public static final UiTheme DEFAULT = builder().build();
 
+    private final Map<String, CustomPainter> surfaces;
+    private final Map<String, CustomPainter> overlays;
+    private final Map<String, Map<String, CustomPainter>> parts;
     private final int textColor;
     private final Integer inputTextColor;
     private final boolean textShadow;
@@ -26,19 +31,8 @@ public final class UiTheme {
     private final int scrollbarTrack;
     private final int scrollbarThumb;
     private final UiMetrics metrics;
-    private final CustomPainter buttonPainter;
-    private final CustomPainter checkboxPainter;
-    private final CustomPainter switchPainter;
-    private final CustomPainter switchTrackPainter;
-    private final CustomPainter switchThumbPainter;
-    private final CustomPainter sliderPainter;
     private final CustomPainter textFieldPainter;
-    private final CustomPainter textFieldSurfacePainter;
     private final CustomPainter textAreaPainter;
-    private final CustomPainter textAreaSurfacePainter;
-    private final CustomPainter progressBarPainter;
-    private final CustomPainter dropdownButtonPainter;
-    private final CustomPainter dropdownMenuPainter;
     private final Dropdown.OptionPainter dropdownOptionPainter;
     private final Tabs.TabPainter tabPainter;
     private final Tabs.ArrowPainter tabArrowPainter;
@@ -46,12 +40,14 @@ public final class UiTheme {
     private final Tree.IndicatorPainter treeIndicatorPainter;
     private final Integer treeLineColor;
     private final Tree.LinePainter treeLinePainter;
-    private final CustomPainter dropdownArrowPainter;
-    private final CustomPainter cycleIndicatorPainter;
-    private final CustomPainter panelPainter;
     private final ScrollbarPainter scrollbarPainter;
 
     private UiTheme(Builder b) {
+        surfaces = Map.copyOf(b.surfaces);
+        overlays = Map.copyOf(b.overlays);
+        var snapshot = new HashMap<String, Map<String, CustomPainter>>();
+        b.parts.forEach((type, painters) -> snapshot.put(type, Map.copyOf(painters)));
+        parts = Map.copyOf(snapshot);
         this.textColor = b.textColor;
         this.inputTextColor = b.inputTextColor;
         this.textShadow = b.textShadow;
@@ -71,19 +67,8 @@ public final class UiTheme {
         this.scrollbarTrack = b.scrollbarTrack;
         this.scrollbarThumb = b.scrollbarThumb;
         this.metrics = b.metrics;
-        this.buttonPainter = b.buttonPainter;
-        this.checkboxPainter = b.checkboxPainter;
-        this.switchPainter = b.switchPainter;
-        this.switchTrackPainter = b.switchTrackPainter;
-        this.switchThumbPainter = b.switchThumbPainter;
-        this.sliderPainter = b.sliderPainter;
         this.textFieldPainter = b.textFieldPainter;
-        this.textFieldSurfacePainter = b.textFieldSurfacePainter;
         this.textAreaPainter = b.textAreaPainter;
-        this.textAreaSurfacePainter = b.textAreaSurfacePainter;
-        this.progressBarPainter = b.progressBarPainter;
-        this.dropdownButtonPainter = b.dropdownButtonPainter;
-        this.dropdownMenuPainter = b.dropdownMenuPainter;
         this.dropdownOptionPainter = b.dropdownOptionPainter;
         this.tabPainter = b.tabPainter;
         this.tabArrowPainter = b.tabArrowPainter;
@@ -91,9 +76,6 @@ public final class UiTheme {
         this.treeIndicatorPainter = b.treeIndicatorPainter;
         this.treeLineColor = b.treeLineColor;
         this.treeLinePainter = b.treeLinePainter;
-        this.dropdownArrowPainter = b.dropdownArrowPainter;
-        this.cycleIndicatorPainter = b.cycleIndicatorPainter;
-        this.panelPainter = b.panelPainter;
         this.scrollbarPainter = b.scrollbarPainter;
     }
 
@@ -105,9 +87,27 @@ public final class UiTheme {
     boolean layoutDiffers(UiTheme other) {
         return !metrics.equals(other.metrics)
             || (textAreaPainter == null) != (other.textAreaPainter == null)
-            || (dropdownArrowPainter == null) != (other.dropdownArrowPainter == null)
-            || (cycleIndicatorPainter == null) != (other.cycleIndicatorPainter == null);
+            || changesIndicatorPresence(other) || other.changesIndicatorPresence(this);
     }
+
+    // Only auto-sized indicators use a part registration to decide whether to reserve space.
+    private boolean changesIndicatorPresence(UiTheme other) {
+        for (var entry : parts.entrySet()) {
+            var names = entry.getValue();
+            if (names.containsKey("arrow") && other.partPainter(entry.getKey(), "arrow") == null
+                    || names.containsKey("indicator") && other.partPainter(entry.getKey(), "indicator") == null) return true;
+        }
+        return false;
+    }
+
+    /** The surface registered for this exact CSS type, or null for the built-in surface. */
+    public CustomPainter surfacePainter(String type) { return surfaces.get(type); }
+    public CustomPainter overlayPainter(String type) { return overlays.get(type); }
+    public CustomPainter partPainter(String type, String name) {
+        Map<String, CustomPainter> painters = parts.get(type);
+        return painters == null ? null : painters.get(name);
+    }
+
     public int textColor() { return textColor; }
     /** Default text and caret color for text and number editors. Falls back to {@link #textColor()}. */
     public int inputTextColor() { return inputTextColor != null ? inputTextColor : textColor; }
@@ -130,26 +130,10 @@ public final class UiTheme {
     public int invalidBorderColor() { return invalidBorderColor; }
     public int scrollbarTrack() { return scrollbarTrack; }
     public int scrollbarThumb() { return scrollbarThumb; }
-    public CustomPainter buttonPainter() { return buttonPainter; }
-    public CustomPainter checkboxPainter() { return checkboxPainter; }
-    public CustomPainter switchPainter() { return switchPainter; }
-    public CustomPainter switchTrackPainter() { return switchTrackPainter; }
-    public CustomPainter switchThumbPainter() { return switchThumbPainter; }
-    public CustomPainter sliderPainter() { return sliderPainter; }
     /** Optional full replacement for {@link TextField} rendering, including editor content. */
     public CustomPainter textFieldPainter() { return textFieldPainter; }
-    /** Optional background and border painter beneath the built-in {@link TextField} content. */
-    public CustomPainter textFieldSurfacePainter() { return textFieldSurfacePainter; }
     /** Optional full replacement for {@link TextArea} rendering, including editor content. */
     public CustomPainter textAreaPainter() { return textAreaPainter; }
-    /** Optional background and border painter beneath the built-in {@link TextArea} content. */
-    public CustomPainter textAreaSurfacePainter() { return textAreaSurfacePainter; }
-    /** Optional track and fill painter for {@link ProgressBar}. */
-    public CustomPainter progressBarPainter() { return progressBarPainter; }
-    /** Optional surface painter for a {@link Dropdown} trigger. Defaults to {@link #buttonPainter()}. */
-    public CustomPainter dropdownButtonPainter() { return dropdownButtonPainter; }
-    /** Optional background painter for the open {@link Dropdown} menu, drawn beneath its options. */
-    public CustomPainter dropdownMenuPainter() { return dropdownMenuPainter; }
     /** Optional surface painter for {@link Dropdown} options. Defaults to button rendering. */
     public Dropdown.OptionPainter dropdownOptionPainter() { return dropdownOptionPainter; }
     /** Optional surface painter for {@link Tabs} labels. */
@@ -167,14 +151,13 @@ public final class UiTheme {
     }
     /** Optional painter for each {@link Tree} connector segment. */
     public Tree.LinePainter treeLinePainter() { return treeLinePainter; }
-    public CustomPainter dropdownArrowPainter() { return dropdownArrowPainter; }
-    public CustomPainter cycleIndicatorPainter() { return cycleIndicatorPainter; }
-    /** Optional painter for opt-in panel backgrounds. A {@code null} value keeps style backgrounds and borders. */
-    public CustomPainter panelPainter() { return panelPainter; }
     /** Optional painter for {@link ScrollView} and {@link TextArea} scrollbars. Null uses track and thumb colors. */
     public ScrollbarPainter scrollbarPainter() { return scrollbarPainter; }
 
     public static final class Builder {
+        private final Map<String, CustomPainter> surfaces = new HashMap<>();
+        private final Map<String, CustomPainter> overlays = new HashMap<>();
+        private final Map<String, Map<String, CustomPainter>> parts = new HashMap<>();
         private int textColor = 0xFF000000;
         private Integer inputTextColor;
         private boolean textShadow;
@@ -194,19 +177,8 @@ public final class UiTheme {
         private int scrollbarTrack;
         private int scrollbarThumb;
         private UiMetrics metrics = UiMetrics.DEFAULT;
-        private CustomPainter buttonPainter;
-        private CustomPainter checkboxPainter;
-        private CustomPainter switchPainter;
-        private CustomPainter switchTrackPainter;
-        private CustomPainter switchThumbPainter;
-        private CustomPainter sliderPainter;
         private CustomPainter textFieldPainter;
-        private CustomPainter textFieldSurfacePainter;
         private CustomPainter textAreaPainter;
-        private CustomPainter textAreaSurfacePainter;
-        private CustomPainter progressBarPainter;
-        private CustomPainter dropdownButtonPainter;
-        private CustomPainter dropdownMenuPainter;
         private Dropdown.OptionPainter dropdownOptionPainter;
         private Tabs.TabPainter tabPainter;
         private Tabs.ArrowPainter tabArrowPainter;
@@ -214,14 +186,14 @@ public final class UiTheme {
         private Tree.IndicatorPainter treeIndicatorPainter;
         private Integer treeLineColor;
         private Tree.LinePainter treeLinePainter;
-        private CustomPainter dropdownArrowPainter;
-        private CustomPainter cycleIndicatorPainter;
-        private CustomPainter panelPainter;
         private ScrollbarPainter scrollbarPainter;
 
         public Builder() { }
 
         private Builder(UiTheme t) {
+            surfaces.putAll(t.surfaces);
+            overlays.putAll(t.overlays);
+            t.parts.forEach((type, painters) -> parts.put(type, new HashMap<>(painters)));
             this.textColor = t.textColor;
             this.inputTextColor = t.inputTextColor;
             this.textShadow = t.textShadow;
@@ -241,19 +213,8 @@ public final class UiTheme {
             this.scrollbarTrack = t.scrollbarTrack;
             this.scrollbarThumb = t.scrollbarThumb;
             this.metrics = t.metrics;
-            this.buttonPainter = t.buttonPainter;
-            this.checkboxPainter = t.checkboxPainter;
-            this.switchPainter = t.switchPainter;
-            this.switchTrackPainter = t.switchTrackPainter;
-            this.switchThumbPainter = t.switchThumbPainter;
-            this.sliderPainter = t.sliderPainter;
             this.textFieldPainter = t.textFieldPainter;
-            this.textFieldSurfacePainter = t.textFieldSurfacePainter;
             this.textAreaPainter = t.textAreaPainter;
-            this.textAreaSurfacePainter = t.textAreaSurfacePainter;
-            this.progressBarPainter = t.progressBarPainter;
-            this.dropdownButtonPainter = t.dropdownButtonPainter;
-            this.dropdownMenuPainter = t.dropdownMenuPainter;
             this.dropdownOptionPainter = t.dropdownOptionPainter;
             this.tabPainter = t.tabPainter;
             this.tabArrowPainter = t.tabArrowPainter;
@@ -261,10 +222,38 @@ public final class UiTheme {
             this.treeIndicatorPainter = t.treeIndicatorPainter;
             this.treeLineColor = t.treeLineColor;
             this.treeLinePainter = t.treeLinePainter;
-            this.dropdownArrowPainter = t.dropdownArrowPainter;
-            this.cycleIndicatorPainter = t.cycleIndicatorPainter;
-            this.panelPainter = t.panelPainter;
             this.scrollbarPainter = t.scrollbarPainter;
+        }
+
+        /** Sets a surface by CSS type. Use "panel" for opt-in panel backgrounds. Null clears it. */
+        public Builder surfacePainter(String type, CustomPainter painter) {
+            UiNode.requireIdentifier(type);
+            if (painter == null) surfaces.remove(type);
+            else surfaces.put(type, painter);
+            return this;
+        }
+
+        /** Sets the final decoration above the control and its children. Null clears it. */
+        public Builder overlayPainter(String type, CustomPainter painter) {
+            UiNode.requireIdentifier(type);
+            if (painter == null) overlays.remove(type);
+            else overlays.put(type, painter);
+            return this;
+        }
+
+        /** Sets a painter for all instances of type::part(name). Null restores built-in painting. */
+        public Builder partPainter(String type, String name, CustomPainter painter) {
+            UiNode.requireIdentifier(type);
+            UiNode.requireIdentifier(name);
+            if (painter != null) parts.computeIfAbsent(type, ignored -> new HashMap<>()).put(name, painter);
+            else {
+                Map<String, CustomPainter> painters = parts.get(type);
+                if (painters != null) {
+                    painters.remove(name);
+                    if (painters.isEmpty()) parts.remove(type);
+                }
+            }
+            return this;
         }
 
         public Builder textColor(int argb) { this.textColor = argb; return this; }
@@ -306,23 +295,8 @@ public final class UiTheme {
             return metrics(builder.build());
         }
 
-        public Builder buttonPainter(CustomPainter painter) { this.buttonPainter = painter; return this; }
-        public Builder checkboxPainter(CustomPainter painter) { this.checkboxPainter = painter; return this; }
-        public Builder switchPainter(CustomPainter painter) { this.switchPainter = painter; return this; }
-        /** Draws above the switch track background and below its label and thumb. */
-        public Builder switchTrackPainter(CustomPainter painter) { this.switchTrackPainter = painter; return this; }
-        /** Draws an icon or other content over the moving switch thumb. */
-        public Builder switchThumbPainter(CustomPainter painter) { this.switchThumbPainter = painter; return this; }
-        public Builder sliderPainter(CustomPainter painter) { this.sliderPainter = painter; return this; }
         public Builder textFieldPainter(CustomPainter painter) { this.textFieldPainter = painter; return this; }
-        /** Replaces the field background and border when neither the field nor the theme supplies a full painter. */
-        public Builder textFieldSurfacePainter(CustomPainter painter) { this.textFieldSurfacePainter = painter; return this; }
         public Builder textAreaPainter(CustomPainter painter) { this.textAreaPainter = painter; return this; }
-        /** Replaces the area background and border when neither the editor nor the theme supplies a full painter. */
-        public Builder textAreaSurfacePainter(CustomPainter painter) { this.textAreaSurfacePainter = painter; return this; }
-        public Builder progressBarPainter(CustomPainter painter) { this.progressBarPainter = painter; return this; }
-        public Builder dropdownButtonPainter(CustomPainter painter) { this.dropdownButtonPainter = painter; return this; }
-        public Builder dropdownMenuPainter(CustomPainter painter) { this.dropdownMenuPainter = painter; return this; }
         public Builder dropdownOptionPainter(Dropdown.OptionPainter painter) { this.dropdownOptionPainter = painter; return this; }
         public Builder tabPainter(Tabs.TabPainter painter) { this.tabPainter = painter; return this; }
         /** Pass {@code null} to restore the built-in chevrons and button backgrounds. */
@@ -332,17 +306,6 @@ public final class UiTheme {
         /** Pass null to follow the theme text color at 20% of its alpha. */
         public Builder treeLineColor(Integer argb) { this.treeLineColor = argb; return this; }
         public Builder treeLinePainter(Tree.LinePainter painter) { this.treeLinePainter = painter; return this; }
-        /** Replaces the default glyph. The clipped context describes the slot and its owning button. */
-        public Builder dropdownArrowPainter(CustomPainter painter) {
-            this.dropdownArrowPainter = painter;
-            return this;
-        }
-        /** Replaces the default glyph. The clipped context describes the slot and its owning button. */
-        public Builder cycleIndicatorPainter(CustomPainter painter) {
-            this.cycleIndicatorPainter = painter;
-            return this;
-        }
-        public Builder panelPainter(CustomPainter painter) { this.panelPainter = painter; return this; }
         public Builder scrollbarPainter(ScrollbarPainter painter) { this.scrollbarPainter = painter; return this; }
 
         public UiTheme build() { return new UiTheme(this); }

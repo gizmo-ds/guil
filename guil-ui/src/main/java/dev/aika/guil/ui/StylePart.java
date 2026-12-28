@@ -10,6 +10,8 @@ public final class StylePart {
     private final UiNode owner;
     final String key;
     final String name;
+    /** CSS type for theme painters when the part belongs to a virtual element, such as a scrollbar. */
+    String virtualType;
     UiNode host;
     private HitTest hit;
     private int states;
@@ -23,10 +25,18 @@ public final class StylePart {
         host = owner;
     }
 
+    // Real parts use their node's cascade, visuals and interaction state, not a virtual CSS key.
+    static StylePart child(UiNode owner, String name, UiNode node) {
+        StylePart part = new StylePart(owner, name, null);
+        part.host = node;
+        return part;
+    }
+
     public String name() { return name; }
     public UiNode owner() { return owner; }
-    public UiStyle style() { return owner.partStyle(key); }
+    public UiStyle style() { return key == null ? host.style() : owner.partStyle(key); }
     public ComputedStyle computedStyle() {
+        if (key == null) return host.computedStyle();
         if (computed == null) computed = new ComputedStyle(owner, this);
         return computed;
     }
@@ -37,6 +47,7 @@ public final class StylePart {
         return ControlPart.center(style(), area, width, height);
     }
     public Visual visual(PaintContext context, UiRect bounds) {
+        if (key == null) return host.visuals == null ? Visual.EMPTY : host.visuals.displayed;
         return CssEffects.part(owner, key, context.nanoTime(), bounds);
     }
     /** Automatic hit testing uses the same layout coordinates as the owner's input callbacks. */
@@ -45,27 +56,31 @@ public final class StylePart {
         return hitTest((x, y) -> bounds.get().contains(x, y));
     }
     public StylePart hitTest(HitTest test) {
-        owner.checkMutation();
+        checkVirtual();
         hit = Objects.requireNonNull(test);
         if (owner.runtime != null) owner.runtime.invalidateHover();
         return this;
     }
-    public boolean hovered() { return (states & CssData.HOVER) != 0; }
-    public boolean active() { return (states & CssData.ACTIVE) != 0; }
-    public boolean focused() { return (states & CssData.FOCUS) != 0; }
-    public boolean focusVisible() { return (states & CssData.FOCUS_VISIBLE) != 0; }
+    public boolean hovered() { return (states() & CssData.HOVER) != 0; }
+    public boolean active() { return (states() & CssData.ACTIVE) != 0; }
+    public boolean focused() { return (states() & CssData.FOCUS) != 0; }
+    public boolean focusVisible() { return (states() & CssData.FOCUS_VISIBLE) != 0; }
     public void hovered(boolean on) {
-        owner.checkMutation();
+        checkVirtual();
         if (hit != null) throw new IllegalStateException("Automatic part hit testing is enabled");
         change(CssData.HOVER, on);
     }
-    public void active(boolean on) { owner.checkMutation(); change(CssData.ACTIVE, on); }
+    public void active(boolean on) { checkVirtual(); change(CssData.ACTIVE, on); }
     public void focused(boolean on, boolean visible) {
-        owner.checkMutation();
+        checkVirtual();
         int mask = CssData.FOCUS | CssData.FOCUS_VISIBLE | CssData.FOCUS_WITHIN;
         set((states & ~mask) | (on ? CssData.FOCUS | CssData.FOCUS_WITHIN | (visible ? CssData.FOCUS_VISIBLE : 0) : 0));
     }
-    int states() { return states | (owner.cssStates() & (CssData.DISABLED | CssData.ENABLED)); }
+    private void checkVirtual() {
+        if (key == null) throw new IllegalStateException("The child node manages this part's state");
+        owner.checkMutation();
+    }
+    int states() { return key == null ? host.cssStates() : states | (owner.cssStates() & (CssData.DISABLED | CssData.ENABLED)); }
     void pointer(boolean inside, double x, double y) {
         if (hit == null) return;
         UiStyle s = style();

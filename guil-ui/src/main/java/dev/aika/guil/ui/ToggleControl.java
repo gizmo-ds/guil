@@ -26,6 +26,7 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
             labelNode == null ? List.of(slot) : List.of(slot, labelNode), false);
         this.slot = slot;
         if (labelNode != null) this.labelNode = labelNode.partOf(this, "label");
+        else declareChildPart("label");
     }
 
     final UiRect slotBounds() { return slot.isEffectivelyVisible() ? slot.bounds() : UiRect.EMPTY; }
@@ -46,6 +47,7 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
         checkMutation();
         if (checked == value) return self();
         checked = value;
+        if (runtime != null) runtime.invalidateHover();
         cssState(CssData.CHECKED, value);
         onCheckedChanged();
         return self();
@@ -125,14 +127,16 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
         return true;
     }
 
-    abstract CustomPainter themePainter(UiTheme theme);
     abstract void paintIndicator(PaintContext context);
 
     @Override
     void paintSelf(PaintContext context) {
         if (context.visibleBounds().isEmpty()) return;
-        CustomPainter delegate = painter != null ? painter : themePainter(context.theme());
-        if (delegate != null) { delegate.paint(context); return; }
+        if (painter == null) paintControl(context);
+        else context.paintWith(painter, null, this::paintControl);
+    }
+
+    private void paintControl(PaintContext context) {
         super.paintSelf(context);
         paintIndicator(context);
         paintFocusOutline(context);

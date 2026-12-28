@@ -98,6 +98,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
     }
 
     private static void paintSun(PaintContext context) {
+        context.paintDefault();
         UiRect thumb = context.bounds();
         int x = (thumb.left() + thumb.right()) / 2;
         int y = (thumb.top() + thumb.bottom()) / 2;
@@ -124,7 +125,7 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         if (content == null) {
             lightMode = Ui.toggleSwitch("Light mode")
                 .checkedLabel("On").uncheckedLabel("Off")
-                .thumbPainter(DemoPanel::paintSun)
+                .partPainter("thumb", DemoPanel::paintSun)
                 .thumbMotion(Motion.tween(Duration.ofMillis(160), Easing.EASE_IN_OUT));
             content = demo(lightMode);
         } else {

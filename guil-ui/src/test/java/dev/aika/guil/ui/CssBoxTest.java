@@ -129,24 +129,26 @@ class CssBoxTest {
             :root::part(item) { background: red; opacity: 1; transition: opacity 100ms linear; }
             :root::part(item):hover { opacity: 0; }
             """));
-        UiHost clock = new UiHost() {
-            @Override public long nanoTime() { return 0; }
+        var clock = new UiHost() {
+            long nanos;
+            @Override public long nanoTime() { return nanos; }
             @Override public TextMeasurer textMeasurer() { return text -> Size.ZERO; }
         };
+        owner.surfacePainter(context -> {
+            UiRect left = new UiRect(0, 0, 20, 10), right = new UiRect(20, 0, 40, 10);
+            assertEquals(.5, first.visual(context, left).alpha(), 1e-8);
+            assertEquals(1, second.visual(context, right).alpha());
+            context.paintCssBox(first, left);
+            context.paintCssBox(second, right);
+        });
         try (UiRuntime runtime = new UiRuntime(scope -> owner, clock, 40, 10)) {
             runtime.layout();
             first.hovered(false);
             // Intern identical target styles while only the first part is fading in.
             owner.css.partStyles.put(first.key, second.style());
             CssEffects.updateParts(owner, owner.css);
-            Canvas canvas = new Canvas();
-            PaintContext context = new PaintContext(canvas, owner, owner.bounds(), owner.bounds(), false, false,
-                false, false, 0, 0, RED, false, 50_000_000L, UiTheme.DEFAULT, 1, false);
-            UiRect left = new UiRect(0, 0, 20, 10), right = new UiRect(20, 0, 40, 10);
-            assertEquals(.5, first.visual(context, left).alpha(), 1e-8);
-            assertEquals(1, second.visual(context, right).alpha());
-            context.paintCssBox(first, left);
-            context.paintCssBox(second, right);
+            clock.nanos = 50_000_000L;
+            Canvas canvas = render(runtime);
             assertEquals(0x80ff0000, canvas.pixel(5, 5));
             assertEquals(RED, canvas.pixel(25, 5));
         }
@@ -166,13 +168,10 @@ class CssBoxTest {
     @Test
     void gradientDoesNotRestartOrEmitOutsideVisiblePart() {
         UiNode box = Ui.row().style("background: linear-gradient(to bottom, #00f 50%, #f00 50%)");
+        UiRect visible = new UiRect(1, 4, 8, 10);
+        box.surfacePainter(context -> CssBox.paint(context, box.style(), context.bounds(), visible, null));
         try (UiRuntime runtime = mount(box, 10, 10)) {
-            runtime.layout();
-            Canvas canvas = new Canvas();
-            UiRect visible = new UiRect(1, 4, 8, 10);
-            PaintContext context = new PaintContext(canvas, box, box.bounds(), visible, false, false, false, false,
-                0, 0, RED, false, 0, UiTheme.DEFAULT, 1, false);
-            CssBox.paint(context, box.style(), box.bounds(), visible, null);
+            Canvas canvas = render(runtime);
             assertEquals(BLUE, canvas.pixel(3, 4));
             assertEquals(RED, canvas.pixel(3, 5));
             assertTrue(canvas.fills.stream().allMatch(fill -> visible.contains(fill.rect)));

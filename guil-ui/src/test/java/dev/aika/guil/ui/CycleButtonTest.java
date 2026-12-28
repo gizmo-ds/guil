@@ -76,7 +76,8 @@ class CycleButtonTest {
             runtime.layout();
             assertTrue(cycle.button().indicatorBounds().isEmpty());
             List<UiRect> painted = new ArrayList<>();
-            runtime.theme(UiTheme.builder().cycleIndicatorPainter(ctx -> painted.add(ctx.bounds())).build());
+            runtime.theme(UiTheme.builder()
+                .partPainter("cycle-button", "indicator", ctx -> painted.add(ctx.bounds())).build());
             runtime.render(canvas);
             assertEquals(List.of(cycle.button().indicatorBounds()), painted);
             assertFalse(painted.get(0).isEmpty());

@@ -98,15 +98,12 @@ public final class TextField extends TextEditor<TextField> {
         scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, textWidth - visibleCaretWidth)));
     }
 
-    @Override
-    void paintSelf(PaintContext context) {
-        UiRect visible = context.visibleBounds();
-        if (visible.isEmpty()) return;
-        UiTheme theme = context.theme();
-        if (!paintEditorSurface(context, theme.textFieldPainter(), theme.textFieldSurfacePainter())) return;
+    @Override CustomPainter editorPainter(UiTheme theme) { return theme.textFieldPainter(); }
 
+    @Override
+    void paintContent(PaintContext context) {
         UiRect content = contentBounds();
-        UiRect inner = content.intersect(visible);
+        UiRect inner = content.intersect(context.visibleBounds());
         if (inner.isEmpty()) return;
 
         PaintCanvas canvas = context.canvas();

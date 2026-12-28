@@ -112,6 +112,9 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
 
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.cycleIndicatorWidth(); }
         @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.cycleIndicatorLayout(); }
-        @Override CustomPainter indicatorPainter(UiTheme theme) { return theme.cycleIndicatorPainter(); }
+    }
+
+    @Override void partPainterChanged(String name) {
+        if (name.equals("indicator")) markDirty();
     }
 }

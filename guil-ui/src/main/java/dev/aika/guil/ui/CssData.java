@@ -28,6 +28,7 @@ final class CssData {
     Map<String, StylePart> handles = Map.of();
     Map<String, Map<String, CssDeclaration>> partRules = Map.of();
     Set<UiNode> realParts;
+    Set<String> childParts;
     CssChildIndex childIndex;
     Scope scope;
     Map<String, CssProperty<?>> extensions = Map.of();

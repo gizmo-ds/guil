@@ -492,22 +492,29 @@ class UiRuntimeTest {
         UiNode root = Ui.column(button, widget);
         RecordingHost host = new RecordingHost() {
             @Override public UiTheme theme() {
-                return UiTheme.builder().buttonPainter(context -> { }).build();
+                return UiTheme.builder().surfacePainter("button", context -> { }).build();
             }
         };
         try (UiRuntime runtime = new UiRuntime(scope -> root, host, 60, 40)) {
             RecordingCanvas canvas = new RecordingCanvas();
             runtime.render(canvas, -1, -1);
-            assertTrue(canvas.clips.isEmpty());
+            UiRect surface = button.visibleBounds();
+            Clip buttonClip = new Clip(surface.left(), surface.top(), surface.right(), surface.bottom());
+            assertEquals(List.of(buttonClip), canvas.clips);
+            assertEquals(0, canvas.clipDepth);
 
+            canvas.clearPaint();
             widget.painter(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233));
             runtime.render(canvas, -1, -1);
-            assertTrue(canvas.clips.isEmpty());
+            assertEquals(List.of(buttonClip), canvas.clips, "custom content adds no implicit clip");
+            assertEquals(0, canvas.clipDepth);
 
+            canvas.clearPaint();
             widget.painter(CustomPainter.clipped(context -> context.canvas().fillRect(-10, -10, 70, 50, 0xff112233)));
             runtime.render(canvas, -1, -1);
             UiRect bounds = widget.visibleBounds();
-            assertEquals(List.of(new Clip(bounds.left(), bounds.top(), bounds.right(), bounds.bottom())), canvas.clips);
+            assertEquals(List.of(buttonClip, new Clip(bounds.left(), bounds.top(), bounds.right(), bounds.bottom())),
+                canvas.clips);
             assertEquals(0, canvas.clipDepth);
         }
     }
@@ -1173,7 +1180,8 @@ class UiRuntimeTest {
         UiTheme customTheme = UiTheme.builder()
             .buttonBackground(0xFF101010)
             .buttonHoverBackground(0xFF202020)
-            .buttonPainter(ctx -> {
+            .focusOutlineColor(0xFFABCDEF)
+            .surfacePainter("button", ctx -> {
                 themedPaints.incrementAndGet();
                 ctx.canvas().fillRect(ctx.visibleBounds().left(), ctx.visibleBounds().top(),
                     ctx.visibleBounds().right(), ctx.visibleBounds().bottom(),
@@ -1196,6 +1204,14 @@ class UiRuntimeTest {
         runtime.render(canvas, 50, 20);
         assertEquals(1, themedPaints.get());
         assertEquals(0xFF202020, canvas.fillColors.get(0));
+
+        canvas.clearPaint();
+        assertTrue(runtime.keyDown(UiKey.TAB));
+        runtime.render(canvas, -1, -1);
+        assertEquals(2, themedPaints.get());
+        assertEquals(0xFF101010, canvas.fillColors.get(0));
+        assertTrue(canvas.fillColors.contains(customTheme.focusOutlineColor()));
+        assertEquals(List.of("Styled"), canvas.texts);
         runtime.close();
     }
 

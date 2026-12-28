@@ -135,6 +135,7 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     }
 
     @Override public S surfacePainter(CustomPainter painter) { super.surfacePainter(painter); return self(); }
+    @Override public S partPainter(String name, CustomPainter painter) { super.partPainter(name, painter); return self(); }
     @Override public S overlayPainter(CustomPainter painter) { super.overlayPainter(painter); return self(); }
 
     @Override

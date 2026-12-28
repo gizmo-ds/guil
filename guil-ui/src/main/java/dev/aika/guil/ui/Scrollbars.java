@@ -136,6 +136,7 @@ abstract class Scrollbars {
 
         Bar(boolean vertical) {
             this.vertical = vertical;
+            track.virtualType = thumb.virtualType = "scrollbar";
             track.hitTest((x, y) -> pick(x, y) == this);
             thumb.hitTest((x, y) -> pick(x, y) == this && contains(x, y, true));
         }
@@ -196,13 +197,14 @@ abstract class Scrollbars {
             UiTheme theme = context.theme();
             ScrollbarPainter painter = theme.scrollbarPainter();
             if (painter == null && track.style() == UiStyle.DEFAULT && thumb.style() == UiStyle.DEFAULT
-                    && ((theme.scrollbarTrack() | theme.scrollbarThumb()) >>> 24) == 0) return;
+                    && ((theme.scrollbarTrack() | theme.scrollbarThumb()) >>> 24) == 0
+                    && !owner.hasPartPainter(theme, "track") && !owner.hasPartPainter(theme, "thumb")
+                    && theme.partPainter("scrollbar", "track") == null && theme.partPainter("scrollbar", "thumb") == null) return;
             if (!layout()) return;
             UiRect rail = rect(start, length, edge, breadth);
             UiRect handle = rect(thumbStart, thumbLength, thumbEdge, thumbBreadth);
             if (painter == null) {
-                ControlPart.paint(context, owner, track.key, track.style(), rail, theme.scrollbarTrack());
-                ControlPart.paint(context, owner, thumb.key, thumb.style(), handle, theme.scrollbarThumb());
+                paintParts(context, rail, handle);
                 return;
             }
             UiRect clip = rail.intersect(context.visibleBounds());
@@ -210,10 +212,16 @@ abstract class Scrollbars {
             PaintCanvas canvas = context.canvas();
             canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
             try {
-                painter.paint(context, vertical, rail, handle);
+                context.paintWith(null, ctx -> painter.paint(ctx, vertical, rail, handle),
+                    ctx -> paintParts(ctx, rail, handle));
             } finally {
                 canvas.popClip();
             }
+        }
+
+        private void paintParts(PaintContext context, UiRect rail, UiRect handle) {
+            ControlPart.paint(context, owner, track.key, track.style(), rail, context.theme().scrollbarTrack());
+            ControlPart.paint(context, owner, thumb.key, thumb.style(), handle, context.theme().scrollbarThumb());
         }
     }
 }

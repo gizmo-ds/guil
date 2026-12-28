@@ -12,8 +12,8 @@ final class DemoTheme {
 
     static final UiTheme VANILLA_CONTROLS = UiTheme.DEFAULT.toBuilder()
         .textShadow(true)
-        .buttonPainter(DemoTheme::paintVanillaButton)
-        .panelPainter(DemoTheme::paintVanillaPanel)
+        .surfacePainter("button", DemoTheme::paintVanillaButton)
+        .surfacePainter("panel", DemoTheme::paintVanillaPanel)
         .build();
 
     private DemoTheme() {

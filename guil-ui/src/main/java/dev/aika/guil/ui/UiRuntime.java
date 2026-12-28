@@ -1352,10 +1352,10 @@ public final class UiRuntime implements AutoCloseable {
                 currentHover == node && enabled, focused == node && enabled, isPressed(node, mouseX, mouseY),
                 !enabled, node.geometry.localX(mouseX), node.geometry.localY(mouseY),
                 effectiveTextColor, textShadow, frameTime, theme, opacity, focused == node && enabled && showFocus);
-            node.paintSelf(context);
+            node.paintAsPart(context);
         }
         UiRect childClip = node.childClip;
-        if (!childClip.isEmpty()) {
+        if (!childClip.isEmpty() && node.paintChildren()) {
             boolean clipped = !childClip.equals(inheritedClip);
             if (clipped) canvas.pushClip(childClip.left(), childClip.top(), childClip.right(), childClip.bottom());
             try {
@@ -1374,7 +1374,10 @@ public final class UiRuntime implements AutoCloseable {
         }
         if (context != null) {
             node.paintOverlay(context);
-            if (node.overlayPainter != null) node.overlayPainter.paint(context);
+            CustomPainter overlay = theme.overlayPainter(node.styleType());
+            if (node.overlayPainter != null || overlay != null) {
+                context.paintClipped(node.visibleBounds, node.overlayPainter, overlay, null);
+            }
         }
     }
 

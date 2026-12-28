@@ -47,6 +47,8 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         this.button = button;
         attribute("aria-expanded", "false");
         button.attachParts(this, "arrow");
+        declareChildPart("menu");
+        declareChildPart("option");
         button.internalAction(this::openMenu);
         selectedIndex(0);
     }
@@ -243,12 +245,10 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.dropdownArrowWidth(); }
         @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.dropdownArrowLayout(); }
-        @Override CustomPainter indicatorPainter(UiTheme theme) { return theme.dropdownArrowPainter(); }
+    }
 
-        @Override CustomPainter themePainter(UiTheme theme) {
-            CustomPainter painter = theme.dropdownButtonPainter();
-            return painter != null ? painter : super.themePainter(theme);
-        }
+    @Override void partPainterChanged(String name) {
+        if (name.equals("arrow")) markDirty();
     }
 
     final class Option extends Button {
@@ -293,14 +293,17 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         @Override void paintSelf(PaintContext context) {
             if (context.visibleBounds().isEmpty()) return;
             OptionPainter painter = context.theme().dropdownOptionPainter();
-            if (painter != null) painter.paint(context, index, index == selectedIndex, highlighted());
-            else {
-                super.paintSelf(context);
-                if (highlighted() && runtime.focused() == menu && themePainter(context.theme()) == null
-                        && (context.theme().controlFocusedBorder() >>> 24) == 0) {
-                    int focus = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
-                    if ((focus >>> 24) != 0) drawOutline(context.canvas(), bounds, context.visibleBounds(), focus);
-                }
+            if (painter == null) paintOption(context);
+            else context.paintClipped(paintClip(), null, ctx -> painter.paint(ctx, index, index == selectedIndex, highlighted()),
+                this::paintOption);
+        }
+
+        private void paintOption(PaintContext context) {
+            super.paintSelf(context);
+            if (highlighted() && runtime.focused() == menu && context.theme().surfacePainter(styleType()) == null
+                    && (context.theme().controlFocusedBorder() >>> 24) == 0) {
+                int focus = style.focusOutlineColor() != null ? style.focusOutlineColor() : context.theme().focusOutlineColor();
+                if ((focus >>> 24) != 0) drawOutline(context.canvas(), bounds, context.visibleBounds(), focus);
             }
         }
     }
@@ -376,13 +379,6 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         @Override boolean onMouseDown(double x, double y, int button) {
             // Consume presses on the frame so the menu retains keyboard focus.
             return super.onMouseDown(x, y, button) || button == 0;
-        }
-
-        @Override void paintSelf(PaintContext context) {
-            if (context.visibleBounds().isEmpty()) return;
-            CustomPainter painter = context.theme().dropdownMenuPainter();
-            if (painter != null) painter.paint(context);
-            else super.paintSelf(context);
         }
 
         void highlight(int index) {

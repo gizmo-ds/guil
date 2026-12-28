@@ -288,39 +288,4 @@ final class CssBox {
     static void paint(PaintContext context, UiStyle style, UiRect bounds, UiRect visible, Integer background) {
         BoxPainter.paint(context, style, bounds, visible, background);
     }
-
-    static void paintPart(PaintContext context, UiStyle style, UiRect bounds, UiRect visible, Integer background,
-                          Visual effect) {
-        if (effect.alpha() == 0) return;
-        if (effect.backgroundColor() != null) background = effect.backgroundColor();
-        boolean moved = effect.x() != 0 || effect.y() != 0 || effect.zoom() != 1;
-        if (!moved && effect.alpha() == 1) {
-            paint(context, style, bounds, visible, background);
-            return;
-        }
-        PaintCanvas backend = TransformedPaintCanvas.backend(context.canvas());
-        boolean layer = effect.alpha() != 1 && backend.supportsOpacityLayers();
-        boolean transform = backend.supportsTransforms() && (moved || !layer);
-        if (transform) {
-            var geometry = VisualGeometry.part(bounds, effect);
-            visible = bounds.intersect(geometry.localClip(context.visibleBounds()));
-            backend.pushTransform(geometry.x, geometry.y, geometry.scale, layer ? 1 : effect.alpha());
-        } else if (!layer && effect.alpha() != 1) {
-            var tinted = new TransformedPaintCanvas(context.canvas(), VisualGeometry.IDENTITY, effect.alpha());
-            context = new PaintContext(tinted, context.node(), context.bounds(), context.visibleBounds(), context.hovered(),
-                context.focused(), context.pressed(), context.disabled(), context.mouseX(), context.mouseY(),
-                context.textColor(), context.textShadow(), context.nanoTime(), context.theme(),
-                context.opacity() * effect.alpha(), context.focusVisible());
-        }
-        try {
-            if (layer) backend.pushOpacityLayer(effect.alpha());
-            try {
-                paint(context, style, bounds, visible, background);
-            } finally {
-                if (layer) backend.popOpacityLayer();
-            }
-        } finally {
-            if (transform) backend.popTransform();
-        }
-    }
 }

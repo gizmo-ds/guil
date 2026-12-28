@@ -8,7 +8,7 @@ import java.util.List;
 final class TextEditing {
     static void highlight(PaintContext context, UiNode owner, String key, UiStyle part, UiRect clip,
                           int left, int top, int right, int bottom, int color) {
-        if (part == UiStyle.DEFAULT) {
+        if (part == UiStyle.DEFAULT && !owner.hasPartPainter(context.theme(), key)) {
             UiNode.fillClipped(context.canvas(), clip, left, top, right, bottom, color);
         } else {
             ControlPart.paint(context, owner, key, part, new UiRect(left, top, right, bottom).intersect(clip), color);

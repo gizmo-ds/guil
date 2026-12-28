@@ -38,6 +38,7 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
         super(Node.row(layoutChildren).center(), content, acceptsChildren);
         this.labelNode = labelNode;
         if (labelNode != null) labelNode.partOf(this, "label");
+        else declareChildPart("label");
     }
 
     /** Installs the composite control's behavior before the replaceable click listener. */
@@ -76,7 +77,7 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
         return this;
     }
 
-    /** Overrides the theme's surface painter for this button. */
+    /** Replaces this button's own painting, not its children. Pass null to restore default painting. */
     public Button painter(CustomPainter painter) {
         checkMutation();
         this.painter = painter;
@@ -120,21 +121,23 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
 
     @Override
     void paintSelf(PaintContext context) {
-        UiRect visible = context.visibleBounds();
-        if (visible.isEmpty()) return;
-        CustomPainter delegate = painter != null ? painter : themePainter(context.theme());
-        if (delegate != null) { delegate.paint(context); return; }
-        if (surfacePainter != null) { surfacePainter.paint(context); return; }
+        if (context.visibleBounds().isEmpty()) return;
+        if (painter == null) paintControl(context);
+        else context.paintWith(painter, null, this::paintControl);
+    }
 
-        UiTheme theme = context.theme();
-        UiState state = context.disabled() ? UiState.DISABLED : context.pressed() ? UiState.PRESSED
-            : context.hovered() ? UiState.HOVERED : null;
-        Integer bg = visuals == null ? backgroundColor(theme, state) : paintedBackground(context);
-        CssBox.paint(context, style, context.bounds(), visible, bg);
+    private void paintControl(PaintContext context) {
+        super.paintSelf(context);
         paintFocusOutline(context);
     }
 
-    CustomPainter themePainter(UiTheme theme) { return theme.buttonPainter(); }
+    @Override
+    Integer paintedBackground(PaintContext context) {
+        if (visuals != null) return super.paintedBackground(context);
+        UiState state = context.disabled() ? UiState.DISABLED : context.pressed() ? UiState.PRESSED
+            : context.hovered() ? UiState.HOVERED : null;
+        return backgroundColor(context.theme(), state);
+    }
 
     @Override
     Integer backgroundColor(UiTheme theme, UiState state) {
