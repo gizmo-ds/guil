@@ -1,7 +1,9 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.AvailableSpace;
 import dev.aika.guil.Direction;
 import dev.aika.guil.Layout;
+import dev.aika.guil.LayoutOptions;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -1171,12 +1173,12 @@ public final class UiRuntime implements AutoCloseable {
                 boolean relayout = dirty;
                 if (relayout) {
                     root.layout.direction(root.direction());
-                    root.layout.computeLayout(width, height);
+                    computeLayout(root);
                     for (UiOverlay overlay : overlays) {
                         // Each overlay is a separate layout tree. Preserve the authored INHERIT style.
                         UiNode content = overlay.root;
                         content.layout.direction(content.direction());
-                        content.layout.computeLayout(width, height);
+                        computeLayout(content);
                     }
                 }
                 needsViewportClip = false;
@@ -1249,6 +1251,11 @@ public final class UiRuntime implements AutoCloseable {
             geometryUpdates.clear();
             phase = before;
         }
+    }
+
+    private void computeLayout(UiNode node) {
+        node.layout.computeLayout(AvailableSpace.available(viewport.width()), AvailableSpace.available(viewport.height()),
+            LayoutOptions.SNAPPED);
     }
 
     private void updateBounds(UiNode node, int parentX, int parentY, UiRect inheritedClip, UiRect parentLocalClip,

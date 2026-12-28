@@ -18,6 +18,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UiRuntimeTest {
     @Test
+    void centeredPanelsKeepButtonLabelsStillAcrossWindowSizes() {
+        for (int size = 200; size < 204; size++) {
+            var button = Ui.button("Back").style(s -> s.size(61, 20));
+            var caption = Ui.text("Back");
+            var panel = Ui.row(caption, button).style(s -> s.alignItems(Align.CENTER).padding(12));
+            var overlayButton = Ui.button("Back").style(s -> s.size(61, 20));
+            try (var runtime = new UiRuntime(scope -> Ui.column(panel).style(s -> s.fill().center()),
+                    () -> text -> new Size(24, 9), size, size)) {
+                runtime.showModal(Ui.column(overlayButton).style(s -> s.fill().center()), 0, 0);
+                runtime.layout();
+                for (var control : List.of(button, overlayButton)) {
+                    var label = control.children().get(0).bounds();
+                    assertEquals(6, label.top() - control.bounds().top(), "size " + size);
+                    assertEquals(19, label.left() - control.bounds().left(), "size " + size);
+                }
+                assertEquals(button.children().get(0).bounds().top(), caption.bounds().top());
+            }
+        }
+    }
+
+    @Test
     void zIndexReordersPaintHoverCursorAndPressWithoutChangingTabOrder() {
         List<Integer> clicks = new ArrayList<>();
         UiNode first = Ui.custom().focusable(true).onClick(() -> clicks.add(1))

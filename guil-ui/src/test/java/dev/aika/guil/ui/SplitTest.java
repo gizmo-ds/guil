@@ -273,6 +273,62 @@ class SplitTest {
     }
 
     @Test
+    void centeredSplitMovesOnePixelFromItsSnappedOrigin() {
+        for (boolean vertical : new boolean[]{false, true}) {
+            for (Direction direction : List.of(Direction.LTR, Direction.RTL)) {
+                var split = Ui.split(Ui.row(), Ui.row()).vertical(vertical)
+                    .style(s -> s.direction(direction).size(vertical ? 40 : 203, vertical ? 203 : 40));
+                var root = Ui.column(split).style(s -> s.fill().center());
+                try (var runtime = new UiRuntime(scope -> root, HOST, vertical ? 60 : 204, vertical ? 204 : 60)) {
+                    assertSinglePixelMoves(runtime, split);
+                }
+            }
+        }
+    }
+
+    @Test
+    void fractionalSplitKeepsOffsetsInsideTheNearestSnappedAncestor() {
+        for (Direction direction : List.of(Direction.LTR, Direction.RTL)) {
+            var split = Ui.split(Ui.row(), Ui.row()).size(Length.px(100))
+                .style(s -> s.direction(direction).size(203.5f, 40).padding(0.5f).gap(0.25f));
+            var parent = Ui.column(split).style(s -> s.size(205, 40).paddingLeft(0.5f));
+            var root = Ui.column(parent).style(s -> s.fill().center());
+            try (var runtime = new UiRuntime(scope -> root, HOST, 206, 60)) {
+                assertSinglePixelMoves(runtime, split);
+            }
+        }
+    }
+
+    private static void assertSinglePixelMoves(UiRuntime runtime, Split split) {
+        boolean vertical = split.vertical();
+        int dx = vertical ? 0 : 1;
+        int dy = vertical ? 1 : 0;
+        Length request = split.size();
+        UiRect start = split.divider().bounds();
+        assertTrue(runtime.focus(split.divider()));
+        assertTrue(runtime.keyDown(vertical ? UiKey.DOWN : UiKey.RIGHT));
+        runtime.layout();
+        assertEquals(start.translate(dx, dy), split.divider().bounds());
+        assertTrue(runtime.keyDown(vertical ? UiKey.UP : UiKey.LEFT));
+        runtime.layout();
+        assertEquals(start, split.divider().bounds());
+
+        // Test the first drag from the original request, not the keyboard-adjusted basis.
+        split.size(request);
+        runtime.layout();
+        int x = start.left() + 1;
+        int y = start.top() + 1;
+        assertTrue(runtime.mouseDown(x, y, 0));
+        assertTrue(runtime.mouseDrag(x - dx, y - dy, 0, -dx, -dy));
+        runtime.layout();
+        assertEquals(start.translate(-dx, -dy), split.divider().bounds());
+        assertTrue(runtime.mouseDrag(x, y, 0, dx, dy));
+        runtime.layout();
+        assertEquals(start, split.divider().bounds());
+        assertTrue(runtime.mouseUp(x, y, 0));
+    }
+
+    @Test
     void arrowsMoveOneVisiblePixelWithFractionalDividerAndParentOffsets() {
         for (boolean rtl : new boolean[]{false, true}) {
             var split = Ui.split(Ui.row(), Ui.row()).size(Length.percent(85));

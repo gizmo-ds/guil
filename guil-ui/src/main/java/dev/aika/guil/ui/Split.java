@@ -235,13 +235,18 @@ public final class Split extends FluentNode<Split> {
             return Split.this.isRtl() ? content.right() - x : x - content.left();
         }
 
-        // Layout snaps absolute edges, not widths. Anchor edits at the centre of the
-        // divider's displayed pixel, including fractional gaps and parent offsets.
+        // SNAPPED restarts rounding at each whole-pixel box on this axis. Accumulate
+        // the displayed edge's rounding error only inside that coordinate system.
         private double currentSize() {
-            var rect = layout.unroundedAbsoluteBounds();
             boolean reverse = !vertical && Split.this.isRtl();
-            float edge = vertical ? rect.y() : reverse ? rect.right() : rect.x();
-            double correction = Math.round(edge) - (double) edge;
+            // In RTL the first pane touches the divider's right edge, not its left.
+            double correction = reverse ? layout.layout().width() - layout.unroundedLayout().width() : 0;
+            for (Node node = layout; node != null; node = node.parent()) {
+                Layout raw = node.unroundedLayout();
+                if (node != layout && extent(raw) == Math.rint(extent(raw))) break;
+                Layout displayed = node.layout();
+                correction += vertical ? displayed.y() - raw.y() : displayed.x() - raw.x();
+            }
             return extent(first.layout.unroundedLayout()) + (reverse ? -correction : correction);
         }
 

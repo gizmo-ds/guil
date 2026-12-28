@@ -62,6 +62,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Fixed
 
+- Centered labels no longer shift by a pixel inside buttons and other whole-pixel controls as the window size changes.
 - AltGr input reported as Ctrl+Alt no longer triggers text editing shortcuts.
 - `TextNode` and `HostTextNode` measure wrapped lines using content width so padding and borders no longer clip text in Markdown tables and other layouts.
 - `TextNode` uses consistent multiline heights for layout, painting and run hit testing with custom or fractional line heights.
