@@ -81,8 +81,35 @@ final class BoxPainter {
             canvas.fillRect(clip.left(), clip.top(), clip.right(), clip.bottom(), color);
             return;
         }
+        double radius = shape.uniformRadius();
+        if (radius != 0) {
+            rounded(canvas, shape.bounds(), clip, radius, 0, color);
+            return;
+        }
         for (int y = clip.top(); y < clip.bottom(); y++) {
             span(canvas, Math.max(clip.left(), shape.left(y)), Math.min(clip.right(), shape.right(y)), y, color);
+        }
+    }
+
+    /** Uses the canvas primitive so hosts can draw it natively. A zero width fills the shape. */
+    private static void rounded(PaintCanvas canvas, UiRect b, UiRect clip, double radius, int width, int color) {
+        clip = clip.intersect(b);
+        if (clip.isEmpty()) return;
+        boolean clipped = !clip.equals(b);
+        int top = b.top();
+        int bottom = b.bottom();
+        if (clipped) {
+            // Crop hidden rows of long boxes, keeping moved corners and edges outside the clip.
+            int end = Math.max((int) Math.ceil(radius), width);
+            top = Math.max(top, Math.min(clip.top(), b.bottom() - end) - end);
+            bottom = Math.min(bottom, Math.max(clip.bottom(), b.top() + end) + end);
+            canvas.pushClip(clip.left(), clip.top(), clip.right(), clip.bottom());
+        }
+        try {
+            if (width == 0) canvas.fillRoundedRect(b.left(), top, b.right(), bottom, radius, color);
+            else canvas.strokeRoundedRect(b.left(), top, b.right(), bottom, radius, width, color);
+        } finally {
+            if (clipped) canvas.popClip();
         }
     }
 
@@ -150,8 +177,14 @@ final class BoxPainter {
         UiRect b = outer.bounds();
         if (b.isEmpty() || clip.isEmpty()) return;
         Pen top = stroke.top;
-        if (!outer.rounded() && top.line == Line.SOLID && top.color >>> 24 == 255
-            && top.equals(stroke.left) && top.equals(stroke.right) && top.equals(stroke.bottom)) {
+        boolean uniform = top.line == Line.SOLID
+            && top.equals(stroke.left) && top.equals(stroke.right) && top.equals(stroke.bottom);
+        double radius = outer.uniformRadius();
+        if (uniform && radius != 0 && w.top > 0 && w.top == w.right && w.top == w.bottom && w.top == w.left) {
+            rounded(canvas, b, clip, radius, w.top, top.color);
+            return;
+        }
+        if (uniform && !outer.rounded() && top.color >>> 24 == 255) {
             UiNode.fillClipped(canvas, clip, b.left(), b.top(), b.right(), Math.min(b.bottom(), b.top() + w.top), top.color);
             UiNode.fillClipped(canvas, clip, b.left(), Math.max(b.top(), b.bottom() - w.bottom), b.right(), b.bottom(), top.color);
             UiNode.fillClipped(canvas, clip, b.left(), b.top(), Math.min(b.right(), b.left() + w.left), b.bottom(), top.color);

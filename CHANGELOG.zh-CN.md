@@ -29,6 +29,8 @@
 - 可用 `id()`、`styleType()`、`hasClass(name)` 和 `classes()` 查询节点的 CSS 身份。
 - 控件新增表单状态（`readOnly`、`validator` / `valid`、`Checkbox.indeterminate`），并支持通过 `surfacePainter`、`overlayPainter` 和 `PaintContext.paintCssBox(...)` 自定义绘制。
 - [自定义绘制器](docs/ui.zh-CN.md#绘制器)可用 `PaintCanvas.fillCircle(...)` 和 `PaintCanvas.fillRing(...)` 绘制实心圆和圆环。
+- 自定义绘制器可用 `PaintCanvas.fillRoundedRect(...)` 和 `PaintCanvas.strokeRoundedRect(...)` 填充圆角矩形或绘制其边框。
+- 宿主可覆写圆角矩形方法，用原生方式绘制四角为相同圆角的 CSS 盒子。
 - 可用 `partOf(owner, name)` 将节点公开为 CSS 部件，或用 `registerParts(...)` 注册自绘部件。
 - 可用 `createPart(name)` 创建独立的 `StylePart`，或用 `partHandle(name)` 获取首个已注册的同名实例。
 - 可用 `focused()` 和 `focusVisible()` 读取自绘部件的焦点状态。

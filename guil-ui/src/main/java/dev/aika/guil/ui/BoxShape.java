@@ -25,6 +25,17 @@ record BoxShape(UiRect bounds, Corner tl, Corner tr, Corner br, Corner bl) {
         return fit(bounds, corner(style, bounds, 0), corner(style, bounds, 1), corner(style, bounds, 2), corner(style, bounds, 3));
     }
 
+    static BoxShape rounded(UiRect bounds, double radius) {
+        double fitted = Math.min(radius, Math.min(bounds.width(), bounds.height()) / 2.0);
+        Corner corner = fitted <= 0 ? SQUARE : new Corner(fitted, fitted);
+        return new BoxShape(bounds, corner, corner, corner, corner);
+    }
+
+    /** The radius shared by four circular corners, or zero for square, elliptical or unequal corners. */
+    double uniformRadius() {
+        return tl.x == tl.y && tl.equals(tr) && tl.equals(br) && tl.equals(bl) ? tl.x : 0;
+    }
+
     private static Corner corner(UiStyle style, UiRect bounds, int i) {
         CssBox.Radius radius = style.property(CssBox.RADII.get(i), CssBox.Radius.class);
         if (radius == null) return SQUARE;

@@ -480,7 +480,17 @@ node.overlayPainter(ctx -> {
 });
 ```
 
-`PaintCanvas` 默认用 `fillRect` 绘制这两种图形，宿主可覆写这两个方法以启用抗锯齿。若要在节点周围绘制柔和的光晕，请使用 CSS `box-shadow`。
+绘制**圆角徽标**时，`strokeRoundedRect` 向边界内侧描边，传入与填充相同的边界和圆角半径即可：
+
+```java
+node.surfacePainter(ctx -> {
+    var b = ctx.bounds();
+    ctx.canvas().fillRoundedRect(b.left(), b.top(), b.right(), b.bottom(), 4, 0xFF24313A);
+    ctx.canvas().strokeRoundedRect(b.left(), b.top(), b.right(), b.bottom(), 4, 1, 0xFF36B37E);
+});
+```
+
+`PaintCanvas` 默认用 `fillRect` 绘制以上图形，宿主可覆写这些方法以启用抗锯齿或 GPU 绘制。四角为相同的圆形圆角时，CSS 纯色背景以及颜色、宽度一致的实线边框和轮廓也会使用覆写后的圆角矩形方法。其他圆角、渐变和阴影仍用 `fillRect` 绘制。若要在节点周围绘制柔和的光晕，请使用 CSS `box-shadow`。
 
 ## 从右向左布局
 

@@ -480,7 +480,17 @@ node.overlayPainter(ctx -> {
 });
 ```
 
-`PaintCanvas` draws both shapes with `fillRect` by default. Hosts can override them for antialiasing. For a soft glow around a node, use CSS `box-shadow` instead.
+For a **rounded badge**, `strokeRoundedRect` draws inside the bounds, so pass the same bounds and radius as the fill:
+
+```java
+node.surfacePainter(ctx -> {
+    var b = ctx.bounds();
+    ctx.canvas().fillRoundedRect(b.left(), b.top(), b.right(), b.bottom(), 4, 0xFF24313A);
+    ctx.canvas().strokeRoundedRect(b.left(), b.top(), b.right(), b.bottom(), 4, 1, 0xFF36B37E);
+});
+```
+
+`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to CSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corners, gradients and shadows still use `fillRect`. For a soft glow around a node, use CSS `box-shadow` instead.
 
 ## Right-to-left layout
 

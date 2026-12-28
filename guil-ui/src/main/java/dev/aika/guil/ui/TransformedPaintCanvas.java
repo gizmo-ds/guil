@@ -40,6 +40,16 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
+    public void fillRoundedRect(int left, int top, int right, int bottom, double radius, int argb) {
+        backend.fillRoundedRect(left, top, right, bottom, radius, color(argb));
+    }
+
+    @Override
+    public void strokeRoundedRect(int left, int top, int right, int bottom, double radius, double width, int argb) {
+        backend.strokeRoundedRect(left, top, right, bottom, radius, width, color(argb));
+    }
+
+    @Override
     public void strokePolyline(double[] xy, int pointCount, double width, int argb) {
         backend.strokePolyline(xy, pointCount, width, color(argb));
     }

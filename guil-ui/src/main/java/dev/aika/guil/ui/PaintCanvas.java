@@ -26,6 +26,31 @@ public interface PaintCanvas {
     }
 
     /**
+     * Fills a rectangle with four equal circular corners in local coordinates. The radius is
+     * reduced to half the shorter side when it does not fit. Empty bounds draw nothing.
+     * The rectangle fallback covers each logical pixel at most once. Hosts may override for
+     * native antialiasing. CSS boxes with a solid background and equal circular corners use this method.
+     * @throws IllegalArgumentException if the radius is negative or non-finite
+     */
+    default void fillRoundedRect(int left, int top, int right, int bottom, double radius, int argb) {
+        RoundedRect.fill(this, new UiRect(left, top, right, bottom), radius, argb);
+    }
+
+    /**
+     * Strokes the inside edge of {@link #fillRoundedRect the same shape} without painting its hole.
+     * {@code radius} is the outer radius. The inner radius is {@code max(0, radius - width)}, using
+     * the reduced radius. A stroke too wide to leave a hole fills the shape.
+     * The rectangle fallback rounds the width to logical pixels, at least one, and covers each
+     * pixel at most once. Hosts may override this for native strokes. CSS borders and outlines
+     * with equal circular corners and one solid color and width use this method.
+     * @throws IllegalArgumentException if the radius is negative or non-finite, or the width is
+     *         non-finite or not positive
+     */
+    default void strokeRoundedRect(int left, int top, int right, int bottom, double radius, double width, int argb) {
+        RoundedRect.stroke(this, new UiRect(left, top, right, bottom), radius, width, argb);
+    }
+
+    /**
      * Strokes the first {@code pointCount} interleaved x/y pairs in local coordinates.
      * Coordinates must be finite and width finite and positive. Fewer than two points draw nothing.
      * The rectangle fallback rounds to logical pixels and uses a square brush at least one pixel wide.
