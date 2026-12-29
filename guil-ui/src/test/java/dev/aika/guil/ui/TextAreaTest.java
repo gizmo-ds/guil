@@ -269,6 +269,26 @@ class TextAreaTest {
     }
 
     @Test
+    void nonInteractiveScrollbarPartsLeaveCursorAndPressToText() {
+        for (String rule : List.of("pointer-events: none", "visibility: hidden", "display: none")) {
+            TextArea area = new TextArea().text("ABC\n".repeat(19) + "ABC").style(s -> s.size(120, 60));
+            area.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(10)).build());
+            area.styleSheet(CssStyleSheet.parse("scrollbar::part(track), scrollbar::part(thumb) { " + rule + "; }"));
+            try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 60)) {
+                runtime.mouseMove(115, 5);
+                assertFalse(area.scrollbarThumb(true).hovered(), rule);
+                assertFalse(area.scrollbarTrack(true).hovered(), rule);
+                assertEquals(CursorShape.TEXT, runtime.cursorAt(115, 5), rule);
+                assertEquals(CursorShape.TEXT, runtime.cursorAt(115, 49), rule);
+                assertTrue(runtime.mouseDown(115, 49, 0));
+                assertTrue(runtime.mouseUp(115, 49, 0));
+                assertEquals(0, area.scrollY(), rule);
+                assertTrue(area.cursor() > 0, rule);
+            }
+        }
+    }
+
+    @Test
     void hidingScrollbarsRemovesPaintAndTrackHitsButKeepsWheelScrolling() {
         record Bar(boolean vertical, UiRect track, UiRect thumb) { }
         List<Bar> bars = new ArrayList<>();

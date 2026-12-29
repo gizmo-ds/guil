@@ -74,11 +74,11 @@ abstract class Scrollbars {
             content.right() - (rtl ? 0 : dx), content.bottom() - dy);
     }
 
-    // Horizontal paints last, so it owns the overlapping corner for both hover and presses.
+    // Horizontal paints last, but only an interactive part can claim the corner.
     private Bar pick(double x, double y) {
         if (!shown || !box.contains(x, y)) return null;
-        if (horizontalBar != null && horizontalBar.layout() && horizontalBar.contains(x, y, false)) return horizontalBar;
-        if (verticalBar != null && verticalBar.layout() && verticalBar.contains(x, y, false)) return verticalBar;
+        if (horizontalBar != null && horizontalBar.hit(x, y)) return horizontalBar;
+        if (verticalBar != null && verticalBar.hit(x, y)) return verticalBar;
         return null;
     }
 
@@ -89,7 +89,7 @@ abstract class Scrollbars {
         if (pressed == null) return false;
         pressX = x;
         pressY = y;
-        pressTrack = !pressed.contains(x, y, true);
+        pressTrack = !pressed.hitsThumb(x, y);
         if (!pressTrack) dragOffset = (float) ((pressed.vertical ? y : x) - pressed.thumbStart);
         return true;
     }
@@ -171,6 +171,14 @@ abstract class Scrollbars {
             thumbStart = start + Math.round(position / max * (length - thumbLength));
             thumbEdge = edge + (breadth - thumbBreadth) / 2;
             return true;
+        }
+
+        boolean hit(double x, double y) {
+            return layout() && contains(x, y, false) && (track.acceptsPointer() || hitsThumb(x, y));
+        }
+
+        boolean hitsThumb(double x, double y) {
+            return contains(x, y, true) && thumb.acceptsPointer();
         }
 
         boolean contains(double x, double y, boolean onThumb) {

@@ -81,12 +81,14 @@ public final class StylePart {
         owner.checkMutation();
     }
     int states() { return key == null ? host.cssStates() : states | (owner.cssStates() & (CssData.DISABLED | CssData.ENABLED)); }
+    boolean acceptsPointer() {
+        UiStyle s = style();
+        return owner.isEnabled() && s.layoutStyle().display() != dev.aika.guil.Display.NONE
+            && !"hidden".equals(s.property("visibility", String.class)) && !"none".equals(s.property("pointer-events", String.class));
+    }
     void pointer(boolean inside, double x, double y) {
         if (hit == null) return;
-        UiStyle s = style();
-        change(CssData.HOVER, inside && owner.isEnabled() && s.layoutStyle().display() != dev.aika.guil.Display.NONE
-            && !"hidden".equals(s.property("visibility", String.class)) && !"none".equals(s.property("pointer-events", String.class))
-            && hit.contains(x, y));
+        change(CssData.HOVER, inside && acceptsPointer() && hit.contains(x, y));
     }
     void captured(boolean on) {
         if (!on || hit != null && owner.activatesPart(this)) change(CssData.ACTIVE, on);

@@ -38,6 +38,53 @@ class ScrollViewTest {
     }
 
     @Test
+    void thumbAloneInterceptsItsBoundsAndKeepsCaptureWhenPointerEventsChange() {
+        Button child = Ui.button("child").style(s -> s.size(100, 240).flexShrink(0));
+        ScrollView view = Ui.scroll(child).style(s -> s.size(100, 80));
+        view.styleSheet(CssStyleSheet.parse("""
+            scrollbar::part(track) { width: 12px; pointer-events: none; }
+            scrollbar::part(thumb) { width: 6px; height: 20px; opacity: 0; }
+            scrollbar::part(thumb):active { pointer-events: none; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
+            assertSame(child, runtime.hitTest(89, 10));
+            assertSame(child, runtime.hitTest(94, 60));
+            runtime.mouseMove(94, 10);
+            assertFalse(view.scrollbarTrack(true).hovered());
+            assertTrue(view.scrollbarThumb(true).hovered());
+            assertTrue(runtime.mouseDown(94, 10, 0));
+            assertSame(child, runtime.hitTest(94, 10));
+            assertTrue(runtime.mouseDrag(94, 40, 0, 0, 30));
+            assertEquals(view.maxScrollY() / 2, view.scrollY());
+            assertTrue(runtime.mouseUp(94, 40, 0));
+        }
+    }
+
+    @Test
+    void hiddenThumbLetsTrackCenterOnPressAndInactiveHorizontalTrackYieldsCorner() {
+        Button child = Ui.button("child").style(s -> s.size(200, 160));
+        ScrollView view = Ui.scrollBoth(child).style(s -> s.size(100, 80));
+        view.styleSheet(CssStyleSheet.parse("""
+            scrollbar[orientation=vertical]::part(track) { width: 10px; }
+            scrollbar[orientation=vertical]::part(thumb) { visibility: hidden; }
+            scrollbar[orientation=horizontal]::part(track) { height: 10px; pointer-events: none; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> view, () -> text -> new Size(8, 10), 100, 80)) {
+            // Inside the hidden 40px thumb, a track press centers rather than grabs it.
+            assertTrue(runtime.mouseDown(95, 30, 0));
+            assertEquals(20f, view.scrollY());
+            assertTrue(runtime.mouseUp(95, 30, 0));
+            runtime.mouseMove(95, 75);
+            assertTrue(view.scrollbarTrack(true).hovered());
+            assertFalse(view.scrollbarTrack(false).hovered());
+            assertTrue(runtime.mouseDown(95, 75, 0));
+            assertEquals(view.maxScrollY(), view.scrollY());
+            assertEquals(0f, view.scrollX());
+            assertTrue(runtime.mouseUp(95, 75, 0));
+        }
+    }
+
+    @Test
     void rtlScrollOriginRevealAndThumbDragUseTheRightEdge() {
         UiNode first = Ui.row().style(s -> s.size(100, 60).flexShrink(0));
         UiNode last = Ui.row().style(s -> s.size(100, 60).flexShrink(0));
