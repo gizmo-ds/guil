@@ -65,7 +65,13 @@ public final class PaintContext {
     public PaintCanvas canvas() { return canvas; }
     public UiNode node() { return node; }
     public UiRect bounds() { return bounds; }
+
+    /**
+     * Visible portion of {@link #bounds()} in the same untransformed layout coordinates.
+     * Unlike this method, {@link UiNode#visibleBounds()} returns viewport coordinates.
+     */
     public UiRect visibleBounds() { return visibleBounds; }
+
     public boolean hovered() { return hovered; }
     public boolean focused() { return focused; }
     public boolean pressed() { return pressed; }

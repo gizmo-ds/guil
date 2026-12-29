@@ -160,7 +160,11 @@ public class UiNode {
     /** Converts host Y to the layout coordinate received by pointer handlers, without subtracting the node origin. */
     public double localY(double hostY) { return geometry.localY(hostY); }
 
-    /** Last computed ancestor-clipped visible bounds in viewport logical pixels. */
+    /**
+     * Last computed ancestor-clipped visible bounds in viewport logical pixels, after visual transforms.
+     * Do not compare them directly with {@link #bounds()} or {@link PaintContext#bounds()}, which use
+     * untransformed layout coordinates. Convert with {@link #localX} and {@link #localY} first.
+     */
     public UiRect visibleBounds() {
         return geometry == VisualGeometry.IDENTITY || visibleBounds.isEmpty()
             ? visibleBounds : geometry.screenRect(visibleBounds).intersect(screenClip);

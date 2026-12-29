@@ -1,6 +1,9 @@
 package dev.aika.guil.ui;
 
-/** Integer logical-pixel rectangle in viewport coordinates using half-open edges {@code [left, right) x [top, bottom)}. */
+/**
+ * Integer logical-pixel rectangle using half-open edges {@code [left, right) x [top, bottom)}.
+ * The API that supplies or accepts it defines the coordinate space, such as layout or viewport.
+ */
 public record UiRect(int left, int top, int right, int bottom) {
     public static final UiRect EMPTY = new UiRect(0, 0, 0, 0);
 
