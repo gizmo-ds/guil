@@ -50,6 +50,7 @@ public final class UiRuntime implements AutoCloseable {
     private boolean showFocus;
     private UiNode capture;
     private int captureButton = -1;
+    private double pressX, pressY;
     private UiNode.DragHandler activeDrag;
     private boolean dragging;
     private boolean dismissingWithPointer;
@@ -727,6 +728,8 @@ public final class UiRuntime implements AutoCloseable {
                         capture = node;
                         dragging = false;
                         captureButton = button;
+                        pressX = x;
+                        pressY = y;
                         updateActive();
                         try {
                             node.onMouseCapture(button);
@@ -861,10 +864,16 @@ public final class UiRuntime implements AutoCloseable {
             if (target != capture) return blocked;
             UiNode.DragHandler handler = activeDrag != null ? activeDrag : target.dragHandler(button);
             if (handler != null) {
+                boolean starting = activeDrag == null;
                 activeDrag = handler;
                 dragging = true;
-                try { handler.drag(localX, localY, dx, dy); }
-                catch (RuntimeException | Error failure) {
+                try {
+                    if (starting) {
+                        handler.start(g.localX(pressX), g.localY(pressY));
+                        if (activeDrag != handler) return true; // start() ended the capture.
+                    }
+                    handler.drag(localX, localY, dx, dy);
+                } catch (RuntimeException | Error failure) {
                     cleanup(failure, this::clearCapture);
                     throw failure;
                 }

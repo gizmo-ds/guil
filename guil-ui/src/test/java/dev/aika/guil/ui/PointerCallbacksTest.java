@@ -91,7 +91,7 @@ class PointerCallbacksTest {
         }
     }
 
-    private static final class TransformCanvas implements PaintCanvas {
+    static final class TransformCanvas implements PaintCanvas {
         @Override public boolean supportsTransforms() { return true; }
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) { }
         @Override public void drawText(String text, int x, int y, int argb, boolean shadow) { }

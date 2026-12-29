@@ -3,6 +3,7 @@ package dev.aika.guil.ui;
 import dev.aika.guil.Size;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -33,6 +34,65 @@ class DragLifecycleTest {
     private static void start(UiRuntime runtime) {
         assertTrue(runtime.mouseDown(2, 2, 0));
         assertTrue(runtime.mouseDrag(4, 4, 0, 2, 2));
+    }
+
+    /** Records every callback and runs {@code onStart} inside start(). */
+    private static UiNode.DragHandler recorder(List<String> events, Runnable onStart) {
+        return new UiNode.DragHandler() {
+            @Override public void start(double x, double y) {
+                events.add("start " + x + "," + y);
+                onStart.run();
+            }
+            @Override public void drag(double x, double y, double dx, double dy) { events.add("drag " + x + "," + y); }
+            @Override public void end(double x, double y, UiNode target) { events.add("end"); }
+            @Override public void cancel() { events.add("cancel"); }
+        };
+    }
+
+    @Test
+    void startReportsTheLocalPressOncePerDragAndNeverForAClick() {
+        List<String> events = new ArrayList<>();
+        UiNode node = Ui.row().style(s -> s.size(20, 20)).onClick(0, () -> events.add("click"))
+            .onDrag(0, recorder(events, () -> { })).transformOrigin(0, 0).visual(visual -> visual.scale(2));
+        try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 80, 50)) {
+            runtime.render(new PointerCallbacksTest.TransformCanvas());
+            runtime.mouseDown(4, 4, 0);
+            runtime.mouseUp(4, 4, 0);
+            assertEquals(List.of("click"), events);
+            events.clear();
+
+            runtime.mouseDown(4, 4, 0);
+            // The first delta is smaller than the real movement, so start must use the recorded press.
+            runtime.mouseDrag(10, 12, 0, 1, 1);
+            runtime.mouseDrag(14, 16, 0, 4, 4);
+            runtime.mouseUp(14, 16, 0);
+            assertEquals(List.of("start 2.0,2.0", "drag 5.0,6.0", "drag 7.0,8.0", "end"), events);
+            events.clear();
+
+            runtime.mouseDown(6, 6, 0);
+            runtime.mouseDrag(8, 8, 0, 2, 2);
+            assertEquals(List.of("start 3.0,3.0", "drag 4.0,4.0"), events);
+        }
+    }
+
+    @Test
+    void startThatLosesCaptureOrThrowsCancelsWithoutDragging() {
+        List<String> events = new ArrayList<>();
+        UiNode node = Ui.row().style(s -> s.size(20, 20));
+        node.onDrag(0, recorder(events, () -> node.inputEnabled(false)));
+        try (UiRuntime runtime = new UiRuntime(scope -> node, HOST, 80, 50)) {
+            start(runtime);
+            runtime.mouseUp(4, 4, 0);
+            assertEquals(List.of("start 2.0,2.0", "cancel"), events);
+            events.clear();
+
+            node.inputEnabled(true);
+            node.onDrag(0, recorder(events, () -> { throw new IllegalStateException("start"); }));
+            runtime.mouseDown(2, 2, 0);
+            assertThrows(IllegalStateException.class, () -> runtime.mouseDrag(4, 4, 0, 2, 2));
+            runtime.mouseUp(4, 4, 0);
+            assertEquals(List.of("start 2.0,2.0", "cancel"), events);
+        }
     }
 
     @Test

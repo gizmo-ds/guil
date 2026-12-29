@@ -51,6 +51,7 @@
 - 图编辑器支持沿实际连线路径绘制[连线动画](docs/graph.zh-CN.md#连线动画)等装饰。
 - 宿主可用 `UiRuntime.cancelPointerCapture()` 取消中断的手势，不触发提交也不清除键盘焦点。
 - 横向 `ScrollView` 支持 `verticalWheelAsHorizontal` 和 `reserveHorizontalScrollbar` 选项。
+- `DragHandler.start` 在首次拖动更新前触发一次，并提供按下时的坐标。
 - `UiNode.cursorResolver(...)` 支持按坐标动态解析悬停指针。
 - 可用 `TextNode.inlineContent(...)` 原地更新语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。
 - `TextNode.runIndexAt(x, y)` 和 `HostTextNode.runIndexAt(x, y)` 返回与 `onRunClick` 一致的源 run 下标。

@@ -619,6 +619,9 @@ public class UiNode {
 
     @FunctionalInterface
     public interface DragHandler {
+        /** Called once before the first drag update, with the press position in the same coordinates as {@link #drag}. */
+        default void start(double x, double y) { }
+
         /** Receives the pointer and deltas in the node's untransformed coordinate space. */
         void drag(double x, double y, double deltaX, double deltaY);
 

@@ -51,6 +51,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - [Wire decorations](docs/graph.md#animate-a-wire) can follow the editor’s exact route for each connection.
 - Hosts can cancel an interrupted gesture without committing it or clearing keyboard focus via `UiRuntime.cancelPointerCapture()`.
 - Horizontal `ScrollView` supports `verticalWheelAsHorizontal` and `reserveHorizontalScrollbar`.
+- `DragHandler.start` reports the press position once before the first drag update.
 - `UiNode.cursorResolver(...)` resolves hover cursors by pointer coordinates.
 - Update semantic text in place with `TextNode.inlineContent(...)` or bind it to state with `Ui.inlineText(state, formatter)`.
 - `TextNode.runIndexAt(x, y)` and `HostTextNode.runIndexAt(x, y)` return the source run index used by `onRunClick`.
