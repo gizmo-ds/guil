@@ -174,6 +174,29 @@ class TabsIndicatorTest {
         }
     }
 
+    @Test
+    void bouncingIndicatorKeepsItsWidthOnNarrowTabs() {
+        Motion spring = Motion.spring(Duration.ofMillis(200), 0.5);
+        for (String css : List.of(RED, FILLED)) {
+            for (int target : new int[]{0, 2}) {
+                host.nanos = 0;
+                Tabs tabs = tabs("X", "Very long label", "X").selectedIndex(1).indicatorMotion(spring);
+                try (UiRuntime runtime = mount(tabs, 300, css)) {
+                    int narrowest = tab(tabs, target).width();
+                    tabs.selectedIndex(target);
+                    for (int millis = 0; millis <= 120; millis += 5) {
+                        frame(runtime, millis);
+                        assertTrue(tabs.indicatorBounds().width() >= narrowest, "at " + millis);
+                        assertEquals(1, canvas.red.size(), "at " + millis);
+                    }
+                    UiRect interrupted = tabs.indicatorBounds();
+                    tabs.selectedIndex(1);
+                    assertEquals(interrupted, tabs.indicatorBounds());
+                }
+            }
+        }
+    }
+
     private static final class Clock implements UiHost {
         private long nanos;
         @Override public long nanoTime() { return nanos; }

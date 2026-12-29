@@ -437,9 +437,9 @@ public final class Tabs extends FluentNode<Tabs> {
         double left = from.x();
         double right = left + from.width();
         if (isAnimating()) {
-            double remaining = 1 - indicatorProgress.value();
-            left += (indicatorFromLeft - left) * remaining;
-            right += (indicatorFromRight - right) * remaining;
+            double[] offsets = indicatorOffsets(from);
+            left += offsets[0];
+            right += offsets[1];
         }
         indicatorFromLeft = left;
         indicatorFromRight = right;
@@ -465,6 +465,24 @@ public final class Tabs extends FluentNode<Tabs> {
         return theme.tabPainter() == null || hasPartPainter(theme, "indicator");
     }
 
+    /** Left and right edge offsets from {@code target} at the current animation frame. */
+    private double[] indicatorOffsets(Layout target) {
+        double left = indicatorFromLeft - target.x();
+        double right = indicatorFromRight - target.x() - target.width();
+        double narrowest = Math.min(target.width(), indicatorFromRight - indicatorFromLeft);
+        boolean holdRight = Math.abs(right) < Math.abs(left);
+        double remaining = 1 - indicatorProgress.value();
+        left *= remaining;
+        right *= remaining;
+        // Overshoot can pull the edges past each other. Hold the edge that travels less.
+        double missing = narrowest - (target.width() + (right - left));
+        if (missing > 0) {
+            if (holdRight) left -= missing;
+            else right += missing;
+        }
+        return new double[]{left, right};
+    }
+
     /** The indicator at the current animation frame. */
     UiRect indicatorBounds() {
         UiRect tab = headers[selection].bounds;
@@ -473,11 +491,9 @@ public final class Tabs extends FluentNode<Tabs> {
         int end = tab.right();
         if (isAnimating()) {
             // Offsets from the live target keep the motion attached through scrolling and resizing.
-            Layout target = headers[selection].layoutSnapshot();
-            double remaining = 1 - indicatorProgress.value();
-            start = (int) Math.round(start + (indicatorFromLeft - target.x()) * remaining);
-            end = (int) Math.round(end + (indicatorFromRight - target.x() - target.width()) * remaining);
-            end = Math.max(start, end);
+            double[] offsets = indicatorOffsets(headers[selection].layoutSnapshot());
+            start = (int) Math.round(start + offsets[0]);
+            end = (int) Math.round(end + offsets[1]);
         }
         UiStyle indicator = partStyle("indicator");
         int width = ControlPart.size(indicator, true, end - start, end - start);
