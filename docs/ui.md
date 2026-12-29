@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
@@ -383,7 +383,7 @@ Element chapters = scope -> Ui.column(
 
 - **Layering:** The indicator paints over the tab labels by default. With a negative `z-index`, it paints above the `list` background and beneath every tab. A tab's own background covers it, so keep selected and hovered tabs transparent too.
 - **Equal widths:** `flex-grow: 1; flex-basis: 0` shares the width equally. The parent needs a definite width, such as `fillWidth()` above. A label that doesn't fit its share takes the width it needs and the other tabs split the rest. Scroll arrows appear once the labels no longer fit at all.
-- **Motion:** The initial selection appears without animation. Later changes from the user or from code update the selection and content immediately while the indicator slides from its current position. Render each frame while `isAnimating()` is true. Use `indicatorMotion(null)` to snap to the selected tab.
+- **Motion:** The initial selection appears without animation. Later changes from the user or from code update the selection and content immediately while the indicator slides from its current position. Render each frame while `isAnimating()` is true. Use `indicatorMotion(null)` to snap to the selected tab. While sliding, the indicator ignores `transform`, `opacity` and `visibility` set on `tabs::part(tab)`. Set them on `tabs` or `tabs::part(indicator)` instead.
 
 `indicatorMotion` works for ordinary tabs too. Style an underline with `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` and it slides the same way.
 

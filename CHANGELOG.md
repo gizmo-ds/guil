@@ -26,6 +26,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - A negative `z-index` on `tabs::part(indicator)` paints the indicator beneath the tabs, for example to build [segmented tabs](docs/ui.md#segmented-tabs).
 - `Ui.checkbox()` and `Ui.checkbox(checkedState)` create a checkbox without reserving space for a label.
 - The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
+- Attach a `CssStyleSheet` to one node or the whole UI with `styleSheet(...)`, and target nodes with `id(...)`, `styleType(...)`, `addClass(...)` and `bindClass(...)`.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
 - Inspect global and local stylesheets with `runtime.styleSheet()` and `node.styleSheet()`.
 - Query a node's CSS identity with `id()`, `styleType()`, `hasClass(name)` and `classes()`.
@@ -47,6 +48,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - [`Ui.split(...)`](docs/ui.md#split-panes) lets users resize side-by-side or stacked panes by dragging the divider or using the keyboard.
 - [`Ui.infiniteCanvas(...)`](docs/ui.md#infinite-canvas) supports panning, pointer-centered zoom and optional two-dimensional virtualization.
 - [Graph editors](docs/graph.md#virtualize-cards) can opt into card virtualization with `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)`.
+- `GraphEditor.builder(graph).wheelZoom(min, max, factor)` sets the wheel zoom range and the multiplier per notch.
 - Graph parameters support a `TextContent` label that defaults to the parameter ID.
 - [Wire decorations](docs/graph.md#animate-a-wire) can follow the editor’s exact route for each connection.
 - Hosts can cancel an interrupted gesture without committing it or clearing keyboard focus via `UiRuntime.cancelPointerCapture()`.
@@ -57,6 +59,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `TextNode.runIndexAt(x, y)` and `HostTextNode.runIndexAt(x, y)` return the source run index used by `onRunClick`.
 - `UiNode.nanoTime()` reads the bound host clock.
 - `LayoutOptions.SNAPPED` keeps rounded content still inside whole-pixel boxes when an ancestor lands on a fractional offset.
+- `Length` values can be combined with `plus`, `times`, `min` and `max`, and `Track.calc(...)` uses the result as a grid track size.
 - Combine animations on one node with `bindVisual(channel, state, updater)` and remove individual effects with `unbindVisual(channel)`.
 
 ### Changed
@@ -80,7 +83,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `UiKey` gained standard keyboard constants and `UNKNOWN`, so `switch` expressions covering only the original keys are no longer exhaustive.
 - In the Minecraft example adapter, `MinecraftUi.keyPressed(keyCode, scanCode, modifiers)` now requires the screen's `scanCode` between the key code and modifiers.
 - `GraphTheme.PortPainter` now receives the current node before the port declaration.
-- Checkboxes and switches now emit `UiHost.Feedback.TOGGLE` instead of `CHECKBOX_TOGGLE`.
+- Checkboxes now emit `UiHost.Feedback.TOGGLE` instead of `CHECKBOX_TOGGLE`.
 - The `UiMetrics` constructor now requires the tree indentation as its last argument.
 - CSS now cascades per property on mounted nodes; `CssStyleSheet.styleFor(...)` was removed.
 - `UiStyle` and its builder no longer expose `hoverBackgroundColor`, `pressedBackgroundColor`, `disabledBackgroundColor` or `disabledTextColor`.
@@ -95,7 +98,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `UiTheme.Builder.disabledTextColor`, `focusOutlineColor` and `placeholderColor` now take `Integer` instead of `int`, with `null` following the theme text color.
 - `GraphTheme.Builder.titleColor` and `labelColor` now take `Integer` instead of `int`, and `textShadow` takes `Boolean` instead of `boolean`.
 - `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` now return nullable values, with `null` indicating inheritance.
-- Code compiled against the old signatures of these theme setters or getters must be recompiled to avoid `NoSuchMethodError`.
+- Code compiled against 0.4.0 must be recompiled to avoid `NoSuchMethodError` from the theme methods above and from chained methods on `Checkbox`, `TextField`, `TextArea` and `CustomNode`.
 - `TextField.placeholder()` and `TextArea.placeholder()` now return `TextContent` rather than `String`.
 - `NodeType.title()` and `Port.label()` now return `TextContent` rather than `String`.
 - `TextHorizontalAlign` gained `LEFT` and `RIGHT`, so `switch` expressions covering only the original three values are no longer exhaustive.

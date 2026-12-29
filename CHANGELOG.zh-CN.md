@@ -26,6 +26,7 @@
 - 为 `tabs::part(indicator)` 设置负的 `z-index` 可将指示条画在标签下方，用于制作[分段标签页](docs/ui.zh-CN.md#分段标签页)。
 - `Ui.checkbox()` 和 `Ui.checkbox(checkedState)` 可创建无标签复选框，不再为标签预留空间。
 - [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
+- 可用 `styleSheet(...)` 将 `CssStyleSheet` 挂到单个节点或整个界面，并用 `id(...)`、`styleType(...)`、`addClass(...)` 和 `bindClass(...)` 指定选择器匹配的节点。
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
 - 可用 `runtime.styleSheet()` 和 `node.styleSheet()` 分别读取全局和局部样式表。
 - 可用 `id()`、`styleType()`、`hasClass(name)` 和 `classes()` 查询节点的 CSS 身份。
@@ -47,6 +48,7 @@
 - [`Ui.split(...)`](docs/ui.zh-CN.md#分割面板) 支持左右或上下排列两个面板，可拖动分割条或用键盘调整面板尺寸。
 - [`Ui.infiniteCanvas(...)`](docs/ui.zh-CN.md#无限画布) 支持平移、以指针为中心缩放和可选的二维虚拟化。
 - [图编辑器](docs/graph.zh-CN.md#卡片虚拟化) 可用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight)` 启用卡片虚拟化。
+- 图编辑器可用 `GraphEditor.builder(graph).wheelZoom(min, max, factor)` 设置滚轮缩放的范围和每格倍率。
 - 节点参数支持 `TextContent` 类型的标签，默认使用参数 ID。
 - 图编辑器支持沿实际连线路径绘制[连线动画](docs/graph.zh-CN.md#连线动画)等装饰。
 - 宿主可用 `UiRuntime.cancelPointerCapture()` 取消中断的手势，不触发提交也不清除键盘焦点。
@@ -57,6 +59,7 @@
 - `TextNode.runIndexAt(x, y)` 和 `HostTextNode.runIndexAt(x, y)` 返回与 `onRunClick` 一致的源 run 下标。
 - `UiNode.nanoTime()` 可读取绑定的宿主单调时钟。
 - 使用 `LayoutOptions.SNAPPED` 布局时，祖先节点落在小数坐标上也不会让整像素盒子内取整后的内容偏移。
+- `Length` 可用 `plus`、`times`、`min` 和 `max` 组合计算，并通过 `Track.calc(...)` 用作网格轨道尺寸。
 - 可用 `bindVisual(channel, state, updater)` 在同一节点叠加多个动画，并用 `unbindVisual(channel)` 单独移除某个效果。
 
 ### 变更
@@ -80,7 +83,7 @@
 - `UiKey` 扩充了常用标准键常量和 `UNKNOWN`，原先仅覆盖旧常量的 `switch` 表达式不再穷举。
 - Minecraft 示例适配器中的 `MinecraftUi.keyPressed(keyCode, scanCode, modifiers)` 改为在键码和修饰键之间传入扫描码。
 - `GraphTheme.PortPainter` 在端口声明前新增当前节点参数。
-- 复选框和开关统一发送 `UiHost.Feedback.TOGGLE`，取代 `CHECKBOX_TOGGLE`。
+- 复选框改为发送 `UiHost.Feedback.TOGGLE`，取代 `CHECKBOX_TOGGLE`。
 - `UiMetrics` 构造器的最后一个参数需指定树形控件的缩进宽度。
 - CSS 改为在已挂载的节点上按属性层叠，移除了 `CssStyleSheet.styleFor(...)`。
 - `UiStyle` 及其构建器移除了 `hoverBackgroundColor`、`pressedBackgroundColor`、`disabledBackgroundColor` 和 `disabledTextColor`。
@@ -95,7 +98,7 @@
 - `UiTheme.Builder.disabledTextColor`、`focusOutlineColor` 和 `placeholderColor` 的参数类型由 `int` 改为 `Integer`，传入 `null` 时跟随主题文字颜色。
 - `GraphTheme.Builder.titleColor` 和 `labelColor` 的参数类型由 `int` 改为 `Integer`，`textShadow` 的参数类型由 `boolean` 改为 `Boolean`。
 - `GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 的返回值改为可空，`null` 表示继承。
-- 按上述主题设置或读取方法的旧签名编译的代码需要重新编译，否则调用时会抛出 `NoSuchMethodError`。
+- 基于 0.4.0 编译的代码需要重新编译，否则调用上述主题方法，或 `Checkbox`、`TextField`、`TextArea` 和 `CustomNode` 的链式方法时会抛出 `NoSuchMethodError`。
 - `TextField.placeholder()` 和 `TextArea.placeholder()` 的返回类型由 `String` 改为 `TextContent`。
 - `NodeType.title()` 和 `Port.label()` 的返回类型由 `String` 改为 `TextContent`。
 - `TextHorizontalAlign` 新增 `LEFT` 和 `RIGHT`，只覆盖原有三个值的 `switch` 不再穷尽所有枚举值。
