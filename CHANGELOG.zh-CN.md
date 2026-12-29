@@ -22,6 +22,8 @@
 - `UiKey` 新增字母键、数字键、功能键、小键盘、标点、修饰键和 `UNKNOWN`。
 - `UiKeyEvent` 将宿主提供的原始键码、扫描码和长按重复标记传递给自定义控件和图编辑区域，包括未映射的按键。
 - 新增[开关控件](docs/ui.zh-CN.md#开关)（`Ui.toggleSwitch(...)`），支持绑定布尔状态、可选的外部标签、响应式开关状态文字、键盘操作和滑块动画，可分别自定义滑轨和滑块的样式与绘制器。
+- 标签页的选中指示条可用 `Tabs.indicatorMotion(...)` 滑向新标签。
+- 为 `tabs::part(indicator)` 设置负的 `z-index` 可将指示条画在标签下方，用于制作[分段标签页](docs/ui.zh-CN.md#分段标签页)。
 - `Ui.checkbox()` 和 `Ui.checkbox(checkedState)` 可创建无标签复选框，不再为标签预留空间。
 - [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。

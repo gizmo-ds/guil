@@ -22,6 +22,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `UiKey` adds letters, digits, function keys, keypad keys, punctuation, modifier keys and `UNKNOWN`.
 - `UiKeyEvent` forwards host key codes, scan codes and repeat flags to custom controls and graph surfaces, including unmapped keys.
 - [Switches](docs/ui.md#switches) (`Ui.toggleSwitch(...)`) support boolean state binding, an optional outer label, reactive on/off labels, keyboard controls, animated thumb movement and separate styles and painters for the track and thumb.
+- `Tabs.indicatorMotion(...)` slides the selection indicator to the newly selected tab.
+- A negative `z-index` on `tabs::part(indicator)` paints the indicator beneath the tabs, for example to build [segmented tabs](docs/ui.md#segmented-tabs).
 - `Ui.checkbox()` and `Ui.checkbox(checkedState)` create a checkbox without reserving space for a label.
 - The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.

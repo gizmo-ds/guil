@@ -1351,6 +1351,8 @@ public class UiNode {
     }
 
     boolean paintChildren() { return true; }
+    /** Paints above this node's surface, including a custom one, and beneath its children. */
+    void paintUnderlay(PaintContext context) { }
     void paintOverlay(PaintContext context) { }
 
     final void paintFocusOutline(PaintContext context) {

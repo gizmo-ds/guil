@@ -1360,6 +1360,7 @@ public final class UiRuntime implements AutoCloseable {
                 !enabled, node.geometry.localX(mouseX), node.geometry.localY(mouseY),
                 effectiveTextColor, textShadow, frameTime, theme, opacity, focused == node && enabled && showFocus);
             node.paintAsPart(context);
+            node.paintUnderlay(context);
         }
         UiRect childClip = node.childClip;
         if (!childClip.isEmpty() && node.paintChildren()) {

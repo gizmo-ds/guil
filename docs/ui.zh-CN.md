@@ -364,6 +364,29 @@ Element audio = scope -> {
 
 滑块默认瞬时切换。设置 `thumbMotion` 后，初始值直接显示；后续切换时状态立即生效，滑块从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`，`thumbBounds()` 会随动画更新。调用 `thumbMotion(null)` 可立即停在目标位置。滑轨颜色过渡由 CSS 单独控制。
 
+### 分段标签页
+
+`indicatorMotion` 让标签页的选中指示条滑向新标签，默认瞬时切换。配合 CSS 可把指示条做成分段控件的选中块：
+
+```java
+var segmented = CssStyleSheet.parse("""
+    tabs { width: 100%; }
+    tabs::part(list) { background: #2c2c32; border-radius: 4px; padding: 3px; }
+    tabs::part(tab) { flex-grow: 1; flex-basis: 0; justify-content: center; padding: 6px 12px; background: transparent; }
+    tabs::part(indicator) { z-index: -1; height: 100%; border-radius: 3px; background: #6b6b73; }
+    """);
+Element chapters = scope -> Ui.column(
+    Ui.tabs(new Tabs.Tab("第一章", Ui.text("1")), new Tabs.Tab("第二章", Ui.text("2")), new Tabs.Tab("第三章", Ui.text("3")))
+        .indicatorMotion(Motion.tween(java.time.Duration.ofMillis(200), Easing.EASE_IN_OUT))
+).styleSheet(segmented).style(s -> s.fillWidth());
+```
+
+- **层级：** 指示条默认画在标签文字上方。设置负的 `z-index` 后，它画在 `list` 背景之上、所有标签之下。标签自身的背景会盖住它，因此选中和悬停状态的标签也要保持透明。
+- **等宽：** `flex-grow: 1; flex-basis: 0` 让标签平分宽度，父节点需有确定的宽度，例如上例的 `fillWidth()`。某个标签放不下时会占用所需宽度，其余标签平分剩余空间；总宽仍不够时显示滚动箭头。
+- **动画：** 初始选中项直接显示。之后无论由用户还是代码切换，选中项和内容都立即更新，指示条从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`。调用 `indicatorMotion(null)` 可立即停在目标位置。
+
+`indicatorMotion` 也适用于普通标签页：用 `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` 设置下划线，切换时下划线同样会滑动。
+
 ### 控件部件
 
 所属控件的状态写在 `::part(name)` 之前，部件自身的状态写在其后。`slider:hover::part(thumb)` 在指针悬停于滑块任意位置时选中滑块柄，`slider::part(thumb):hover` 则仅在指针悬停于柄上时生效。
@@ -416,7 +439,7 @@ GUIL 匹配的是已挂载的 UI 节点树，不是 HTML。它不使用浏览器
 - **匹配：** 支持 `*`、类型、ID、类、属性条件、选择器列表、后代、`>`、`+` 和 `~` 组合符。`node.attribute("data-kind", "save")` 可匹配 `[data-kind="save"]`，传入 `null` 移除属性。`:root` 匹配样式表作用域的根节点。`:is()` 和 `:not()` 取参数中最高的优先级，`:where()` 不增加优先级。结构选择器包括 `:empty`、`:first-child`、`:only-child`、`:last-child`、`:nth-child(odd)` 和 `:nth-of-type(2n+1)`。与 `input::placeholder` 不同，`input:placeholder-shown` 选中的是输入框本身。
 - **布局：** Flex、Grid 和 Block 使用 [GUIL 布局引擎](layout.zh-CN.md)。可用 `flex: 1 1 0%`、`flex-flow: row wrap`、`place-items: center`、`repeat(2, minmax(0px, 1fr))`，以及水平 LTR/RTL 布局下的逻辑尺寸与边距（如 `inline-size`、`padding-inline-start`）。长度可按属性使用 `px`、`%`、`em`、`rem`、`ch`、`vw`、`vh`、`vmin`、`vmax`、`calc()`、`min()`、`max()` 和 `clamp()`。`@media` 按逻辑像素判断视口宽高，支持 `min-` 和 `max-`；按容器尺寸切换布局请用[响应式构建器](#响应式布局)。
 - **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。CSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。文本节点支持 `font`、`line-height`、`letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow`、`text-transform`、`text-decoration`、`text-align` 和 `text-shadow`。实际字体和字形绘制取决于宿主。
-- **交互：** `visibility: hidden` 保留布局空间；`pointer-events: none` 允许指针事件穿透。`cursor` 向宿主请求指针形状，`z-index` 控制兄弟节点的绘制和命中顺序。
+- **交互：** `visibility: hidden` 保留布局空间；`pointer-events: none` 允许指针事件穿透。`cursor` 向宿主请求指针形状，`z-index` 控制兄弟节点的绘制和命中顺序，在 `tabs::part(indicator)` 上设为负值可让指示条画在标签下方。
 - **动画：** `transition` 和 `@keyframes` / `animation` 可为 `opacity`、`background-color`、`translate`、等比 `scale` 及受支持的 `transform` 组合制作动画，不支持任意布局属性或旋转。例如：
 
 ```css

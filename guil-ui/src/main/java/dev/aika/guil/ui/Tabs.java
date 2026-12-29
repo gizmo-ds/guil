@@ -26,6 +26,9 @@ import java.util.function.Function;
  * {@link UiKey#LEFT} and {@link UiKey#RIGHT} move visually left and right with wraparound, while
  * {@link UiKey#HOME} and {@link UiKey#END} jump to the first and last tab. The default selection
  * is the first tab.</p>
+ *
+ * <p>The {@code indicator} part paints over the selected tab. Give it a negative CSS {@code z-index}
+ * to paint it beneath every tab instead, for example as the filled surface of a segmented control.</p>
  */
 public final class Tabs extends FluentNode<Tabs> {
     @Override
@@ -95,26 +98,21 @@ public final class Tabs extends FluentNode<Tabs> {
 
         @Override void paintOverlay(PaintContext context) {
             Tabs tabs = (Tabs) partOwner;
-            UiTheme theme = context.theme();
             if (index != tabs.selection || context.visibleBounds().isEmpty()) return;
-            boolean custom = tabs.hasPartPainter(theme, "indicator");
-            if (theme.tabPainter() != null && !custom) return;
-            UiStyle indicator = tabs.partStyle("indicator");
-            int accent = theme.accentColor();
-            if (indicator != UiStyle.DEFAULT || (accent >>> 24) != 0 || custom) {
-                int width = ControlPart.size(indicator, true, bounds.width(), bounds.width());
-                int height = ControlPart.size(indicator, false, bounds.height(), 2);
-                int left = bounds.left() + (bounds.width() - width) / 2;
-                UiRect bar = new UiRect(left, bounds.bottom() - height, left + width, bounds.bottom());
-                PaintContext tab = custom ? tabs.tabContext(context, index, context.visibleBounds()) : context;
-                ControlPart.paint(tab, tabs, "indicator", indicator, bar,
-                    tabs.disabled && (accent >>> 24) != 0 ? theme.disabledTextColor() : accent);
-            }
-            if (runtime.focused() == tabs && !tabs.disabled) {
-                Integer outline = style.focusOutlineColor() != null ? style.focusOutlineColor() : tabs.style.focusOutlineColor();
-                int color = outline != null ? outline : theme.focusOutlineColor();
-                if ((color >>> 24) != 0) drawOutline(context.canvas(), bounds, context.visibleBounds(), color);
-            }
+            boolean beneath = tabs.indicatorBeneathTabs();
+            // While it slides over other tabs, the row paints the indicator and then this outline.
+            if (!beneath && tabs.isAnimating()) return;
+            if (!beneath) tabs.paintIndicator(context, context.visibleBounds());
+            paintFocus(context);
+        }
+
+        void paintFocus(PaintContext context) {
+            Tabs tabs = (Tabs) partOwner;
+            UiTheme theme = context.theme();
+            if (runtime.focused() != tabs || tabs.disabled || !tabs.showsIndicator(theme)) return;
+            Integer outline = style.focusOutlineColor() != null ? style.focusOutlineColor() : tabs.style.focusOutlineColor();
+            int color = outline != null ? outline : theme.focusOutlineColor();
+            if ((color >>> 24) != 0) drawOutline(context.canvas(), bounds, visibleBounds, color);
         }
     }
 
@@ -188,6 +186,20 @@ public final class Tabs extends FluentNode<Tabs> {
             return maxScroll == 0 ? inheritedClip : inheritedClip.intersect(viewport);
         }
 
+        @Override
+        void paintUnderlay(PaintContext context) {
+            Tabs tabs = (Tabs) partOwner;
+            if (tabs.indicatorBeneathTabs()) tabs.paintIndicator(context, clipChildrenTo(context.visibleBounds()));
+        }
+
+        @Override
+        void paintOverlay(PaintContext context) {
+            Tabs tabs = (Tabs) partOwner;
+            if (!tabs.isAnimating() || tabs.indicatorBeneathTabs()) return;
+            tabs.paintIndicator(context, clipChildrenTo(context.visibleBounds()));
+            ((Header) active).paintFocus(context);
+        }
+
         private boolean towardStart(int arrow) { return rtl ? arrow == SCROLL_RIGHT : arrow == SCROLL_LEFT; }
 
         boolean canScroll(int arrow) { return towardStart(arrow) ? scroll > 0 : scroll < maxScroll; }
@@ -216,6 +228,12 @@ public final class Tabs extends FluentNode<Tabs> {
     private int pressedTarget = NONE;
     private State<Integer> boundState;
     private Consumer<Integer> onChange;
+    private Motion indicatorMotion;
+    // Runs from 0 at the captured start edges, in row layout coordinates, to 1 at the selected tab.
+    private MotionTrack indicatorProgress;
+    private double indicatorFromLeft;
+    private double indicatorFromRight;
+    private boolean laidOut;
 
     Tabs(Tab... tabs) {
         this(createParts(tabs));
@@ -274,7 +292,14 @@ public final class Tabs extends FluentNode<Tabs> {
 
     @Override void onMount(UiRuntime owner) { owner.trackThemeLayout(this); }
 
-    @Override void onUnmount() { appliedMetrics = null; }
+    @Override void onAfterLayout() { laidOut = true; }
+
+    @Override void onUnmount() {
+        appliedMetrics = null;
+        laidOut = false;
+        stopIndicator();
+        indicatorProgress = null;
+    }
 
     @Override void applyMetrics(UiMetrics metrics) {
         UiMetrics prior = appliedMetrics;
@@ -361,6 +386,17 @@ public final class Tabs extends FluentNode<Tabs> {
         return this;
     }
 
+    /** Slides the indicator to each newly selected tab. Pass null to move it immediately (the default). */
+    public Tabs indicatorMotion(Motion motion) {
+        checkMutation();
+        indicatorMotion = motion;
+        if (motion == null) stopIndicator();
+        return this;
+    }
+
+    /** Whether the indicator needs another frame from {@link UiRuntime#render(PaintCanvas)}. */
+    public boolean isAnimating() { return indicatorProgress != null && indicatorProgress.active(); }
+
     public Tabs disabled(boolean disabled) { setDisabled(disabled); return this; }
 
     public Tabs disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
@@ -376,6 +412,7 @@ public final class Tabs extends FluentNode<Tabs> {
                 if (i != index) bodies[i].visible(false);
             }
         } else {
+            moveIndicator();
             headers[selection].attribute("aria-selected", null);
             bodies[selection].visible(false);
         }
@@ -387,6 +424,74 @@ public final class Tabs extends FluentNode<Tabs> {
         if (runtime != null) runtime.feedback(UiHost.Feedback.TAB_SELECT, this);
         if (boundState != null) boundState.set(index);
         if (onChange != null) onChange.accept(index);
+    }
+
+    /** Starts from the indicator's rendered position, before {@link #selection} changes. */
+    private void moveIndicator() {
+        // State bindings first run during mount, before there is a position to move from.
+        if (indicatorMotion == null || !laidOut || runtime.isRebinding(this) || headers[selection].bounds.isEmpty()) {
+            stopIndicator();
+            return;
+        }
+        Layout from = headers[selection].layoutSnapshot();
+        double left = from.x();
+        double right = left + from.width();
+        if (isAnimating()) {
+            double remaining = 1 - indicatorProgress.value();
+            left += (indicatorFromLeft - left) * remaining;
+            right += (indicatorFromRight - right) * remaining;
+        }
+        indicatorFromLeft = left;
+        indicatorFromRight = right;
+        if (indicatorProgress == null) indicatorProgress = new MotionTrack(0);
+        else indicatorProgress.snapTo(0);
+        indicatorProgress.retarget(1, indicatorMotion, runtime.nanoTime());
+        runtime.trackPartMotion(indicatorProgress);
+    }
+
+    private void stopIndicator() {
+        if (!isAnimating()) return;
+        indicatorProgress.snapTo(1);
+        runtime.trackPartMotion(indicatorProgress);
+    }
+
+    private boolean indicatorBeneathTabs() {
+        Integer z = partStyle("indicator").property("z-index", Integer.class);
+        return z != null && z < 0;
+    }
+
+    /** A theme's tab painter draws the whole tab, so the built-in indicator and outline are left out. */
+    private boolean showsIndicator(UiTheme theme) {
+        return theme.tabPainter() == null || hasPartPainter(theme, "indicator");
+    }
+
+    /** The indicator at the current animation frame. */
+    UiRect indicatorBounds() {
+        UiRect tab = headers[selection].bounds;
+        if (tab.isEmpty()) return UiRect.EMPTY;
+        int start = tab.left();
+        int end = tab.right();
+        if (isAnimating()) {
+            // Offsets from the live target keep the motion attached through scrolling and resizing.
+            Layout target = headers[selection].layoutSnapshot();
+            double remaining = 1 - indicatorProgress.value();
+            start = (int) Math.round(start + (indicatorFromLeft - target.x()) * remaining);
+            end = (int) Math.round(end + (indicatorFromRight - target.x() - target.width()) * remaining);
+            end = Math.max(start, end);
+        }
+        UiStyle indicator = partStyle("indicator");
+        int width = ControlPart.size(indicator, true, end - start, end - start);
+        int height = ControlPart.size(indicator, false, tab.height(), 2);
+        int left = start + (end - start - width) / 2;
+        return new UiRect(left, tab.bottom() - height, left + width, tab.bottom());
+    }
+
+    private void paintIndicator(PaintContext context, UiRect clip) {
+        UiTheme theme = context.theme();
+        if (clip.isEmpty() || !showsIndicator(theme)) return;
+        int accent = theme.accentColor();
+        ControlPart.paint(tabContext(context, selection, clip), this, "indicator", partStyle("indicator"), indicatorBounds(),
+            disabled && (accent >>> 24) != 0 ? theme.disabledTextColor() : accent);
     }
 
     private int targetAt(double x, double y) {

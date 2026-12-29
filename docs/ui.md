@@ -364,6 +364,29 @@ Use `.partPainter("track", p)` to paint beneath the state text and `.partPainter
 
 The thumb moves instantly unless you supply a `Motion`. The initial value appears without animation. Later changes take effect immediately and the thumb slides from its current position. Render each frame while `isAnimating()` is true; `thumbBounds()` follows the animation. Use `thumbMotion(null)` to snap to the current state. The CSS transition controls the track color separately.
 
+### Segmented tabs
+
+`indicatorMotion` slides the tabs' selection indicator to each newly selected tab. It moves instantly by default. With CSS, the indicator can become the filled surface of a segmented control:
+
+```java
+var segmented = CssStyleSheet.parse("""
+    tabs { width: 100%; }
+    tabs::part(list) { background: #2c2c32; border-radius: 4px; padding: 3px; }
+    tabs::part(tab) { flex-grow: 1; flex-basis: 0; justify-content: center; padding: 6px 12px; background: transparent; }
+    tabs::part(indicator) { z-index: -1; height: 100%; border-radius: 3px; background: #6b6b73; }
+    """);
+Element chapters = scope -> Ui.column(
+    Ui.tabs(new Tabs.Tab("One", Ui.text("1")), new Tabs.Tab("Two", Ui.text("2")), new Tabs.Tab("Three", Ui.text("3")))
+        .indicatorMotion(Motion.tween(java.time.Duration.ofMillis(200), Easing.EASE_IN_OUT))
+).styleSheet(segmented).style(s -> s.fillWidth());
+```
+
+- **Layering:** The indicator paints over the tab labels by default. With a negative `z-index`, it paints above the `list` background and beneath every tab. A tab's own background covers it, so keep selected and hovered tabs transparent too.
+- **Equal widths:** `flex-grow: 1; flex-basis: 0` shares the width equally. The parent needs a definite width, such as `fillWidth()` above. A label that doesn't fit its share takes the width it needs and the other tabs split the rest. Scroll arrows appear once the labels no longer fit at all.
+- **Motion:** The initial selection appears without animation. Later changes from the user or from code update the selection and content immediately while the indicator slides from its current position. Render each frame while `isAnimating()` is true. Use `indicatorMotion(null)` to snap to the selected tab.
+
+`indicatorMotion` works for ordinary tabs too. Style an underline with `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` and it slides the same way.
+
 ### Control parts
 
 Put the owner's state before `::part(name)` and the part's own state after it. `slider:hover::part(thumb)` targets the thumb anywhere the slider is hovered. `slider::part(thumb):hover` targets just the hovered thumb.
@@ -416,7 +439,7 @@ GUIL matches its own mounted UI tree, not HTML. No browser stylesheet, DOM or re
 - **Matching:** Use `*`, type, ID, class, attribute tests, selector lists, descendant, `>`, `+` and `~` combinators. Set `node.attribute("data-kind", "save")` for `[data-kind="save"]`; pass `null` to remove it. `:root` matches the sheet’s scope root. `:is()` and `:not()` use the most specific argument; `:where()` adds no specificity. Structural tests include `:empty`, `:first-child`, `:only-child`, `:last-child`, `:nth-child(odd)` and `:nth-of-type(2n+1)`. `input:placeholder-shown` targets the field, unlike `input::placeholder`.
 - **Layout:** Flex, Grid and Block use [GUIL layout](layout.md). Examples include `flex: 1 1 0%`, `flex-flow: row wrap`, `place-items: center`, `repeat(2, minmax(0px, 1fr))` and logical sizes and edges such as `inline-size` and `padding-inline-start` in horizontal LTR/RTL layout. Lengths include `px`, `%`, `em`, `rem`, `ch`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()` and `clamp()` where the property allows them. `@media` checks viewport width/height in logical pixels, including `min-` and `max-`; use [responsive builders](#responsive-layout) to branch on a container instead.
 - **Paint:** Use named colors, `transparent`, hex, `rgb()` or `hsl()`. Hex alpha comes last: `#33669980` in CSS is `0x80336699` in Java. Use `background` with a color or `linear-gradient(...)`, per-side borders, `border-radius`, `outline` and `box-shadow` for surfaces. Text nodes support `font`, `line-height`, `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow`, `text-transform`, `text-decoration`, `text-align` and `text-shadow`. Actual fonts and glyph rendering depend on the host.
-- **Interaction:** `visibility: hidden` retains layout space; use `pointer-events: none` to let pointer input pass through. `cursor` supplies a host cursor request; `z-index` orders siblings for painting and picking.
+- **Interaction:** `visibility: hidden` retains layout space; use `pointer-events: none` to let pointer input pass through. `cursor` supplies a host cursor request; `z-index` orders siblings for painting and picking. A negative value on `tabs::part(indicator)` paints the indicator beneath the tabs.
 - **Motion:** `transition` and `@keyframes`/`animation` animate `opacity`, `background-color`, `translate`, uniform `scale` and supported `transform` combinations, not arbitrary layout properties or rotation. For example:
 
 ```css
