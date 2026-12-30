@@ -8,6 +8,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Added
 
 - [Trees](docs/ui.md#trees) (`Ui.tree(...)`) support custom prefix and suffix components, optional connector lines (`showLines(true)`), keyboard navigation, independent selection and expansion bindings, CSS parts and theme painters.
@@ -178,7 +180,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `guil-ui` provides reactive state, controls, CSS styling, themes, overlays and animations.
 - Java2D, WebAssembly and Minecraft Fabric 1.20.1 examples, including inventory slot binding and EMI panel exclusions.
 
-[Unreleased]: https://github.com/gizmo-ds/guil/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/gizmo-ds/guil/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/gizmo-ds/guil/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/gizmo-ds/guil/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/gizmo-ds/guil/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/gizmo-ds/guil/tree/0.2.0

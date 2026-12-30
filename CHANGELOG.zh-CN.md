@@ -8,6 +8,8 @@
 
 ## [未发布]
 
+## [0.5.0] - 2026-12-31
+
 ### 新增
 
 - 新增[树形控件](docs/ui.zh-CN.md#树形控件)（`Ui.tree(...)`），支持自定义前后缀组件、可选连接线（`showLines(true)`）、键盘导航、分别绑定选中与展开状态、CSS 部件和主题绘制器。
@@ -178,7 +180,8 @@
 - `guil-ui` 提供响应式状态、内置控件、CSS 样式、主题、弹层和动画。
 - Java2D、WebAssembly 和 Minecraft Fabric 1.20.1 示例，涵盖物品栏槽位绑定和 EMI 面板避让。
 
-[未发布]: https://github.com/gizmo-ds/guil/compare/0.4.0...HEAD
+[未发布]: https://github.com/gizmo-ds/guil/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/gizmo-ds/guil/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/gizmo-ds/guil/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/gizmo-ds/guil/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/gizmo-ds/guil/tree/0.2.0
