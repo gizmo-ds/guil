@@ -339,6 +339,8 @@ For custom layouts, `Ui.colorSwatch(...)` displays a color over a transparency g
 
 ### Segmented tabs
 
+`tabs.tabCount()` includes offscreen tabs. `tabs.header(index)` returns the header node in declaration order, starting at zero, and `tabs.selectedHeader()` returns the current one. A painter can read the header’s `style()` or `visibleBounds()` directly.
+
 `indicatorMotion` slides the tabs' selection indicator to each newly selected tab. It moves instantly by default. With GCSS, the indicator can become the filled surface of a segmented control:
 
 ```java

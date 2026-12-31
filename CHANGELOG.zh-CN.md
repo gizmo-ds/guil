@@ -8,6 +8,10 @@
 
 ## [未发布]
 
+### 新增
+
+- `Tabs` 新增 `tabCount()`、`header(index)` 和 `selectedHeader()`，可获取标签数量、指定标签和当前选中标签的标题节点。
+
 ### 变更
 
 - **破坏性变更：** GUIL 样式语言更名为 [GCSS](docs/ui.zh-CN.md#gcss-样式)，相关 API 也随之更名。

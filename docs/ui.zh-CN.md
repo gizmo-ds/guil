@@ -339,6 +339,8 @@ Ui.colorField(color)
 
 ### 分段标签页
 
+`tabs.tabCount()` 统计所有标签，包括滚动区域外的标签。`tabs.header(index)` 按声明顺序获取标题节点，索引从零开始；`tabs.selectedHeader()` 返回当前选中的标题节点。绘制器可直接读取节点的 `style()` 或 `visibleBounds()`。
+
 `indicatorMotion` 让标签页的选中指示条滑向新标签，默认瞬时切换。配合 GCSS 可把指示条做成分段控件的选中块：
 
 ```java

@@ -8,6 +8,10 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ## [Unreleased]
 
+### Added
+
+- `Tabs` exposes the tab count and individual or selected headers through `tabCount()`, `header(index)` and `selectedHeader()`.
+
 ### Changed
 
 - **Breaking:** GUIL’s stylesheet language is now [GCSS](docs/ui.md#gcss-styles), and the corresponding API names have changed.

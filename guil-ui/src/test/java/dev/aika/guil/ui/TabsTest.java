@@ -51,9 +51,11 @@ class TabsTest {
         }, host(), 300, 200)) {
             Tabs tabs = ref.get();
             assertEquals(0, tabs.selectedIndex());
-            UiNode firstTab = tabs.children().get(0).children().get(0);
+            assertEquals(2, tabs.tabCount());
+            UiNode firstTab = tabs.header(0);
+            assertSame(firstTab, tabs.selectedHeader());
             assertEquals(firstTab.children().get(0).bounds(), firstTab.bounds());
-            assertEquals(firstTab.bounds().right(), tabs.children().get(0).children().get(1).bounds().left());
+            assertEquals(firstTab.bounds().right(), tabs.header(1).bounds().left());
             assertEquals(firstTab.bounds().bottom(), first.bounds().top());
             assertFalse(first.bounds().isEmpty());
             assertTrue(second.bounds().isEmpty());
@@ -82,14 +84,16 @@ class TabsTest {
             return tabs;
         }, host(), 300, 200)) {
             Tabs tabs = ref.get();
-            List<UiNode> headers = tabs.children().get(0).children();
 
-            click(runtime, headers.get(2).bounds());
+            UiNode last = tabs.header(2);
+            click(runtime, last.bounds());
             assertEquals(2, tabs.selectedIndex());
+            assertSame(last, tabs.selectedHeader());
             assertSame(tabs, runtime.focused());
 
             assertTrue(runtime.keyDown(UiKey.RIGHT, 0));
             assertEquals(0, tabs.selectedIndex());
+            assertSame(tabs.header(0), tabs.selectedHeader());
             assertTrue(runtime.keyDown(UiKey.LEFT, 0));
             assertEquals(2, tabs.selectedIndex());
             assertTrue(runtime.keyDown(UiKey.HOME, 0));
@@ -108,15 +112,14 @@ class TabsTest {
             .style(s -> s.widthPercent(100)).onChange(changes::add);
         tabs.theme(PADDED);
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, host, 130, 100)) {
-            List<UiNode> headers = tabs.children().get(0).children();
-            UiNode first = headers.get(0);
-            UiNode last = headers.get(3);
+            UiNode first = tabs.header(0);
+            UiNode last = tabs.header(3);
             int inset = first.bounds().left();
             assertTrue(inset > 0);
             assertTrue(last.visibleBounds().isEmpty());
             UiRect left = new UiRect(0, 0, inset, first.bounds().bottom());
             UiRect right = left.translate(130 - inset, 0);
-            for (int i = 0; i < headers.size() && !last.bounds().equals(last.visibleBounds()); i++) {
+            for (int i = 0; i < tabs.tabCount() && !last.bounds().equals(last.visibleBounds()); i++) {
                 int before = last.bounds().right();
                 click(runtime, right);
                 runtime.layout();
@@ -136,7 +139,7 @@ class TabsTest {
             assertTrue(changes.isEmpty());
             assertTrue(host.events.isEmpty());
 
-            click(runtime, headers.get(2).visibleBounds());
+            click(runtime, tabs.header(2).visibleBounds());
             assertEquals(2, tabs.selectedIndex());
             assertTrue(runtime.keyDown(UiKey.END, 0));
             runtime.layout();
@@ -156,11 +159,10 @@ class TabsTest {
             new Tabs.Tab("Role", fixed(10, 10))).onChange(changes::add);
         tabs.theme(PADDED);
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, host, 110, 100)) {
-            List<UiNode> headers = tabs.children().get(0).children();
             for (int index : List.of(0, 2)) {
                 tabs.selectedIndex(index);
                 runtime.layout();
-                UiNode active = headers.get(index);
+                UiNode active = tabs.header(index);
                 int x = index == 0 ? 105 : 5;
                 click(runtime, new UiRect(x - 2, 0, x + 2, 20));
                 runtime.layout();
@@ -180,8 +182,7 @@ class TabsTest {
         Tabs tabs = new Tabs(new Tabs.Tab("Route", fixed(10, 10)), new Tabs.Tab("Config", fixed(10, 10)),
             new Tabs.Tab("Role", fixed(10, 10))).selectedIndex(2);
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 300, 100)) {
-            List<UiNode> headers = tabs.children().get(0).children();
-            UiNode last = headers.get(2);
+            UiNode last = tabs.header(2);
             int fit = last.bounds().right();
             runtime.resize(fit - 1, 100);
             runtime.layout();
@@ -189,9 +190,9 @@ class TabsTest {
             assertEquals(last.bounds(), last.visibleBounds());
             runtime.resize(fit, 100);
             runtime.layout();
-            assertEquals(0, headers.get(0).bounds().left());
+            assertEquals(0, tabs.header(0).bounds().left());
             assertEquals(fit, last.bounds().right());
-            click(runtime, headers.get(0).bounds());
+            click(runtime, tabs.header(0).bounds());
             assertEquals(0, tabs.selectedIndex());
         }
     }
@@ -212,11 +213,10 @@ class TabsTest {
             return tabs;
         }, host, 300, 200)) {
             Tabs tabs = ref.get();
-            List<UiNode> headers = tabs.children().get(0).children();
 
-            click(runtime, headers.get(0).bounds());
+            click(runtime, tabs.header(0).bounds());
             assertTrue(host.events.isEmpty());
-            click(runtime, headers.get(1).bounds());
+            click(runtime, tabs.header(1).bounds());
             assertEquals(1, tabs.selectedIndex());
             assertEquals(1, stateRef.get().get().intValue());
             assertEquals(List.of(1), changes);
@@ -290,9 +290,8 @@ class TabsTest {
             return tabs;
         }, host, 300, 200)) {
             Tabs tabs = ref.get();
-            List<UiNode> headers = tabs.children().get(0).children();
-            UiRect first = headers.get(0).bounds();
-            UiRect second = headers.get(1).bounds();
+            UiRect first = tabs.header(0).bounds();
+            UiRect second = tabs.header(1).bounds();
 
             assertTrue(runtime.mouseDown(first.left() + 2, first.top() + 2, 0));
             assertTrue(runtime.mouseUp(second.left() + 2, second.top() + 2, 0));
@@ -375,8 +374,7 @@ class TabsTest {
             return clipped;
         }, host(), 300, 200)) {
             Tabs tabs = ref.get();
-            List<UiNode> headers = tabs.children().get(0).children();
-            UiRect second = headers.get(1).bounds();
+            UiRect second = tabs.header(1).bounds();
             assertTrue(second.left() < 60 && second.right() > 60, "header must cross the clip");
 
             assertTrue(runtime.mouseDown(second.left() + 2, second.top() + 2, 0));
@@ -398,5 +396,7 @@ class TabsTest {
         Tabs tabs = new Tabs(new Tabs.Tab("a", shared));
         assertThrows(IndexOutOfBoundsException.class, () -> tabs.selectedIndex(1));
         assertThrows(IndexOutOfBoundsException.class, () -> tabs.selectedIndex(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> tabs.header(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> tabs.header(tabs.tabCount()));
     }
 }

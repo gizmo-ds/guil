@@ -330,7 +330,7 @@ public final class Tabs extends FluentNode<Tabs> {
     public Tabs label(int index, String label) { return label(index, RichText.plain(label)); }
 
     public Tabs label(int index, TextContent label) {
-        UiNode header = headerRow.children.get(index);
+        UiNode header = header(index);
         Labels.update(header, header.children.get(header.children.size() - 1), label);
         return this;
     }
@@ -341,11 +341,23 @@ public final class Tabs extends FluentNode<Tabs> {
 
     /** Binds a rich or native label, replacing the previous binding for this label. */
     public <T> Tabs labelContent(int index, ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        Objects.checkIndex(index, headerRow.children.size());
+        Objects.checkIndex(index, tabCount());
         Objects.requireNonNull(formatter, "formatter must not be null");
         bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
         return this;
     }
+
+    /** Number of tabs, including headers outside the visible strip. */
+    public int tabCount() { return headerRow.children.size(); }
+
+    /**
+     * Returns the header node at the zero-based tab index, in declaration order.
+     * @throws IndexOutOfBoundsException if the index is outside the tab list
+     */
+    public UiNode header(int index) { return headerRow.children.get(index); }
+
+    /** Returns the currently selected header, equivalent to {@code header(selectedIndex())}. */
+    public UiNode selectedHeader() { return headerRow.active; }
 
     /** Currently selected tab index, starting at {@code 0}. */
     public int selectedIndex() { return headerRow.active.index; }
@@ -358,7 +370,7 @@ public final class Tabs extends FluentNode<Tabs> {
 
     /** Two-way binding to the selected index. Out-of-range values are ignored. */
     public Tabs selectedIndex(State<Integer> state) {
-        bindSelectedIndex(state, headerRow.children.size(), this::selectedIndex);
+        bindSelectedIndex(state, tabCount(), this::selectedIndex);
         this.boundState = state;
         return this;
     }
@@ -390,7 +402,7 @@ public final class Tabs extends FluentNode<Tabs> {
 
     private void select(int index, boolean notify) {
         checkMutation();
-        Header next = (Header) headerRow.children.get(index);
+        Header next = (Header) header(index);
         if (next == headerRow.active) return;
         moveIndicator();
         headerRow.active.attribute("aria-selected", null);
@@ -493,8 +505,8 @@ public final class Tabs extends FluentNode<Tabs> {
         if (!headerRow.bounds.contains(x, y)) return NONE;
         if (x < headerRow.viewport.left()) return SCROLL_LEFT;
         if (x >= headerRow.viewport.right()) return SCROLL_RIGHT;
-        for (int i = 0; i < headerRow.children.size(); i++) {
-            UiNode header = headerRow.children.get(i);
+        for (int i = 0; i < tabCount(); i++) {
+            UiNode header = header(i);
             if (header.isEffectivelyVisible() && !"none".equals(header.style.property("pointer-events", String.class))
                     && header.containsPointer(hostX(x), hostY(y))) return i;
         }
@@ -532,7 +544,7 @@ public final class Tabs extends FluentNode<Tabs> {
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
         int rightStep = headerRow.isRtl() ? -1 : 1;
-        int count = headerRow.children.size();
+        int count = tabCount();
         int selection = selectedIndex();
         int target = switch (key) {
             case LEFT -> Math.floorMod(selection - rightStep, count);
@@ -562,7 +574,7 @@ public final class Tabs extends FluentNode<Tabs> {
     }
 
     private PaintContext tabContext(PaintContext context, int index, UiRect clip) {
-        boolean hovered = !disabled && (headerRow.children.get(index).gcssStates() & GcssData.HOVER) != 0;
+        boolean hovered = !disabled && (header(index).gcssStates() & GcssData.HOVER) != 0;
         boolean focused = index == selectedIndex() && runtime.focused() == this;
         return new PaintContext(context.canvas(), this, context.bounds(), clip, hovered, focused,
             index == pressedTarget && hovered && (gcssStates() & GcssData.ACTIVE) != 0, disabled,
