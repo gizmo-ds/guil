@@ -2,6 +2,8 @@
 
 [Back to README](../README.md) · English | [简体中文](layout.zh-CN.md) · [UI runtime](ui.md)
 
+[Sidebar](#keep-a-sidebar-fixed) · [Grid](#span-two-grid-columns) · [Clamped track](#clamp-a-track-between-two-sizes) · [Blocks](#stack-blocks-vertically) · [Badge](#pin-a-badge-to-a-corner) · [Measuring](#remeasure-changed-content) · [Rounding](#keep-centered-content-still)
+
 These snippets need only `guil-layout`. Import `dev.aika.guil.*` and run each example inside a method.
 
 ## Keep a sidebar fixed
@@ -43,6 +45,29 @@ assert value.layout().x() == 88;
 assert value.layout().y() == 32;
 assert value.layout().width() == 212;
 ```
+
+## Clamp a track between two sizes
+
+The sidebar takes 30% of the grid, but never less than 120 or more than 240 pixels.
+
+```java
+var sidebar = Length.percent(30).max(Length.px(120)).min(Length.px(240));
+var nav = Node.leaf();
+var content = Node.leaf();
+var grid = Node.grid(nav, content)
+    .columnTracks(Track.calc(sidebar), Track.fr(1)).fill();
+
+grid.computeLayout(300, 180);
+assert nav.layout().width() == 120;
+
+grid.computeLayout(600, 180);
+assert nav.layout().width() == 180;
+
+grid.computeLayout(1000, 180);
+assert nav.layout().width() == 240;
+```
+
+`Length` values also support `plus` and `times`. `Track.calc` accepts only calculated lengths. If the result is plain pixels or a plain percentage, use `Track.px` or `Track.percent`.
 
 ## Stack blocks vertically
 
@@ -98,3 +123,22 @@ assert row.layout().width() == 40;
 ```
 
 Style and child changes invalidate layout automatically. Read `layout()` again after recomputing to get the new snapshot.
+
+## Keep centered content still
+
+By default, positions round cumulatively from the root, so a fractional ancestor offset can shift content by a pixel inside a box of unchanged size. `LayoutOptions.SNAPPED` rounds content relative to the snapped edge of each whole-pixel box instead.
+
+```java
+var label = Node.leaf().size(30, 9);
+var button = Node.row(label).size(60, 20).center();
+var root = Node.column(button).padding(0.5f);
+var max = AvailableSpace.maxContent();
+
+root.computeLayout(max, max, LayoutOptions.DEFAULT);
+assert label.layout().y() == 5;
+
+root.computeLayout(max, max, LayoutOptions.SNAPPED);
+assert label.layout().y() == 6; // same as without the 0.5 px offset
+```
+
+`UiRuntime` already uses `SNAPPED`. Use `LayoutOptions.UNROUNDED` to read fractional results.

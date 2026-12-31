@@ -2,6 +2,8 @@
 
 [返回首页](../README.zh-CN.md) · [English](layout.md) | 简体中文 · [UI 运行时](ui.zh-CN.md)
 
+[侧栏](#固定侧栏宽度) · [网格](#让标题横跨两列) · [轨道限宽](#限制轨道的最小和最大宽度) · [区块](#让区块上下排列) · [角标](#把角标固定在右上角) · [测量](#内容变化后重新测量) · [取整](#避免居中内容偏移)
+
 只需 `guil-layout`。导入 `dev.aika.guil.*` 后，把各节示例放进方法中运行。
 
 ## 固定侧栏宽度
@@ -43,6 +45,29 @@ assert value.layout().x() == 88;
 assert value.layout().y() == 32;
 assert value.layout().width() == 212;
 ```
+
+## 限制轨道的最小和最大宽度
+
+侧栏占网格宽度的 30%，但不小于 120 像素，也不大于 240 像素。
+
+```java
+var sidebar = Length.percent(30).max(Length.px(120)).min(Length.px(240));
+var nav = Node.leaf();
+var content = Node.leaf();
+var grid = Node.grid(nav, content)
+    .columnTracks(Track.calc(sidebar), Track.fr(1)).fill();
+
+grid.computeLayout(300, 180);
+assert nav.layout().width() == 120;
+
+grid.computeLayout(600, 180);
+assert nav.layout().width() == 180;
+
+grid.computeLayout(1000, 180);
+assert nav.layout().width() == 240;
+```
+
+`Length` 还支持 `plus` 和 `times`。`Track.calc` 只接受计算长度，结果为纯像素或纯百分比时，请改用 `Track.px` 或 `Track.percent`。
 
 ## 让区块上下排列
 
@@ -98,3 +123,22 @@ assert row.layout().width() == 40;
 ```
 
 修改样式或子节点会自动使布局失效。重新计算后，再调用 `layout()` 获取新快照。
+
+## 避免居中内容偏移
+
+默认从根节点开始累积取整，祖先的小数偏移可能让固定尺寸盒子里的内容移动一个像素。`LayoutOptions.SNAPPED` 改为从每个整像素盒子取整后的边缘开始计算内容位置。
+
+```java
+var label = Node.leaf().size(30, 9);
+var button = Node.row(label).size(60, 20).center();
+var root = Node.column(button).padding(0.5f);
+var max = AvailableSpace.maxContent();
+
+root.computeLayout(max, max, LayoutOptions.DEFAULT);
+assert label.layout().y() == 5;
+
+root.computeLayout(max, max, LayoutOptions.SNAPPED);
+assert label.layout().y() == 6; // 与没有 0.5 像素偏移时相同
+```
+
+`UiRuntime` 已默认使用 `SNAPPED`。需要小数结果时，使用 `LayoutOptions.UNROUNDED`。
