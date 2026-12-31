@@ -115,7 +115,9 @@ class GcssParserTest {
         for (String declaration : List.of("font: italic bold 20px/1.5 Wide", "font: inherit",
             "font-size: xx-small", "font-size: x-small", "font-size: small", "font-size: medium", "font-size: large",
             "font-size: x-large", "font-size: xx-large", "font-size: xxx-large", "font-size: larger", "font-size: smaller",
-            "text-align: -webkit-left", "text-align: -webkit-center", "text-align: -webkit-right")) {
+            "text-align: -webkit-left", "text-align: -webkit-center", "text-align: -webkit-right",
+            "text-shadow: 0 0 0", "text-shadow: 1px 2px 3px red", "text-shadow: red 0 0 2px",
+            "text-shadow: 1px 2px, 3px 4px", "text-shadow: 1px red 2px")) {
             diagnostics.clear();
             var kept = parser.parseDeclarations("font-size: 12px; " + declaration + " !important; color: red");
             assertEquals(List.of("font-size", "color"), kept.stream().map(GcssDeclaration::name).toList(), declaration);

@@ -233,7 +233,28 @@ class GcssTypographyTest {
         }
     }
 
-    private record Draw(TextSpan span, int x, int y, int color, double scale) { }
+    @Test
+    void inlineNoneAndInheritedHardShadowOverrideNativeShadowPerRun() {
+        TextNode node = Ui.inlineText(InlineContent.builder().append("a").open("off").append("b").close()
+            .open("hard").open("ink").append("c").close().close().build());
+        UiNode row = Ui.row(node).style(s -> s.textShadow(true)).styleSheet(GcssStyleSheet.parse("""
+            off { text-shadow: none }
+            hard { text-shadow: currentColor -1px 2px }
+            ink { color: red }
+            """));
+        try (var runtime = new UiRuntime(scope -> row, HOST, 100, 30)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(List.of("a", "b", "c", "c"), canvas.texts());
+            assertEquals(List.of(true, false, false, false), canvas.draws.stream().map(Draw::shadow).toList());
+            Draw shadow = canvas.draws.get(2), text = canvas.draws.get(3);
+            assertEquals(0xffff0000, shadow.color);
+            assertEquals(text.x - 1, shadow.x);
+            assertEquals(text.y + 2, shadow.y);
+        }
+    }
+
+    private record Draw(TextSpan span, int x, int y, int color, double scale, boolean shadow) { }
 
     private static final class Canvas implements PaintCanvas {
         final List<Draw> draws = new ArrayList<>();
@@ -241,10 +262,10 @@ class GcssTypographyTest {
         double scale = 1;
         List<String> texts() { return draws.stream().map(d -> d.span.text()).toList(); }
         @Override public void drawSpan(TextSpan span, int x, int y, int color, boolean shadow) {
-            draws.add(new Draw(span, x, y, span.color() == null ? color : span.color(), scale));
+            draws.add(new Draw(span, x, y, span.color() == null ? color : span.color(), scale, shadow));
         }
         @Override public void drawText(String text, int x, int y, int color, boolean shadow) {
-            draws.add(new Draw(TextSpan.of(text), x, y, color, scale));
+            draws.add(new Draw(TextSpan.of(text), x, y, color, scale, shadow));
         }
         @Override public void fillRect(int left, int top, int right, int bottom, int color) {
             if (color == 0xff0000ff) blueLines.add(new UiRect(left, top, right, bottom));

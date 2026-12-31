@@ -68,12 +68,13 @@ final class GcssTextPaint {
     static void draw(PaintCanvas canvas, UiStyle style, TextSpan span, int x, int y, int width, int height,
                      int fallback, boolean shadow, float scale, Glyphs positions) {
         int color = span.color() == null ? fallback : span.color();
-        var shadows = style.property("text-shadow", GcssTypography.Shadows.class);
+        var offset = style.property("text-shadow", GcssTypography.Shadow.class);
+        if (style.textShadow() != null) shadow = style.textShadow();
         if (positions == null) {
-            glyphs(canvas, span, x, y, color, shadow, shadows, scale);
+            glyphs(canvas, span, x, y, color, shadow, offset, scale);
         } else {
             for (int i = 0; i < positions.count; i++) {
-                glyphs(canvas, positions.spans[i], x + positions.offsets[i], y, color, shadow, shadows, scale);
+                glyphs(canvas, positions.spans[i], x + positions.offsets[i], y, color, shadow, offset, scale);
             }
         }
         Integer lines = style.property("text-decoration-line", Integer.class);
@@ -89,27 +90,11 @@ final class GcssTextPaint {
     }
 
     private static void glyphs(PaintCanvas canvas, TextSpan span, int x, int y, int color, boolean shadow,
-                               GcssTypography.Shadows shadows, float scale) {
-        if (shadows != null) {
-            shadow = false;
-            for (int i = shadows.layers().size() - 1; i >= 0; i--) {
-                var layer = shadows.layers().get(i);
-                int left = x + Math.round(layer.x() / scale), top = y + Math.round(layer.y() / scale);
-                int ink = layer.color() == null ? color : layer.color();
-                int blur = Math.round(layer.blur() / (2 * scale));
-                if (blur == 0) drawRun(canvas, span.withColor(ink), left, top, ink, false);
-                else {
-                    // A separable 1:2:1 kernel keeps work bounded on canvases without text filters.
-                    for (int row = -1; row <= 1; row++) {
-                        for (int col = -1; col <= 1; col++) {
-                            int alpha = (ink >>> 24) * (row == 0 ? 2 : 1) * (col == 0 ? 2 : 1) / 16;
-                            if (alpha == 0) continue;
-                            int tint = (ink & 0xffffff) | alpha << 24;
-                            drawRun(canvas, span.withColor(tint), left + col * blur, top + row * blur, tint, false);
-                        }
-                    }
-                }
-            }
+                               GcssTypography.Shadow offset, float scale) {
+        if (offset != null) {
+            int left = x + Math.round(offset.x() / scale), top = y + Math.round(offset.y() / scale);
+            int ink = offset.color() == null ? color : offset.color();
+            drawRun(canvas, span.withColor(ink), left, top, ink, false);
         }
         drawRun(canvas, span, x, y, color, shadow);
     }

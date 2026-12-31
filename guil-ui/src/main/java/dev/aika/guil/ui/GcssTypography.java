@@ -4,7 +4,6 @@ import dev.aika.guil.Length;
 import dev.aika.guil.Size;
 import dev.aika.guil.TextAlign;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -18,8 +17,7 @@ final class GcssTypography {
         "letter-spacing", "white-space", "text-transform", "overflow-wrap", "text-overflow", "text-align"};
     private static final Pattern NUMBER = Pattern.compile("[+]?(?:[0-9]*\\.)?[0-9]+(?:[eE][-+]?[0-9]+)?");
     private record LineHeight(float value, boolean relative) { }
-    record Shadow(float x, float y, float blur, Integer color) { }
-    record Shadows(List<Shadow> layers) { }
+    record Shadow(float x, float y, Integer color) { }
 
     private GcssTypography() { }
 
@@ -62,7 +60,10 @@ final class GcssTypography {
             case "text-decoration-style" -> builder.property(name, keyword(lower, "solid", "double", "dotted", "dashed", "wavy"));
             case "text-decoration-color" -> builder.property(name, lower.equals("currentcolor") ? "currentcolor" : GcssParser.parseColor(lower));
             case "text-decoration-thickness" -> builder.property(name, thickness(lower));
-            case "text-shadow" -> builder.textShadow(false).property(name, shadows(lower));
+            case "text-shadow" -> {
+                builder.textShadow(false);
+                if (!lower.equals("none")) builder.property(name, shadow(lower));
+            }
             case "text-align" -> {
                 if (lower.equals("auto")) builder.textAlign(TextAlign.AUTO);
                 else builder.property(name, TextHorizontalAlign.valueOf(lower.toUpperCase(Locale.ROOT)));
@@ -179,29 +180,13 @@ final class GcssTypography {
             || token.startsWith("min(") || token.startsWith("max(") || token.startsWith("clamp(");
     }
 
-    private static Shadows shadows(String value) {
-        if (value.equals("none")) return new Shadows(List.of());
-        GcssSource source = new GcssSource(value);
-        List<Shadow> shadows = new ArrayList<>();
-        do {
-            float[] lengths = new float[3];
-            int n = 0;
-            String color = null;
-            boolean ended = false;
-            for (String token : GcssParser.splitValues(source.readUntil(","))) {
-                if (numeric(token)) {
-                    if (n == 3 || ended) throw invalid(value);
-                    lengths[n++] = length(token, false);
-                } else if (color == null) {
-                    color = token;
-                    ended = n > 0;
-                } else throw invalid(value);
-            }
-            if (n < 2) throw invalid(value);
-            shadows.add(new Shadow(lengths[0], lengths[1], nonnegative(lengths[2]),
-                color == null || color.equals("currentcolor") ? null : GcssParser.parseColor(color)));
-        } while (source.take(','));
-        return new Shadows(List.copyOf(shadows));
+    private static Shadow shadow(String value) {
+        List<String> parts = GcssParser.splitValues(value);
+        if (parts.size() != 2 && parts.size() != 3) throw invalid(value);
+        int start = parts.size() == 3 && !numeric(parts.get(0)) ? 1 : 0;
+        String color = parts.size() == 2 ? "currentcolor" : parts.get(start == 0 ? 2 : 0);
+        return new Shadow(length(parts.get(start), false), length(parts.get(start + 1), false),
+            color.equals("currentcolor") ? null : GcssParser.parseColor(color));
     }
 
     static float scale(UiStyle style, TextMeasurer measurer) {

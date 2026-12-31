@@ -17,6 +17,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 - GCSS no longer supports the `~` sibling combinator.
 - GCSS no longer supports the `:*-of-type` pseudo-classes.
+- GCSS `text-shadow` now accepts only `none` or one shadow without a blur radius.
 - GCSS no longer supports the `font` shorthand.
 - GCSS `font-size` now takes lengths or percentages instead of size keywords.
 - GCSS `text-align` no longer accepts `-webkit-left`, `-webkit-center` or `-webkit-right`.
