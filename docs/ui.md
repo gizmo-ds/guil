@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [Controls](#controls) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
@@ -260,65 +260,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 - `TextNode` and `HostTextNode` use a positive, finite `float` for text scale, e.g. `node.scale(1.25f)`. This changes both layout and glyph size.
 - Use `Ui.inlineText(content)` or `Ui.inlineText(state, formatter)` for semantic text. `node.inlineContent()` reads the source tree; `node.inlineContent(next)` replaces it in place. Setting `text(...)` or `richText(...)` clears the tree and the getter returns `null`.
 
-## CSS styles
-
-Parse a sheet once and attach it to a subtree. Replace `settings` in the host example with `form` and pass the pointer coordinates to `runtime.render(canvas, mouseX, mouseY)` to see hover styles.
-
-```java
-var sheet = CssStyleSheet.parse("""
-    #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
-    input { border: 1px solid #637382; padding: 4px; }
-    checkbox::part(indicator) { border: 1px solid #637382; }
-    checkbox:checked::part(mark) { background: var(--accent); }
-    :focus-visible { outline: 2px solid var(--accent); }
-    #profile.bright { --accent: #2266aa; }
-    panel > button { height: 22px; }
-    button.primary { background-color: var(--accent); color: #ffffff;
-        border-radius: 4px; transition: background-color 120ms ease; }
-    @media (max-width: 320px) { #profile { gap: 3px; } }
-    button.primary:hover { background-color: #487fa8; }
-    input::placeholder, textarea::placeholder { color: var(--hint, #94a8bd); }
-    """);
-Element form = scope -> {
-    var name = scope.state("");
-    var bright = scope.state(false);
-    return Ui.column(
-        Ui.textField(name).placeholder("Name"),
-        Ui.checkbox("Bright", bright),
-        Ui.button("Clear").addClass("primary").onClick(() -> name.set(""))
-    ).styleType("panel").id("profile").bindClass("bright", bright)
-        .style("padding: 8px;").styleSheet(sheet);
-};
-```
-
-- **Scope:** A node sheet matches that node and its descendants, not its siblings. Use `runtime.styleSheet(sheet)` to include the whole UI and overlays, or `runtime.styleSheet(null)` to remove the global sheet. Matching starts on mount; read `node.style()` on the mounted node for its computed `UiStyle`.
-- **Inspection:** `runtime.styleSheet()` reads the global sheet; `node.styleSheet()` reads only the sheet attached directly to that node. Both return `null` when unset. `node.styleType()` returns the effective CSS type and `node.id()` the ID or `null`. Use `node.hasClass(name)` for a membership check or `node.classes()` for an immutable snapshot.
-- **Selectors:** `panel > button` requires a direct child; `panel button` also reaches buttons inside a row. Built-in types include `row`, `column`, `button`, `checkbox`, `input` (`TextField`) and `textarea` (`TextArea`). `styleType("panel")` replaces the column's selector type, not its layout. Change classes with `addClass`, `removeClass`, `toggleClass("bright", flag)` or a state binding as above. [Markdown blocks](markdown.md#themes) also have types, e.g. `markdown h1`.
-- **Interaction:** `:hover` matches the pointer target and its ancestors. Use `:active` while pressed, `:focus`, `:focus-visible`, `:focus-within`, `:enabled`, `:disabled` or `:checked` for other states. `input::placeholder` colors the empty field's hint, not typed text. Prefer color changes on hover: resizing the target can move it out from under the pointer.
-- **Variables:** Custom properties (`--accent`) inherit down the tree. Checking Bright changes the button's background without replacing the sheet. `var(--hint, #94a8bd)` uses the fallback for a missing or cyclic variable; fallbacks can nest, e.g. `var(--hint, var(--accent))`. A variable referencing another variable resolves where it is defined, before inheritance.
-- **Cascade:** Each property has its own winner. Among normal sheet rules, compare IDs, then classes and pseudo-classes, then types and pseudo-elements; later declarations win ties. A hover rule changing only the background leaves the button's height and text color intact. Component defaults from `defaultStyle(s -> s.height(20))` yield to the sheet. Inline CSS (`style(String)` with declarations only) and Java styles (`style(s -> s.height(24))` or `style(UiStyle)`) override normal sheet declarations. A sheet rule `button { height: 30px !important; }` beats even the Java height. Use `inherit`, `initial` or `unset` to request the parent value, initial value or normal inheritance behavior respectively.
-
-### Compose stylesheets and edit variables
-
-`CssStyleSheet.combine(base, overrides)` accepts compiled sheets in source order, either as arguments or as a list. Later sheets win ties under the usual cascade. Use `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` to switch the theme and global sheet together before the next layout. Mounted nodes and bindings survive the switch.
-
-Use `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` to update inline variables together while keeping other declarations. `null` removes the inline override. Changes take effect only if the callback returns normally. Read the resolved value with `panel.computedStyle().variable("--accent")`.
-
-### Computed styles and typed properties
-
-`node.computedStyle()` and `part.computedStyle()` return immutable snapshots. Use `values()` for the `UiStyle` and query canonical longhands such as `background-color` for provenance.
-
-- `origin("color")` identifies the winning local declaration (`COMPONENT_DEFAULT`, `STYLESHEET`, `INLINE`, `JAVA` or `NONE`). `specified("color")` checks for a sheet, inline or Java declaration, excluding component defaults.
-- `source("color")` reports how the value was obtained (`SPECIFIED`, `INHERITED` or `INITIAL`). For example, inline `color: inherit` on a child has origin `INLINE` and source `INHERITED`.
-- `sameValues(other)` compares values. `layoutDiffers(other)` checks box layout and registered layout properties. Text measurement also depends on font metrics.
-
-Variables need no registration. For a typed extension, register the same `CssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.computedStyle().get(accent)` in a painter to get the current node’s or part’s typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
-
-```java
-var accent = CssProperty.builder("accent-color", CssParser::parseColor)
-    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
-var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
-```
+## Controls
 
 ### Form states
 
@@ -386,6 +328,66 @@ Element chapters = scope -> Ui.column(
 - **Motion:** The initial selection appears without animation. Later changes from the user or from code update the selection and content immediately while the indicator slides from its current position. Render each frame while `isAnimating()` is true. Use `indicatorMotion(null)` to snap to the selected tab. While sliding, the indicator ignores `transform`, `opacity` and `visibility` set on `tabs::part(tab)`. Set them on `tabs` or `tabs::part(indicator)` instead.
 
 `indicatorMotion` works for ordinary tabs too. Style an underline with `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` and it slides the same way.
+
+## CSS styles
+
+Parse a sheet once and attach it to a subtree. Replace `settings` in the host example with `form` and pass the pointer coordinates to `runtime.render(canvas, mouseX, mouseY)` to see hover styles.
+
+```java
+var sheet = CssStyleSheet.parse("""
+    #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
+    input { border: 1px solid #637382; padding: 4px; }
+    checkbox::part(indicator) { border: 1px solid #637382; }
+    checkbox:checked::part(mark) { background: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); }
+    #profile.bright { --accent: #2266aa; }
+    panel > button { height: 22px; }
+    button.primary { background-color: var(--accent); color: #ffffff;
+        border-radius: 4px; transition: background-color 120ms ease; }
+    @media (max-width: 320px) { #profile { gap: 3px; } }
+    button.primary:hover { background-color: #487fa8; }
+    input::placeholder, textarea::placeholder { color: var(--hint, #94a8bd); }
+    """);
+Element form = scope -> {
+    var name = scope.state("");
+    var bright = scope.state(false);
+    return Ui.column(
+        Ui.textField(name).placeholder("Name"),
+        Ui.checkbox("Bright", bright),
+        Ui.button("Clear").addClass("primary").onClick(() -> name.set(""))
+    ).styleType("panel").id("profile").bindClass("bright", bright)
+        .style("padding: 8px;").styleSheet(sheet);
+};
+```
+
+- **Scope:** A node sheet matches that node and its descendants, not its siblings. Use `runtime.styleSheet(sheet)` to include the whole UI and overlays, or `runtime.styleSheet(null)` to remove the global sheet. Matching starts on mount; read `node.style()` on the mounted node for its computed `UiStyle`.
+- **Inspection:** `runtime.styleSheet()` reads the global sheet; `node.styleSheet()` reads only the sheet attached directly to that node. Both return `null` when unset. `node.styleType()` returns the effective CSS type and `node.id()` the ID or `null`. Use `node.hasClass(name)` for a membership check or `node.classes()` for an immutable snapshot.
+- **Selectors:** `panel > button` requires a direct child; `panel button` also reaches buttons inside a row. Built-in types include `row`, `column`, `button`, `checkbox`, `input` (`TextField`) and `textarea` (`TextArea`). `styleType("panel")` replaces the column's selector type, not its layout. Change classes with `addClass`, `removeClass`, `toggleClass("bright", flag)` or a state binding as above. [Markdown blocks](markdown.md#themes) also have types, e.g. `markdown h1`.
+- **Interaction:** `:hover` matches the pointer target and its ancestors. Use `:active` while pressed, `:focus`, `:focus-visible`, `:focus-within`, `:enabled`, `:disabled` or `:checked` for other states. `input::placeholder` colors the empty field's hint, not typed text. Prefer color changes on hover: resizing the target can move it out from under the pointer.
+- **Variables:** Custom properties (`--accent`) inherit down the tree. Checking Bright changes the button's background without replacing the sheet. `var(--hint, #94a8bd)` uses the fallback for a missing or cyclic variable; fallbacks can nest, e.g. `var(--hint, var(--accent))`. A variable referencing another variable resolves where it is defined, before inheritance.
+- **Cascade:** Each property has its own winner. Among normal sheet rules, compare IDs, then classes and pseudo-classes, then types and pseudo-elements; later declarations win ties. A hover rule changing only the background leaves the button's height and text color intact. Component defaults from `defaultStyle(s -> s.height(20))` yield to the sheet. Inline CSS (`style(String)` with declarations only) and Java styles (`style(s -> s.height(24))` or `style(UiStyle)`) override normal sheet declarations. A sheet rule `button { height: 30px !important; }` beats even the Java height. Use `inherit`, `initial` or `unset` to request the parent value, initial value or normal inheritance behavior respectively.
+
+### Compose stylesheets and edit variables
+
+`CssStyleSheet.combine(base, overrides)` accepts compiled sheets in source order, either as arguments or as a list. Later sheets win ties under the usual cascade. Use `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` to switch the theme and global sheet together before the next layout. Mounted nodes and bindings survive the switch.
+
+Use `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` to update inline variables together while keeping other declarations. `null` removes the inline override. Changes take effect only if the callback returns normally. Read the resolved value with `panel.computedStyle().variable("--accent")`.
+
+### Computed styles and typed properties
+
+`node.computedStyle()` and `part.computedStyle()` return immutable snapshots. Use `values()` for the `UiStyle` and query canonical longhands such as `background-color` for provenance.
+
+- `origin("color")` identifies the winning local declaration (`COMPONENT_DEFAULT`, `STYLESHEET`, `INLINE`, `JAVA` or `NONE`). `specified("color")` checks for a sheet, inline or Java declaration, excluding component defaults.
+- `source("color")` reports how the value was obtained (`SPECIFIED`, `INHERITED` or `INITIAL`). For example, inline `color: inherit` on a child has origin `INLINE` and source `INHERITED`.
+- `sameValues(other)` compares values. `layoutDiffers(other)` checks box layout and registered layout properties. Text measurement also depends on font metrics.
+
+Variables need no registration. For a typed extension, register the same `CssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.computedStyle().get(accent)` in a painter to get the current node’s or part’s typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
+
+```java
+var accent = CssProperty.builder("accent-color", CssParser::parseColor)
+    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
+var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
+```
 
 ### Control parts
 

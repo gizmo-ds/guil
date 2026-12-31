@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [无限画布](#无限画布) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [无限画布](#无限画布) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [控件](#控件) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 无预设样式的控件
 
@@ -260,65 +260,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 - `TextNode` 和 `HostTextNode` 的文字缩放系数为正且有限的 `float`，例如 `node.scale(1.25f)`，同时影响布局和字形大小。
 - 用 `Ui.inlineText(content)` 创建语义文字，或用 `Ui.inlineText(state, formatter)` 绑定状态。`node.inlineContent()` 读取源元素树，`node.inlineContent(next)` 原地替换它。调用 `text(...)` 或 `richText(...)` 后，元素树被清除，读取时返回 `null`。
 
-## CSS 样式
-
-样式表只需解析一次，再挂到子树根节点。将接入宿主示例中的 `settings` 换成 `form`，渲染时通过 `runtime.render(canvas, mouseX, mouseY)` 传入指针坐标即可看到悬停效果。
-
-```java
-var sheet = CssStyleSheet.parse("""
-    #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
-    input { border: 1px solid #637382; padding: 4px; }
-    checkbox::part(indicator) { border: 1px solid #637382; }
-    checkbox:checked::part(mark) { background: var(--accent); }
-    :focus-visible { outline: 2px solid var(--accent); }
-    #profile.bright { --accent: #2266aa; }
-    panel > button { height: 22px; }
-    button.primary { background-color: var(--accent); color: #ffffff;
-        border-radius: 4px; transition: background-color 120ms ease; }
-    @media (max-width: 320px) { #profile { gap: 3px; } }
-    button.primary:hover { background-color: #487fa8; }
-    input::placeholder, textarea::placeholder { color: var(--hint, #94a8bd); }
-    """);
-Element form = scope -> {
-    var name = scope.state("");
-    var bright = scope.state(false);
-    return Ui.column(
-        Ui.textField(name).placeholder("姓名"),
-        Ui.checkbox("明亮", bright),
-        Ui.button("清空").addClass("primary").onClick(() -> name.set(""))
-    ).styleType("panel").id("profile").bindClass("bright", bright)
-        .style("padding: 8px;").styleSheet(sheet);
-};
-```
-
-- **作用域：** 节点样式表可匹配该节点及其后代，不影响兄弟节点。`runtime.styleSheet(sheet)` 设置包含浮层的全局样式表，`runtime.styleSheet(null)` 将其移除。选择器从挂载时开始匹配，挂载后用 `node.style()` 读取计算得到的 `UiStyle`。
-- **查询：** `runtime.styleSheet()` 读取全局样式表，`node.styleSheet()` 只读取直接挂在该节点上的样式表，未设置时均返回 `null`。`node.styleType()` 返回实际参与匹配的 CSS 类型，`node.id()` 返回 ID 或 `null`。用 `node.hasClass(name)` 判断单个类名是否存在，或用 `node.classes()` 获取不可修改的类名快照。
-- **选择器：** `panel > button` 只匹配直接子节点，`panel button` 也能匹配嵌在行内的按钮。内置类型包括 `row`、`column`、`button`、`checkbox`、`input`（`TextField`）和 `textarea`（`TextArea`）。`styleType("panel")` 替换列的选择器类型，不改变布局。用 `addClass`、`removeClass`、`toggleClass("bright", flag)` 或上例的状态绑定调整类名。[Markdown 块](markdown.zh-CN.md#主题)也有语义类型，如 `markdown h1`。
-- **交互：** `:hover` 匹配指针命中的节点及其祖先。按下时用 `:active`，其他状态可用 `:focus`、`:focus-visible`、`:focus-within`、`:enabled`、`:disabled`、`:checked`。`input::placeholder` 仅设置空输入框的占位文字颜色，不影响已输入的文字。悬停时建议只改颜色，改变尺寸可能让指针离开目标。
-- **变量：** 自定义属性（如 `--accent`）沿节点树继承。勾选“明亮”即可切换按钮背景，无需替换样式表。变量未定义或存在循环引用时，`var(--hint, #94a8bd)` 使用备用值；备用值也能嵌套，如 `var(--hint, var(--accent))`。变量之间的引用在定义处解析，再将结果传给后代。
-- **层叠：** 每个属性独立决定取值。普通样式表规则依次比较 ID 数量、类与伪类数量、类型与伪元素数量，同等优先级下后声明的胜出。悬停规则只改背景，因此保留按钮高度和文字颜色。组件通过 `defaultStyle(s -> s.height(20))` 提供的默认值可被样式表覆盖。内联 CSS（`style(String)`，只写声明）和 Java 样式（`style(s -> s.height(24))` 或 `style(UiStyle)`）优先于普通样式表声明。样式表中的 `button { height: 30px !important; }` 甚至能覆盖 Java 设置的高度。`inherit`、`initial`、`unset` 分别表示使用父节点值、初始值或按属性本身的继承规则取值。
-
-### 组合样式表与修改变量
-
-`CssStyleSheet.combine(base, overrides)` 按传入顺序合并已编译的样式表，也可传入列表。层叠优先级相同时，靠后的声明胜出。用 `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` 在下次布局前同时切换主题和全局样式表，保留已挂载的节点与绑定。
-
-用 `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` 批量修改内联变量，保留其他声明。传入 `null` 可移除内联覆盖。只有回调正常返回时更改才会生效。用 `panel.computedStyle().variable("--accent")` 读取解析后的值。
-
-### 计算样式与类型化属性
-
-`node.computedStyle()` 和 `part.computedStyle()` 返回不可变快照。用 `values()` 获取 `UiStyle`，查询来源时使用 `background-color` 等规范的长写属性名。
-
-- `origin("color")` 返回当前节点上胜出的声明来源（`COMPONENT_DEFAULT`、`STYLESHEET`、`INLINE`、`JAVA` 或 `NONE`）。`specified("color")` 检查样式表、内联或 Java 声明，不计组件默认值。
-- `source("color")` 表示取值方式（`SPECIFIED`、`INHERITED` 或 `INITIAL`）。例如，子节点内联声明 `color: inherit` 时，声明来源为 `INLINE`，取值方式为 `INHERITED`。
-- `sameValues(other)` 比较属性值。`layoutDiffers(other)` 比较盒布局和已注册的布局属性。文本测量还取决于字体度量。
-
-变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `CssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.computedStyle().get(accent)` 读取当前节点或部件的类型化属性值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
-
-```java
-var accent = CssProperty.builder("accent-color", CssParser::parseColor)
-    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
-var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
-```
+## 控件
 
 ### 表单状态
 
@@ -386,6 +328,66 @@ Element chapters = scope -> Ui.column(
 - **动画：** 初始选中项直接显示。之后无论由用户还是代码切换，选中项和内容都立即更新，指示条从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`。调用 `indicatorMotion(null)` 可立即停在目标位置。滑动期间，`tabs::part(tab)` 上的 `transform`、`opacity` 和 `visibility` 对指示条不生效，请改为设置在 `tabs` 或 `tabs::part(indicator)` 上。
 
 `indicatorMotion` 也适用于普通标签页：用 `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` 设置下划线，切换时下划线同样会滑动。
+
+## CSS 样式
+
+样式表只需解析一次，再挂到子树根节点。将接入宿主示例中的 `settings` 换成 `form`，渲染时通过 `runtime.render(canvas, mouseX, mouseY)` 传入指针坐标即可看到悬停效果。
+
+```java
+var sheet = CssStyleSheet.parse("""
+    #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
+    input { border: 1px solid #637382; padding: 4px; }
+    checkbox::part(indicator) { border: 1px solid #637382; }
+    checkbox:checked::part(mark) { background: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); }
+    #profile.bright { --accent: #2266aa; }
+    panel > button { height: 22px; }
+    button.primary { background-color: var(--accent); color: #ffffff;
+        border-radius: 4px; transition: background-color 120ms ease; }
+    @media (max-width: 320px) { #profile { gap: 3px; } }
+    button.primary:hover { background-color: #487fa8; }
+    input::placeholder, textarea::placeholder { color: var(--hint, #94a8bd); }
+    """);
+Element form = scope -> {
+    var name = scope.state("");
+    var bright = scope.state(false);
+    return Ui.column(
+        Ui.textField(name).placeholder("姓名"),
+        Ui.checkbox("明亮", bright),
+        Ui.button("清空").addClass("primary").onClick(() -> name.set(""))
+    ).styleType("panel").id("profile").bindClass("bright", bright)
+        .style("padding: 8px;").styleSheet(sheet);
+};
+```
+
+- **作用域：** 节点样式表可匹配该节点及其后代，不影响兄弟节点。`runtime.styleSheet(sheet)` 设置包含浮层的全局样式表，`runtime.styleSheet(null)` 将其移除。选择器从挂载时开始匹配，挂载后用 `node.style()` 读取计算得到的 `UiStyle`。
+- **查询：** `runtime.styleSheet()` 读取全局样式表，`node.styleSheet()` 只读取直接挂在该节点上的样式表，未设置时均返回 `null`。`node.styleType()` 返回实际参与匹配的 CSS 类型，`node.id()` 返回 ID 或 `null`。用 `node.hasClass(name)` 判断单个类名是否存在，或用 `node.classes()` 获取不可修改的类名快照。
+- **选择器：** `panel > button` 只匹配直接子节点，`panel button` 也能匹配嵌在行内的按钮。内置类型包括 `row`、`column`、`button`、`checkbox`、`input`（`TextField`）和 `textarea`（`TextArea`）。`styleType("panel")` 替换列的选择器类型，不改变布局。用 `addClass`、`removeClass`、`toggleClass("bright", flag)` 或上例的状态绑定调整类名。[Markdown 块](markdown.zh-CN.md#主题)也有语义类型，如 `markdown h1`。
+- **交互：** `:hover` 匹配指针命中的节点及其祖先。按下时用 `:active`，其他状态可用 `:focus`、`:focus-visible`、`:focus-within`、`:enabled`、`:disabled`、`:checked`。`input::placeholder` 仅设置空输入框的占位文字颜色，不影响已输入的文字。悬停时建议只改颜色，改变尺寸可能让指针离开目标。
+- **变量：** 自定义属性（如 `--accent`）沿节点树继承。勾选“明亮”即可切换按钮背景，无需替换样式表。变量未定义或存在循环引用时，`var(--hint, #94a8bd)` 使用备用值；备用值也能嵌套，如 `var(--hint, var(--accent))`。变量之间的引用在定义处解析，再将结果传给后代。
+- **层叠：** 每个属性独立决定取值。普通样式表规则依次比较 ID 数量、类与伪类数量、类型与伪元素数量，同等优先级下后声明的胜出。悬停规则只改背景，因此保留按钮高度和文字颜色。组件通过 `defaultStyle(s -> s.height(20))` 提供的默认值可被样式表覆盖。内联 CSS（`style(String)`，只写声明）和 Java 样式（`style(s -> s.height(24))` 或 `style(UiStyle)`）优先于普通样式表声明。样式表中的 `button { height: 30px !important; }` 甚至能覆盖 Java 设置的高度。`inherit`、`initial`、`unset` 分别表示使用父节点值、初始值或按属性本身的继承规则取值。
+
+### 组合样式表与修改变量
+
+`CssStyleSheet.combine(base, overrides)` 按传入顺序合并已编译的样式表，也可传入列表。层叠优先级相同时，靠后的声明胜出。用 `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` 在下次布局前同时切换主题和全局样式表，保留已挂载的节点与绑定。
+
+用 `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` 批量修改内联变量，保留其他声明。传入 `null` 可移除内联覆盖。只有回调正常返回时更改才会生效。用 `panel.computedStyle().variable("--accent")` 读取解析后的值。
+
+### 计算样式与类型化属性
+
+`node.computedStyle()` 和 `part.computedStyle()` 返回不可变快照。用 `values()` 获取 `UiStyle`，查询来源时使用 `background-color` 等规范的长写属性名。
+
+- `origin("color")` 返回当前节点上胜出的声明来源（`COMPONENT_DEFAULT`、`STYLESHEET`、`INLINE`、`JAVA` 或 `NONE`）。`specified("color")` 检查样式表、内联或 Java 声明，不计组件默认值。
+- `source("color")` 表示取值方式（`SPECIFIED`、`INHERITED` 或 `INITIAL`）。例如，子节点内联声明 `color: inherit` 时，声明来源为 `INLINE`，取值方式为 `INHERITED`。
+- `sameValues(other)` 比较属性值。`layoutDiffers(other)` 比较盒布局和已注册的布局属性。文本测量还取决于字体度量。
+
+变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `CssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.computedStyle().get(accent)` 读取当前节点或部件的类型化属性值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
+
+```java
+var accent = CssProperty.builder("accent-color", CssParser::parseColor)
+    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
+var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
+```
 
 ### 控件部件
 
