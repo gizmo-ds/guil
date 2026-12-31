@@ -65,11 +65,15 @@ final class TreeIndex {
     boolean branch(int i) { return lastChild(i) >= 0; }
     boolean expanded(int i) { return expanded[i]; }
 
-    void expanded(int i, boolean value) {
-        if (expanded[i] == value || !branch(i)) return;
+    boolean expanded(int i, boolean value) {
+        if (expanded[i] == value || !branch(i)) return false;
         expanded[i] = value;
         if (visibility != null) visibility.add(1, 0, visibility.base, i + 1, ends[i], value ? -1 : 1);
+        return true;
     }
+
+    /** From a visible item, skip collapsed descendants without a rank lookup. */
+    int next(int i) { return expanded[i] ? i + 1 : ends[i]; }
 
     private Visibility visibility() {
         if (visibility == null) visibility = new Visibility();

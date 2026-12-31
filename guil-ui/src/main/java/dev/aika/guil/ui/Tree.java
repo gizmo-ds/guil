@@ -176,18 +176,17 @@ public final class Tree extends FluentNode<Tree> {
         if (prefix != null) content.add(prefix);
         content.add(label);
         if (suffix != null) content.add(suffix);
-        Row row = new Row(index, depth, model.end(index), indicator, prefix, label, suffix, content);
-        row.expanded = model.expanded(index);
+        Row row = new Row(index, depth, indicator, prefix, label, suffix, content);
         row.partOf(this, "row");
         indicator.partOf(this, "indicator");
         if (prefix != null) prefix.partOf(this, "prefix").inputEnabled(!disabled);
         label.partOf(this, "label");
         if (suffix != null) suffix.partOf(this, "suffix").inputEnabled(!disabled);
-        if (row.branch()) row.attribute("aria-expanded", Boolean.toString(row.expanded));
+        if (row.branch()) row.attribute("aria-expanded", Boolean.toString(row.expanded()));
         if (selection == index) row.attribute("aria-selected", "true");
         if (viewport == null) {
             int parent = model.parent(index);
-            if (parent >= 0 && (!rows[parent].visible || !rows[parent].expanded)) row.visible(false);
+            if (parent >= 0 && (!rows[parent].visible || !model.expanded(parent))) row.visible(false);
         }
         return row;
     }
@@ -228,7 +227,7 @@ public final class Tree extends FluentNode<Tree> {
     private int indicatorWidth(boolean branch) { return branch || leafIndent < 0 ? indent : leafIndent; }
 
     private void applyIndent(Row row) {
-        applyWidth(row.children.get(0), row.depth * indent);
+        applyWidth(row.children.get(0), model.depth(row.index) * indent);
         applyWidth(row.indicator, indicatorWidth(row.branch()));
     }
 
@@ -330,18 +329,14 @@ public final class Tree extends FluentNode<Tree> {
     public Tree expanded(int index, boolean expanded) {
         checkMutation();
         Row row = rows[Objects.checkIndex(index, rows.length)];
-        if (!model.branch(index) || model.expanded(index) == expanded) return this;
-        model.expanded(index, expanded);
+        if (!model.expanded(index, expanded)) return this;
         if (viewport != null) viewport.invalidateWindow();
         if (row == null) return this;
-        row.expanded = expanded;
         row.attribute("aria-expanded", Boolean.toString(expanded));
         if (viewport == null && row.visible) {
             // Descendants of a collapsed child are already hidden.
-            for (int i = index + 1; i < row.end;) {
-                Row child = rows[i];
-                child.visible(expanded);
-                i = child.expanded ? i + 1 : child.end;
+            for (int i = index + 1, end = model.end(index); i < end; i = model.next(i)) {
+                rows[i].visible(expanded);
             }
         }
         return this;
@@ -402,7 +397,7 @@ public final class Tree extends FluentNode<Tree> {
             Row row = (Row) mounted.get(i);
             if (row.isEffectivelyVisible() && row.containsPointer(hx, hy)
                     && !"none".equals(row.style.property("pointer-events", String.class))) return row;
-            i = viewport != null || row.expanded ? i + 1 : row.end;
+            i = viewport != null ? i + 1 : model.next(i);
         }
         return null;
     }
@@ -465,7 +460,7 @@ public final class Tree extends FluentNode<Tree> {
             case END -> target = model.at(model.visibleCount() - 1);
             case UP -> target = model.at(initial ? model.visibleCount() - 1 : Math.max(0, model.rank(index) - 1));
             case DOWN -> {
-                int next = model.expanded(index) ? index + 1 : model.end(index);
+                int next = model.next(index);
                 if (!initial && next < rows.length) target = next;
             }
             case LEFT, RIGHT -> {
@@ -553,7 +548,7 @@ public final class Tree extends FluentNode<Tree> {
                 Row row = rows[index];
                 if (row == null) row = rows[index] = createRow(index);
                 window.add(row);
-                index = row.expanded ? index + 1 : row.end;
+                index = model.next(index);
             }
             List<UiNode> old = children();
             replaceChildrenInternal(window);
@@ -588,22 +583,21 @@ public final class Tree extends FluentNode<Tree> {
             if (children.isEmpty()) return;
             Row head = (Row) children.get(0);
             boolean rtl = isRtl();
-            int start = rtl ? head.indicator.bounds.right() : head.indicator.bounds.left();
+            int parentOffset = indent / 2 - width / 2 - (rtl ? 0 : indent);
+            int trunkX = (rtl ? head.indicator.bounds.right() : head.indicator.bounds.left()) + parentOffset;
             for (int ancestor = model.parent(head.index); ancestor >= 0; ancestor = model.parent(ancestor)) {
-                int distance = (head.depth - model.depth(ancestor)) * indent;
-                int x = rtl ? start + distance - indent + indent / 2 : start - distance + indent / 2;
-                paintTrunk(context, ancestor, x - width / 2, bounds.top(), width, color);
+                paintTrunk(context, ancestor, trunkX, bounds.top(), width, color);
+                trunkX += rtl ? indent : -indent;
             }
             for (int i = 0; i < children.size(); i++) {
                 Row row = (Row) children.get(i);
                 UiRect slot = row.indicator.bounds;
                 int center = slot.top() + slot.height() / 2;
-                int parent = model.parent(row.index);
-                if (parent >= 0) {
-                    int x = (rtl ? slot.right() + indent / 2 : slot.left() - indent + indent / 2) - width / 2;
+                if (model.parent(row.index) >= 0) {
+                    int x = (rtl ? slot.right() : slot.left()) + parentOffset;
                     paintArm(context, row, x, center - width / 2, width, color);
                 }
-                if (row.expanded) {
+                if (row.expanded()) {
                     int x = slot.left() + slot.width() / 2 - width / 2;
                     paintTrunk(context, row.index, x, center + Math.min(6, slot.height() / 2), width, color);
                 }
@@ -635,10 +629,8 @@ public final class Tree extends FluentNode<Tree> {
                 viewport.paintWindow(context, width, color);
                 return;
             }
-            for (int i = 0; i < rows.length;) {
-                Row row = rows[i];
-                if (row.expanded && row.isEffectivelyVisible()) paintBranch(context, row, width, color);
-                i = row.expanded ? i + 1 : row.end;
+            for (int i = 0; i < rows.length; i = model.next(i)) {
+                if (model.expanded(i) && rows[i].isEffectivelyVisible()) paintBranch(context, rows[i], width, color);
             }
         } finally {
             canvas.popClip();
@@ -652,7 +644,7 @@ public final class Tree extends FluentNode<Tree> {
         int top = axis.top() + axis.height() / 2 + Math.min(6, axis.height() / 2);
         int bottom = top;
         // Jump over descendants. The trunk crosses their rows only if another sibling follows.
-        for (int i = parent.index + 1; i < parent.end; i = rows[i].end) {
+        for (int i = parent.index + 1, end = model.end(parent.index); i < end; i = model.end(i)) {
             Row child = rows[i];
             UiRect slot = child.indicator.bounds;
             if (!child.isEffectivelyVisible() || slot.height() == 0) continue;
@@ -690,22 +682,17 @@ public final class Tree extends FluentNode<Tree> {
 
     private final class Row extends UiNode {
         final int index;
-        final int depth;
         final Indicator indicator;
         final UiNode prefix, suffix;
         UiNode label;
-        final int end;
-        boolean expanded;
 
-        private Row(int index, int depth, int end, Indicator indicator, UiNode prefix, UiNode label, UiNode suffix,
+        private Row(int index, int depth, Indicator indicator, UiNode prefix, UiNode label, UiNode suffix,
                     List<UiNode> content) {
             super(layoutRow(content), content, false);
             this.prefix = prefix;
             this.label = label;
             this.suffix = suffix;
             this.index = index;
-            this.depth = depth;
-            this.end = end;
             this.indicator = indicator;
             if (fixed != null) defaultStyle(s -> s.fillWidth().clip());
             attribute("role", "treeitem");
@@ -727,7 +714,8 @@ public final class Tree extends FluentNode<Tree> {
             return Node.row(nodes).alignItems(Align.CENTER).minHeight(24).flexShrink(0);
         }
 
-        boolean branch() { return end > index + 1; }
+        boolean branch() { return model.branch(index); }
+        boolean expanded() { return model.expanded(index); }
 
         // Only direct slot controls participate. A nested subtree owns its own keyboard interaction.
         Checkbox primaryCheckbox() {
@@ -740,7 +728,7 @@ public final class Tree extends FluentNode<Tree> {
         boolean focused(Tree tree) {
             if (runtime.focused() != tree) return false;
             int target = Math.max(0, tree.selection);
-            return index == target || !expanded && index < target && target < end;
+            return index <= target && target < model.next(index);
         }
 
         @Override Integer backgroundColor(UiTheme theme, UiState state) {
@@ -781,9 +769,9 @@ public final class Tree extends FluentNode<Tree> {
             if (!row.branch()) return;
             IndicatorPainter painter = context.theme().painter(IndicatorPainter.class);
             Tree tree = (Tree) partOwner;
-            if (painter == null) context.paintClipped(paintClip(), null, null, this::paintIndicator);
-            else tree.partContext(context, row, row.focused(tree)).paintClipped(paintClip(), null,
-                ctx -> painter.paint(ctx, row.expanded), ignored -> paintIndicator(context));
+            PaintContext paint = painter == null ? context : tree.partContext(context, row, row.focused(tree));
+            paint.paintClipped(paintClip(), null, painter == null ? null : ctx -> painter.paint(ctx, row.expanded()),
+                ignored -> paintIndicator(context));
         }
 
         private void paintIndicator(PaintContext context) {
@@ -792,10 +780,12 @@ public final class Tree extends FluentNode<Tree> {
             int x = bounds.left() + bounds.width() / 2;
             int y = bounds.top() + bounds.height() / 2;
             int color = context.textColor();
+            boolean expanded = ((Row) parent).expanded();
+            boolean rtl = !expanded && isRtl();
             for (int i = 0; i < 4; i++) {
                 int r = 3 - i;
-                int dx = isRtl() ? 1 - i : i - 2;
-                if (((Row) parent).expanded) canvas.fillRect(x - r, y + i - 2, x + r + 1, y + i - 1, color);
+                int dx = rtl ? 1 - i : i - 2;
+                if (expanded) canvas.fillRect(x - r, y + i - 2, x + r + 1, y + i - 1, color);
                 else canvas.fillRect(x + dx, y - r, x + dx + 1, y + r + 1, color);
             }
         }
