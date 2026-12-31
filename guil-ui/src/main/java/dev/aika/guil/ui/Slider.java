@@ -25,6 +25,7 @@ public final class Slider extends FluentNode<Slider> {
     private DoubleConsumer onChange;
     private DoubleConsumer onCommit;
     private CustomPainter painter;
+    private CustomPainter scale;
     private double pressX;
     private boolean pointerGestureActive;
     private boolean pointerGestureChanged;
@@ -60,7 +61,7 @@ public final class Slider extends FluentNode<Slider> {
     }
 
     private UiRect trackBounds(UiRect content) {
-        int height = Math.min(4, Math.max(2, content.height() / 3));
+        int height = scale == null ? Math.min(4, Math.max(2, content.height() / 3)) : content.height() - 4;
         return ControlPart.center(partStyle("track"), content, content.width(), height);
     }
 
@@ -122,6 +123,13 @@ public final class Slider extends FluentNode<Slider> {
     void onMouseCancel(int button) {
         pointerGestureActive = false;
         pointerGestureChanged = false;
+    }
+
+    /** A continuous scale replaces the progress fill, not the thumb or its hit testing. */
+    Slider scale(CustomPainter painter) {
+        checkMutation();
+        scale = painter;
+        return this;
     }
 
     public Slider painter(CustomPainter painter) {
@@ -236,8 +244,10 @@ public final class Slider extends FluentNode<Slider> {
         UiRect content = contentBounds();
         UiRect track = trackBounds(content);
         UiRect thumb = thumbBounds(content, track);
-        ControlPart.paint(context, this, "track", partStyle("track"), track, theme.controlBackground());
-        ControlPart.paint(context, this, "fill", partStyle("fill"), fillBounds(track, thumb), theme.accentColor());
+        ControlPart.paint(context, this, "track", partStyle("track"), track, theme.controlBackground(), 0, null, scale);
+        if (scale == null) {
+            ControlPart.paint(context, this, "fill", partStyle("fill"), fillBounds(track, thumb), theme.accentColor());
+        }
         ControlPart.paint(context, this, "thumb", partStyle("thumb"), thumb, thumbColor);
         paintFocusOutline(context);
     }

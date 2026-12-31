@@ -62,6 +62,16 @@ final class GcssColor {
         return new IllegalArgumentException("Invalid color components: " + value);
     }
 
+    /** Formats packed ARGB in CSS channel order. */
+    static String hex(int argb, boolean alpha) {
+        int rgba = Integer.rotateLeft(argb, 8);
+        StringBuilder text = new StringBuilder(9).append('#');
+        for (int shift = 28; shift >= (alpha ? 0 : 8); shift -= 4) {
+            text.append("0123456789ABCDEF".charAt((rgba >>> shift) & 15));
+        }
+        return text.toString();
+    }
+
     private static int hex(String value) {
         int digits = value.length() - 1;
         if (digits != 3 && digits != 4 && digits != 6 && digits != 8) {

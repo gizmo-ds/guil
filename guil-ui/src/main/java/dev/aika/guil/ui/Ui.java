@@ -242,6 +242,12 @@ public final class Ui {
     public static ColorArea colorArea(int argb) { return new ColorArea().value(argb); }
     public static ColorArea colorArea(State<Integer> value) { return new ColorArea().value(value); }
 
+    public static ColorPicker colorPicker(int argb) { return new ColorPicker().value(argb); }
+    public static ColorPicker colorPicker(State<Integer> value) { return new ColorPicker().value(value); }
+
+    public static ColorField colorField(int argb) { return new ColorField().value(argb); }
+    public static ColorField colorField(State<Integer> value) { return new ColorField().value(value); }
+
     /** Creates a percentage indicator with an input range of 0 to 1. */
     public static ProgressBar progressBar() { return progressBar(0, 1); }
 

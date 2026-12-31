@@ -308,7 +308,34 @@ Element audio = scope -> {
 
 ### 颜色控件
 
-自定义布局时，用 `Ui.colorSwatch(...)` 在透明棋盘格上显示颜色，用 `Ui.colorArea(...)` 编辑饱和度和明度。拖动或按方向键即可调整，按住 Shift 加大步长。色板在灰色时保留色相，在黑色时还会保留饱和度。宿主可以覆盖 `PaintCanvas.fillGradientRect` 加速两层渐变。
+`Ui.colorPicker(color)` 内嵌在页面中，编辑时立即双向同步；`Ui.colorField(color)` 在弹窗里编辑草稿，确认后才写回。两者都接受 ARGB 格式的 `int` 或 `State<Integer>`。输入框沿用 GCSS 通道顺序，例如 `0x8032DFCF` 显示为 `#32DFCF80`。
+
+```java
+var color = scope.state(0x8032DFCF);
+var preview = scope.state(color.get());
+return Ui.row(
+    Ui.colorField(color).presets(0xFF32DFCF, 0xFFFFB347)
+        .onPreview(preview::set),
+    Ui.colorSwatch(preview)
+);
+```
+
+`onPreview` 接收草稿颜色。点击取消、按 Esc 或点击弹窗外部会恢复原色预览，不写入 `color`。保存操作应挂在 `onCommit` 上，只有确认了不同的颜色才会触发。若外部更新 `color`，新值会取代草稿。可用 `.labels("确定", "取消")` 自定义操作按钮的文字。
+
+`ColorPicker` 和 `ColorField` 共用 `ColorEditor` 的配置。内嵌选择器即时更新，弹窗请在打开前配置。默认显示饱和度与明度色板（`showArea`）、色相条（`showHue`）、透明度编辑器（`alpha`）、HEX 输入框（`showHex`）和新旧颜色对比（`showPreview`）。隐藏透明度编辑器后，选择预设色也会保留原透明度。隐藏对比色块不影响 `onPreview` 回调。
+
+精确输入颜色时使用 `#RRGGBB`，开启透明度编辑后也可输入 `#RRGGBBAA`。点击原色色块即可还原。内嵌选择器可用 `.original(argb)` 设置参照色，用 `.onChange(...)` 接收实时变化。
+
+只允许从预设色中选择时，隐藏其他编辑项即可。打开弹窗后，键盘焦点会落在第一个预设色上：
+
+```java
+Ui.colorField(color)
+    .showArea(false).showHue(false).alpha(false)
+    .showPreview(false).showHex(false)
+    .presets(0xFF32DFCF, 0xFFFFB347);
+```
+
+自定义布局时，用 `Ui.colorSwatch(...)` 在透明棋盘格上显示颜色，用 `Ui.colorArea(...)` 编辑饱和度和明度。拖动或按方向键即可调整，按住 Shift 加大步长。色板在灰色时保留色相，在黑色时还会保留饱和度。宿主可以覆盖 `PaintCanvas.fillGradientRect` 加速两层渐变。建议在主题里给 `color-field::part(popup)` 设置不透明背景，避免与下方控件重叠。
 
 ### 分段标签页
 
@@ -423,6 +450,8 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `switch` | `label`（可选）、`track`、`thumb` |
 | `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
 | `color-area` | `cursor` |
+| `color-picker` | `area`, `hue`, `alpha`, `summary`, `current`, `original`, `hex`, `presets`, `preset` |
+| `color-field` | `trigger`, `swatch`, `label`, `popup`, `accept`, `cancel` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
 | `input` / `textarea` | `selection`, `caret` |

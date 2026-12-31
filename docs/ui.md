@@ -308,7 +308,34 @@ The thumb moves instantly unless you supply a `Motion`. The initial value appear
 
 ### Color controls
 
-For custom layouts, `Ui.colorSwatch(...)` displays a color over a transparency grid and `Ui.colorArea(...)` edits saturation and brightness. Drag or use the arrow keys (Shift for larger steps). The area keeps its hue through gray and its saturation through black. Hosts can override `PaintCanvas.fillGradientRect` to accelerate the two gradient passes.
+Use `Ui.colorPicker(color)` for immediate two-way editing, or `Ui.colorField(color)` to keep a draft until the user confirms. Both accept a packed ARGB `int` or a `State<Integer>`. The text editor uses GCSS channel order: `0x8032DFCF` is `#32DFCF80`.
+
+```java
+var color = scope.state(0x8032DFCF);
+var preview = scope.state(color.get());
+return Ui.row(
+    Ui.colorField(color).presets(0xFF32DFCF, 0xFFFFB347)
+        .onPreview(preview::set),
+    Ui.colorSwatch(preview)
+);
+```
+
+`onPreview` receives draft changes. Cancel, Escape and outside clicks restore the previous preview without writing to `color`. Attach a save operation to `onCommit`: it runs only when the user accepts a changed color. An external change to `color` supersedes the draft. Use `.labels("Apply", "Cancel")` to localize the actions.
+
+`ColorPicker` and `ColorField` share the `ColorEditor` options. The picker updates immediately; configure a field before opening its popup. The saturation/brightness area (`showArea`), hue slider (`showHue`), alpha editor (`alpha`), HEX input (`showHex`) and comparison swatches (`showPreview`) are all visible by default. Hiding alpha preserves it, even when applying a preset. Hiding the swatches does not disable `onPreview`.
+
+For an exact color, enter `#RRGGBB` or, with alpha editing enabled, `#RRGGBBAA`. Click the original swatch to restore it. On an inline picker, `.original(argb)` sets this reference color and `.onChange(...)` reports live edits.
+
+To offer only preset colors, hide the other editors. Keyboard focus starts on the first preset:
+
+```java
+Ui.colorField(color)
+    .showArea(false).showHue(false).alpha(false)
+    .showPreview(false).showHex(false)
+    .presets(0xFF32DFCF, 0xFFFFB347);
+```
+
+For custom layouts, `Ui.colorSwatch(...)` displays a color over a transparency grid and `Ui.colorArea(...)` edits saturation and brightness. Drag or use the arrow keys (Shift for larger steps). The area keeps its hue through gray and its saturation through black. Hosts can override `PaintCanvas.fillGradientRect` to accelerate the two gradient passes. Give `color-field::part(popup)` an opaque background in your theme so the underlying controls do not show through.
 
 ### Segmented tabs
 
@@ -423,6 +450,8 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `switch` | `label` (optional), `track`, `thumb` |
 | `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
 | `color-area` | `cursor` |
+| `color-picker` | `area`, `hue`, `alpha`, `summary`, `current`, `original`, `hex`, `presets`, `preset` |
+| `color-field` | `trigger`, `swatch`, `label`, `popup`, `accept`, `cancel` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
 | `input` / `textarea` | `selection`, `caret` |
