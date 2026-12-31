@@ -78,15 +78,62 @@ final class GcssTextPaint {
             }
         }
         Integer lines = style.property("text-decoration-line", Integer.class);
-        if (lines == null || lines == 0) return;
+        if (lines == null || lines == 0 || width <= 0) return;
         Object ink = style.property("text-decoration-color", Object.class);
         if (ink instanceof Integer custom) color = custom;
-        String pattern = style.property("text-decoration-style", String.class);
         Float thickness = style.property("text-decoration-thickness", Float.class);
         int pen = Math.max(1, Math.round((thickness == null ? 1 : thickness) / scale));
-        if ((lines & 1) != 0) decorate(canvas, x, y + height - pen, width, pen, color, pattern);
-        if ((lines & 2) != 0) decorate(canvas, x, y + (height - pen) / 2, width, pen, color, pattern);
-        if ((lines & 4) != 0) decorate(canvas, x, y, width, pen, color, pattern);
+        String pattern = style.property("text-decoration-style", String.class);
+        if ((lines & 1) != 0) decorate(canvas, x, y + height - pen, width, pen, color, pattern, -1);
+        if ((lines & 2) != 0) decorate(canvas, x, y + (height - pen) / 2, width, pen, color, pattern, -1);
+        if ((lines & 4) != 0) decorate(canvas, x, y, width, pen, color, pattern, 1);
+    }
+
+    private static void decorate(PaintCanvas canvas, int x, int y, int width, int pen, int color, String pattern, int inward) {
+        if (pattern == null || pattern.equals("solid")) {
+            canvas.fillRect(x, y, x + width, y + pen, color);
+        } else if (pattern.equals("double")) {
+            canvas.fillRect(x, y, x + width, y + pen, color);
+            int other = y + inward * 2 * pen;
+            canvas.fillRect(x, other, x + width, other + pen, color);
+        } else if (pattern.equals("wavy") && width > pen) {
+            wave(canvas, x, y + inward * pen, width, pen, color);
+        } else {
+            long dash = pattern.equals("dashed") ? 3L * pen : pen;
+            for (long start = 0; start < width; start += dash + pen) {
+                canvas.fillRect(x + (int) start, y, x + (int) Math.min(width, start + dash), y + pen, color);
+            }
+        }
+    }
+
+    // Eight samples per period. Bound scratch space even for a very long unwrapped line.
+    private static final double[] WAVE = {0, .7071, 1, .7071, 0, -.7071, -1, -.7071};
+    private static final ThreadLocal<double[]> POINTS = new ThreadLocal<>();
+
+    private static void wave(PaintCanvas canvas, int x, int y, int width, int pen, int color) {
+        double[] points = POINTS.get();
+        if (points == null) points = new double[1024];
+        else POINTS.set(null); // A host may re-enter painting while it borrows the array.
+        try {
+            while (width > 0) {
+                int length = (int) Math.min(width, (points.length / 2L) * pen);
+                int count = 1 + (length - 1) / pen;
+                if (count == 1) {
+                    canvas.fillRect(x, y, x + length, y + pen, color);
+                    break;
+                }
+                // Inset the endpoints by the square brush footprint, including even widths.
+                for (int i = 0; i < count; i++) {
+                    points[2 * i] = x + pen / 2 + Math.min(i * pen, length - pen);
+                    points[2 * i + 1] = y + pen / 2 + pen * WAVE[i % WAVE.length];
+                }
+                canvas.strokePolyline(points, count, pen, color);
+                x += length;
+                width -= length;
+            }
+        } finally {
+            POINTS.set(points);
+        }
     }
 
     private static void glyphs(PaintCanvas canvas, TextSpan span, int x, int y, int color, boolean shadow,
@@ -102,22 +149,5 @@ final class GcssTextPaint {
     private static void drawRun(PaintCanvas canvas, TextSpan span, int x, int y, int color, boolean shadow) {
         if (span.isPlain()) canvas.drawText(span.text(), x, y, color, shadow);
         else canvas.drawSpan(span, x, y, color, shadow);
-    }
-
-    private static void decorate(PaintCanvas canvas, int x, int y, int width, int pen, int color, String pattern) {
-        int end = x + width;
-        if ("dotted".equals(pattern) || "dashed".equals(pattern) || "wavy".equals(pattern)) {
-            boolean wave = pattern.equals("wavy");
-            int dash = pattern.equals("dashed") ? 3 * pen : pen;
-            int step = wave ? dash : dash + pen;
-            int dy = 0;
-            for (int left = x; left < end; left += step) {
-                canvas.fillRect(left, y + dy, Math.min(end, left + dash), y + dy + pen, color);
-                if (wave) dy = -pen - dy;
-            }
-        } else {
-            canvas.fillRect(x, y, end, y + pen, color);
-            if ("double".equals(pattern)) canvas.fillRect(x, y - 2 * pen, end, y - pen, color);
-        }
     }
 }

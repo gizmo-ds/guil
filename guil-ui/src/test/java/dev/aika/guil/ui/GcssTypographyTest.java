@@ -222,14 +222,73 @@ class GcssTypographyTest {
     }
 
     @Test
-    void invalidShorthandDoesNotResetWinningLonghands() {
-        TextNode node = Ui.text("x").style("font-weight:bold; font:italic 12px; font-size:-2px; text-shadow:0 0 -1px red");
+    void rejectedTextDeclarationsLeaveWinningFontShadowAndSolidLinesIntact() {
+        TextNode node = Ui.text("x").style("""
+            font-weight: bold; font: italic 12px Wide; font-size: -2px;
+            text-shadow: 1px 2px; text-shadow: 0 0 -1px red; text-shadow: 0 0 2px red !important;
+            text-decoration: underline line-through solid 2px blue; text-decoration: overline wavy dotted red !important;
+            """);
         try (var runtime = new UiRuntime(scope -> Ui.row(node), HOST, 100, 30)) {
             Canvas canvas = new Canvas();
             runtime.render(canvas);
             assertEquals(6, node.bounds().width());
-            assertEquals(List.of("x"), canvas.texts());
-            assertFalse(canvas.draws.get(0).span.italic());
+            assertEquals(List.of("x", "x"), canvas.texts());
+            Draw shadow = canvas.draws.get(0), text = canvas.draws.get(1);
+            assertFalse(text.span.italic());
+            assertEquals(text.color, shadow.color);
+            assertEquals(text.x + 1, shadow.x);
+            assertEquals(text.y + 2, shadow.y);
+            assertEquals(List.of(new UiRect(0, 8, 6, 10), new UiRect(0, 4, 6, 6)), canvas.blueLines);
+        }
+    }
+
+    @Test
+    void decorationsFollowTheRunAndClipTheLastDash() {
+        TextNode node = Ui.text("xx").style("text-decoration: overline double blue");
+        try (var runtime = new UiRuntime(scope -> Ui.row(node), HOST, 100, 30)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(List.of(new UiRect(0, 0, 8, 1), new UiRect(0, 2, 8, 3)), canvas.blueLines);
+            node.style("text-decoration: underline dotted 2px blue");
+            canvas.blueLines.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(new UiRect(0, 8, 2, 10), new UiRect(4, 8, 6, 10)), canvas.blueLines);
+            node.style("text-decoration: line-through dashed 3px blue");
+            canvas.blueLines.clear();
+            runtime.render(canvas);
+            assertEquals(List.of(new UiRect(0, 3, 8, 6)), canvas.blueLines);
+        }
+    }
+
+    @Test
+    void wavyDecorationCoversTheRunOncePerPixelEvenAcrossBuffers() {
+        TextNode node = Ui.text("x").style("text-decoration: overline wavy blue");
+        try (var runtime = new UiRuntime(scope -> Ui.row(node), HOST, 100, 30)) {
+            for (int pen : List.of(1, 2, 3)) {
+                node.style("text-decoration: overline wavy " + pen + "px blue");
+                for (int width : List.of(1, 23, 512 * pen + 1, 1031 * pen)) {
+                    Canvas canvas = new Canvas();
+                    GcssTextPaint.draw(canvas, node.style(), TextSpan.of("x"), 5, 7, width, 10, 0, false, 1, null);
+                    boolean[][] pixels = new boolean[3 * pen][width];
+                    for (UiRect line : canvas.blueLines) {
+                        for (int y = line.top(); y < line.bottom(); y++) {
+                            for (int x = line.left(); x < line.right(); x++) {
+                                assertFalse(pixels[y - 7][x - 5]);
+                                pixels[y - 7][x - 5] = true;
+                            }
+                        }
+                    }
+                    for (int x = 0; x < width; x++) {
+                        boolean covered = false;
+                        for (boolean[] row : pixels) covered |= row[x];
+                        assertTrue(covered);
+                    }
+                    if (width > 1) {
+                        assertTrue(pixels[0][6 * pen]);
+                        assertTrue(pixels[3 * pen - 1][2 * pen]);
+                    }
+                }
+            }
         }
     }
 

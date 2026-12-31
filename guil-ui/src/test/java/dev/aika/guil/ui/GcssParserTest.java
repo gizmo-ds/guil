@@ -117,12 +117,56 @@ class GcssParserTest {
             "font-size: x-large", "font-size: xx-large", "font-size: xxx-large", "font-size: larger", "font-size: smaller",
             "text-align: -webkit-left", "text-align: -webkit-center", "text-align: -webkit-right",
             "text-shadow: 0 0 0", "text-shadow: 1px 2px 3px red", "text-shadow: red 0 0 2px",
-            "text-shadow: 1px 2px, 3px 4px", "text-shadow: 1px red 2px")) {
+            "text-shadow: 1px 2px, 3px 4px", "text-shadow: 1px red 2px",
+            "text-decoration-style: zigzag", "text-decoration-style: solid dashed", "text-decoration-line: overline wavy",
+            "text-decoration-line: none overline", "text-decoration: overline overline", "text-decoration: underline zigzag",
+            "text-decoration: double dotted overline", "text-decoration: solid solid underline", "text-decoration: none underline")) {
             diagnostics.clear();
             var kept = parser.parseDeclarations("font-size: 12px; " + declaration + " !important; color: red");
             assertEquals(List.of("font-size", "color"), kept.stream().map(GcssDeclaration::name).toList(), declaration);
             assertEquals(1, diagnostics.size(), declaration);
             assertThrows(IllegalArgumentException.class, () -> strict.parseDeclarations(declaration), declaration);
+        }
+    }
+
+    @Test
+    void independentTextPropertiesKeepRelativeLengthsAndAliases() {
+        var style = inline("font-size: calc(1em + 4px); font-weight: bolder; text-shadow: rgb(1, 2, 3) -0.5em 0;"
+            + "text-decoration: underline solid from-font; text-decoration-color: blue");
+        assertEquals(20f, style.property("font-size", Float.class));
+        assertEquals(700, style.property("font-weight", Integer.class));
+        assertEquals(new GcssTypography.Shadow(-10, 0, 0xff010203), style.property("text-shadow", GcssTypography.Shadow.class));
+        assertEquals(1f, style.property("text-decoration-thickness", Float.class));
+        assertEquals(0xff0000ff, style.property("text-decoration-color", Integer.class));
+        assertEquals("solid", style.property("text-decoration-style", String.class));
+        var other = inline("font-weight: lighter; text-decoration-line: none; text-decoration-thickness: auto");
+        assertEquals(300, other.property("font-weight", Integer.class));
+        assertEquals(0, other.property("text-decoration-line", Integer.class));
+        assertEquals(1f, other.property("text-decoration-thickness", Float.class));
+    }
+
+    @Test
+    void parsesDecorationStylesInShorthandAndLonghands() {
+        for (String pattern : List.of("solid", "double", "dotted", "dashed", "wavy")) {
+            var shorthand = inline("text-decoration: underline overline " + pattern);
+            assertEquals(5, shorthand.property("text-decoration-line", Integer.class));
+            assertEquals(pattern, shorthand.property("text-decoration-style", String.class));
+            var longhands = inline("text-decoration-line: overline; text-decoration-style: " + pattern);
+            assertEquals(4, longhands.property("text-decoration-line", Integer.class));
+            assertEquals(pattern, longhands.property("text-decoration-style", String.class));
+        }
+    }
+
+    @Test
+    void decorationIsInheritedUnlessResetByShorthand() {
+        UiNode child = Ui.custom();
+        UiNode reset = Ui.custom().style("text-decoration: none");
+        try (UiRuntime runtime = mount(Ui.column(child, reset).style("text-decoration: overline wavy"))) {
+            runtime.layout();
+            assertEquals(4, child.style().property("text-decoration-line", Integer.class));
+            assertEquals("wavy", child.style().property("text-decoration-style", String.class));
+            assertEquals(0, reset.style().property("text-decoration-line", Integer.class));
+            assertEquals("solid", reset.style().property("text-decoration-style", String.class));
         }
     }
 
