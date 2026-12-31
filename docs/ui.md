@@ -333,7 +333,18 @@ Element chapters = scope -> Ui.column(
 
 ## GCSS styles
 
-**GCSS (GUIL Cascading Style Sheets)** is the styling language of `guil-ui`. It borrows selectors, declarations and variables from Web CSS, but GUIL parses and paints the result.
+**GCSS (GUIL Cascading Style Sheets)** is the styling language of `guil-ui`. It borrows selectors, declarations and variables from Web CSS, but GUIL parses and paints the result. Even in the Web demo, browser CSS styles the page around the canvas; GCSS styles the controls inside it.
+
+### How GCSS differs from Web CSS
+
+| Area | Web CSS | GCSS |
+| --- | --- | --- |
+| Targets | Selectors match DOM elements. | Selectors match mounted `UiNode` instances. `button` is a control’s style type. `slider::part(thumb)` targets an exposed slider part without a shadow DOM. |
+| Scope and defaults | `:root` is typically `<html>` and browsers supply default form styles. | `:root` is the sheet’s scope root. A local sheet applies only to its subtree. GUIL supplies no default skin. |
+| Selectors and state | Supports `+`, `~`, `:first-child`, `:empty` and `:has()`. | Use descendants and direct children (`>`). Attribute tests support presence and case-sensitive equality only. Supports `:first-child`, `:last-child`, `:nth-child()` and `:empty`, but not `+`, `~` or `:has()`. |
+| Layout and units | Browsers lay out documents in CSS pixels. | `px` means a host logical pixel. `guil-layout` handles Flex, Grid and Block, not stylesheet parsing. For example, define tracks with `grid-template-columns`, but do not use `grid-area` to place nodes. |
+| Cascade and painting | Browsers combine styles and fetch resources via `@import` and `url()`. | No `@import` or `url()`. Use `GcssStyleSheet.combine(...)` for sheets and host painters for textures. Java styles override normal rules; `!important` in a sheet can override Java styles. |
+| Motion | Supports transitions and `@keyframes` animations. | `transition` and `@keyframes` animate [selected visual properties](#supported-gcss-syntax), not width or height. |
 
 ### Apply a stylesheet
 

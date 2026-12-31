@@ -333,7 +333,18 @@ Element chapters = scope -> Ui.column(
 
 ## GCSS 样式
 
-**GCSS（GUIL Cascading Style Sheets）** 是 `guil-ui` 的样式语言。它沿用 Web CSS 的选择器、声明和变量写法，但由 GUIL 解析并绘制。
+**GCSS（GUIL Cascading Style Sheets）** 是 `guil-ui` 的样式语言。它沿用 Web CSS 的选择器、声明和变量写法，但由 GUIL 解析并绘制。即使在 Web 示例中，浏览器也只负责画布所在的网页，画布里的控件由 GCSS 设置样式。
+
+### GCSS 与 Web CSS 的区别
+
+| 场景 | Web CSS | GCSS |
+| --- | --- | --- |
+| 匹配目标 | 选择器匹配 DOM 元素。 | 匹配已挂载的 `UiNode`。`button` 是控件的样式类型，`slider::part(thumb)` 指向滑块公开的部件，不需要 Shadow DOM。 |
+| 作用域与默认外观 | `:root` 通常是 `<html>`，浏览器为表单控件提供默认样式。 | `:root` 匹配样式表的作用域根节点。局部样式表只作用于对应子树，GUIL 不自带控件皮肤。 |
+| 选择器与状态 | 可用 `+`、`~`、`:first-child`、`:empty` 和 `:has()`。 | 支持后代和直接子节点 `>`，属性只支持存在和区分大小写的精确匹配。支持 `:first-child`、`:last-child`、`:nth-child()` 和 `:empty`，不支持 `+`、`~` 或 `:has()`。 |
+| 布局与尺寸 | 浏览器按网页布局规则和 CSS 像素排版。 | `px` 是宿主逻辑像素。`guil-layout` 负责 Flex、Grid 和 Block 布局，不解析样式表；例如可用 `grid-template-columns` 定义轨道，但不能用 `grid-area` 放置节点。 |
+| 层叠与绘制 | 浏览器合并样式并加载 `@import`、`url()` 等资源。 | 不支持 `@import` 和 `url()`。用 `GcssStyleSheet.combine(...)` 合并样式表，贴图交给宿主绘制。Java 样式优先于普通规则，样式表中的 `!important` 可覆盖 Java 样式。 |
+| 动效 | 支持 `transition` 和 `@keyframes` 动画。 | `transition` 和 `@keyframes` 只用于[支持的视觉属性](#gcss-支持范围)，不能改变宽高。 |
 
 ### 应用样式表
 

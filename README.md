@@ -47,6 +47,8 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
+**GCSS (GUIL Cascading Style Sheets)** uses familiar CSS syntax to style GUIL controls and their parts, not the browser DOM. See [how GCSS differs from Web CSS](docs/ui.md#how-gcss-differs-from-web-css).
+
 **Controls are unstyled.** GUIL handles layout, focus and input, but does not load a skin. The counter below uses the host’s text rendering. To draw the button background without replacing its label, use [GCSS](docs/ui.md#gcss-styles) or register a [theme painter](docs/ui.md#painters) with `surfacePainter("button", painter)`. The [demo sheet](examples/shared/src/main/resources/guil-demo.gcss) belongs to the examples, not `guil-ui`.
 
 Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing — see [Connect a host](docs/ui.md#connect-a-host).
