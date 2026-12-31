@@ -2,7 +2,7 @@ package dev.aika.guil.ui;
 
 /** A half-open rectangle in double-precision world coordinates. */
 public record CanvasViewport(double left, double top, double right, double bottom) {
-    /** Structural GCSS needs the full sibling list, even when nothing is visible. */
+    /** An unbounded viewport for queries over the entire world. */
     public static final CanvasViewport ALL = new CanvasViewport(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY,
         Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
     static final CanvasViewport EMPTY = new CanvasViewport(0, 0, 0, 0);

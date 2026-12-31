@@ -86,6 +86,25 @@ class GcssPartsTest {
     }
 
     @Test
+    void projectedPartTracksOwnerAttributesAndNestedStateInItsScope() {
+        UiNode owner = Ui.row().addClass("owner").attribute("open", "");
+        UiNode group = Ui.column(owner).styleSheet(GcssStyleSheet.parse("""
+            :root > .owner:is([open]):not(:disabled)::part(menu) { background-color: blue; }
+            """));
+        UiNode menu = Ui.column().partOf(owner, "menu");
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(group), HOST, 100, 100);
+             UiOverlay overlay = runtime.showOverlay(menu, 0, 0)) {
+            assertEquals(0xff0000ff, menu.style().backgroundColor());
+            owner.attribute("open", null);
+            assertNull(menu.style().backgroundColor());
+            owner.attribute("open", "");
+            assertEquals(0xff0000ff, menu.style().backgroundColor());
+            owner.inputEnabled(false);
+            assertNull(menu.style().backgroundColor());
+        }
+    }
+
+    @Test
     void overlayPartUsesOwnersScopedSheetAndVariablesAndUnlinksWhenClosed() {
         UiNode owner = Ui.row().styleSheet(GcssStyleSheet.parse("""
             :root { --surface: #445566; }

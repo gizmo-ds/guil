@@ -269,14 +269,13 @@ class InfiniteCanvasTest {
     }
 
     @Test
-    void structuralDependenciesFollowNewRootsAttributesAndMediaQueries() {
+    void mediaRulesFollowRecycledTilesWithoutMountingOffscreenItems() {
         var source = new Tiles();
         source.keys = List.of(500, 1);
         var canvas = Ui.infiniteCanvas(0, source);
         canvas.styleSheet(new GcssParser().strict(true).parse("""
-            h1 + p, a ~ b, text:only-child, button:not(:first-child) { color: red; }
             @media (min-width: 100px) {
-                row[tile="2"]:not(:where(:first-child)) { min-width: 30px; }
+                :root row[tile="2"] { min-width: 30px; }
             }
             """));
         try (var ui = mount(canvas)) {
@@ -284,63 +283,117 @@ class InfiniteCanvasTest {
             var world = canvas.world();
             assertEquals(1, world.children().size());
             var tile = world.children().get(0);
+            assertEquals(16, tile.bounds().width());
             source.keys = List.of(500, 2);
             canvas.invalidateItems();
             ui.render(PAINT);
-            assertEquals(2, world.children().size());
-            assertSame(tile, world.children().get(1));
+            assertEquals(List.of(tile), world.children());
+            assertEquals("2", tile.attribute("tile"));
             assertEquals(30, tile.bounds().width());
             ui.resize(90, 80);
             ui.render(PAINT);
             assertEquals(List.of(tile), world.children());
             assertEquals(16, tile.bounds().width());
         }
+        assertEquals(List.of(2), source.disposed);
     }
 
     @Test
-    void structuralCandidatesFollowItemIdentityAcrossCombinedSheets() {
+    void adjacentSelectorUsesTheOffscreenPredecessorInSourceOrder() {
         var source = new Tiles();
         source.keys = List.of(500, 1);
         var canvas = Ui.infiniteCanvas(0, source);
-        var unrelated = GcssStyleSheet.parse("h1 + p, .row + #row, row:empty { color: red; }");
-        var byIdentity = GcssStyleSheet.parse("""
-            #active:is(:nth-child(2)), .tile.selected:where(:last-child) { min-width: 30px; }
-            """);
         try (var ui = mount(canvas)) {
-            ui.styleSheet(GcssStyleSheet.combine(unrelated, byIdentity));
+            var visible = canvas.world().children().get(0);
+            ui.styleSheet(new GcssParser().strict(true).parse("[tile='500'] + [tile='1'] { background: red; }"));
             ui.layout();
-            var world = canvas.world();
-            assertEquals(1, world.children().size());
-            var tile = world.children().get(0);
-            tile.id("active");
+            assertEquals(0xffff0000, visible.style().backgroundColor());
+            source.keys = List.of(500, 600, 1);
+            canvas.invalidateItems();
             ui.layout();
-            assertEquals(2, world.children().size());
-            assertEquals(30, tile.bounds().width());
-            tile.id(null).addClass("tile");
-            ui.layout();
-            assertEquals(List.of(tile), world.children());
-            tile.addClass("selected");
-            ui.layout();
-            assertEquals(2, world.children().size());
-            assertEquals(30, tile.bounds().width());
-            ui.styleSheet(GcssStyleSheet.combine(unrelated, GcssStyleSheet.parse("* + * { min-width: 40px; }")));
-            ui.layout();
-            assertEquals(40, tile.bounds().width());
+            assertNull(visible.style().backgroundColor());
         }
     }
 
     @Test
-    void emptyWorldRuleCanObserveAnEntirelyOffscreenSource() {
+    void reversePositionsIncludeOffscreenItemsAfterAppendingInSourceOrder() {
         var source = new Items();
-        source.keys = List.of(500);
+        source.keys = List.of(1, 500, 600);
         var canvas = Ui.infiniteCanvas(0, source);
         try (var ui = mount(canvas)) {
-            ui.styleSheet(GcssStyleSheet.parse("canvas-world:empty { visibility: hidden; }"));
-            ui.render(PAINT);
-            assertEquals(1, canvas.world().children().size());
-            ui.styleSheet(GcssStyleSheet.parse("row:empty { visibility: hidden; }"));
-            ui.render(PAINT);
-            assertTrue(canvas.world().children().isEmpty());
+            var first = canvas.world().children().get(0);
+            ui.styleSheet(new GcssParser().strict(true).parse("row:nth-last-child(3) { background: red; }"));
+            ui.layout();
+            assertEquals(CanvasViewport.ALL, source.lastArea);
+            assertEquals(0xffff0000, first.style().backgroundColor());
+            source.keys = List.of(1, 500, 600, 700);
+            canvas.invalidateItems();
+            ui.layout();
+            assertNull(first.style().backgroundColor());
+            assertEquals(0xffff0000, canvas.world().children().get(1).style().backgroundColor());
+        }
+    }
+
+    @Test
+    void onlyPositionsOfMatchingItemsAndEmptinessOfTheWorldRequireAllItems() {
+        var source = new Items();
+        source.keys = List.of(500, 1);
+        var canvas = Ui.infiniteCanvas(0, source);
+        var parser = new GcssParser().strict(true);
+        var unrelated = parser.parse("button:first-child, row:empty { color: red; }");
+        try (var ui = mount(canvas)) {
+            var world = canvas.world();
+            ui.styleSheet(GcssStyleSheet.combine(unrelated, parser.parse(
+                "row:not(:where(:first-child)) { background: blue; }")));
+            ui.layout();
+            assertEquals(CanvasViewport.ALL, source.lastArea);
+            assertEquals(2, world.children().size());
+            assertEquals(0xff0000ff, world.children().get(1).style().backgroundColor());
+
+            ui.styleSheet(unrelated);
+            ui.layout();
+            assertNotEquals(CanvasViewport.ALL, source.lastArea);
+            assertEquals(1, world.children().size());
+
+            source.keys = List.of(500);
+            canvas.invalidateItems();
+            ui.layout();
+            assertTrue(world.children().isEmpty());
+            ui.styleSheet(parser.parse("canvas-world:empty { background: red; }"));
+            ui.layout();
+            assertEquals(CanvasViewport.ALL, source.lastArea);
+            assertEquals(1, world.children().size());
+            assertNull(world.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void combinedSheetsRestyleOnlyTheVisibleTileAcrossCameraJumps() {
+        var source = new Tiles();
+        source.keys = List.of(500, 1);
+        var canvas = Ui.infiniteCanvas(0, source);
+        var base = GcssStyleSheet.parse("canvas-world > row { min-width: 24px; }");
+        var selected = GcssStyleSheet.parse("row:is([tile=\"1\"], .selected) { min-width: 30px; }");
+        try (var ui = mount(canvas)) {
+            var world = canvas.world();
+            var tile = world.children().get(0);
+            ui.styleSheet(GcssStyleSheet.combine(base, selected));
+            ui.layout();
+            assertEquals(List.of(tile), world.children());
+            assertEquals(30, tile.bounds().width());
+            canvas.panBy(-500, -500);
+            ui.layout();
+            assertEquals(List.of(tile), world.children());
+            assertEquals("500", tile.attribute("tile"));
+            assertEquals(24, tile.bounds().width());
+            tile.addClass("selected");
+            ui.layout();
+            assertEquals(List.of(tile), world.children());
+            assertEquals(30, tile.bounds().width());
+            ui.styleSheet(null);
+            ui.layout();
+            assertEquals(List.of(tile), world.children());
+            assertEquals(16, tile.bounds().width());
         }
     }
 
@@ -618,8 +671,10 @@ class InfiniteCanvasTest {
         final List<Integer> disposed = new ArrayList<>();
         Integer failAt;
         int queries;
+        CanvasViewport lastArea;
 
         @Override public void query(CanvasViewport area, Set<Integer> pinned, Sink<Integer> sink) {
+            lastArea = area;
             for (int key : keys) {
                 if (area.intersects(key, key, 1, 1)) sink.add(key, key, key);
             }

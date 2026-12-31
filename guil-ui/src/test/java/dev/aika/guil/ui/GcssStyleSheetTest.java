@@ -248,65 +248,41 @@ class GcssStyleSheetTest {
     }
 
     @Test
-    void structuralSelectorsRecomputeOnReorderAndChildMutation() {
-        UiNode first = Ui.row(), second = Ui.column(), third = Ui.row();
-        UiNode root = Ui.column(first, second, third).styleSheet(GcssStyleSheet.parse("""
-            :root > :first-child:empty { background-color: #010203; }
-            :root > :nth-child(even):nth-child(-n + 2) { background-color: #112233; }
-            :root > :last-child:nth-child(odd):nth-of-type(2n) { background-color: #445566; }
-            :root > :only-child { color: #778899; }
-            """));
-        try (UiRuntime runtime = mount(root)) {
-            assertEquals(0xff010203, first.style().backgroundColor());
-            assertEquals(0xff112233, second.style().backgroundColor());
-            assertEquals(0xff445566, third.style().backgroundColor());
-            first.add(Ui.row());
-            assertNull(first.style().backgroundColor());
-            root.replaceChildren(third, second, first);
-            assertEquals(0xff445566, first.style().backgroundColor());
-            assertEquals(0xff010203, third.style().backgroundColor());
-            root.replaceChildren(third);
-            assertEquals(0xff778899, third.style().textColor());
-        }
-    }
-
-    @Test
-    void siblingChainsRetryCandidatesAndObservePrecedingStateAndAttributeChanges() {
-        TextField source = Ui.textField().placeholder("Hint");
-        UiNode target = Ui.row().addClass("target");
-        UiNode root = Ui.column(source, Ui.row(), Ui.row(), target).styleSheet(GcssStyleSheet.parse("""
-            :is(input:placeholder-shown) + row ~ .target { background-color: #123456; }
-            [flag] ~ .target { color: #abcdef; }
+    void descendantRetriesAfterDirectParentMismatchAndTracksStateAndAttributes() {
+        TextField target = Ui.textField().placeholder("Hint");
+        UiNode root = Ui.column(Ui.row(Ui.row(target))).styleSheet(GcssStyleSheet.parse("""
+            :root > row :is(input:placeholder-shown) { background-color: #123456; }
+            [flag] input { color: #abcdef; }
             """));
         try (UiRuntime runtime = mount(root)) {
             assertEquals(0xff123456, target.style().backgroundColor());
-            source.text("typed");
+            target.text("typed");
             assertNull(target.style().backgroundColor());
-            source.attribute("flag", "");
+            root.attribute("flag", "");
             assertEquals(0xffabcdef, target.style().textColor());
-            source.text("");
+            target.text("");
             assertEquals(0xff123456, target.style().backgroundColor());
-            source.placeholder("");
+            target.placeholder("");
             assertNull(target.style().backgroundColor());
         }
     }
 
     @Test
-    void generalSiblingFollowsNestedPointerAndFocusPathsIndependently() {
+    void childRulesFollowNestedPointerAndFocusPathsIndependently() {
         Button first = Ui.button("one").style(s -> s.size(30, 10));
         Button second = Ui.button("two").style(s -> s.size(30, 10));
         UiNode middle = Ui.row().addClass("target").style(s -> s.height(10));
         UiNode last = Ui.row().addClass("target").style(s -> s.height(10));
-        UiNode root = Ui.column(Ui.column(first), middle, Ui.column(second), last).styleSheet(GcssStyleSheet.parse("""
-            column:hover ~ .target { color: red; }
-            column:focus-within ~ .target { background: blue; }
-            column:not(:hover) ~ .target { border-color: green; }
+        UiNode root = Ui.column(Ui.column(first, middle), Ui.column(second, last)).styleSheet(GcssStyleSheet.parse("""
+            column:hover > .target { color: red; }
+            column:focus-within > .target { background: blue; }
+            column:not(:hover) > .target { border-color: green; }
             """));
         try (UiRuntime runtime = mount(root)) {
             runtime.mouseMove(1, first.bounds().top() + 1);
             assertTrue(runtime.focus(second));
             assertEquals(0xffff0000, middle.style().textColor());
-            assertEquals(0xffff0000, last.style().textColor());
+            assertNull(last.style().textColor());
             assertNull(middle.style().backgroundColor());
             assertEquals(0xff0000ff, last.style().backgroundColor());
             assertNull(middle.style().borderColor());
@@ -318,7 +294,7 @@ class GcssStyleSheetTest {
             assertEquals(0xffff0000, last.style().textColor());
             assertEquals(0xff0000ff, middle.style().backgroundColor());
             assertNotNull(middle.style().borderColor());
-            runtime.mouseMove(1, last.bounds().top() + 1);
+            runtime.mouseMove(1, 79);
             runtime.focus(null);
             assertNull(last.style().textColor());
             assertNull(last.style().backgroundColor());
@@ -326,14 +302,14 @@ class GcssStyleSheetTest {
     }
 
     @Test
-    void combinedSheetsTrackNestedStateAcrossChildAndSiblingCombinators() {
-        UiNode label = Ui.row().addClass("label");
+    void combinedSheetsTrackNestedStateAcrossChildAndDescendantCombinators() {
         UiNode badge = Ui.row().addClass("badge");
-        UiNode card = Ui.column(label, badge).id("card");
+        UiNode label = Ui.row(badge).addClass("label");
         UiNode next = Ui.row().addClass("next");
-        UiNode root = Ui.column(card, next).styleSheet(GcssStyleSheet.combine(
-            GcssStyleSheet.parse(":is(#card:hover > .label) + .badge { color: red; }"),
-            GcssStyleSheet.parse("@media (min-width: 100px) { #card:hover + .next { color: blue; } }")));
+        UiNode card = Ui.column(label, next).id("card");
+        UiNode root = Ui.column(card).styleSheet(GcssStyleSheet.combine(
+            GcssStyleSheet.parse(":is(#card:hover > .label) .badge { color: red; }"),
+            GcssStyleSheet.parse("@media (min-width: 100px) { #card:hover > .next { color: blue; } }")));
         try (UiRuntime runtime = mount(root)) {
             card.gcssState(GcssData.HOVER, true);
             assertEquals(0xffff0000, badge.style().textColor());
@@ -349,11 +325,80 @@ class GcssStyleSheetTest {
     }
 
     @Test
-    void scopedSiblingSelectorsCannotCrossTheSheetBoundary() {
-        UiNode target = Ui.row().styleSheet(GcssStyleSheet.parse("""
-            .outside ~ :root, .outside + :root { background-color: #123456; }
+    void adjacentSelectorInsideIsTracksOnlyTheImmediatePredecessor() {
+        UiNode lead = Ui.row().addClass("active").attribute("flag", "");
+        UiNode next = Ui.row(), later = Ui.row();
+        UiNode root = Ui.column(lead, next, later).styleSheet(new GcssParser().strict(true).parse(
+            ":is(.active[flag]+row) { background: red; }"));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xffff0000, next.style().backgroundColor());
+            assertNull(later.style().backgroundColor());
+            lead.removeClass("active");
+            assertNull(next.style().backgroundColor());
+            lead.addClass("active");
+            assertEquals(0xffff0000, next.style().backgroundColor());
+            lead.attribute("flag", null);
+            assertNull(next.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void checkedStateReachesDescendantsAcrossTwoAdjacentSiblings() {
+        var box = Ui.checkbox();
+        UiNode label = Ui.row();
+        UiNode root = Ui.column(box, Ui.row(), Ui.column(label)).styleSheet(new GcssParser().strict(true).parse(
+            ":checked + row + column > row { background: blue; }"));
+        try (UiRuntime runtime = mount(root)) {
+            assertNull(label.style().backgroundColor());
+            box.checked(true);
+            assertEquals(0xff0000ff, label.style().backgroundColor());
+            box.checked(false);
+            assertNull(label.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void descendantRetriesHigherAncestorsAndTracksReversePositionsAcrossAdjacentLinks() {
+        UiNode target = Ui.row(), extra = Ui.row();
+        UiNode root = Ui.column(Ui.row(), Ui.column(Ui.column(target)), Ui.row()).styleSheet(
+            new GcssParser().strict(true).parse("row:nth-last-child(3) + column row { background: red; }"));
+        try (UiRuntime runtime = mount(root)) {
+            // The nearest column has no previous sibling; its parent does.
+            assertEquals(0xffff0000, target.style().backgroundColor());
+            root.add(extra);
+            assertNull(target.style().backgroundColor());
+            root.remove(extra);
+            assertEquals(0xffff0000, target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void adjacentRulesRefreshWhenNeighborsOrTheirChildrenChange() {
+        UiNode lead = Ui.column(), gap = Ui.row(), target = Ui.row(), child = Ui.row();
+        UiNode root = Ui.column(lead, gap, target).styleSheet(new GcssParser().strict(true).parse(
+            "column:empty + row { background: red; }"));
+        try (UiRuntime runtime = mount(root)) {
+            assertNull(target.style().backgroundColor());
+            root.remove(gap);
+            assertEquals(0xffff0000, target.style().backgroundColor());
+            lead.add(child);
+            assertNull(target.style().backgroundColor());
+            lead.remove(child);
+            assertEquals(0xffff0000, target.style().backgroundColor());
+            root.replaceChildren(lead, gap, target);
+            assertNull(target.style().backgroundColor());
+        }
+    }
+
+    @Test
+    void functionalSelectorsCannotMatchOutsideTheLocalRoot() {
+        UiNode target = Ui.row().styleSheet(new GcssParser().strict(true).parse("""
+            :is(:root):first-child:last-child:only-child:nth-child(1):nth-last-child(1) { color: red; }
+            :is(.outside > :root, .outside :root, row + :root) { background-color: #123456; }
             """));
-        try (UiRuntime runtime = mount(Ui.column(Ui.row().addClass("outside"), target))) {
+        UiNode outer = Ui.column(Ui.row(), target, Ui.row()).addClass("outside");
+        try (UiRuntime runtime = mount(outer)) {
+            assertEquals(0xffff0000, target.style().textColor());
             assertNull(target.style().backgroundColor());
         }
     }
@@ -517,8 +562,88 @@ class GcssStyleSheetTest {
     }
 
     @Test
+    void nthChildCountsAllChildrenFromOne() {
+        UiNode a = Ui.row(), b = Ui.column(), c = Ui.row(), d = Ui.row();
+        UiNode root = Ui.column(a, b, c, d);
+        try (UiRuntime runtime = mount(root)) {
+            for (var example : java.util.Map.of(
+                    "odd", List.of(a, c), "even", List.of(b, d), "2", List.of(b), "0", List.of(),
+                    "2n + 2", List.of(b, d), "-n + 2", List.of(a, b), "0n+3", List.of(c)).entrySet()) {
+                runtime.styleSheet(new GcssParser().strict(true).parse(
+                    ":root > :nth-child(" + example.getKey() + ") { background: red; }"));
+                assertEquals(example.getValue(), root.children().stream()
+                    .filter(node -> node.style().backgroundColor() != null).toList(), example.getKey());
+            }
+        }
+    }
+
+    @Test
+    void reversePositionsRefreshEarlierSiblingsAndTheirDescendants() {
+        UiNode label = Ui.row(), a = Ui.column(label), b = Ui.row(), c = Ui.row(), d = Ui.row();
+        UiNode root = Ui.column(a).styleSheet(new GcssParser().strict(true).parse("""
+            :root > :only-child { background: red; }
+            :root > :is(:nth-last-child(even)) > row { color: blue; }
+            :root > :nth-last-child(-n + 2):not(:only-child) { background: blue; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xffff0000, a.style().backgroundColor());
+            root.add(b, c);
+            assertNull(a.style().backgroundColor());
+            assertNull(label.style().textColor());
+            assertEquals(0xff0000ff, b.style().backgroundColor());
+            root.add(d);
+            assertEquals(0xff0000ff, label.style().textColor());
+            assertNull(b.style().backgroundColor());
+            assertEquals(0xff0000ff, c.style().backgroundColor());
+            root.remove(d);
+            assertNull(label.style().textColor());
+            assertEquals(0xff0000ff, b.style().backgroundColor());
+            root.replaceChildren(c, a, b);
+            assertEquals(0xff0000ff, label.style().textColor());
+            root.replaceChildren(a);
+            assertEquals(0xffff0000, a.style().backgroundColor());
+            assertNull(label.style().textColor());
+        }
+    }
+
+    @Test
+    void childMutationsRefreshPositionsDescendantsAndEmpty() {
+        UiNode first = Ui.row(), label = Ui.row(), second = Ui.column(label);
+        UiNode root = Ui.column(first, second).styleSheet(new GcssParser().strict(true).parse("""
+            :root > :first-child { background: red; }
+            :root > :where(:last-child) { color: blue; }
+            :root > :is(:nth-child(2)) > row { background: blue; }
+            :root > row:not(:is(:empty)) { color: red; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertEquals(0xffff0000, first.style().backgroundColor());
+            assertNull(first.style().textColor());
+            UiNode child = Ui.row();
+            first.add(child);
+            assertEquals(0xffff0000, first.style().textColor());
+            first.remove(child);
+            assertNull(first.style().textColor());
+            assertEquals(0xff0000ff, label.style().backgroundColor());
+            assertEquals(0xff0000ff, second.style().textColor());
+            root.remove(first);
+            assertEquals(0xffff0000, second.style().backgroundColor());
+            assertNull(label.style().backgroundColor());
+            root.add(first);
+            assertNull(second.style().textColor());
+            assertNull(first.style().backgroundColor());
+            assertEquals(0xff0000ff, first.style().textColor());
+            root.replaceChildren(first, second);
+            assertEquals(0xff0000ff, label.style().backgroundColor());
+        }
+    }
+
+    @Test
     void removedSelectorsRejectInStrictModeAndSkipTheWholeRuleByDefault() {
-        for (String selector : List.of(
+        for (String selector : List.of("row++button", "row ~ button", ":is(row, button ~ row)",
+                ":only-child()", ":nth-last-child()", ":not(:where(:nth-last-child(2n+-1)))",
+                ":nth-last-child(2 of row)", ":nth-of-type(2n+1)", ":nth-last-of-type(1)",
+                ":first-of-type", ":last-of-type", ":only-of-type",
+                ":nth-child()", ":nth-child(n+)", ":nth-child(2 of row)", ":nth-child(2147483648n)",
                 "[role^ =a]", "[role!=a]", "[role~=]", "[role i]", "[role=a x]", "[role='a' i s]")) {
             String gcss = "@media screen {\nrow, " + selector + " { color: red; }\nrow { background: blue; } }";
             assertThrows(IllegalArgumentException.class, () -> new GcssParser().strict(true).parse(gcss), selector);

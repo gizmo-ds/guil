@@ -202,8 +202,6 @@ public final class GcssStyleSheet {
         return condition == null || node.runtime != null && condition.test(node.runtime);
     }
 
-    boolean siblings() { return stateIndex.structural(); }
-    boolean readsChildren(UiNode parent, UiNode scope) { return stateIndex.readsChildren(parent, scope); }
     boolean usesViewport() { return viewport; }
     boolean parts() { return parts; }
 
@@ -221,6 +219,7 @@ public final class GcssStyleSheet {
     int stateImpact(UiNode node, UiNode root, int bits) {
         return (states & bits) == 0 ? 0 : stateIndex.impact(node, root, bits);
     }
+    int adjacentDepth() { return stateIndex.adjacentDepth; }
     boolean combinators() { return combinators; }
     boolean placeholders() { return placeholders; }
 

@@ -1569,11 +1569,9 @@ public final class UiRuntime implements AutoCloseable {
         return root;
     }
 
-    // At most one child of a given parent belongs to each interaction path.
-    UiNode interactionChild(UiNode parent, int required) {
-        GcssPath path = (required & GcssData.HOVER) != 0 ? hoverPath : focusPath;
-        for (int i = path.nodes.size() - 1; i >= 0; i--) {
-            UiNode node = path.nodes.get(i);
+    UiNode hoveredChild(UiNode parent) {
+        for (int i = hoverPath.nodes.size() - 1; i >= 0; i--) {
+            UiNode node = hoverPath.nodes.get(i);
             if (node.parent == parent) return node;
             if (node == parent) break;
         }

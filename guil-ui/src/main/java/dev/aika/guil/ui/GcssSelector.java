@@ -5,20 +5,34 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Compounds link from the subject back to earlier siblings and ancestors. */
+/** Compounds link from the subject back to ancestors or adjacent siblings. */
 record GcssSelector(Compound subject, int ids, int classes, int types, int states,
-                   boolean combinators, boolean siblings, String part, int partStates, int excludedPartStates) {
+                   boolean combinators, String part, int partStates, int excludedPartStates) {
     boolean matchesPart(int states) {
         return (states & partStates) == partStates && (states & excludedPartStates) == 0;
     }
     interface Test {
         Test ROOT = (node, scope) -> node == scope;
         Test EMPTY = (node, scope) -> node.children.isEmpty();
+        Test ONLY = (node, scope) -> node == scope || node.parent == null
+            || node.childPosition == 1 && node.parent.children.size() == 1;
 
         boolean matches(UiNode node, UiNode scope);
+
+        static Test position(int step, int offset, boolean reverse) {
+            return (node, scope) -> {
+                int position = 1;
+                if (node != scope && node.parent != null) {
+                    if (node.childPosition == 0) return false;
+                    position = reverse ? node.parent.children.size() - node.childPosition + 1 : node.childPosition;
+                }
+                long delta = (long) position - offset;
+                return step == 0 ? delta == 0 : delta % step == 0 && delta / step >= 0;
+            };
+        }
     }
 
-    record Compound(String type, String id, List<String> classes, int required, List<Test> tests,
+    record Compound(String type, String id, List<String> classes, int dependencies, List<Test> tests,
                     Compound previous, char combinator) {
         private boolean matchesIdentity(UiNode node) {
             if (type != null && !type.equals(node.gcssType())) return false;
@@ -40,6 +54,7 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
         }
 
         boolean matches(UiNode node, UiNode scope) {
+            int required = dependencies & ~(GcssData.EMPTY | GcssData.POSITION | GcssData.FROM_END);
             if (!matchesIdentity(node) || required != 0 && (node.gcssStates() & required) != required) return false;
             for (int i = 0; i < tests.size(); i++) {
                 if (!tests.get(i).matches(node, scope)) return false;
@@ -49,54 +64,26 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
     }
 
     boolean matches(UiNode node, UiNode scope) {
-        // The nearest matching chain leaves every earlier sibling and higher ancestor available.
-        // Keep one retry point per axis, rather than recursively trying every combination.
-        Compound part = subject, ancestorPart = null, siblingPart = null;
+        // A missing previous sibling can still leave a higher descendant match.
+        Compound part = subject, retry = null;
         UiNode ancestor = null;
-        List<UiNode> children = null;
-        int sibling = -1;
-        while (true) {
-            if (node != null && part.matches(node, scope)) {
+        while (node != null) {
+            if ((part.combinator != '+' || node.childPosition > 1) && part.matches(node, scope)) {
                 if (part.previous == null) return true;
-                if (node != scope && node.parent() != null) {
-                    if (part.combinator == '+' || part.combinator == '~') {
-                        children = node.parent().children;
-                        GcssChildIndex indices = GcssChildIndex.of(node.parent());
-                        int index = indices.index(node) - 1;
-                        if (part.combinator == '~') {
-                            int required = part.previous.required;
-                            if ((required & (GcssData.HOVER | GcssData.FOCUS_WITHIN)) != 0 && node.runtime != null) {
-                                // Jump to the only possible predecessor instead of rescanning every prefix.
-                                UiNode target = node.runtime.interactionChild(node.parent(), required);
-                                int at = target == null ? -1 : indices.index(target);
-                                index = at <= index ? at : -1;
-                                sibling = -1;
-                            } else {
-                                sibling = index - 1;
-                                siblingPart = part.previous;
-                            }
-                        }
-                        node = index < 0 ? null : children.get(index);
-                    } else {
-                        sibling = -1;
-                        node = node.parent();
-                        if (part.combinator == ' ') {
-                            ancestor = node;
-                            ancestorPart = part.previous;
-                        }
-                    }
-                    part = part.previous;
-                    continue;
+                if (node == scope) return false;
+                node = part.combinator == '+' ? node.parent.children.get(node.childPosition - 2) : node.parent();
+                if (part.combinator == ' ') {
+                    ancestor = node;
+                    retry = part.previous;
                 }
-            }
-            if (sibling >= 0) {
-                node = children.get(sibling--);
-                part = siblingPart;
-            } else if (ancestor != null && ancestor != scope) {
+                part = part.previous;
+            } else {
+                if (ancestor == null || ancestor == scope) return false;
                 node = ancestor = ancestor.parent();
-                part = ancestorPart;
-            } else return false;
+                part = retry;
+            }
         }
+        return false;
     }
 
     record Alternatives(List<GcssSelector> options, boolean negate) implements Test {
@@ -105,23 +92,6 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
                 if (options.get(i).matches(node, scope)) return !negate;
             }
             return negate;
-        }
-    }
-
-    interface PositionTest extends Test { }
-
-    private record Position(int step, int offset, boolean ofType, boolean reverse) implements PositionTest {
-        public boolean matches(UiNode node, UiNode scope) {
-            int position = 1;
-            if (node != scope && node.parent() != null) {
-                List<UiNode> children = node.parent().children;
-                GcssChildIndex indices = GcssChildIndex.of(node.parent());
-                int index = indices.index(node);
-                if (index < 0) return false;
-                position = ofType ? indices.ordinal(node, index, reverse) : reverse ? children.size() - index : index + 1;
-            }
-            long delta = (long) position - offset;
-            return step == 0 ? delta == 0 : delta % step == 0 && delta / step >= 0;
         }
     }
 
@@ -219,17 +189,17 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
         GcssSelector selector(int depth) {
             int ids = 0, classes = 0, types = 0;
             int dependencies = 0;
-            boolean siblings = false, combinators = false;
+            boolean combinators = false;
             String part = null;
             int partStates = 0, excludedPartStates = 0;
             Compound previous = null;
-            char combinator = 0;
+            char combinator = ' ';
             while (true) {
                 int begin = offset;
                 String type = null, id = null;
                 List<String> names = null;
                 List<Test> tests = null;
-                int required = 0;
+                int required = combinator == '+' ? GcssData.POSITION : 0;
                 if (!take('*') && offset < text.length() && identifierStart(text.charAt(offset))) {
                     type = identifier();
                     types++;
@@ -284,7 +254,6 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
                             for (GcssSelector option : options) {
                                 if (option.strongerThan(max)) max = option;
                                 dependencies |= option.states;
-                                siblings |= option.siblings;
                                 combinators |= option.combinators;
                             }
                             if (!name.equals("where")) {
@@ -296,24 +265,18 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
                             Test test = switch (name) {
                                 case "root" -> Test.ROOT;
                                 case "empty" -> Test.EMPTY;
-                                case "only-child" -> (PositionTest) (node, scope) -> node == scope || node.parent() == null
-                                    || node.parent().children.size() == 1;
-                                case "only-of-type" -> (PositionTest) (node, scope) -> {
-                                    if (node == scope || node.parent() == null) return true;
-                                    GcssChildIndex indices = GcssChildIndex.of(node.parent());
-                                    int index = indices.index(node);
-                                    return index >= 0 && indices.ordinal(node, index, false) == 1 && indices.ordinal(node, index, true) == 1;
-                                };
-                                case "first-child", "last-child", "first-of-type", "last-of-type" ->
-                                    new Position(0, 1, name.endsWith("type"), name.startsWith("last"));
-                                case "nth-child", "nth-of-type", "nth-last-child", "nth-last-of-type" -> nth(name);
+                                case "first-child" -> Test.position(0, 1, false);
+                                case "last-child" -> Test.position(0, 1, true);
+                                case "only-child" -> Test.ONLY;
+                                case "nth-child", "nth-last-child" -> nth(name);
                                 default -> null;
                             };
                             if (test == null) required |= state(name);
                             else {
                                 if (tests == null) tests = new ArrayList<>();
                                 tests.add(test);
-                                siblings |= test != Test.ROOT;
+                                if (test != Test.ROOT) required |= test == Test.EMPTY ? GcssData.EMPTY : GcssData.POSITION;
+                                if (name.equals("nth-last-child")) required |= GcssData.FROM_END;
                             }
                             classes++;
                         }
@@ -326,15 +289,12 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
                 dependencies |= required;
                 if (offset == text.length() || text.charAt(offset) == ',' || depth != 0 && text.charAt(offset) == ')') {
                     return new GcssSelector(compound, ids, classes, types, dependencies,
-                        combinators, siblings, part, partStates, excludedPartStates);
+                        combinators, part, partStates, excludedPartStates);
                 }
                 if (part != null) throw error("Pseudo-element must end the selector");
-                if (take('>') || take('+') || take('~')) {
-                    combinator = text.charAt(offset - 1);
-                    siblings |= combinator != '>';
-                    skipWhitespace();
-                } else if (space) combinator = ' ';
-                else throw error("Expected a combinator or ','");
+                combinator = take('>') ? '>' : take('+') ? '+' : ' ';
+                if (combinator != ' ') skipWhitespace();
+                else if (!space) throw error("Expected a combinator or ','");
                 combinators = true;
                 previous = compound;
             }
@@ -342,25 +302,25 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
 
         private static final Pattern NTH = Pattern.compile("([+-]?\\d*)n(?:\\s*([+-])\\s*(\\d+))?");
 
-        private Position nth(String name) {
+        private Test nth(String name) {
+            boolean reverse = name.equals("nth-last-child");
             expect('(');
             int end = text.indexOf(')', offset);
             if (end < 0) throw error("Unclosed :" + name);
             String formula = text.substring(offset, end).strip().toLowerCase(Locale.ROOT);
             offset = end + 1;
-            boolean ofType = name.endsWith("type"), reverse = name.contains("last");
-            if (formula.equals("even")) return new Position(2, 0, ofType, reverse);
-            if (formula.equals("odd")) return new Position(2, 1, ofType, reverse);
+            if (formula.equals("even")) return Test.position(2, 0, reverse);
+            if (formula.equals("odd")) return Test.position(2, 1, reverse);
             var matcher = NTH.matcher(formula);
             try {
-                if (!matcher.matches()) return new Position(0, Integer.parseInt(formula), ofType, reverse);
+                if (!matcher.matches()) return Test.position(0, Integer.parseInt(formula), reverse);
                 int a = switch (matcher.group(1)) {
                     case "", "+" -> 1;
                     case "-" -> -1;
                     default -> Integer.parseInt(matcher.group(1));
                 };
                 int b = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2) + matcher.group(3));
-                return new Position(a, b, ofType, reverse);
+                return Test.position(a, b, reverse);
             } catch (NumberFormatException e) {
                 throw error("Invalid :" + name + " formula");
             }

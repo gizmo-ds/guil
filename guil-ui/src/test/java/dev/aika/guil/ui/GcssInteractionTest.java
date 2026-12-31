@@ -159,7 +159,7 @@ class GcssInteractionTest {
         UiNode container = Ui.column(leaf).styleType("h1").style(s -> s.size(80, 10));
         UiNode root = Ui.column(container, paragraph).styleSheet(GcssStyleSheet.parse("""
             .card:hover .title { color: red; }
-            h1 + p { color: blue; }
+            :root > p { color: blue; }
             """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 80, 60)) {
             int leafBefore = leaf.computations;
@@ -235,56 +235,47 @@ class GcssInteractionTest {
     }
 
     @Test
-    void adjacentStateRefreshesOnlyTheNextBranchAcrossNestedScopes() {
-        UiNode source = Ui.row().addClass("source").style(s -> s.size(80, 10))
-            .styleSheet(GcssStyleSheet.parse(":root:hover ~ .other { color: red; }"));
+    void nestedStateRefreshesOnlyTheMatchingBranchAcrossScopes() {
         StyleProbe label = probe("label");
-        StyleProbe other = probe("other", "other");
-        UiNode root = Ui.column(source, Ui.column(label), other).styleSheet(GcssStyleSheet.parse(
-            ".source:not(:hover) + column label { color: blue; }"));
+        StyleProbe other = probe("label");
+        UiNode source = Ui.column(Ui.column(label)).addClass("source").style(s -> s.size(80, 10))
+            .styleSheet(GcssStyleSheet.parse(":root:hover label { background-color: red; }"));
+        UiNode root = Ui.column(source, other).styleSheet(GcssStyleSheet.parse(
+            ":is(.source:not(:hover)) > column label { color: blue; }"));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 80, 60)) {
             int before = other.computations;
             assertEquals(0xff0000ff, label.style().textColor());
             runtime.mouseMove(5, 5);
             assertNull(label.style().textColor());
+            assertEquals(0xffff0000, label.style().backgroundColor());
             runtime.mouseMove(5, 55);
             assertEquals(0xff0000ff, label.style().textColor());
+            assertNull(label.style().backgroundColor());
             assertEquals(before, other.computations);
         }
     }
 
     @Test
-    void hoverRefreshesMatchingDescendantsAndSiblingsOnly() {
-        StyleProbe title = probe("title", "title");
-        UiNode card = Ui.column(title).addClass("card").style(s -> s.size(80, 10));
-        StyleProbe plus = probe("plus", "plus");
-        StyleProbe tilde = probe("tilde", "tilde");
-        StyleProbe h1 = probe("h1");
-        StyleProbe p = probe("p");
-        UiNode root = Ui.column(card, plus, tilde, h1, p).style(s -> s.size(80, 50))
-            .styleSheet(GcssStyleSheet.parse("""
-                .card:hover .title { background-color: #123456; }
-                :is(.card:hover):not(.disabled) + :is(.plus):not(.excluded) { color: #234567; }
-                :is(.card:hover):not(.disabled) ~ :is(.tilde):not(.excluded) { color: #345678; }
-                h1 + p { border-color: #456789; }
-                """));
+    void attributeAndChildChangesDoNotRefreshUnrelatedBranches() {
+        StyleProbe title = probe("title");
+        UiNode card = Ui.column(title).addClass("card");
+        StyleProbe other = probe("other");
+        UiNode root = Ui.column(card, other).styleSheet(GcssStyleSheet.parse("""
+            .card:is([selected]) > title { background-color: red; }
+            .card:where(:not([selected])) > title { color: blue; }
+            """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 80, 60)) {
-            int h1Before = h1.computations;
-            int pBefore = p.computations;
-
-            runtime.mouseMove(5, 5);
-            assertEquals(0xff123456, title.style().backgroundColor());
-            assertEquals(0xff234567, plus.style().textColor());
-            assertEquals(0xff345678, tilde.style().textColor());
-            assertEquals(h1Before, h1.computations);
-            assertEquals(pBefore, p.computations);
-
-            runtime.mouseMove(5, 55);
+            int before = other.computations;
+            card.attribute("selected", "");
+            assertEquals(0xffff0000, title.style().backgroundColor());
+            assertEquals(before, other.computations);
+            int titleBefore = title.computations;
+            card.add(Ui.row());
+            assertEquals(titleBefore, title.computations);
+            assertEquals(before, other.computations);
+            card.attribute("selected", null);
             assertNull(title.style().backgroundColor());
-            assertNull(plus.style().textColor());
-            assertNull(tilde.style().textColor());
-            assertEquals(h1Before, h1.computations);
-            assertEquals(pBefore, p.computations);
+            assertEquals(0xff0000ff, title.style().textColor());
         }
     }
 
@@ -298,7 +289,7 @@ class GcssInteractionTest {
         UiNode root = Ui.column(card, h1, p).style(s -> s.size(80, 30))
             .styleSheet(GcssStyleSheet.parse("""
                 .card:focus-within .title { background-color: #56789a; }
-                h1 + p { border-color: #6789ab; }
+                p { border-color: #6789ab; }
                 """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 80, 60)) {
             int h1Before = h1.computations;

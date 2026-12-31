@@ -47,6 +47,7 @@ public class UiNode {
     private StylePart realPart;
 
     UiNode parent;
+    int childPosition; // One-based in parent.children; selector-only inline nodes have no position.
     UiStyle style = UiStyle.DEFAULT;
     UiStyle componentDefaults;
     GcssData gcss;
@@ -92,11 +93,14 @@ public class UiNode {
                 throw new IllegalArgumentException("UiNode already has a parent");
             }
         }
-        for (UiNode child : initialChildren) {
-            child.parent = this;
-            this.children.add(child);
-        }
+        for (UiNode child : initialChildren) appendChild(child);
         this.style = UiStyle.fromNode(layout);
+    }
+
+    private void appendChild(UiNode child) {
+        child.parent = this;
+        children.add(child);
+        child.childPosition = children.size();
     }
 
     static UiNode container(boolean row, UiNode... children) {
@@ -210,8 +214,6 @@ public class UiNode {
     String defaultStyleType() { return "node"; }
     final String gcssType() { return styleType != null ? styleType : defaultStyleType(); }
     boolean supportsPlaceholder() { return false; }
-    boolean needsStructuralRefresh() { return true; }
-
     final String gcssId() { return gcss == null ? null : gcss.id; }
     final Set<String> gcssClasses() { return gcss == null ? Set.of() : gcss.classes; }
     int gcssStates() {
@@ -369,7 +371,6 @@ public class UiNode {
             if (type != null) requireIdentifier(type);
             styleType = type;
             if (runtime != null) onStyleTypeChanged();
-            if (parent != null && parent.gcss != null) parent.gcss.childIndex = null;
             GcssStyleResolver.identityChanged(this);
         }
         return this;
@@ -1018,12 +1019,12 @@ public class UiNode {
 
         Node[] layoutNodes = validateChildList(Arrays.asList(nodes), false, null);
         childContainerLayout().add(layoutNodes);
+        int before = children.size();
         for (UiNode child : nodes) {
-            child.parent = this;
-            children.add(child);
+            appendChild(child);
             if (runtime != null) child.bind(runtime);
         }
-        GcssStyleResolver.structureChanged(this);
+        GcssStyleResolver.structureChanged(this, before, before);
         markDirty();
         return this;
     }
@@ -1035,11 +1036,13 @@ public class UiNode {
         checkMutation();
         if (child.parent != this) throw new IllegalArgumentException("Node is not a direct child of this parent");
         childContainerLayout().remove(child.layout);
-        children.remove(child);
+        int before = children.size(), index = child.childPosition - 1;
+        children.remove(index);
         child.parent = null;
+        for (int i = index; i < children.size(); i++) children.get(i).childPosition = i + 1;
         markDirty();
         if (runtime != null) child.unbind();
-        GcssStyleResolver.structureChanged(this);
+        GcssStyleResolver.structureChanged(this, before, index);
         return this;
     }
 
@@ -1064,18 +1067,17 @@ public class UiNode {
             if (!nextSet.contains(old)) { old.parent = null; removed.add(old); }
         }
         childContainerLayout().setChildren(layoutNodes);
-        if (gcss != null) gcss.childIndex = null;
+        int before = children.size();
         children.clear();
         for (UiNode child : nodes) {
             boolean newlyAttached = child.parent != this;
-            child.parent = this;
-            children.add(child);
+            appendChild(child);
             if (runtime != null && (newlyAttached || child.runtime == null)) child.bind(runtime);
         }
         markDirty();
         Throwable failure = null;
         for (UiNode old : removed) failure = UiRuntime.cleanup(failure, old::unbind);
-        GcssStyleResolver.structureChanged(this);
+        GcssStyleResolver.structureChanged(this, before, 0);
         UiRuntime.rethrow(failure);
         return this;
     }

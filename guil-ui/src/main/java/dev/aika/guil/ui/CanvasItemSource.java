@@ -7,8 +7,9 @@ public interface CanvasItemSource<K> {
     /**
      * Emit each intersecting item once in stacking order, plus any dependencies, non-recyclable
      * items and still-existing pinned keys (focus, pointer capture or overlay ownership).
-     * Use conservative bounds including visual overflow. {@link CanvasViewport#ALL} requests
-     * every item. Do not retain the sink, mutate the UI or change the source during a query.
+     * Emit all items for {@link CanvasViewport#ALL} when GCSS tests item positions, adjacency or world emptiness.
+     * Use conservative bounds including visual overflow. Do not retain the sink, mutate the UI
+     * or change the source during a query.
      */
     void query(CanvasViewport area, Set<K> pinned, Sink<K> items);
 

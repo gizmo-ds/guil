@@ -222,7 +222,7 @@ var board = Ui.infiniteCanvas(64, new CanvasItemSource<String>() {
 });
 ```
 
-按堆叠顺序返回各项，每个稳定键只返回一次。判断相交时要计入溢出绘制范围，并一并返回依赖项和 `pinned` 中仍存在的项（持有焦点、指针捕获或浮层）。当选择器可能检查世界层的 `:empty` 状态或已挂载项根节点的位置、兄弟关系时，画布会通过 `CanvasViewport.ALL` 请求全部项。若各项的根节点均为 `row`，`h1 + p` 等无关规则不会触发全量挂载。数据源变化后调用 `board.invalidateItems()` 请求重新查询。移出挂载集合后，该项的作用域会被释放，需保留的状态应存入模型。键盘只能遍历已挂载的项。
+按堆叠顺序返回各项，每个稳定键只返回一次。判断相交时要计入溢出绘制范围，并一并返回依赖项和 `pinned` 中仍存在的项（持有焦点、指针捕获或浮层）。如果规则可能判断某项根节点的位置、相邻关系或世界节点的 `:empty` 状态，画布会通过 `CanvasViewport.ALL` 请求所有项。数据源变化后调用 `board.invalidateItems()` 请求重新查询。移出挂载集合后，该项的作用域会被释放，需保留的状态应存入模型。键盘只能遍历已挂载的项。
 
 对于可互换的无状态项，`CanvasItemSource.Recycling` 可在同一次窗口更新中将离开项的根节点和作用域交给新进入的项。让 `reuseGroup` 为兼容的键返回同一个对象，不允许复用时返回 `null`。在 `rebind` 中将内容、输入和释放回调全部切换到新键。`rebind` 期间，GCSS 过渡不会从旧键的样式开始播放。画布随时可能改用 `item` 新建实例，不能依赖一定发生复用。
 
@@ -448,8 +448,9 @@ scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
 
 GCSS 只实现部分 Web CSS 语法，也有自己的属性（如 `focus-outline-color`）和应用注册的 `GcssProperty<T>`。两者的样式表不能直接互换。移植主题时，用 `new GcssParser().strict(true).parse(gcssText)` 检查语法，不要只看浏览器预览。
 
-- **匹配：** 支持 `*`、类型、ID、类、选择器列表、后代、`>`、`+` 和 `~` 组合符。`:root` 匹配样式表作用域的根节点。`:is()` 和 `:not()` 取参数中最高的优先级，`:where()` 不增加优先级。结构选择器包括 `:empty`、`:first-child`、`:only-child`、`:last-child`、`:nth-child(odd)` 和 `:nth-of-type(2n+1)`。与 `input::placeholder` 不同，`input:placeholder-shown` 选中的是输入框本身。
+- **匹配：** 支持 `*`、类型、ID、类、选择器列表、后代、直接子节点（`>`）和相邻兄弟（`+`）。`A + B` 只匹配与 `A` 具有相同父节点且紧跟在 `A` 后面的 `B`。`:root` 匹配样式表作用域的根节点。`:is()` 和 `:not()` 取参数中最高的优先级，`:where()` 不增加优先级。与 `input::placeholder` 不同，`input:placeholder-shown` 选中的是输入框本身。
 - **属性：** `node.attribute("data-kind", "save")` 可匹配 `[data-kind]`（存在）或 `[data-kind="save"]`（精确匹配），传入 `null` 移除属性。`^=`、`$=` 和 `*=` 分别匹配前缀、后缀和子串，`[tags~=rare]` 匹配空白分隔的完整单词，`[lang|=zh]` 匹配 `zh` 或以 `zh-` 开头的值。属性值默认区分大小写（`s`），`[data-kind=SAVE i]` 只忽略 ASCII 字母的大小写。
+- **结构：** `:empty` 匹配没有子节点的节点。`:first-child`、`:last-child` 和 `:only-child` 分别匹配首个、末个和唯一的子节点。`:nth-child()` 从头计数，`:nth-last-child()` 从尾计数，均从 1 开始，支持整数、`odd`、`even` 和 `An+B` 公式。例如 `:nth-last-child(-n + 2)` 匹配最后两个子节点。
 - **布局：** Flex、Grid 和 Block 使用 [GUIL 布局引擎](layout.zh-CN.md)。可用 `flex: 1 1 0%`、`flex-flow: row wrap`、`place-items: center`、`repeat(2, minmax(0px, 1fr))`，以及水平 LTR/RTL 布局下的逻辑尺寸与边距（如 `inline-size`、`padding-inline-start`）。长度可按属性使用 `px`、`%`、`em`、`rem`、`ch`、`vw`、`vh`、`vmin`、`vmax`、`calc()`、`min()`、`max()` 和 `clamp()`。`@media` 按逻辑像素判断视口宽高，支持 `min-` 和 `max-`；按容器尺寸切换布局请用[响应式构建器](#响应式布局)。
 - **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。GCSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。文本节点支持 `font`、`line-height`、`letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow`、`text-transform`、`text-decoration`、`text-align` 和 `text-shadow`。实际字体和字形绘制取决于宿主。
 - **交互：** `visibility: hidden` 保留布局空间；`pointer-events: none` 允许指针事件穿透。`cursor` 向宿主请求指针形状，`z-index` 控制兄弟节点的绘制和命中顺序，在 `tabs::part(indicator)` 上设为负值可让指示条画在标签下方。
@@ -460,7 +461,9 @@ GCSS 只实现部分 Web CSS 语法，也有自己的属性（如 `focus-outline
 button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
 ```
 
-解析器默认会从错误规则和声明中恢复。用 `new GcssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(gcssText)` 收集诊断（行列号从 1 开始）。检查自己的样式表时，可用 `new GcssParser().strict(true).parse(gcssText)` 遇错即停。
+要让一个控件的状态影响其他控件，在共同的父节点上调用 `bindClass("expanded", expanded)`，再用 `.expanded .details` 选中目标。虚拟列表中的位置只按已挂载的行计算。若要按完整列表中的位置设置样式，请根据数据设置类名。例如，创建、移动或复用行时调用 `row.toggleClass("first", index == 0)`。
+
+遇到不支持的选择器（如 `:only-of-type`）时，解析器默认跳过整条规则，包括同一列表中的其他选择器。声明无效时则只跳过该声明，同一规则中的其他声明仍可生效。用 `new GcssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(gcssText)` 收集诊断（行列号从 1 开始）。检查自己的样式表时，可用 `new GcssParser().strict(true).parse(gcssText)` 遇错即停。
 
 ## 应用主题
 

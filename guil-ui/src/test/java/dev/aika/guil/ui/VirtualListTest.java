@@ -28,6 +28,27 @@ class VirtualListTest {
     }
 
     @Test
+    void scopedStylesFollowTheMountedWindowWithoutExpandingIt() {
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.virtualList(
+            scope.state(IntStream.range(0, 100).boxed().toList()), 10,
+            value -> value, value -> Ui.row().attribute("item", value.toString()).style(s -> s.fill()), (value, node) -> { })
+            .style(style -> style.size(40, 20)).styleSheet(GcssStyleSheet.parse("""
+                :root > * > row[item] { color: blue; }
+                :root > * > row[item="50"] { color: red; }
+                """)), () -> text -> new Size(8, 10), 40, 20)) {
+            ScrollView view = (ScrollView) runtime.root();
+            for (int y : new int[]{0, 500, 980}) {
+                view.scrollTo(0, y);
+                runtime.layout();
+                assertTrue(view.children().size() <= 6);
+                var row = runtime.hitTest(1, 1);
+                assertEquals(Integer.toString(y / 10), row.attribute("item"));
+                assertEquals(y == 500 ? 0xffff0000 : 0xff0000ff, row.style().textColor());
+            }
+        }
+    }
+
+    @Test
     void nestedAncestorClipUsesRenderedChildOriginForWindow() {
         UiRuntime runtime = new UiRuntime(scope -> {
             State<List<Integer>> values = scope.state(IntStream.range(0, 100).boxed().toList());

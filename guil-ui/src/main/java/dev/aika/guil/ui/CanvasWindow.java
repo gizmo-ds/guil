@@ -23,8 +23,8 @@ final class CanvasWindow<K> extends UiNode {
     private Map<K, UiNode> mounted = Map.of();
     private CanvasViewport area;
     private double queryZoom;
-    private boolean structural;
     private boolean dirty;
+    boolean selecting;
 
     CanvasWindow(double overscan, CanvasItemSource<K> source) {
         super(Node.column(), List.of());
@@ -39,23 +39,20 @@ final class CanvasWindow<K> extends UiNode {
     }
 
     @Override void onComputedStyleChanged() {
-        boolean siblings = readsChildren();
-        if (structural != siblings) {
-            structural = siblings;
-            invalidate();
-        }
+        if (runtime != null && (area == CanvasViewport.ALL || gcss != null && gcss.scope != null
+                && (gcss.scope.states & (GcssData.EMPTY | GcssData.POSITION)) != 0)) runtime.markBoundsDirty();
     }
 
+    // Check once per geometry pass, not once per item appended by a query.
     private boolean readsChildren() {
-        if (gcss == null || gcss.scope == null || !gcss.scope.siblings) return false;
-        for (var scope = gcss.scope; scope != null; scope = scope.outer) {
-            if (scope.sheet.readsChildren(this, scope.root)) return true;
+        var scope = gcss == null ? null : gcss.scope;
+        if (scope == null) return false;
+        if (scope.impact(this, GcssData.EMPTY) != 0) return true;
+        if ((scope.states & GcssData.POSITION) != 0) {
+            for (UiNode child : children) if (scope.impact(child, GcssData.POSITION) != 0) return true;
         }
         return false;
     }
-
-    // Also refresh when the last candidate leaves, to restore windowed queries.
-    @Override boolean needsStructuralRefresh() { return structural || readsChildren(); }
 
     @Override void onAfterLayout() { runtime.afterGeometry(this); }
 
@@ -65,7 +62,7 @@ final class CanvasWindow<K> extends UiNode {
         // A pan can move the entire world box outside the viewport. Its children still overflow it.
         UiRect clip = canvas.childClip;
         CanvasViewport next;
-        if (structural) next = CanvasViewport.ALL;
+        if (readsChildren()) next = CanvasViewport.ALL;
         else if (clip.isEmpty()) next = CanvasViewport.EMPTY;
         else {
             double left = geometry.localX(clip.left()) - bounds.left() + canvas.originX();
@@ -108,10 +105,12 @@ final class CanvasWindow<K> extends UiNode {
         var order = new ArrayList<UiNode>(mounted.size());
         var selected = new HashMap<K, UiNode>();
         var moves = new ArrayList<Move>();
-        CanvasItemSource.Recycling<K> recycling = !structural && !mounted.isEmpty()
+        CanvasItemSource.Recycling<K> recycling = next != CanvasViewport.ALL && !mounted.isEmpty()
             && source instanceof CanvasItemSource.Recycling<K> r ? r : null;
         var entering = recycling == null ? List.<Incoming<K>>of() : new ArrayList<Incoming<K>>();
         int before = children.size();
+        // Defer position updates until the full order is known; each append shifts every reverse index.
+        selecting = true;
         try {
             source.query(next, pinned == null ? Set.of() : pinned, (key, x, y) -> {
                 Objects.requireNonNull(key, "Canvas item key");
@@ -155,9 +154,12 @@ final class CanvasWindow<K> extends UiNode {
                 UiRuntime.cleanup(failure, () -> remove(child));
             }
             throw failure;
+        } finally {
+            selecting = false;
         }
         mounted = selected;
         if (!children.equals(order)) replaceChildren(order);
+        else if (before != children.size()) GcssStyleResolver.structureChanged(this, before, before);
     }
 
     private static final class Incoming<K> {

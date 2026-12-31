@@ -91,7 +91,6 @@ final class GcssStyleResolver {
         data.scope = null;
         replaceExtensions(node, Map.of());
         data.computed = null;
-        data.childIndex = null;
         data.partRules = Map.of();
         for (StylePart part : data.handles.values()) {
             part.variables = GcssVariables.EMPTY;
@@ -132,22 +131,47 @@ final class GcssStyleResolver {
         recompute(node);
     }
 
-    static void structureChanged(UiNode node) {
-        if (node.gcss != null) node.gcss.childIndex = null;
-        if (readsChildren(node)) identityChanged(node);
-    }
-
-    private static boolean readsChildren(UiNode parent) {
-        return parent != null && parent.gcss != null && parent.gcss.scope != null && parent.gcss.scope.siblings
-            && parent.needsStructuralRefresh();
+    static void structureChanged(UiNode parent, int previousSize, int from) {
+        GcssData.Scope scope = parent.gcss == null ? null : parent.gcss.scope;
+        if (scope == null) return;
+        int empty = (previousSize == 0) != parent.children.isEmpty() ? scope.impact(parent, GcssData.EMPTY) : 0;
+        if (empty != 0) {
+            refresh(parent);
+            if ((empty & GcssStateIndex.NEXT) != 0) refreshAdjacent(parent);
+        } else if ((scope.states & GcssData.POSITION) != 0) {
+            if (parent instanceof CanvasWindow<?> window && window.selecting) return;
+            // Include the old or new last child. Earlier siblings only change their reverse position.
+            int start = Math.max(0, from - 1);
+            int first = (scope.states & GcssData.FROM_END) != 0 ? 0 : start;
+            for (int i = first; i < parent.children.size(); i++) {
+                UiNode child = parent.children.get(i);
+                // A reverse position may also affect the next sibling via '+'.
+                int bits = i < start && scope.adjacentDepth == 0 ? GcssData.FROM_END : GcssData.POSITION;
+                if (child.runtime != null && scope.impact(child, bits) != 0) refresh(child);
+            }
+        }
     }
 
     static void identityChanged(UiNode node) {
         if (node.gcss == null || node.gcss.scope == null) return;
         GcssData.Scope scope = node.gcss.scope;
-        if (scope.siblings && readsChildren(node.parent)) refresh(node.parent);
-        else if (scope.combinators || scope.siblings || scope.parts) refresh(node);
+        if (node.parent instanceof CanvasWindow<?> && (scope.states & GcssData.POSITION) != 0) node.runtime.markBoundsDirty();
+        if (scope.combinators || scope.parts) refresh(node);
         else inlineChanged(node);
+        if (scope.adjacentDepth != 0) refreshAdjacent(node);
+    }
+
+    private static void refreshAdjacent(UiNode node) {
+        UiNode parent = node.parent;
+        if (node.childPosition == 0 || parent == null || parent.gcss == null) return;
+        var scope = parent.gcss.scope;
+        if (scope == null) return;
+        int end = Math.min(parent.children.size(), node.childPosition + scope.adjacentDepth);
+        for (int i = node.childPosition; i < end; i++) {
+            UiNode next = parent.children.get(i);
+            if (next.runtime == null || scope.impact(next, GcssData.POSITION) == 0) break;
+            refresh(next);
+        }
     }
 
     static void stateChanged(UiNode node, int bit) {
@@ -156,28 +180,13 @@ final class GcssStyleResolver {
         GcssData.Scope owner = node.partOwner == null || node.partOwner.gcss == null ? null : node.partOwner.gcss.scope;
         boolean projected = owner != null && (owner.partStates & bit) != 0;
         if (!projected && (scope == null || ((scope.states | scope.partStates & (GcssData.ENABLED | GcssData.DISABLED)) & bit) == 0)) return;
-        int impact = 0;
-        for (var s = scope; s != null; s = s.outer) impact |= s.sheet.stateImpact(node, s.root, bit);
+        int impact = scope == null ? 0 : scope.impact(node, bit);
         if ((impact & GcssStateIndex.SUBTREE) != 0) refresh(node);
         else if (projected || (impact & GcssStateIndex.LOCAL) != 0
                 || !node.gcss.parts.isEmpty() && (bit & (GcssData.ENABLED | GcssData.DISABLED)) != 0) {
             refreshLocalState(node, bit, (impact & GcssStateIndex.OWNER) != 0);
         }
-        if ((impact & GcssStateIndex.SIBLINGS) != 0 && node.parent != null) refreshFollowing(node, impact);
-    }
-
-    private static void refreshFollowing(UiNode node, int impact) {
-        var siblings = node.parent.children;
-        int first = GcssChildIndex.of(node.parent).index(node) + 1;
-        boolean all = (impact & (GcssStateIndex.FOLLOWING | GcssStateIndex.FOLLOWING_TREE)) != 0;
-        int end = all ? siblings.size() : Math.min(first + 1, siblings.size());
-        for (int i = first; i < end; i++) {
-            UiNode sibling = siblings.get(i);
-            if (sibling.runtime == null) continue;
-            if ((impact & GcssStateIndex.FOLLOWING_TREE) != 0 || i == first && (impact & GcssStateIndex.NEXT_TREE) != 0) {
-                refresh(sibling);
-            } else refreshLocalState(sibling, 0, false);
-        }
+        if ((impact & GcssStateIndex.NEXT) != 0) refreshAdjacent(node);
     }
 
     private static void refreshLocalState(UiNode node, int bit, boolean ownerState) {

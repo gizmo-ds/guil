@@ -415,12 +415,12 @@ public final class Tree extends FluentNode<Tree> {
 
     // Use the runtime's topmost hit path, including transforms, overlays and scrollbar interception.
     private Row hoveredRow() {
-        UiNode child = runtime.interactionChild(viewport == null ? this : viewport, GcssData.HOVER);
+        UiNode child = runtime.hoveredChild(viewport == null ? this : viewport);
         return child instanceof Row row && !"none".equals(row.style.property("pointer-events", String.class)) ? row : null;
     }
 
     private boolean overIndicator(Row row) {
-        return row.branch() && runtime.interactionChild(row, GcssData.HOVER) == row.indicator;
+        return row.branch() && runtime.hoveredChild(row) == row.indicator;
     }
 
     @Override boolean onMouseDown(double x, double y, int button) {

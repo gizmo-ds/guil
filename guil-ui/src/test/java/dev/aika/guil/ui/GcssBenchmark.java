@@ -18,10 +18,10 @@ public final class GcssBenchmark {
                 runtime.styleSheet(rules.isEmpty() ? null : GcssStyleSheet.parse(rules));
                 time("move " + rules, i -> runtime.mouseMove(1, (i & 1) * 2 + 1));
             }
-            var odd = GcssStyleSheet.parse("item:nth-child(odd){color:red}");
-            var even = GcssStyleSheet.parse("item:nth-child(even){color:red}");
-            time("structural switch", i -> runtime.styleSheet((i & 1) == 0 ? odd : even));
             children[0].addClass("consumer");
+            var red = GcssStyleSheet.parse("item.consumer{color:red}");
+            var blue = GcssStyleSheet.parse("item.consumer{color:blue}");
+            time("sheet switch", i -> runtime.styleSheet((i & 1) == 0 ? red : blue));
             runtime.styleSheet(GcssStyleSheet.parse(".consumer { color: var(--ink) }"));
             time("variable", i -> root.variables(v -> v.set("--ink", (i & 1) == 0 ? "red" : "blue")));
         }

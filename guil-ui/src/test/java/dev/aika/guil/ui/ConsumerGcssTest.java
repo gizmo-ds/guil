@@ -216,21 +216,22 @@ class ConsumerGcssTest {
     }
 
     @Test
-    void removingAndReappendingSiblingsRestylesSurvivingChildren() {
+    void reattachedChildrenMatchTheCurrentScopeWithoutRestylingSiblings() {
         UiNode first = Ui.row();
         UiNode second = Ui.row();
         UiNode root = Ui.column(first, second).styleSheet(GcssStyleSheet.parse("""
-            :root > :nth-child(2) { color: #123456; }
-            :root > :only-child { background-color: #abcdef; }
+            :root > row:not(.muted) { color: #123456; }
+            :root > row.muted { background-color: #abcdef; }
             """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 100, 80)) {
-            assertEquals(0xff123456, second.style().textColor());
-            root.remove(first);
-            assertNull(second.style().textColor());
-            assertEquals(0xffabcdef, second.style().backgroundColor());
-            root.add(first);
-            assertNull(second.style().backgroundColor());
             assertEquals(0xff123456, first.style().textColor());
+            var sibling = second.computedStyle();
+            root.remove(first);
+            first.addClass("muted");
+            root.add(first);
+            assertSame(sibling, second.computedStyle());
+            assertNull(first.style().textColor());
+            assertEquals(0xffabcdef, first.style().backgroundColor());
         }
     }
 }

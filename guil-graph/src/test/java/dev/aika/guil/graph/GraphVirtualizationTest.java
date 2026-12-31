@@ -433,40 +433,56 @@ class GraphVirtualizationTest {
     }
 
     @Test
-    void onlyRelevantGlobalSiblingRulesMountOffscreenCards() {
+    void cardPositionsIncludeOffscreenCardsOnlyWhileTheRuleIsActive() {
         graph.add(type, FAR, 30);
         graph.add(type, 20, 30);
         try (var ui = open(editor)) {
-            var visible = world(ui).children().get(0);
-            var unrelated = GcssStyleSheet.parse("h1 + p, a ~ b { color: red; }");
-            ui.styleSheet(unrelated);
-            ui.layout();
-            assertEquals(List.of(visible), world(ui).children());
-
-            ui.styleSheet(GcssStyleSheet.combine(unrelated, GcssStyleSheet.parse(
-                ":is(graph-node + graph-node) graph-header { min-height: 64px; }")));
+            var visible = cardAt(ui, 20, 30);
+            int width = visible.bounds().width();
+            ui.root().styleSheet(GcssStyleSheet.parse("graph-world > graph-node:nth-child(2) { width: 234px; }"));
             ui.layout();
             assertEquals(2, world(ui).children().size());
-            assertEquals(64, visible.children().get(0).bounds().height());
-            ui.styleSheet(null);
+            assertEquals(234, visible.bounds().width());
+
+            ui.root().styleSheet(null);
             ui.layout();
             assertEquals(List.of(visible), world(ui).children());
+            assertEquals(width, visible.bounds().width());
         }
     }
 
     @Test
-    void structuralStylesCountOffscreenSiblingsOnlyWhileTheSheetIsActive() {
-        graph.add(type, FAR, 30);
+    void globalAndScopedStylesKeepTheWindowBoundedAndAllowCardReuse() {
+        graph.add(type, FAR + 20, 30);
         graph.add(type, 20, 30);
         try (var ui = open(editor)) {
-            var visible = world(ui).children().get(0);
-            ui.root().styleSheet(GcssStyleSheet.parse("graph-world > graph-node:nth-child(2) { width: 234px; }"));
+            var card = cardAt(ui, 20, 30);
+            var header = card.children().get(0);
+            int left = card.bounds().left(), width = card.bounds().width(), height = header.bounds().height();
+            ui.styleSheet(GcssStyleSheet.combine(
+                GcssStyleSheet.parse("graph-header { min-height: 46px; }"),
+                GcssStyleSheet.parse(":is(graph-node:not([collapsed])) graph-header { min-height: 64px; }")));
             ui.layout();
-            assertEquals(234, visible.bounds().width());
-            assertEquals(2, world(ui).children().size());
+            assertEquals(List.of(card), world(ui).children());
+            assertEquals(64, header.bounds().height());
+
+            ui.root().styleSheet(GcssStyleSheet.parse(":root graph-world > graph-node { width: 234px; }"));
+            ui.layout();
+            assertEquals(List.of(card), world(ui).children());
+            assertEquals(234, card.bounds().width());
+            pan(ui, -FAR, 0);
+            ui.layout();
+            assertEquals(List.of(card), world(ui).children());
+            assertEquals(left + FAR, card.bounds().left());
+            assertEquals(234, card.bounds().width());
+            assertEquals(64, header.bounds().height());
+
             ui.root().styleSheet(null);
+            ui.styleSheet(null);
             ui.layout();
-            assertEquals(List.of(visible), world(ui).children());
+            assertEquals(List.of(card), world(ui).children());
+            assertEquals(width, card.bounds().width());
+            assertEquals(height, header.bounds().height());
         }
     }
 }
