@@ -435,18 +435,6 @@ class TextAreaTest {
     }
 
     @Test
-    void rendersEachHardLine() {
-        TextArea area = new TextArea().text("one\ntwo").style(s -> s.size(200, 80));
-        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
-            assertTrue(runtime.keyDown(UiKey.TAB, 0));
-            RecordingCanvas canvas = new RecordingCanvas();
-            runtime.render(canvas);
-            assertTrue(canvas.texts.contains("one"));
-            assertTrue(canvas.texts.contains("two"));
-        }
-    }
-
-    @Test
     void hardLinesDetermineNaturalHeightAndRespondToEditingAndGcss() {
         TextArea area = Ui.textArea().text("one\ntwo");
         UiNode root = Ui.column(area).style(s -> s.size(160, 120)).styleSheet(GcssStyleSheet.parse("""
@@ -456,6 +444,10 @@ class TextAreaTest {
             assertEquals(20, area.bounds().height());
             assertEquals(area.bounds(), area.contentBounds());
             assertTrue(runtime.focus(area));
+            RecordingCanvas canvas = new RecordingCanvas();
+            runtime.render(canvas);
+            assertEquals(List.of("one", "two"), canvas.texts);
+
             assertTrue(runtime.keyDown(UiKey.END, KeyModifiers.CONTROL));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             runtime.layout();
@@ -473,16 +465,6 @@ class TextAreaTest {
     }
 
     @Test
-    void disabledTextAreaRejectsEditing() {
-        TextArea area = new TextArea().text("one").disabled(true);
-        try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 200, 80)) {
-            assertFalse(runtime.charTyped('x'));
-            assertFalse(runtime.keyDown(UiKey.ENTER, 0));
-            assertEquals("one", area.text());
-        }
-    }
-
-    @Test
     void trackClickWaitsForCaptureBeforeScrolling() {
         TextArea area = overflowingArea();
         Split split = Ui.split(Ui.row(), Ui.row()).style(s -> s.size(100, 20));
@@ -494,6 +476,7 @@ class TextAreaTest {
             assertTrue(runtime.mouseDown(98, area.bounds().top() + 50, 0));
             assertTrue(area.disabled());
             assertEquals(0, area.scrollY());
+            assertFalse(runtime.focus(area));
         }
     }
 

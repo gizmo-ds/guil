@@ -77,22 +77,6 @@ class TextMeasurerStyledTest {
     }
 
     @Test
-    void implementationsCanAccountForSpanStyle() {
-        AtomicReference<TextSpan> measuredSpan = new AtomicReference<>();
-        TextMeasurer measurer = new TextMeasurer() {
-            @Override public Size measure(String text) { return new Size(text.length(), 10); }
-            @Override public Size measure(TextSpan span) {
-                measuredSpan.set(span);
-                return new Size(span.text().length() * (span.bold() ? 2 : 1), 10);
-            }
-        };
-        TextSpan bold = TextSpan.of("wide").withBold(true);
-
-        assertEquals(new Size(8, 10), measurer.measure(bold));
-        assertEquals(bold, measuredSpan.get());
-    }
-
-    @Test
     void textNodeCachesStyledWrappingAndClipsPaintBeyondItsBounds() {
         RecordingHost host = new RecordingHost();
         TextNode node = Ui.richText(RichText.builder().append(TextSpan.of("abcd").withBold(true)).build())

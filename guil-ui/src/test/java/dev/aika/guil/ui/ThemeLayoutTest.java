@@ -44,19 +44,14 @@ class ThemeLayoutTest {
         assertEquals(shared, edited.metrics().toBuilder().tabGap(3).tabIconGap(5).build());
         assertEquals(3, original.metrics().tabGap());
         assertEquals(5, original.metrics().tabIconGap());
+        assertEquals(shared, original.toBuilder().build().metrics());
         assertEquals(0, UiMetrics.DEFAULT.dropdownMenuInset());
         assertEquals(2, edited.metrics().dropdownMenuInset());
+        assertThrows(IllegalArgumentException.class, () -> themeWithGap(-1));
         assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownMenuInset(-1).build());
         assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().dropdownArrowWidth(-3).build());
         assertThrows(IllegalArgumentException.class, () -> shared.toBuilder().cycleIndicatorWidth(-3).build());
         assertThrows(NullPointerException.class, () -> shared.toBuilder().dropdownArrowLayout(null).build());
-    }
-
-    @Test
-    void tabGapCopiesNonNegativeValues() {
-        assertEquals(0, themeWithGap(0).metrics().tabGap());
-        assertEquals(9, themeWithGap(9).toBuilder().build().metrics().tabGap());
-        assertThrows(IllegalArgumentException.class, () -> themeWithGap(-1));
     }
 
     @Test
