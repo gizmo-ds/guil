@@ -449,7 +449,7 @@ class TreeTest {
         var theme = UiTheme.builder().treeLinePainter((context, line) -> lines.add(line)).build();
         var tree = Ui.tree(new Tree.Item("Root", new Tree.Item("Leaf")))
             .expanded(0, true).showLines(true).leafIndent(8).style("width: 100%; direction: rtl")
-            .styleSheet(CssStyleSheet.parse("tree::part(line) { background-color: #43efbd; width: 3px; }"));
+            .styleSheet(GcssStyleSheet.parse("tree::part(line) { background-color: #43efbd; width: 3px; }"));
         try (var runtime = new UiRuntime(scope -> tree, host(theme), 240, 100)) {
             runtime.render(new NoopCanvas());
             UiRect leaf = indicator(tree, 1);
@@ -475,7 +475,7 @@ class TreeTest {
             .treeLineColor(null).textColor(0x80112233).build();
         var tree = Ui.tree(new Tree.Item("Parent", new Tree.Item("Child")))
             .showLines(true).expanded(0, true).theme(theme)
-            .styleSheet(CssStyleSheet.parse("tree::part(line):hover { opacity: 0; }"));
+            .styleSheet(GcssStyleSheet.parse("tree::part(line):hover { opacity: 0; }"));
         var fills = new ArrayList<Integer>();
         var canvas = new NoopCanvas() {
             @Override public void fillRect(int left, int top, int right, int bottom, int argb) { fills.add(argb); }
@@ -517,7 +517,7 @@ class TreeTest {
         var action = Ui.checkbox("Pin");
         var tree = Ui.tree(new Tree.Item("Root", new Tree.Item("Child").prefix(icon).suffix(action)))
             .expanded(0, true).style(s -> s.fillWidth())
-            .styleSheet(CssStyleSheet.parse("tree::part(prefix) { color: #43efbd; }"));
+            .styleSheet(GcssStyleSheet.parse("tree::part(prefix) { color: #43efbd; }"));
         try (var runtime = new UiRuntime(scope -> tree, host(), 240, 100)) {
             runtime.render(new NoopCanvas());
             assertEquals(List.of(0xff43efbd), colors);

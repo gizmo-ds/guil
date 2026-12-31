@@ -13,7 +13,7 @@ class ControlFeedbackTest {
     @Test
     void sliderGestureUsesTheStyledTrackAndThumbIncludingPadding() {
         Slider slider = Ui.slider(0, 100).style(s -> s.size(120, 30).padding(5, 10));
-        slider.styleSheet(CssStyleSheet.parse("""
+        slider.styleSheet(GcssStyleSheet.parse("""
             slider::part(track) { width: 80%; height: 4px; }
             slider::part(thumb) { width: 20px; height: 12px; }
             """));

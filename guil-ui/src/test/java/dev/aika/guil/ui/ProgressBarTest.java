@@ -13,7 +13,7 @@ class ProgressBarTest {
     @Test
     void styledTrackAndFillAreCenteredInTheContentBoxAndRespectRtl() {
         ProgressBar bar = Ui.progressBar().value(.25).style(s -> s.size(100, 20).padding(2, 10));
-        bar.styleSheet(CssStyleSheet.parse("""
+        bar.styleSheet(GcssStyleSheet.parse("""
             progress { direction: rtl; }
             progress::part(track) { width: 50%; height: 10px; background: #123456; }
             progress::part(fill) { height: 6px; color: #abcdef; background: currentColor; }

@@ -2,7 +2,7 @@ package dev.aika.guil.ui;
 
 final class VisualGeometry {
     static final VisualGeometry IDENTITY = new VisualGeometry(0, 0, 1);
-    // Part visuals already include the CSS origin offset relative to this pivot.
+    // Part visuals already include the GCSS origin offset relative to this pivot.
     static final double PART_PIVOT = .5;
 
     final double x;

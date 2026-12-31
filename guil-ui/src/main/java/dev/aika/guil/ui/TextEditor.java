@@ -52,7 +52,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
         super(layout, List.of(), false);
         layout.measure(this::measureContent);
         registerParts("selection", "caret");
-        cssState(CssData.READ_WRITE, true);
+        gcssState(GcssData.READ_WRITE, true);
     }
 
     abstract int textWidth(TextMeasurer measurer);
@@ -61,8 +61,8 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     final int lineHeight(TextMeasurer measurer) {
         if (lineHeight == 0) {
             naturalHeight = measurer.lineHeight();
-            fontScale = CssTypography.scale(style, measurer);
-            lineHeight = Math.max(1, Math.round(CssTypography.lineHeight(style, naturalHeight, fontScale)));
+            fontScale = GcssTypography.scale(style, measurer);
+            lineHeight = Math.max(1, Math.round(GcssTypography.lineHeight(style, naturalHeight, fontScale)));
             lineInset = Math.round((lineHeight - naturalHeight * fontScale) / 2);
         }
         return lineHeight;
@@ -98,7 +98,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     public S readOnly(boolean value) {
         checkMutation();
         readOnly = value;
-        cssState(CssData.READ_WRITE, !value);
+        gcssState(GcssData.READ_WRITE, !value);
         updateValidityStates();
         return self();
     }
@@ -138,8 +138,8 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
 
     private void updateValidityStates() {
         boolean participates = !readOnly && (externalValidity != null || validator != null);
-        cssState(CssData.VALID, participates && valid);
-        cssState(CssData.INVALID, participates && !valid);
+        gcssState(GcssData.VALID, participates && valid);
+        gcssState(GcssData.INVALID, participates && !valid);
     }
 
     public String text() { return text; }
@@ -197,7 +197,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
 
     private void contentChanged(boolean wasShown) {
         if (validator != null) validateText();
-        if (wasShown != placeholderShown()) CssStyleResolver.stateChanged(this, CssData.PLACEHOLDER_SHOWN);
+        if (wasShown != placeholderShown()) GcssStyleResolver.stateChanged(this, GcssData.PLACEHOLDER_SHOWN);
         layout.invalidateMeasure();
         markDirty();
     }
@@ -225,11 +225,11 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
         for (int i = 0; i < spans.size(); i++) {
             TextSpan span = spans.get(i);
             String value = span.text();
-            String transformed = CssTypography.transform(style, value, wordStart);
+            String transformed = GcssTypography.transform(style, value, wordStart);
             if (!value.isEmpty()) wordStart = !Character.isLetterOrDigit(value.codePointBefore(value.length()));
-            TextSpan styled = CssTypography.span(style, span.withText(transformed));
+            TextSpan styled = GcssTypography.span(style, span.withText(transformed));
             placeholderSpans[i] = styled;
-            placeholderWidths[i] = Math.round(CssTypography.measure(measurer, style, styled, scale).width());
+            placeholderWidths[i] = Math.round(GcssTypography.measure(measurer, style, styled, scale).width());
             placeholderWidth += placeholderWidths[i];
         }
     }
@@ -237,7 +237,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
     final void paintPlaceholder(PaintContext context, UiRect content, int y) {
         if (!placeholderShown()) return;
         int color = style.placeholderColor() != null ? style.placeholderColor() : context.theme().placeholderColor();
-        TextHorizontalAlign align = CssTypography.align(style, TextHorizontalAlign.START);
+        TextHorizontalAlign align = GcssTypography.align(style, TextHorizontalAlign.START);
         TextMeasurer measurer = runtime.textMeasurer();
         float scale = fontScale;
         if (scale == 0) return;
@@ -269,7 +269,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
             int x = left;
             for (int i = 0; i < placeholderSpans.length; i++) {
                 if (rtl) x = left + placeholderRtlOffsets[i];
-                CssTypography.draw(canvas, style, placeholderSpans[i], x, y, placeholderWidths[i],
+                GcssTypography.draw(canvas, style, placeholderSpans[i], x, y, placeholderWidths[i],
                     Math.round(naturalHeight), color, context.textShadow(), scale, measurer);
                 x += placeholderWidths[i];
             }
@@ -545,8 +545,8 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
 
     private boolean hasBorderStyle() {
         for (int i = 0; i < 4; i++) {
-            if (style.declares(CssBox.STYLES.get(i)) || style.declares(CssBox.WIDTHS.get(i))
-                    || style.property(CssBox.COLORS.get(i), Object.class) != null) return true;
+            if (style.declares(GcssBox.STYLES.get(i)) || style.declares(GcssBox.WIDTHS.get(i))
+                    || style.property(GcssBox.COLORS.get(i), Object.class) != null) return true;
         }
         return false;
     }

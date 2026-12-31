@@ -489,7 +489,7 @@ class NumberFieldTest {
             runtime.render(canvas);
             assertTrue(canvas.fillColors.isEmpty());
             assertEquals(field.textField().bounds(), field.textField().contentBounds());
-            field.styleSheet(CssStyleSheet.parse("""
+            field.styleSheet(GcssStyleSheet.parse("""
                 number::part(input) { padding: 2px; border: 1px solid #123456; background: #abcdef; }
                 number::part(increment) { width: 23px; background-color: #102030; }
                 number::part(decrement) { width: 17px; background-color: #405060; }

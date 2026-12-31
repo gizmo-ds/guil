@@ -40,7 +40,7 @@ var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 
 ## 卡片虚拟化
 
-编辑器默认挂载所有卡片。用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` 启用虚拟化。宽高上限必须为有限正数，从各节点原点起按世界坐标单位计算。上限须覆盖所有无参数卡片在各种主题和 CSS 状态下的完整范围，包括端口锚点。无法保证时请保留默认行为。
+编辑器默认挂载所有卡片。用 `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` 启用虚拟化。宽高上限必须为有限正数，从各节点原点起按世界坐标单位计算。上限须覆盖所有无参数卡片在各种主题和 GCSS 状态下的完整范围，包括端口锚点。无法保证时请保留默认行为。
 
 带参数的卡片始终保持挂载。穿过视口的连线可能需要同时挂载两端的卡片，即使两者都在屏幕外。可能检查卡片位置、兄弟关系（如 `graph-node:nth-child(2)`）或世界层 `:empty` 状态的选择器会触发全量挂载，`h1 + p` 等无关选择器不会。键盘只能遍历已挂载的控件。
 
@@ -52,7 +52,7 @@ var runtime = new UiRuntime(GraphEditor.create(graph), host, 640, 300);
 
 ![浅色凹凸面板和带描边的直角连线](images/graph-theme.svg)
 
-将上例的 `GraphEditor.create(graph)` 换成下面的 `themed`。编辑器提供几何布局与交互，不自带插图中的皮肤。同一张图可挂载到不同编辑器，分别指定颜色或绘制器。内嵌控件可单独应用 [UI 样式](ui.zh-CN.md#css-样式)。
+将上例的 `GraphEditor.create(graph)` 换成下面的 `themed`。编辑器提供几何布局与交互，不自带插图中的皮肤。同一张图可挂载到不同编辑器，分别指定颜色或绘制器。内嵌控件可单独应用 [UI 样式](ui.zh-CN.md#gcss-样式)。
 
 ```java
 var wire = WireStyle.builder().path(WirePath.ORTHOGONAL)
@@ -69,7 +69,7 @@ var theme = GraphTheme.builder()
 Element themed = GraphEditor.builder(graph).theme(theme).build();
 ```
 
-CSS 可选中 `graph-editor`、`graph-canvas`、`graph-node` 和 `graph-port`。每张卡片提供 `::part(header)`、`::part(title)`、`::part(toggle)`、`::part(body)`、`::part(parameters)`、`::part(port)` 和 `::part(label)`。例如，`graph-node::part(header) { background: #304860; color: white; }` 设置标题栏，`graph-port[direction="input"]` 选中输入端口（节点还提供 `[collapsed="true"]`，端口提供 `[connected="true"]`）。未设置时，`GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 返回 `null`，表示继承。
+GCSS 可选中 `graph-editor`、`graph-canvas`、`graph-node` 和 `graph-port`。每张卡片提供 `::part(header)`、`::part(title)`、`::part(toggle)`、`::part(body)`、`::part(parameters)`、`::part(port)` 和 `::part(label)`。例如，`graph-node::part(header) { background: #304860; color: white; }` 设置标题栏，`graph-port[direction="input"]` 选中输入端口（节点还提供 `[collapsed="true"]`，端口提供 `[connected="true"]`）。未设置时，`GraphTheme.titleColor()`、`labelColor()` 和 `textShadow()` 返回 `null`，表示继承。
 
 - `canvasPainter` 在所有连线下方绘制画布。图原点位于 `ctx.bounds()` 左上角加上 `view.panX()`、`view.panY()` 的位置。在这里将世界距离乘以 `view.zoom()`。节点绘制已经应用变换。
 - `nodePainter`、`headerPainter`、`parametersPainter`、`togglePainter` 分别替换对应区域的绘制。标题背景覆盖整行，折叠按钮自行绘制箭头和焦点提示。各回调都能读取最新节点快照和折叠状态。用 `bounds()` 定位，用 `visibleBounds()` 限制绘制量。修改图的操作放在输入回调中。

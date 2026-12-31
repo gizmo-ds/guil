@@ -9,28 +9,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ControlStatesTest {
     private static final UiHost HOST = () -> text -> new Size(text.length() * 6, 10);
-    private static final int VALIDITY = CssData.VALID | CssData.INVALID;
+    private static final int VALIDITY = GcssData.VALID | GcssData.INVALID;
 
     @Test
     void editorConstraintsCombineAndReadOnlyKeepsSelection() {
         AtomicReference<State<Boolean>> lock = new AtomicReference<>();
         AtomicReference<State<Boolean>> allowed = new AtomicReference<>();
         TextArea editor = Ui.textArea();
-        assertEquals(0, editor.cssStates() & VALIDITY);
+        assertEquals(0, editor.gcssStates() & VALIDITY);
         try (UiRuntime runtime = new UiRuntime(scope -> {
             lock.set(scope.state(false));
             allowed.set(scope.state(true));
             return editor.readOnly(lock.get()).valid(allowed.get()).validator(s -> !s.isEmpty());
         }, HOST, 240, 80)) {
             assertTrue(runtime.focus(editor));
-            assertEquals(CssData.INVALID, editor.cssStates() & VALIDITY);
+            assertEquals(GcssData.INVALID, editor.gcssStates() & VALIDITY);
             runtime.charTyped('a');
-            assertEquals(CssData.VALID, editor.cssStates() & VALIDITY);
+            assertEquals(GcssData.VALID, editor.gcssStates() & VALIDITY);
             allowed.get().set(false);
             assertFalse(editor.valid());
             lock.get().set(true);
-            assertEquals(0, editor.cssStates() & VALIDITY);
-            assertNotEquals(0, editor.cssStates() & CssData.READ_ONLY);
+            assertEquals(0, editor.gcssStates() & VALIDITY);
+            assertNotEquals(0, editor.gcssStates() & GcssData.READ_ONLY);
             runtime.keyDown(UiKey.A, KeyModifiers.CONTROL);
             assertNotEquals(editor.anchor.index(), editor.cursor());
             runtime.keyDown(UiKey.X, KeyModifiers.CONTROL);
@@ -40,9 +40,9 @@ class ControlStatesTest {
             assertEquals("a", editor.text());
             editor.text("updated");
             lock.get().set(false);
-            assertEquals(CssData.INVALID, editor.cssStates() & VALIDITY);
+            assertEquals(GcssData.INVALID, editor.gcssStates() & VALIDITY);
             editor.disabled(true);
-            assertEquals(0, editor.cssStates() & (VALIDITY | CssData.READ_WRITE));
+            assertEquals(0, editor.gcssStates() & (VALIDITY | GcssData.READ_WRITE));
         }
     }
 
@@ -54,7 +54,7 @@ class ControlStatesTest {
             runtime.keyDown(UiKey.A, KeyModifiers.CONTROL);
             runtime.charTyped('x');
             assertFalse(number.textField().valid());
-            assertEquals(CssData.INVALID, number.cssStates() & VALIDITY);
+            assertEquals(GcssData.INVALID, number.gcssStates() & VALIDITY);
             number.readOnly(true).disabled(false);
             assertTrue(number.incrementButton().disabled());
             assertTrue(number.decrementButton().disabled());
@@ -62,11 +62,11 @@ class ControlStatesTest {
             runtime.keyDown(UiKey.ENTER, 0);
             assertEquals("x", number.text());
             assertEquals(5.0, number.value());
-            assertEquals(0, number.textField().cssStates() & VALIDITY);
+            assertEquals(0, number.textField().gcssStates() & VALIDITY);
             number.readOnly(false);
-            assertEquals(CssData.INVALID, number.textField().cssStates() & VALIDITY);
+            assertEquals(GcssData.INVALID, number.textField().gcssStates() & VALIDITY);
             runtime.keyDown(UiKey.ENTER, 0);
-            assertEquals(CssData.VALID, number.cssStates() & VALIDITY);
+            assertEquals(GcssData.VALID, number.gcssStates() & VALIDITY);
             assertTrue(number.textField().valid());
         }
     }
@@ -84,7 +84,7 @@ class ControlStatesTest {
             runtime.keyDown(UiKey.SPACE, 0);
             assertFalse(mixed.get().get());
             assertFalse(box.checked());
-            assertEquals(0, box.cssStates() & CssData.INDETERMINATE);
+            assertEquals(0, box.gcssStates() & GcssData.INDETERMINATE);
         }
     }
 

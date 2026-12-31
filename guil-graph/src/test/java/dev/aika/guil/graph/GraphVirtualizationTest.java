@@ -2,7 +2,7 @@ package dev.aika.guil.graph;
 
 import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
-import dev.aika.guil.ui.CssStyleSheet;
+import dev.aika.guil.ui.GcssStyleSheet;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.InfiniteCanvas;
 import dev.aika.guil.ui.KeyModifiers;
@@ -110,7 +110,7 @@ class GraphVirtualizationTest {
     void connectingOrMovingTwoOffscreenEndpointsPaintsTheSameCrossingAsARetainedView() {
         long left = graph.add(type, -FAR, 30), right = graph.add(type, FAR, 30);
         try (var ui = open(editor); var retained = open(GraphEditor.create(graph))) {
-            var sheet = CssStyleSheet.parse("graph-header { min-height: 46px; } graph-port { height: 20px; }");
+            var sheet = GcssStyleSheet.parse("graph-header { min-height: 46px; } graph-port { height: 20px; }");
             ui.root().styleSheet(sheet);
             retained.root().styleSheet(sheet);
             assertTrue(world(ui).children().isEmpty());
@@ -196,7 +196,7 @@ class GraphVirtualizationTest {
         graph.add(type, 20, 30);
         graph.add(type, FAR + 20, 30);
         try (var ui = open(editor)) {
-            ui.styleSheet(CssStyleSheet.parse("button { transition: opacity 100ms linear; }"));
+            ui.styleSheet(GcssStyleSheet.parse("button { transition: opacity 100ms linear; }"));
             ui.layout();
             var home = cardAt(ui, 20, 30);
             int left = home.bounds().left();
@@ -438,12 +438,12 @@ class GraphVirtualizationTest {
         graph.add(type, 20, 30);
         try (var ui = open(editor)) {
             var visible = world(ui).children().get(0);
-            var unrelated = CssStyleSheet.parse("h1 + p, a ~ b { color: red; }");
+            var unrelated = GcssStyleSheet.parse("h1 + p, a ~ b { color: red; }");
             ui.styleSheet(unrelated);
             ui.layout();
             assertEquals(List.of(visible), world(ui).children());
 
-            ui.styleSheet(CssStyleSheet.combine(unrelated, CssStyleSheet.parse(
+            ui.styleSheet(GcssStyleSheet.combine(unrelated, GcssStyleSheet.parse(
                 ":is(graph-node + graph-node) graph-header { min-height: 64px; }")));
             ui.layout();
             assertEquals(2, world(ui).children().size());
@@ -460,7 +460,7 @@ class GraphVirtualizationTest {
         graph.add(type, 20, 30);
         try (var ui = open(editor)) {
             var visible = world(ui).children().get(0);
-            ui.root().styleSheet(CssStyleSheet.parse("graph-world > graph-node:nth-child(2) { width: 234px; }"));
+            ui.root().styleSheet(GcssStyleSheet.parse("graph-world > graph-node:nth-child(2) { width: 234px; }"));
             ui.layout();
             assertEquals(234, visible.bounds().width());
             assertEquals(2, world(ui).children().size());

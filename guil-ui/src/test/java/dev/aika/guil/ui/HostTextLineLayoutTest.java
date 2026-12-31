@@ -131,7 +131,7 @@ class HostTextLineLayoutTest {
     @Test void fontSizeRescalesHostHitTestingScrollAndIntrinsicHeightTogether() {
         Metrics metrics = new Metrics();
         TextArea area = Ui.textArea().text("fi\nabcdef").style(s -> s.width(100));
-        UiNode root = Ui.column(area).style(s -> s.size(100, 100)).styleSheet(CssStyleSheet.parse("""
+        UiNode root = Ui.column(area).style(s -> s.size(100, 100)).styleSheet(GcssStyleSheet.parse("""
             textarea.zoom { font-size: 20px; }
             """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, () -> metrics, 100, 100)) {

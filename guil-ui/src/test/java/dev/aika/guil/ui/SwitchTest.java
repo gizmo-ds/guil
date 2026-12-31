@@ -110,7 +110,7 @@ class SwitchTest {
     @Test
     void checkedPartStylesSurviveRemountAndThumbMirrorsWithInheritedDirection() {
         Switch toggle = Ui.toggleSwitch().checkedLabel("Connected").checked(true);
-        UiNode root = Ui.column(toggle).styleSheet(CssStyleSheet.parse("""
+        UiNode root = Ui.column(toggle).styleSheet(GcssStyleSheet.parse("""
             switch::part(track) { width: 44px; height: 20px; }
             switch:checked::part(thumb) { background-color: #123456; }
             """));

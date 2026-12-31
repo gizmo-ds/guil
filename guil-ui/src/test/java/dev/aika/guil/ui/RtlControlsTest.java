@@ -139,7 +139,7 @@ class RtlControlsTest {
         Collapsible section = Ui.collapsible("More", Ui.text("Body"));
         UiNode root = Ui.column(section).style(s -> s.direction(Direction.RTL));
         UiNode header = section.children().get(0);
-        section.styleSheet(CssStyleSheet.parse("collapsible::part(indicator) { color: #333; }"));
+        section.styleSheet(GcssStyleSheet.parse("collapsible::part(indicator) { color: #333; }"));
         TextNode indicator = (TextNode) header.children().get(0).children().get(0);
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 180, 80)) {
             assertEquals("◂", indicator.text());

@@ -134,7 +134,7 @@ class RtlEditingTest {
                         ctx.canvas().drawText("N", box.right() - 10, box.top(), ctx.textColor(), ctx.textShadow());
                     }
                 };
-                editor.styleSheet(CssStyleSheet.parse(":placeholder-shown { background-color: #234567; }"));
+                editor.styleSheet(GcssStyleSheet.parse(":placeholder-shown { background-color: #234567; }"));
                 editor.placeholder(nativeHint);
                 assertSame(nativeHint, editor.placeholder());
                 assertEquals(0xff234567, editor.style().backgroundColor());
@@ -154,7 +154,7 @@ class RtlEditingTest {
     @Test
     void alignedTransformedTextKeepsSourceOffsetsAndStyledSelectionAndCaret() {
         for (TextEditor<?> editor : List.<TextEditor<?>>of(Ui.textField(), Ui.textArea())) {
-            editor.text("aßb").style(s -> s.size(160, 40)).styleSheet(CssStyleSheet.parse("""
+            editor.text("aßb").style(s -> s.size(160, 40)).styleSheet(GcssStyleSheet.parse("""
                 input, textarea { text-transform: uppercase; text-align: right; letter-spacing: 2px; }
                 ::part(selection) { background-color: #2468ac; }
                 ::part(caret) { background-color: #fedcba; }

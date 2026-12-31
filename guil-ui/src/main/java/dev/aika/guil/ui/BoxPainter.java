@@ -2,7 +2,7 @@ package dev.aika.guil.ui;
 
 import dev.aika.guil.Length;
 
-import static dev.aika.guil.ui.CssBox.*;
+import static dev.aika.guil.ui.GcssBox.*;
 
 /** Box decorations using only clipped half-open fills, in the node's local coordinate system. */
 final class BoxPainter {

@@ -18,7 +18,7 @@ final class SwitchLabel {
     int height() { return Math.round(height * scale); }
 
     void measure(TextMeasurer measurer, UiStyle style) {
-        scale = CssTypography.scale(style, measurer);
+        scale = GcssTypography.scale(style, measurer);
         if (content instanceof HostText host) {
             var size = UiNode.validateSize(host.measure(Float.POSITIVE_INFINITY, false, style), "HostText.measure");
             width = Math.round(size.width());
@@ -34,13 +34,13 @@ final class SwitchLabel {
         for (int i = 0; i < source.size(); i++) {
             TextSpan original = source.get(i);
             String text = original.text();
-            TextSpan span = CssTypography.span(style, original).withText(CssTypography.transform(style, text, wordStart));
+            TextSpan span = GcssTypography.span(style, original).withText(GcssTypography.transform(style, text, wordStart));
             if (!text.isEmpty()) wordStart = !Character.isLetterOrDigit(text.codePointBefore(text.length()));
             if (span != original) {
                 if (spans == source) spans = new java.util.ArrayList<>(source);
                 spans.set(i, span);
             }
-            var size = CssTypography.measure(measurer, style, span, scale);
+            var size = GcssTypography.measure(measurer, style, span, scale);
             widths[i] = Math.round(size.width());
             width += widths[i];
             height = Math.max(height, Math.round(size.height()));
@@ -74,7 +74,7 @@ final class SwitchLabel {
                     int x = left;
                     for (int i = 0; i < spans.size(); i++) {
                         if (rtl) x = left + rtlOffsets[i];
-                        CssTypography.draw(canvas, style, spans.get(i), x, top, widths[i], height,
+                        GcssTypography.draw(canvas, style, spans.get(i), x, top, widths[i], height,
                             color, shadow, scale, context.node().runtime.textMeasurer());
                         x += widths[i];
                     }

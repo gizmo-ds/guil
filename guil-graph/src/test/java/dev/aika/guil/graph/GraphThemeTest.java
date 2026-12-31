@@ -3,7 +3,7 @@ package dev.aika.guil.graph;
 import dev.aika.guil.Size;
 import dev.aika.guil.graph.NodeType.Parameter;
 import dev.aika.guil.graph.NodeType.PortType;
-import dev.aika.guil.ui.CssStyleSheet;
+import dev.aika.guil.ui.GcssStyleSheet;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.HostText;
 import dev.aika.guil.ui.PaintContext;
@@ -95,7 +95,7 @@ class GraphThemeTest {
             @Override public void drawText(String text, int x, int y, int color, boolean shadow) { textColors.put(text, color); }
         };
         try (var ui = open(GraphEditor.builder(graph).theme(theme).build())) {
-            ui.root().styleSheet(CssStyleSheet.parse("""
+            ui.root().styleSheet(GcssStyleSheet.parse("""
                 graph-canvas { background-color: #102030; }
                 graph-node { width: 300px; }
                 graph-node::part(header) { background-color: #112233; }
@@ -138,7 +138,7 @@ class GraphThemeTest {
             }
         };
         try (var ui = open(GraphEditor.create(colored))) {
-            ui.root().styleSheet(CssStyleSheet.parse("""
+            ui.root().styleSheet(GcssStyleSheet.parse("""
                 graph-port[direction=input][connected] { background-color: #654321; }
                 """));
             colored.connect(edge.output(), edge.input());

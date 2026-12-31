@@ -7,17 +7,17 @@ import java.util.List;
 
 /** A linear gradient in CSS coordinates (zero points up, angles turn clockwise). */
 record BoxGradient(double dx, double dy, boolean corner, List<Stop> stops) {
-    private record Stop(CssBox.Ink ink, Length position) { }
+    private record Stop(GcssBox.Ink ink, Length position) { }
 
     static BoxGradient parse(String token) {
         if (!token.endsWith(")")) throw new IllegalArgumentException("Expected linear-gradient(...)");
-        CssSource source = new CssSource(token.substring("linear-gradient(".length(), token.length() - 1));
+        GcssSource source = new GcssSource(token.substring("linear-gradient(".length(), token.length() - 1));
         String first = source.readUntil(",");
         double dx = 0;
         double dy = 1;
         boolean corner = false;
         List<Stop> stops = new ArrayList<>();
-        List<String> heading = CssParser.splitValues(first);
+        List<String> heading = GcssParser.splitValues(first);
         boolean direction = false;
         if (!heading.isEmpty() && heading.get(0).equals("to")) {
             direction = true;
@@ -42,7 +42,7 @@ record BoxGradient(double dx, double dy, boolean corner, List<Stop> stops) {
         } else addStop(heading, stops);
         int count = direction ? 0 : 1;
         while (source.take(',')) {
-            addStop(CssParser.splitValues(source.readUntil(",")), stops);
+            addStop(GcssParser.splitValues(source.readUntil(",")), stops);
             count++;
         }
         if (count < 2) throw new IllegalArgumentException("Expected two gradient stops");
@@ -65,9 +65,9 @@ record BoxGradient(double dx, double dy, boolean corner, List<Stop> stops) {
 
     private static void addStop(List<String> tokens, List<Stop> stops) {
         if (tokens.isEmpty() || tokens.size() > 3) throw new IllegalArgumentException("Invalid color stop");
-        CssBox.Ink color = CssBox.ink(tokens.get(0));
+        GcssBox.Ink color = GcssBox.ink(tokens.get(0));
         if (tokens.size() == 1) stops.add(new Stop(color, null));
-        else for (int i = 1; i < tokens.size(); i++) stops.add(new Stop(color, CssBox.length(tokens.get(i), false)));
+        else for (int i = 1; i < tokens.size(); i++) stops.add(new Stop(color, GcssBox.length(tokens.get(i), false)));
     }
 
     /** Fix up decreasing, omitted, and mixed-unit stops against the original, unclipped box. */

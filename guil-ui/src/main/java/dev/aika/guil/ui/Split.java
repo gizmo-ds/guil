@@ -306,7 +306,7 @@ public final class Split extends FluentNode<Split> {
 
         @Override Integer backgroundColor(UiTheme theme, UiState state) {
             if (style.backgroundColor() != null) return style.backgroundColor();
-            return resizing || (cssStates() & CssData.HOVER) != 0 ? theme.accentColor() : theme.controlBorder();
+            return resizing || (gcssStates() & GcssData.HOVER) != 0 ? theme.accentColor() : theme.controlBorder();
         }
 
         @Override void paintOverlay(PaintContext context) { paintFocusOutline(context); }

@@ -2,15 +2,15 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [Controls](#controls) · [CSS](#css-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [Controls](#controls) · [GCSS](#gcss-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
 GUIL supplies layout, hit targets, keyboard navigation and state, not a skin. `UiTheme.DEFAULT` has a black text fallback and transparent decorative colors. An unstyled button can look like plain text; a slider can still accept input even if its track is invisible. The illustrations below show styled controls.
 
-Choose foreground and background colors together. Set spacing, sizes, borders and state feedback explicitly, including `:focus-visible`, disabled controls, selections and checked marks. If your host installs painters via `UiHost.theme()`, keep them for native controls or remove them where CSS should draw the surface. `runtime.styleSheet(null)` removes the global sheet, not local sheets, Java styles or painters.
+Choose foreground and background colors together. Set spacing, sizes, borders and state feedback explicitly, including `:focus-visible`, disabled controls, selections and checked marks. If your host installs painters via `UiHost.theme()`, keep them for native controls or remove them where GCSS should draw the surface. `runtime.styleSheet(null)` removes the global sheet, not local sheets, Java styles or painters.
 
-The [example stylesheet](../examples/shared/src/main/resources/guil-demo.css) is application code. Copy it into your own resources if desired, load its text once, then call `runtime.styleSheet(CssStyleSheet.parse(cssText))`. You can instead style a single subtree as in [CSS styles](#css-styles). No demo resource is required by the library.
+The [example stylesheet](../examples/shared/src/main/resources/guil-demo.css) is application code. Copy it into your own resources if desired, load its text once, then call `runtime.styleSheet(GcssStyleSheet.parse(gcssText))`. You can instead style a single subtree as in [GCSS styles](#gcss-styles). No demo resource is required by the library.
 
 ## Connect a host
 
@@ -145,7 +145,7 @@ Click the indicator to toggle a branch without selecting it, or the row to selec
 
 Space toggles the current row’s first visible, enabled `Checkbox` placed directly in a slot (prefix before suffix), without changing selection or expansion. If there is none, Space selects the row. These checkboxes share the tree’s Tab stop. After clicking one, use the arrow keys to navigate from its row. A second checkbox, nested controls and other interactive slots keep their own Tab stops.
 
-Rows expose role `treeitem`, `aria-selected` and, for branches, `aria-expanded`. Style `tree::part(row)`, `tree::part(indicator)` and `tree::part(label)` with CSS. For custom painting, `UiTheme.treeRowPainter()` receives `(context, index, selected)` and `treeIndicatorPainter()` receives `(context, expanded)`. `UiMetrics.treeIndent()` defaults to 24 per level.
+Rows expose role `treeitem`, `aria-selected` and, for branches, `aria-expanded`. Style `tree::part(row)`, `tree::part(indicator)` and `tree::part(label)` with GCSS. For custom painting, `UiTheme.treeRowPainter()` receives `(context, index, selected)` and `treeIndicatorPainter()` receives `(context, expanded)`. `UiMetrics.treeIndent()` defaults to 24 per level.
 
 Connector lines are off by default. Use `tree.showLines(true)` or bind a `ReadOnlyState<Boolean>` with `tree.showLines(state)`. Read the current setting with `tree.showLines()`. A vertical line runs below each expanded arrow to the center of its last child. Horizontal lines connect both branches and leaves.
 
@@ -166,7 +166,7 @@ var tree = Ui.tree(new Tree.Item("Audio").suffix(() -> Ui.checkbox("Mute", muted
     .style(s -> s.height(400));
 ```
 
-Only rows in the viewport and `overscan` extra rows on each side are mounted. `overscan` defaults to 1 and can be 0 or more. Pass a positive row height in logical pixels to `virtualize`, including padding and borders. Set the tree’s CSS `gap` for spacing between rows instead of using row margins. Reading `children()` before mounting does not create rows or run slot factories.
+Only rows in the viewport and `overscan` extra rows on each side are mounted. `overscan` defaults to 1 and can be 0 or more. Pass a positive row height in logical pixels to `virtualize`, including padding and borders. Set the tree’s GCSS `gap` for spacing between rows instead of using row margins. Reading `children()` before mounting does not create rows or run slot factories.
 
 Selection, expansion and preorder indices survive scrolling. Direct slot nodes are reused, but prefix and suffix factories run again when a row remounts. Bind controls to external state like `muted` above to preserve edits.
 
@@ -224,7 +224,7 @@ var board = Ui.infiniteCanvas(64, new CanvasItemSource<String>() {
 
 Emit each stable key once in stacking order. Include visual overflow, dependencies and all surviving pinned keys (focus, pointer capture or overlay ownership). The canvas requests every item via `CanvasViewport.ALL` when a selector can test the world’s `:empty` state or the position or siblings of a mounted item root. Unrelated rules such as `h1 + p` on a canvas of rows do not require a full mount. Call `board.invalidateItems()` after source changes to request a new query. Eviction disposes the item's scope, so keep persistent state in the model. Keyboard traversal reaches only mounted items.
 
-For interchangeable, stateless items, `CanvasItemSource.Recycling` can transfer an outgoing root and its scope to an entering key in the same update. Return the same object from `reuseGroup` for compatible keys, or `null` to opt out. In `rebind`, switch all content, input and cleanup handlers to the new key. CSS transitions do not animate from the previous key during `rebind`. Never rely on a transfer: the canvas can always request a fresh `item` instead.
+For interchangeable, stateless items, `CanvasItemSource.Recycling` can transfer an outgoing root and its scope to an entering key in the same update. Return the same object from `reuseGroup` for compatible keys, or `null` to opt out. In `rebind`, switch all content, input and cleanup handlers to the new key. GCSS transitions do not animate from the previous key during `rebind`. Never rely on a transfer: the canvas can always request a fresh `item` instead.
 
 ## Responsive layout
 
@@ -279,7 +279,7 @@ Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` acro
 Use `Ui.toggleSwitch()` for an on/off setting. The label and `State<Boolean>` binding are both optional. A click or pressing Space or Enter while focused toggles `checked` and fires `onChange`. Updating the state in code does not fire `onChange`. Use `disabled(true)` to prevent user changes.
 
 ```java
-var switchStyle = CssStyleSheet.parse("""
+var switchStyle = GcssStyleSheet.parse("""
     switch { gap: 6px; color: #142230; background: white; }
     switch::part(track) { background: #637382; color: white; border-radius: 8px; transition: background-color 160ms ease; }
     switch:checked::part(track) { background: #127454; }
@@ -304,14 +304,14 @@ The track starts at 28 × 16 px and widens to fit the longer label. Set `width` 
 
 Use `.partPainter("track", p)` to paint beneath the state text and `.partPainter("thumb", p)` for an icon that moves with the thumb. The example calls `ctx.paintDefault()` first to keep the thumb under the icon. Register `partPainter("switch", "thumb", p)` on the [theme](#painters) to set a default for all switches.
 
-The thumb moves instantly unless you supply a `Motion`. The initial value appears without animation. Later changes take effect immediately and the thumb slides from its current position. Render each frame while `isAnimating()` is true; `thumbBounds()` follows the animation. Use `thumbMotion(null)` to snap to the current state. The CSS transition controls the track color separately.
+The thumb moves instantly unless you supply a `Motion`. The initial value appears without animation. Later changes take effect immediately and the thumb slides from its current position. Render each frame while `isAnimating()` is true; `thumbBounds()` follows the animation. Use `thumbMotion(null)` to snap to the current state. The GCSS transition controls the track color separately.
 
 ### Segmented tabs
 
-`indicatorMotion` slides the tabs' selection indicator to each newly selected tab. It moves instantly by default. With CSS, the indicator can become the filled surface of a segmented control:
+`indicatorMotion` slides the tabs' selection indicator to each newly selected tab. It moves instantly by default. With GCSS, the indicator can become the filled surface of a segmented control:
 
 ```java
-var segmented = CssStyleSheet.parse("""
+var segmented = GcssStyleSheet.parse("""
     tabs { width: 100%; }
     tabs::part(list) { background: #2c2c32; border-radius: 4px; padding: 3px; }
     tabs::part(tab) { flex-grow: 1; flex-basis: 0; justify-content: center; padding: 6px 12px; background: transparent; }
@@ -329,12 +329,20 @@ Element chapters = scope -> Ui.column(
 
 `indicatorMotion` works for ordinary tabs too. Style an underline with `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` and it slides the same way.
 
-## CSS styles
+<a id="css-styles"></a>
+
+## GCSS styles
+
+**GCSS (GUIL Cascading Style Sheets)** is the styling language of `guil-ui`. It borrows selectors, declarations and variables from Web CSS, but GUIL parses and paints the result.
+
+### Apply a stylesheet
+
+Use `.gcss` for theme files. `GcssParser.parse(Path)` reads UTF-8 files regardless of their extension.
 
 Parse a sheet once and attach it to a subtree. Replace `settings` in the host example with `form` and pass the pointer coordinates to `runtime.render(canvas, mouseX, mouseY)` to see hover styles.
 
 ```java
-var sheet = CssStyleSheet.parse("""
+var sheet = GcssStyleSheet.parse("""
     #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
     input { border: 1px solid #637382; padding: 4px; }
     checkbox::part(indicator) { border: 1px solid #637382; }
@@ -361,15 +369,15 @@ Element form = scope -> {
 ```
 
 - **Scope:** A node sheet matches that node and its descendants, not its siblings. Use `runtime.styleSheet(sheet)` to include the whole UI and overlays, or `runtime.styleSheet(null)` to remove the global sheet. Matching starts on mount; read `node.style()` on the mounted node for its computed `UiStyle`.
-- **Inspection:** `runtime.styleSheet()` reads the global sheet; `node.styleSheet()` reads only the sheet attached directly to that node. Both return `null` when unset. `node.styleType()` returns the effective CSS type and `node.id()` the ID or `null`. Use `node.hasClass(name)` for a membership check or `node.classes()` for an immutable snapshot.
+- **Inspection:** `runtime.styleSheet()` reads the global sheet; `node.styleSheet()` reads only the sheet attached directly to that node. Both return `null` when unset. `node.styleType()` returns the effective GCSS type and `node.id()` the ID or `null`. Use `node.hasClass(name)` for a membership check or `node.classes()` for an immutable snapshot.
 - **Selectors:** `panel > button` requires a direct child; `panel button` also reaches buttons inside a row. Built-in types include `row`, `column`, `button`, `checkbox`, `input` (`TextField`) and `textarea` (`TextArea`). `styleType("panel")` replaces the column's selector type, not its layout. Change classes with `addClass`, `removeClass`, `toggleClass("bright", flag)` or a state binding as above. [Markdown blocks](markdown.md#themes) also have types, e.g. `markdown h1`.
 - **Interaction:** `:hover` matches the pointer target and its ancestors. Use `:active` while pressed, `:focus`, `:focus-visible`, `:focus-within`, `:enabled`, `:disabled` or `:checked` for other states. `input::placeholder` colors the empty field's hint, not typed text. Prefer color changes on hover: resizing the target can move it out from under the pointer.
 - **Variables:** Custom properties (`--accent`) inherit down the tree. Checking Bright changes the button's background without replacing the sheet. `var(--hint, #94a8bd)` uses the fallback for a missing or cyclic variable; fallbacks can nest, e.g. `var(--hint, var(--accent))`. A variable referencing another variable resolves where it is defined, before inheritance.
-- **Cascade:** Each property has its own winner. Among normal sheet rules, compare IDs, then classes and pseudo-classes, then types and pseudo-elements; later declarations win ties. A hover rule changing only the background leaves the button's height and text color intact. Component defaults from `defaultStyle(s -> s.height(20))` yield to the sheet. Inline CSS (`style(String)` with declarations only) and Java styles (`style(s -> s.height(24))` or `style(UiStyle)`) override normal sheet declarations. A sheet rule `button { height: 30px !important; }` beats even the Java height. Use `inherit`, `initial` or `unset` to request the parent value, initial value or normal inheritance behavior respectively.
+- **Cascade:** Each property has its own winner. Among normal sheet rules, compare IDs, then classes and pseudo-classes, then types and pseudo-elements; later declarations win ties. A hover rule changing only the background leaves the button's height and text color intact. Component defaults from `defaultStyle(s -> s.height(20))` yield to the sheet. Inline GCSS (`style(String)` with declarations only) and Java styles (`style(s -> s.height(24))` or `style(UiStyle)`) override normal sheet declarations. A sheet rule `button { height: 30px !important; }` beats even the Java height. Use `inherit`, `initial` or `unset` to request the parent value, initial value or normal inheritance behavior respectively.
 
 ### Compose stylesheets and edit variables
 
-`CssStyleSheet.combine(base, overrides)` accepts compiled sheets in source order, either as arguments or as a list. Later sheets win ties under the usual cascade. Use `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` to switch the theme and global sheet together before the next layout. Mounted nodes and bindings survive the switch.
+`GcssStyleSheet.combine(base, overrides)` accepts compiled sheets in source order, either as arguments or as a list. Later sheets win ties under the usual cascade. Use `runtime.applyTheme(theme, GcssStyleSheet.combine(base, overrides))` to switch the theme and global sheet together before the next layout. Mounted nodes and bindings survive the switch.
 
 Use `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` to update inline variables together while keeping other declarations. `null` removes the inline override. Changes take effect only if the callback returns normally. Read the resolved value with `panel.computedStyle().variable("--accent")`.
 
@@ -381,12 +389,12 @@ Use `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` to 
 - `source("color")` reports how the value was obtained (`SPECIFIED`, `INHERITED` or `INITIAL`). For example, inline `color: inherit` on a child has origin `INLINE` and source `INHERITED`.
 - `sameValues(other)` compares values. `layoutDiffers(other)` checks box layout and registered layout properties. Text measurement also depends on font metrics.
 
-Variables need no registration. For a typed extension, register the same `CssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.computedStyle().get(accent)` in a painter to get the current node’s or part’s typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
+Variables need no registration. For a typed extension, register the same `GcssProperty<T>` instance with every parser that uses it. Combining sheets rejects conflicting definitions. Read `ctx.computedStyle().get(accent)` in a painter to get the current node’s or part’s typed value or its required initial value. Choose `LAYOUT` when the property affects measurement.
 
 ```java
-var accent = CssProperty.builder("accent-color", CssParser::parseColor)
-    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
-var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
+var accent = GcssProperty.builder("accent-color", GcssParser::parseColor)
+    .initial(0xff5185ff).inherited(true).affects(GcssProperty.Impact.PAINT).build();
+var palette = new GcssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
 ```
 
 ### Control parts
@@ -428,19 +436,21 @@ For virtual parts painted by the owner:
 - `owner.partHandle("thumb")` returns the first registered instance and throws for an unknown name.
 - `owner.partStyle("thumb")` reads the style without creating a handle. Unknown or unstyled parts return `UiStyle.DEFAULT`.
 
-A painted part has no independent layout. `thumb.resolveBounds(area, 8, 12)` centers it in `area` using CSS sizing and the supplied natural dimensions. Share the same bounds calculation between drawing and `thumb.bounds(this::thumbBounds)` for automatic hover. For a nonrectangular region use `thumb.hitTest((x, y) -> ...)` in the owner's input coordinates. Manual `hovered(boolean)` requires a part without automatic hit testing.
+A painted part has no independent layout. `thumb.resolveBounds(area, 8, 12)` centers it in `area` using GCSS sizing and the supplied natural dimensions. Share the same bounds calculation between drawing and `thumb.bounds(this::thumbBounds)` for automatic hover. For a nonrectangular region use `thumb.hitTest((x, y) -> ...)` in the owner's input coordinates. Manual `hovered(boolean)` requires a part without automatic hit testing.
 
 Use `thumb.focused()` to check whether the part has focus and `thumb.focusVisible()` to decide whether to draw its focus ring. Both refer to this instance, not its owner.
 
-In the owner’s painter, `ctx.paintCssBox(thumb, bounds)` draws a registered virtual part with its painters and current animation. Each instance has its own timeline. `transform-origin` defaults to the center of `bounds`; percentages use the part's dimensions, not the owner's.
+In the owner’s painter, `ctx.paintGcssBox(thumb, bounds)` draws a registered virtual part with its painters and current animation. Each instance has its own timeline. `transform-origin` defaults to the center of `bounds`; percentages use the part's dimensions, not the owner's.
 
-### CSS subset
+<a id="css-subset"></a>
 
-GUIL matches its own mounted UI tree, not HTML. No browser stylesheet, DOM or resource loader is involved.
+### Supported GCSS syntax
+
+GCSS implements selected Web CSS features and adds properties such as `focus-outline-color` and application-defined `GcssProperty<T>` extensions. The two languages are not interchangeable. When porting a theme, check the syntax with `new GcssParser().strict(true).parse(gcssText)` rather than relying on a browser preview.
 
 - **Matching:** Use `*`, type, ID, class, attribute tests, selector lists, descendant, `>`, `+` and `~` combinators. Set `node.attribute("data-kind", "save")` for `[data-kind="save"]`; pass `null` to remove it. `:root` matches the sheet’s scope root. `:is()` and `:not()` use the most specific argument; `:where()` adds no specificity. Structural tests include `:empty`, `:first-child`, `:only-child`, `:last-child`, `:nth-child(odd)` and `:nth-of-type(2n+1)`. `input:placeholder-shown` targets the field, unlike `input::placeholder`.
 - **Layout:** Flex, Grid and Block use [GUIL layout](layout.md). Examples include `flex: 1 1 0%`, `flex-flow: row wrap`, `place-items: center`, `repeat(2, minmax(0px, 1fr))` and logical sizes and edges such as `inline-size` and `padding-inline-start` in horizontal LTR/RTL layout. Lengths include `px`, `%`, `em`, `rem`, `ch`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()` and `clamp()` where the property allows them. `@media` checks viewport width/height in logical pixels, including `min-` and `max-`; use [responsive builders](#responsive-layout) to branch on a container instead.
-- **Paint:** Use named colors, `transparent`, hex, `rgb()` or `hsl()`. Hex alpha comes last: `#33669980` in CSS is `0x80336699` in Java. Use `background` with a color or `linear-gradient(...)`, per-side borders, `border-radius`, `outline` and `box-shadow` for surfaces. Text nodes support `font`, `line-height`, `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow`, `text-transform`, `text-decoration`, `text-align` and `text-shadow`. Actual fonts and glyph rendering depend on the host.
+- **Paint:** Use named colors, `transparent`, hex, `rgb()` or `hsl()`. Hex alpha comes last: `#33669980` in GCSS is `0x80336699` in Java. Use `background` with a color or `linear-gradient(...)`, per-side borders, `border-radius`, `outline` and `box-shadow` for surfaces. Text nodes support `font`, `line-height`, `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow`, `text-transform`, `text-decoration`, `text-align` and `text-shadow`. Actual fonts and glyph rendering depend on the host.
 - **Interaction:** `visibility: hidden` retains layout space; use `pointer-events: none` to let pointer input pass through. `cursor` supplies a host cursor request; `z-index` orders siblings for painting and picking. A negative value on `tabs::part(indicator)` paints the indicator beneath the tabs.
 - **Motion:** `transition` and `@keyframes`/`animation` animate `opacity`, `background-color`, `translate`, uniform `scale` and supported `transform` combinations, not arbitrary layout properties or rotation. For example:
 
@@ -449,7 +459,7 @@ GUIL matches its own mounted UI tree, not HTML. No browser stylesheet, DOM or re
 button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
 ```
 
-The parser recovers from invalid rules and declarations by default. To collect diagnostics, use `new CssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(cssText)` (one-based positions). Use `new CssParser().strict(true).parse(cssText)` to fail fast when checking your own stylesheet.
+The parser recovers from invalid rules and declarations by default. To collect diagnostics, use `new GcssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(gcssText)` (one-based positions). Use `new GcssParser().strict(true).parse(gcssText)` to fail fast when checking your own stylesheet.
 
 ## Apply a theme
 
@@ -492,15 +502,15 @@ Choose a slot on `UiTheme.builder()` or override it on one node. `type` and `nam
 | One [control part](#control-parts) | `partPainter(type, name, p)` | `node.partPainter(name, p)` |
 | Decoration after the children | `overlayPainter(type, p)` | `node.overlayPainter(p)` |
 
-Use the same names as in CSS. An unknown part on a node throws `IllegalArgumentException`; declare custom parts before registering their painters. A theme can target types not yet mounted, so it validates identifier syntax only.
+Use the same names as in GCSS. An unknown part on a node throws `IllegalArgumentException`; declare custom parts before registering their painters. A theme can target types not yet mounted, so it validates identifier syntax only.
 
 Theme keys match `styleType()` exactly, not the Java class. Use `surfacePainter("button", p)` for a button background, or `surfacePainter("save", p)` after `.styleType("save")`. `panelBackground(true)` opts into `surfacePainter("panel", p)`.
 
-A surface painter keeps the control’s focus outline. If your artwork already shows focus, hide the outline with `style(s -> s.focusOutlineColor(0))` or CSS `focus-outline-color: transparent`. Drawing is clipped to the node’s visible bounds, extended only to fit its own CSS outer shadows and outline.
+A surface painter keeps the control’s focus outline. If your artwork already shows focus, hide the outline with `style(s -> s.focusOutlineColor(0))` or GCSS `focus-outline-color: transparent`. Drawing is clipped to the node’s visible bounds, extended only to fit its own GCSS outer shadows and outline.
 
 For `dropdown::part(trigger)`, register `partPainter("dropdown", "trigger", p)` on the theme or `dropdown.partPainter("trigger", p)` on the owner. The same rule applies to `menu` and `arrow`. A real node exposed via `partOf` replaces only its own drawing: the trigger’s label still paints independently. Virtual parts such as `slider::part(thumb)` use the same keys.
 
-Use the `PaintContext` supplied to the callback; it has no public constructor. `ctx.part()` returns the current `StylePart` or `null`. **To replace** the current slot, draw without delegating. **To decorate**, call `ctx.paintDefault()` first. It delegates the current slot once to the next layer (instance → theme → built-in), skipping missing painters. `ctx.paintCssBox()` draws the CSS box directly instead.
+Use the `PaintContext` supplied to the callback; it has no public constructor. `ctx.part()` returns the current `StylePart` or `null`. **To replace** the current slot, draw without delegating. **To decorate**, call `ctx.paintDefault()` first. It delegates the current slot once to the next layer (instance → theme → built-in), skipping missing painters. `ctx.paintGcssBox()` draws the GCSS box directly instead.
 
 A control’s `.painter(...)` takes over its own drawing, including the surface and virtual parts, but not children or the overlay. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content after the surface. Keep the dedicated tree, scrollbar, tab and `Dropdown.OptionPainter` callbacks when you need their extra arguments.
 
@@ -559,11 +569,11 @@ node.surfacePainter(ctx -> {
 });
 ```
 
-`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to CSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corners, gradients and shadows still use `fillRect`. For a soft glow around a node, use CSS `box-shadow` instead.
+`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to GCSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corners, gradients and shadows still use `fillRect`. For a soft glow around a node, use GCSS `box-shadow` instead.
 
 ## Right-to-left layout
 
-Set `direction(Direction.RTL)` or CSS `direction: rtl` on the root or any subtree:
+Set `direction(Direction.RTL)` or GCSS `direction: rtl` on the root or any subtree:
 
 ```java
 import dev.aika.guil.Direction;

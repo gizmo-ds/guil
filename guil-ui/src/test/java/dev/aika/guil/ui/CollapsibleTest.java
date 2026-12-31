@@ -77,7 +77,7 @@ class CollapsibleTest {
         Button header = (Button) section.children().get(0);
         List<Boolean> clicks = new ArrayList<>();
         header.onClick(() -> clicks.add(section.expanded()));
-        section.styleSheet(CssStyleSheet.parse("""
+        section.styleSheet(GcssStyleSheet.parse("""
             collapsible::part(header) { padding: 3px; }
             collapsible::part(indicator) { color: #123456; }
             collapsible[open]::part(indicator) { color: #abcdef; }

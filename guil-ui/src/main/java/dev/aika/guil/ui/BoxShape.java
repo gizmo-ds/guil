@@ -37,7 +37,7 @@ record BoxShape(UiRect bounds, Corner tl, Corner tr, Corner br, Corner bl) {
     }
 
     private static Corner corner(UiStyle style, UiRect bounds, int i) {
-        CssBox.Radius radius = style.property(CssBox.RADII.get(i), CssBox.Radius.class);
+        GcssBox.Radius radius = style.property(GcssBox.RADII.get(i), GcssBox.Radius.class);
         if (radius == null) return SQUARE;
         double x = resolve(radius.x(), bounds.width());
         double y = resolve(radius.y(), bounds.height());

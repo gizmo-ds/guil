@@ -2,15 +2,15 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [无限画布](#无限画布) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [控件](#控件) · [CSS](#css-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [无限画布](#无限画布) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [控件](#控件) · [GCSS](#gcss-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 无预设样式的控件
 
 GUIL 提供布局、命中区域、键盘导航和状态管理，不自带皮肤。`UiTheme.DEFAULT` 的后备文字颜色为黑色，装饰色透明。不设置样式时，按钮可能看起来只是文字；即使滑轨不可见，滑块仍能响应输入。下方插图展示的是应用样式后的效果。
 
-请同时设置前景色和背景色，显式指定间距、尺寸、边框和状态反馈，尤其是 `:focus-visible`、禁用状态、选区与勾选标记。如果宿主通过 `UiHost.theme()` 安装了绘制器，可为原生控件保留它们；希望 CSS 绘制表面时，请移除接管该表面的绘制器。`runtime.styleSheet(null)` 只移除全局样式表，不会移除局部样式表、Java 样式或绘制器。
+请同时设置前景色和背景色，显式指定间距、尺寸、边框和状态反馈，尤其是 `:focus-visible`、禁用状态、选区与勾选标记。如果宿主通过 `UiHost.theme()` 安装了绘制器，可为原生控件保留它们；希望 GCSS 绘制表面时，请移除接管该表面的绘制器。`runtime.styleSheet(null)` 只移除全局样式表，不会移除局部样式表、Java 样式或绘制器。
 
-[示例样式表](../examples/shared/src/main/resources/guil-demo.css)属于应用代码。可将它复制到自己的资源目录，读取一次文本后调用 `runtime.styleSheet(CssStyleSheet.parse(cssText))`；也可按 [CSS 样式](#css-样式)中的示例只设置一棵子树。库本身不依赖任何演示资源。
+[示例样式表](../examples/shared/src/main/resources/guil-demo.css)属于应用代码。可将它复制到自己的资源目录，读取一次文本后调用 `runtime.styleSheet(GcssStyleSheet.parse(gcssText))`；也可按 [GCSS 样式](#gcss-样式)中的示例只设置一棵子树。库本身不依赖任何演示资源。
 
 ## 接入宿主
 
@@ -145,7 +145,7 @@ var tree = Ui.tree(
 
 空格键切换当前行直接放在插槽中的第一个可见且可用的 `Checkbox`（前缀优先于后缀），不改变行选择和展开状态。没有这样的复选框时，空格键选中当前行。这些复选框与树共用一个 Tab 停靠点。鼠标点击复选框后，方向键从该行继续导航。同一行的第二个复选框、嵌套控件和其他交互控件仍可单独用 Tab 访问。
 
-每行提供 `treeitem` 角色和 `aria-selected` 属性，分支另有 `aria-expanded`。可用 CSS 设置 `tree::part(row)`、`tree::part(indicator)` 和 `tree::part(label)` 的样式。自定义绘制时，`UiTheme.treeRowPainter()` 对应的绘制器接收 `(context, index, selected)`，`treeIndicatorPainter()` 对应的绘制器接收 `(context, expanded)`。`UiMetrics.treeIndent()` 默认每级缩进 24。
+每行提供 `treeitem` 角色和 `aria-selected` 属性，分支另有 `aria-expanded`。可用 GCSS 设置 `tree::part(row)`、`tree::part(indicator)` 和 `tree::part(label)` 的样式。自定义绘制时，`UiTheme.treeRowPainter()` 对应的绘制器接收 `(context, index, selected)`，`treeIndicatorPainter()` 对应的绘制器接收 `(context, expanded)`。`UiMetrics.treeIndent()` 默认每级缩进 24。
 
 连接线默认关闭。用 `tree.showLines(true)` 开启，或用 `tree.showLines(state)` 绑定 `ReadOnlyState<Boolean>`，用 `tree.showLines()` 读取当前设置。竖线从父节点展开箭头下方延伸至最后一个子节点的行中心，横线连接每个分支和叶节点。
 
@@ -166,7 +166,7 @@ var tree = Ui.tree(new Tree.Item("音频").suffix(() -> Ui.checkbox("静音", mu
     .style(s -> s.height(400));
 ```
 
-只挂载视口内的行及其上下各 `overscan` 行。`overscan` 默认为 1，可设为 0 或更大的整数。传给 `virtualize` 的行高必须为正数，单位为逻辑像素，包含内边距和边框。行间距用树形控件的 CSS `gap` 设置，不使用行外边距。挂载前读取 `children()` 不会创建行或调用插槽工厂。
+只挂载视口内的行及其上下各 `overscan` 行。`overscan` 默认为 1，可设为 0 或更大的整数。传给 `virtualize` 的行高必须为正数，单位为逻辑像素，包含内边距和边框。行间距用树形控件的 GCSS `gap` 设置，不使用行外边距。挂载前读取 `children()` 不会创建行或调用插槽工厂。
 
 滚动不改变选中状态、展开状态和先序索引。直接传入的插槽节点会复用，但行重新挂载时会再次调用前后缀工厂。若要保留用户的修改，请像上例中的 `muted` 一样，将控件绑定到外部状态。
 
@@ -224,7 +224,7 @@ var board = Ui.infiniteCanvas(64, new CanvasItemSource<String>() {
 
 按堆叠顺序返回各项，每个稳定键只返回一次。判断相交时要计入溢出绘制范围，并一并返回依赖项和 `pinned` 中仍存在的项（持有焦点、指针捕获或浮层）。当选择器可能检查世界层的 `:empty` 状态或已挂载项根节点的位置、兄弟关系时，画布会通过 `CanvasViewport.ALL` 请求全部项。若各项的根节点均为 `row`，`h1 + p` 等无关规则不会触发全量挂载。数据源变化后调用 `board.invalidateItems()` 请求重新查询。移出挂载集合后，该项的作用域会被释放，需保留的状态应存入模型。键盘只能遍历已挂载的项。
 
-对于可互换的无状态项，`CanvasItemSource.Recycling` 可在同一次窗口更新中将离开项的根节点和作用域交给新进入的项。让 `reuseGroup` 为兼容的键返回同一个对象，不允许复用时返回 `null`。在 `rebind` 中将内容、输入和释放回调全部切换到新键。`rebind` 期间，CSS 过渡不会从旧键的样式开始播放。画布随时可能改用 `item` 新建实例，不能依赖一定发生复用。
+对于可互换的无状态项，`CanvasItemSource.Recycling` 可在同一次窗口更新中将离开项的根节点和作用域交给新进入的项。让 `reuseGroup` 为兼容的键返回同一个对象，不允许复用时返回 `null`。在 `rebind` 中将内容、输入和释放回调全部切换到新键。`rebind` 期间，GCSS 过渡不会从旧键的样式开始播放。画布随时可能改用 `item` 新建实例，不能依赖一定发生复用。
 
 ## 响应式布局
 
@@ -279,7 +279,7 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 用 `Ui.toggleSwitch()` 创建开关。标签和 `State<Boolean>` 绑定均可省略。点击开关或在开关获得焦点时按空格键或回车键，会切换 `checked` 并触发 `onChange`。通过代码更新状态不会触发 `onChange`。可用 `disabled(true)` 禁止用户操作。
 
 ```java
-var switchStyle = CssStyleSheet.parse("""
+var switchStyle = GcssStyleSheet.parse("""
     switch { gap: 6px; color: #142230; background: white; }
     switch::part(track) { background: #637382; color: white; border-radius: 8px; transition: background-color 160ms ease; }
     switch:checked::part(track) { background: #127454; }
@@ -304,14 +304,14 @@ Element audio = scope -> {
 
 用 `.partPainter("track", p)` 在状态文字下方绘制滑轨，用 `.partPainter("thumb", p)` 绘制随滑块移动的图标。上例先调用 `ctx.paintDefault()` 保留滑块原有外观，再画图标。要为所有开关设置默认值，可在[主题](#绘制器)上注册 `partPainter("switch", "thumb", p)`。
 
-滑块默认瞬时切换。设置 `thumbMotion` 后，初始值直接显示；后续切换时状态立即生效，滑块从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`，`thumbBounds()` 会随动画更新。调用 `thumbMotion(null)` 可立即停在目标位置。滑轨颜色过渡由 CSS 单独控制。
+滑块默认瞬时切换。设置 `thumbMotion` 后，初始值直接显示；后续切换时状态立即生效，滑块从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`，`thumbBounds()` 会随动画更新。调用 `thumbMotion(null)` 可立即停在目标位置。滑轨颜色过渡由 GCSS 单独控制。
 
 ### 分段标签页
 
-`indicatorMotion` 让标签页的选中指示条滑向新标签，默认瞬时切换。配合 CSS 可把指示条做成分段控件的选中块：
+`indicatorMotion` 让标签页的选中指示条滑向新标签，默认瞬时切换。配合 GCSS 可把指示条做成分段控件的选中块：
 
 ```java
-var segmented = CssStyleSheet.parse("""
+var segmented = GcssStyleSheet.parse("""
     tabs { width: 100%; }
     tabs::part(list) { background: #2c2c32; border-radius: 4px; padding: 3px; }
     tabs::part(tab) { flex-grow: 1; flex-basis: 0; justify-content: center; padding: 6px 12px; background: transparent; }
@@ -329,12 +329,20 @@ Element chapters = scope -> Ui.column(
 
 `indicatorMotion` 也适用于普通标签页：用 `tabs::part(indicator) { height: 2px; background: #5b9bd5; }` 设置下划线，切换时下划线同样会滑动。
 
-## CSS 样式
+<a id="css-样式"></a>
+
+## GCSS 样式
+
+**GCSS（GUIL Cascading Style Sheets）** 是 `guil-ui` 的样式语言。它沿用 Web CSS 的选择器、声明和变量写法，但由 GUIL 解析并绘制。
+
+### 应用样式表
+
+主题文件推荐使用 `.gcss` 扩展名。`GcssParser.parse(Path)` 按 UTF-8 读取文件，不限制扩展名。
 
 样式表只需解析一次，再挂到子树根节点。将接入宿主示例中的 `settings` 换成 `form`，渲染时通过 `runtime.render(canvas, mouseX, mouseY)` 传入指针坐标即可看到悬停效果。
 
 ```java
-var sheet = CssStyleSheet.parse("""
+var sheet = GcssStyleSheet.parse("""
     #profile { --accent: #345578; gap: 6px; color: #142230; background: white; }
     input { border: 1px solid #637382; padding: 4px; }
     checkbox::part(indicator) { border: 1px solid #637382; }
@@ -361,15 +369,15 @@ Element form = scope -> {
 ```
 
 - **作用域：** 节点样式表可匹配该节点及其后代，不影响兄弟节点。`runtime.styleSheet(sheet)` 设置包含浮层的全局样式表，`runtime.styleSheet(null)` 将其移除。选择器从挂载时开始匹配，挂载后用 `node.style()` 读取计算得到的 `UiStyle`。
-- **查询：** `runtime.styleSheet()` 读取全局样式表，`node.styleSheet()` 只读取直接挂在该节点上的样式表，未设置时均返回 `null`。`node.styleType()` 返回实际参与匹配的 CSS 类型，`node.id()` 返回 ID 或 `null`。用 `node.hasClass(name)` 判断单个类名是否存在，或用 `node.classes()` 获取不可修改的类名快照。
+- **查询：** `runtime.styleSheet()` 读取全局样式表，`node.styleSheet()` 只读取直接挂在该节点上的样式表，未设置时均返回 `null`。`node.styleType()` 返回实际参与匹配的 GCSS 类型，`node.id()` 返回 ID 或 `null`。用 `node.hasClass(name)` 判断单个类名是否存在，或用 `node.classes()` 获取不可修改的类名快照。
 - **选择器：** `panel > button` 只匹配直接子节点，`panel button` 也能匹配嵌在行内的按钮。内置类型包括 `row`、`column`、`button`、`checkbox`、`input`（`TextField`）和 `textarea`（`TextArea`）。`styleType("panel")` 替换列的选择器类型，不改变布局。用 `addClass`、`removeClass`、`toggleClass("bright", flag)` 或上例的状态绑定调整类名。[Markdown 块](markdown.zh-CN.md#主题)也有语义类型，如 `markdown h1`。
 - **交互：** `:hover` 匹配指针命中的节点及其祖先。按下时用 `:active`，其他状态可用 `:focus`、`:focus-visible`、`:focus-within`、`:enabled`、`:disabled`、`:checked`。`input::placeholder` 仅设置空输入框的占位文字颜色，不影响已输入的文字。悬停时建议只改颜色，改变尺寸可能让指针离开目标。
 - **变量：** 自定义属性（如 `--accent`）沿节点树继承。勾选“明亮”即可切换按钮背景，无需替换样式表。变量未定义或存在循环引用时，`var(--hint, #94a8bd)` 使用备用值；备用值也能嵌套，如 `var(--hint, var(--accent))`。变量之间的引用在定义处解析，再将结果传给后代。
-- **层叠：** 每个属性独立决定取值。普通样式表规则依次比较 ID 数量、类与伪类数量、类型与伪元素数量，同等优先级下后声明的胜出。悬停规则只改背景，因此保留按钮高度和文字颜色。组件通过 `defaultStyle(s -> s.height(20))` 提供的默认值可被样式表覆盖。内联 CSS（`style(String)`，只写声明）和 Java 样式（`style(s -> s.height(24))` 或 `style(UiStyle)`）优先于普通样式表声明。样式表中的 `button { height: 30px !important; }` 甚至能覆盖 Java 设置的高度。`inherit`、`initial`、`unset` 分别表示使用父节点值、初始值或按属性本身的继承规则取值。
+- **层叠：** 每个属性独立决定取值。普通样式表规则依次比较 ID 数量、类与伪类数量、类型与伪元素数量，同等优先级下后声明的胜出。悬停规则只改背景，因此保留按钮高度和文字颜色。组件通过 `defaultStyle(s -> s.height(20))` 提供的默认值可被样式表覆盖。内联 GCSS（`style(String)`，只写声明）和 Java 样式（`style(s -> s.height(24))` 或 `style(UiStyle)`）优先于普通样式表声明。样式表中的 `button { height: 30px !important; }` 甚至能覆盖 Java 设置的高度。`inherit`、`initial`、`unset` 分别表示使用父节点值、初始值或按属性本身的继承规则取值。
 
 ### 组合样式表与修改变量
 
-`CssStyleSheet.combine(base, overrides)` 按传入顺序合并已编译的样式表，也可传入列表。层叠优先级相同时，靠后的声明胜出。用 `runtime.applyTheme(theme, CssStyleSheet.combine(base, overrides))` 在下次布局前同时切换主题和全局样式表，保留已挂载的节点与绑定。
+`GcssStyleSheet.combine(base, overrides)` 按传入顺序合并已编译的样式表，也可传入列表。层叠优先级相同时，靠后的声明胜出。用 `runtime.applyTheme(theme, GcssStyleSheet.combine(base, overrides))` 在下次布局前同时切换主题和全局样式表，保留已挂载的节点与绑定。
 
 用 `panel.variables(v -> v.set("--accent", "#2266aa").set("--hint", null))` 批量修改内联变量，保留其他声明。传入 `null` 可移除内联覆盖。只有回调正常返回时更改才会生效。用 `panel.computedStyle().variable("--accent")` 读取解析后的值。
 
@@ -381,12 +389,12 @@ Element form = scope -> {
 - `source("color")` 表示取值方式（`SPECIFIED`、`INHERITED` 或 `INITIAL`）。例如，子节点内联声明 `color: inherit` 时，声明来源为 `INLINE`，取值方式为 `INHERITED`。
 - `sameValues(other)` 比较属性值。`layoutDiffers(other)` 比较盒布局和已注册的布局属性。文本测量还取决于字体度量。
 
-变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `CssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.computedStyle().get(accent)` 读取当前节点或部件的类型化属性值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
+变量无需注册。扩展带类型的属性时，请在各解析器上注册同一个 `GcssProperty<T>` 实例。合并样式表时会拒绝冲突的定义。绘制器可用 `ctx.computedStyle().get(accent)` 读取当前节点或部件的类型化属性值，缺省时返回注册时必填的初始值。属性影响测量时选用 `LAYOUT`。
 
 ```java
-var accent = CssProperty.builder("accent-color", CssParser::parseColor)
-    .initial(0xff5185ff).inherited(true).affects(CssProperty.Impact.PAINT).build();
-var palette = new CssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
+var accent = GcssProperty.builder("accent-color", GcssParser::parseColor)
+    .initial(0xff5185ff).inherited(true).affects(GcssProperty.Impact.PAINT).build();
+var palette = new GcssParser().register(accent).parse("panel { accent-color: #72d5ff; }");
 ```
 
 ### 控件部件
@@ -428,19 +436,21 @@ scrollbar[orientation="vertical"]::part(thumb):hover { background: #77ccff; }
 - `owner.partHandle("thumb")` 返回该名称下第一个已注册实例的句柄，名称未知时抛出异常。
 - `owner.partStyle("thumb")` 直接读取样式，不创建句柄。名称未知或未设置样式时返回 `UiStyle.DEFAULT`。
 
-直接绘制的部件不独立参与布局。`thumb.resolveBounds(area, 8, 12)` 根据 CSS 尺寸和传入的自然尺寸将部件居中放在 `area` 内。用 `thumb.bounds(this::thumbBounds)` 自动检测悬停，让绘制和命中检测共用同一套边界计算。非矩形区域可用 `thumb.hitTest((x, y) -> ...)`，坐标系与所属控件的输入回调一致。仅在未启用自动命中检测时才能手动调用 `hovered(boolean)`。
+直接绘制的部件不独立参与布局。`thumb.resolveBounds(area, 8, 12)` 根据 GCSS 尺寸和传入的自然尺寸将部件居中放在 `area` 内。用 `thumb.bounds(this::thumbBounds)` 自动检测悬停，让绘制和命中检测共用同一套边界计算。非矩形区域可用 `thumb.hitTest((x, y) -> ...)`，坐标系与所属控件的输入回调一致。仅在未启用自动命中检测时才能手动调用 `hovered(boolean)`。
 
 用 `thumb.focused()` 判断部件是否获得焦点，用 `thumb.focusVisible()` 判断是否绘制焦点环。两者读取的都是该部件实例的状态，而非所属控件的状态。
 
-在所属节点的绘制器中，用 `ctx.paintCssBox(thumb, bounds)` 绘制已注册的虚拟部件，包括其绘制器和当前动画帧。每个实例都有独立的时间线。`transform-origin` 默认为 `bounds` 的中心，百分比按部件自身的宽高计算，而不是所属控件的宽高。
+在所属节点的绘制器中，用 `ctx.paintGcssBox(thumb, bounds)` 绘制已注册的虚拟部件，包括其绘制器和当前动画帧。每个实例都有独立的时间线。`transform-origin` 默认为 `bounds` 的中心，百分比按部件自身的宽高计算，而不是所属控件的宽高。
 
-### CSS 支持范围
+<a id="css-支持范围"></a>
 
-GUIL 匹配的是已挂载的 UI 节点树，不是 HTML。它不使用浏览器默认样式表、DOM 或浏览器资源加载器。
+### GCSS 支持范围
+
+GCSS 只实现部分 Web CSS 语法，也有自己的属性（如 `focus-outline-color`）和应用注册的 `GcssProperty<T>`。两者的样式表不能直接互换。移植主题时，用 `new GcssParser().strict(true).parse(gcssText)` 检查语法，不要只看浏览器预览。
 
 - **匹配：** 支持 `*`、类型、ID、类、属性条件、选择器列表、后代、`>`、`+` 和 `~` 组合符。`node.attribute("data-kind", "save")` 可匹配 `[data-kind="save"]`，传入 `null` 移除属性。`:root` 匹配样式表作用域的根节点。`:is()` 和 `:not()` 取参数中最高的优先级，`:where()` 不增加优先级。结构选择器包括 `:empty`、`:first-child`、`:only-child`、`:last-child`、`:nth-child(odd)` 和 `:nth-of-type(2n+1)`。与 `input::placeholder` 不同，`input:placeholder-shown` 选中的是输入框本身。
 - **布局：** Flex、Grid 和 Block 使用 [GUIL 布局引擎](layout.zh-CN.md)。可用 `flex: 1 1 0%`、`flex-flow: row wrap`、`place-items: center`、`repeat(2, minmax(0px, 1fr))`，以及水平 LTR/RTL 布局下的逻辑尺寸与边距（如 `inline-size`、`padding-inline-start`）。长度可按属性使用 `px`、`%`、`em`、`rem`、`ch`、`vw`、`vh`、`vmin`、`vmax`、`calc()`、`min()`、`max()` 和 `clamp()`。`@media` 按逻辑像素判断视口宽高，支持 `min-` 和 `max-`；按容器尺寸切换布局请用[响应式构建器](#响应式布局)。
-- **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。CSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。文本节点支持 `font`、`line-height`、`letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow`、`text-transform`、`text-decoration`、`text-align` 和 `text-shadow`。实际字体和字形绘制取决于宿主。
+- **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。GCSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。文本节点支持 `font`、`line-height`、`letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow`、`text-transform`、`text-decoration`、`text-align` 和 `text-shadow`。实际字体和字形绘制取决于宿主。
 - **交互：** `visibility: hidden` 保留布局空间；`pointer-events: none` 允许指针事件穿透。`cursor` 向宿主请求指针形状，`z-index` 控制兄弟节点的绘制和命中顺序，在 `tabs::part(indicator)` 上设为负值可让指示条画在标签下方。
 - **动画：** `transition` 和 `@keyframes` / `animation` 可为 `opacity`、`background-color`、`translate`、等比 `scale` 及受支持的 `transform` 组合制作动画，不支持任意布局属性或旋转。例如：
 
@@ -449,7 +459,7 @@ GUIL 匹配的是已挂载的 UI 节点树，不是 HTML。它不使用浏览器
 button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
 ```
 
-解析器默认会从错误规则和声明中恢复。用 `new CssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(cssText)` 收集诊断（行列号从 1 开始）。检查自己的样式表时，可用 `new CssParser().strict(true).parse(cssText)` 遇错即停。
+解析器默认会从错误规则和声明中恢复。用 `new GcssParser().onDiagnostic(d -> System.err.println(d.line() + ":" + d.column() + " " + d.message())).parse(gcssText)` 收集诊断（行列号从 1 开始）。检查自己的样式表时，可用 `new GcssParser().strict(true).parse(gcssText)` 遇错即停。
 
 ## 应用主题
 
@@ -492,15 +502,15 @@ runtime.theme(theme);
 | 单个[控件部件](#控件部件) | `partPainter(type, name, p)` | `node.partPainter(name, p)` |
 | 子节点绘制完毕后的装饰 | `overlayPainter(type, p)` | `node.overlayPainter(p)` |
 
-部件名与 CSS 一致。节点遇到未知部件名会抛出 `IllegalArgumentException`，自定义部件要先声明再设置绘制器。主题可以提前为尚未挂载的控件注册绘制器，因此只检查标识符语法。
+部件名与 GCSS 一致。节点遇到未知部件名会抛出 `IllegalArgumentException`，自定义部件要先声明再设置绘制器。主题可以提前为尚未挂载的控件注册绘制器，因此只检查标识符语法。
 
 主题按 `styleType()` 精确匹配，不按 Java 类匹配。按钮背景用 `surfacePainter("button", p)`，若设置了 `.styleType("save")`，则改用 `surfacePainter("save", p)`。用 `panelBackground(true)` 启用主题的 `surfacePainter("panel", p)`。
 
-表面绘制器会保留控件的焦点轮廓。若贴图本身已体现焦点，可用 `style(s -> s.focusOutlineColor(0))` 或 CSS `focus-outline-color: transparent` 隐藏轮廓。绘制范围裁剪到节点的可见边界，仅在节点自身有 CSS 外阴影或轮廓时扩大到刚好容纳它们。
+表面绘制器会保留控件的焦点轮廓。若贴图本身已体现焦点，可用 `style(s -> s.focusOutlineColor(0))` 或 GCSS `focus-outline-color: transparent` 隐藏轮廓。绘制范围裁剪到节点的可见边界，仅在节点自身有 GCSS 外阴影或轮廓时扩大到刚好容纳它们。
 
 要绘制 `dropdown::part(trigger)`，在主题上注册 `partPainter("dropdown", "trigger", p)`，或在所属控件上调用 `dropdown.partPainter("trigger", p)`。`menu` 和 `arrow` 同理。通过 `partOf` 公开的真实节点只替换自身绘制，触发按钮的标签仍独立绘制。`slider::part(thumb)` 等虚拟部件也按所属控件类型和部件名匹配。
 
-使用回调传入的 `PaintContext`，它没有公开构造器。`ctx.part()` 返回当前 `StylePart` 或 `null`。**替换**时直接绘制；**叠加**时先调用 `ctx.paintDefault()`。它只将当前槽位委托给下一层一次，顺序为实例 → 主题 → 内置绘制，跳过未设置的层。`ctx.paintCssBox()` 则直接绘制 CSS 盒。
+使用回调传入的 `PaintContext`，它没有公开构造器。`ctx.part()` 返回当前 `StylePart` 或 `null`。**替换**时直接绘制；**叠加**时先调用 `ctx.paintDefault()`。它只将当前槽位委托给下一层一次，顺序为实例 → 主题 → 内置绘制，跳过未设置的层。`ctx.paintGcssBox()` 则直接绘制 GCSS 盒。
 
 控件的 `.painter(...)` 接管自身绘制，包括表面和虚拟部件，不接管子节点和覆盖层。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 在表面之后绘制内容。需要额外参数时，仍可使用树、滚动条、标签页的专用回调以及 `Dropdown.OptionPainter`。
 
@@ -559,11 +569,11 @@ node.surfacePainter(ctx -> {
 });
 ```
 
-`PaintCanvas` 默认用 `fillRect` 绘制以上图形，宿主可覆写这些方法以启用抗锯齿或 GPU 绘制。四角为相同的圆形圆角时，CSS 纯色背景以及颜色、宽度一致的实线边框和轮廓也会使用覆写后的圆角矩形方法。其他圆角、渐变和阴影仍用 `fillRect` 绘制。若要在节点周围绘制柔和的光晕，请使用 CSS `box-shadow`。
+`PaintCanvas` 默认用 `fillRect` 绘制以上图形，宿主可覆写这些方法以启用抗锯齿或 GPU 绘制。四角为相同的圆形圆角时，GCSS 纯色背景以及颜色、宽度一致的实线边框和轮廓也会使用覆写后的圆角矩形方法。其他圆角、渐变和阴影仍用 `fillRect` 绘制。若要在节点周围绘制柔和的光晕，请使用 GCSS `box-shadow`。
 
 ## 从右向左布局
 
-通过 `direction(Direction.RTL)` 或 CSS `direction: rtl` 设置整个界面或局部子树：
+通过 `direction(Direction.RTL)` 或 GCSS `direction: rtl` 设置整个界面或局部子树：
 
 ```java
 import dev.aika.guil.Direction;

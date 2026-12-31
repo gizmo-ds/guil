@@ -28,7 +28,7 @@ var guide = Markdown.parse("""
 
 Element page = scope -> Ui.scroll(Markdown.render(guide))
     .style(s -> s.fill().padding(8))
-    .styleSheet(CssStyleSheet.parse("scroll { color: #edf3fa; background-color: #18212c; }"));
+    .styleSheet(GcssStyleSheet.parse("scroll { color: #edf3fa; background-color: #18212c; }"));
 var runtime = new UiRuntime(page, host, 320, 120);
 ````
 
@@ -60,7 +60,7 @@ Key limits compared to CommonMark / GFM:
 
 ![The same narrow viewport scrolled to the left and right edges of a table](images/markdown-table.svg)
 
-Columns size to content by default, with horizontal scrolling for wide tables. Set `tableCellMaxWidth` to wrap long cells and `tableCellPadding(vertical, horizontal)` for spacing, or target `th` and `td` in CSS. Unspecified columns (`---`) align to `START` (right in RTL), while `:---` and `---:` stay physically `LEFT` and `RIGHT`.
+Columns size to content by default, with horizontal scrolling for wide tables. Set `tableCellMaxWidth` to wrap long cells and `tableCellPadding(vertical, horizontal)` for spacing, or target `th` and `td` in GCSS. Unspecified columns (`---`) align to `START` (right in RTL), while `:---` and `---:` stay physically `LEFT` and `RIGHT`.
 
 Set `markdown table { border-color: #444; }` to draw the outer edges and cell dividers. `table-grid` reserves 1px for each even without a color. Set `border-width: 0` to remove the outer space or `gap: 0` to remove the dividers and their space.
 
@@ -92,10 +92,10 @@ var content = new MarkdownRenderer(theme).render(guide);
 - `headingScale(level, scale)` sets one level (`1`–`6`); `headingScale(scale)` interpolates from H1 down to `1` at H6. Scales above `1` require `PaintCanvas.supportsTransforms()`.
 - `bulletMarker` and `taskMarkers(unchecked, checked)` default to `•`, `☐`, and `☑`.
 
-Both `Markdown.render` and `Markdown.renderVirtual` expose a `markdown` root and semantic block types: `h1`–`h6`, `p`, `blockquote`, `pre`, `table`, `ul`, `ol`, and `li`. Attach a [scoped sheet](ui.md#css-styles) to override theme defaults. Descendant selectors work even when virtual rows wrap the blocks. Explicit span colors still take precedence over the block's text color.
+Both `Markdown.render` and `Markdown.renderVirtual` expose a `markdown` root and semantic block types: `h1`–`h6`, `p`, `blockquote`, `pre`, `table`, `ul`, `ol`, and `li`. Attach a [scoped sheet](ui.md#gcss-styles) to override theme defaults. Descendant selectors work even when virtual rows wrap the blocks. Explicit span colors still take precedence over the block's text color.
 
 ```java
-content.styleSheet(CssStyleSheet.parse("""
+content.styleSheet(GcssStyleSheet.parse("""
     markdown { --accent: #72d5ff; background: #18212c; color: white; }
     markdown strong { font-weight: bold; }
     markdown em { font-style: italic; }

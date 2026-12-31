@@ -380,7 +380,7 @@ class VirtualTreeTest {
         var items = new Tree.Item[100];
         Arrays.fill(items, new Tree.Item("Leaf"));
         var tree = tree(items).style("width: 100%; height: 96px; gap: 3px");
-        tree.styleSheet(CssStyleSheet.parse("""
+        tree.styleSheet(GcssStyleSheet.parse("""
             tree::part(row) { margin-top: 8px; height: 40px; padding: 2px; border: 1px solid #abcdef; }
             """));
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {

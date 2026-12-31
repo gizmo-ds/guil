@@ -49,7 +49,7 @@ class MarkdownRendererTest implements PaintCanvas {
             | --- |
             | **Cell** |
             """);
-        var sheet = CssStyleSheet.parse("""
+        var sheet = GcssStyleSheet.parse("""
             markdown { color: #123456; --accent: #eedd00; }
             markdown.active strong { font-weight: bold; color: var(--accent); }
             markdown.active em { font-style: italic; }
@@ -133,7 +133,7 @@ class MarkdownRendererTest implements PaintCanvas {
             --- | ---
             Cell | Data
             """);
-        var sheet = CssStyleSheet.parse("""
+        var sheet = GcssStyleSheet.parse("""
             markdown { --title: #112233; }
             markdown h1 { color: var(--title); }
             markdown h2 { color: #112242; }
@@ -182,7 +182,7 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
-    void hostHeadingStylesAndInteractiveLinkColorsSurviveMarkdownDefaultsAndCss() {
+    void hostHeadingStylesAndInteractiveLinkColorsSurviveMarkdownDefaultsAndGcss() {
         var theme = MarkdownTheme.builder().linkColor(0xFFDD8833).build();
         var renderer = new MarkdownRenderer(theme) {
             @Override protected UiNode renderText(MarkdownText text) {
@@ -191,7 +191,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 return node;
             }
         };
-        var page = renderer.render("# Title\n## *Host* [go](page)").styleSheet(CssStyleSheet.parse("""
+        var page = renderer.render("# Title\n## *Host* [go](page)").styleSheet(GcssStyleSheet.parse("""
             markdown { gap: 0; }
             markdown > h1, markdown > h2 { color: #4488cc; padding-top: 0; }
             """));
@@ -210,7 +210,7 @@ class MarkdownRendererTest implements PaintCanvas {
     void virtualHeadingsPickUpCurrentStylesOnRemountWithoutReplacingExplicitSpanColors() {
         var theme = MarkdownTheme.builder().headingColor(0xFFAA6622).codeColor(0xFF66AA22).build();
         var view = new MarkdownRenderer(theme).renderVirtual("# *First* `one`\n\n" + "body\n\n".repeat(100) + "# *Last* `two`");
-        view.style(s -> s.fill()).styleSheet(CssStyleSheet.parse("markdown.highlight em { color: #123456; }"));
+        view.style(s -> s.fill()).styleSheet(GcssStyleSheet.parse("markdown.highlight em { color: #123456; }"));
         try (var runtime = new UiRuntime(scope -> view, host, 200, 64)) {
             runtime.render(this);
             assertEquals(theme.headingColor(), textColors.get("First"));
@@ -452,7 +452,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 return Ui.inlineText(text.content()).wrap(true).onRunClick(i -> links.add(text.linkTarget(i)));
             }
         };
-        var page = renderer.render("[**ab cd**](first) **[ef](second)**").styleSheet(CssStyleSheet.parse("""
+        var page = renderer.render("[**ab cd**](first) **[ef](second)**").styleSheet(GcssStyleSheet.parse("""
             markdown a > strong { text-transform: uppercase }
             markdown strong > a { font-style: italic }
             """));
@@ -687,7 +687,7 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
-    void defaultThemePaintsTableRulesFromCssAlone() {
+    void defaultThemePaintsTableRulesFromGcssAlone() {
         var renderer = new MarkdownRenderer(MarkdownTheme.DEFAULT);
         var doc = Markdown.parse("A | B\n--- | ---\nC | D");
         for (UiNode page : List.of(renderer.render(doc), renderer.renderVirtual(doc))) {
@@ -696,7 +696,7 @@ class MarkdownRendererTest implements PaintCanvas {
                 fills.clear();
                 runtime.render(this);
                 assertTrue(fills.isEmpty());
-                page.styleSheet(CssStyleSheet.parse("markdown table { border-color: #444; }"));
+                page.styleSheet(GcssStyleSheet.parse("markdown table { border-color: #444; }"));
                 runtime.render(this);
                 assertEquals(6, fills.stream().filter(color -> color == 0xFF444444).count());
             }
@@ -704,14 +704,14 @@ class MarkdownRendererTest implements PaintCanvas {
     }
 
     @Test
-    void tableGridCssControlsOuterAndInnerRulesIndependently() {
+    void tableGridGcssControlsOuterAndInnerRulesIndependently() {
         var page = Markdown.render("A | B\n--- | ---\nC | D");
         var grid = page.children().get(0).children().get(0);
         var cells = grid.children();
         try (var runtime = new UiRuntime(scope -> page, host, 120, 100)) {
             record Rules(int gap, int border, int count) {}
             for (var rules : List.of(new Rules(0, 3, 4), new Rules(2, 0, 2), new Rules(0, 0, 0))) {
-                page.styleSheet(CssStyleSheet.parse("""
+                page.styleSheet(GcssStyleSheet.parse("""
                     markdown table { border-color: #444; }
                     markdown table-grid { gap: %dpx; border-width: %dpx; }
                     """.formatted(rules.gap(), rules.border())));
@@ -729,7 +729,7 @@ class MarkdownRendererTest implements PaintCanvas {
         var theme = TABLE_THEME.toBuilder().blockGap(6).codeColor(0xFF667722).build();
         var page = new MarkdownRenderer(theme).render("| Name | State | Count |\n| :--- | :---: | ---: |\n"
             + "| [Overview](page:guide) | `ok` | 3 |\nA paragraph below the table.")
-            .styleSheet(CssStyleSheet.parse("markdown th { font-weight: bold; }"));
+            .styleSheet(GcssStyleSheet.parse("markdown th { font-weight: bold; }"));
         var view = Ui.scroll(page).style(s -> s.fill());
         var table = (ScrollView) page.children().get(0);
         var cells = table.children().get(0).children();

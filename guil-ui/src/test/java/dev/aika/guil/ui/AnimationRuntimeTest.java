@@ -82,7 +82,7 @@ class AnimationRuntimeTest {
     @Test
     void movingSwitchThumbUpdatesStationaryHoverAndSnapsWhenMotionIsCleared() {
         Switch toggle = Ui.toggleSwitch().thumbMotion(TWEEN);
-        UiNode root = Ui.column(toggle).styleSheet(CssStyleSheet.parse(
+        UiNode root = Ui.column(toggle).styleSheet(GcssStyleSheet.parse(
             "switch::part(thumb):hover { background-color: #123456; }"));
         try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 40)) {
             UiRect off = toggle.thumbBounds();

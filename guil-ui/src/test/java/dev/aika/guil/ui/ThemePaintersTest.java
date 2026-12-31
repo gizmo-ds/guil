@@ -59,7 +59,7 @@ class ThemePaintersTest {
         UiNode root = Ui.column(button, checkbox);
         try (UiRuntime runtime = new UiRuntime(scope -> root, host(UiTheme.DEFAULT), 150, 90)) {
             UiRect original = checkbox.indicatorBounds();
-            root.styleSheet(CssStyleSheet.parse("""
+            root.styleSheet(GcssStyleSheet.parse("""
                 button::part(label) { color: #112233; }
                 checkbox::part(label) { color: #445566; }
                 checkbox::part(indicator) { width: 20px; height: 16px; border: 1px solid #aabbcc; }
@@ -127,7 +127,7 @@ class ThemePaintersTest {
         Switch control = Ui.toggleSwitch("Sound").checkedLabel(nativeLabel)
             .uncheckedLabel(RichText.builder().append("Off").append("!", 0xff445566).build())
             .thumbMotion(Motion.tween(Duration.ofMillis(100), Easing.LINEAR));
-        UiNode root = Ui.row(control).styleSheet(CssStyleSheet.parse(
+        UiNode root = Ui.row(control).styleSheet(GcssStyleSheet.parse(
             "switch::part(track) { width: 44px; color: #112233; }"));
         try (UiRuntime runtime = new UiRuntime(scope -> root, clock, 140, 32)) {
             RecordingCanvas canvas = new RecordingCanvas();
@@ -157,7 +157,7 @@ class ThemePaintersTest {
     }
 
     @Test
-    void switchPartPaintersOverlayCssWithinTheVisiblePartAndRestoreThemeDefaults() {
+    void switchPartPaintersOverlayGcssWithinTheVisiblePartAndRestoreThemeDefaults() {
         UiTheme theme = UiTheme.builder()
             .partPainter("switch", "track", ctx -> {
                 ctx.paintDefault();
@@ -176,12 +176,12 @@ class ThemePaintersTest {
         Switch control = Ui.toggleSwitch().checked(true).checkedLabel("On")
             .partPainter("track", overdraw).partPainter("thumb", overdraw)
             .style(s -> s.size(60, 20).flexShrink(0));
-        UiNode root = Ui.row(control).style(s -> s.clip()).styleSheet(CssStyleSheet.parse("""
+        UiNode root = Ui.row(control).style(s -> s.clip()).styleSheet(GcssStyleSheet.parse("""
             switch::part(track) { width: 44px; background: #123456; color: #445566; }
             switch::part(thumb) { background: #654321; }
             """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, host(theme.toBuilder().build()), 36, 20)) {
-            // Put the text in the same paint sequence as the CSS boxes and overlays.
+            // Put the text in the same paint sequence as the GCSS boxes and overlays.
             RecordingCanvas canvas = new RecordingCanvas() {
                 @Override public void drawText(String text, int x, int y, int argb, boolean shadow) {
                     fillRect(x, y, x + 1, y + 1, argb);
@@ -214,7 +214,7 @@ class ThemePaintersTest {
     @Test
     void sliderPartDecorationUsesRoundedGeometryUnlessOverriddenByAPainter() {
         Slider slider = Ui.slider(0, 100).value(50).style(s -> s.size(100, 20));
-        slider.styleSheet(CssStyleSheet.parse("""
+        slider.styleSheet(GcssStyleSheet.parse("""
             slider::part(track) { height: 6px; background-color: #123456; }
             slider::part(fill) { background-color: #abcdef; }
             slider::part(thumb) { width: 12px; height: 12px; background-color: #ff0000; border-radius: 50%; }
@@ -1000,9 +1000,9 @@ class ThemePaintersTest {
     }
 
     @Test
-    void cssPlaceholderColorDoesNotLeakIntoInputText() {
+    void gcssPlaceholderColorDoesNotLeakIntoInputText() {
         TextField field = Ui.textField().placeholder("hint");
-        UiNode root = Ui.column(field, Ui.textArea().placeholder("multi")).styleSheet(CssStyleSheet.parse("""
+        UiNode root = Ui.column(field, Ui.textArea().placeholder("multi")).styleSheet(GcssStyleSheet.parse("""
             column { --hint: #123456; }
             input { color: #333333; }
             input::placeholder, textarea::placeholder { color: var(--hint); }

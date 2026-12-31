@@ -70,7 +70,7 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
         @Override void onStyleChanged(UiStyle previous) {
             // Inherited color alone must not introduce a glyph into an otherwise unstyled control.
             UiStyle base = baseStyle();
-            boolean next = css != null && !css.declarations.isEmpty() || base.declares("color")
+            boolean next = gcss != null && !gcss.declarations.isEmpty() || base.declares("color")
                 || base.declares("background-color") || base.declares("width") || base.declares("height");
             if (next != styled) {
                 styled = next;
@@ -104,10 +104,10 @@ public abstract sealed class IndicatorButton extends Button permits Dropdown.Tri
 
         @Override PaintContext childPartContext(PaintContext context, StylePart part) {
             IndicatorButton button = (IndicatorButton) parent;
-            int state = button.cssStates();
+            int state = button.gcssStates();
             boolean focused = runtime.focused() == button;
             return new PaintContext(context.canvas(), button, bounds, context.visibleBounds(),
-                button.isEnabled() && (state & CssData.HOVER) != 0, focused, (state & CssData.ACTIVE) != 0,
+                button.isEnabled() && (state & GcssData.HOVER) != 0, focused, (state & GcssData.ACTIVE) != 0,
                 !button.isEnabled(), context.mouseX(), context.mouseY(), context.textColor(), context.textShadow(),
                 context.nanoTime(), context.theme(), context.opacity(), focused && runtime.focusVisible(), part);
         }

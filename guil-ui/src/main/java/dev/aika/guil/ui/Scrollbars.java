@@ -143,7 +143,7 @@ abstract class Scrollbars {
 
         void prepare() {
             UiNode previous = track.host;
-            track.host = thumb.host = CssStyleResolver.virtual(owner, owner, "scrollbar",
+            track.host = thumb.host = GcssStyleResolver.virtual(owner, owner, "scrollbar",
                 Map.of("orientation", vertical ? "vertical" : "horizontal"));
             if (!previous.style.layoutStyle().equals(track.host.style.layoutStyle())) owner.markDirty();
         }

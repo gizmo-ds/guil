@@ -18,7 +18,7 @@ class CycleButtonTest {
         };
         var cycle = Ui.cycleButtonContent(List.of(1, 2), i -> i == 1 ? nativeText : RichText.plain("B"));
         Button button = cycle.button().style(s -> s.size(120, 20).padding(3, 0));
-        cycle.styleSheet(CssStyleSheet.parse("button::part(label) { color: #abcd12; }"));
+        cycle.styleSheet(GcssStyleSheet.parse("button::part(label) { color: #abcd12; }"));
         UiNode slot = button.children().get(1);
         UiTheme end = UiTheme.builder().metrics(m -> m.cycleIndicatorWidth(19)
             .cycleIndicatorLayout(IndicatorLayout.END)).build();
@@ -59,7 +59,7 @@ class CycleButtonTest {
             runtime.render(canvas);
             assertEquals(List.of("One"), labels);
             assertTrue(cycle.button().indicatorBounds().isEmpty());
-            cycle.styleSheet(CssStyleSheet.parse("""
+            cycle.styleSheet(GcssStyleSheet.parse("""
                 cycle-button::part(trigger) { padding: 3px; }
                 cycle-button::part(indicator) { color: #112233; }
                 cycle-button:disabled::part(indicator) { width: 20px; color: #998877; }

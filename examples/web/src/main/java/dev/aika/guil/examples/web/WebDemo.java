@@ -1,7 +1,7 @@
 package dev.aika.guil.examples.web;
 
 import dev.aika.guil.examples.shared.DemoScenes;
-import dev.aika.guil.ui.CssStyleSheet;
+import dev.aika.guil.ui.GcssStyleSheet;
 import dev.aika.guil.ui.CursorShape;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.TextMeasurer;
@@ -15,12 +15,12 @@ import org.teavm.jso.dom.html.HTMLSelectElement;
 public final class WebDemo {
     private final HTMLCanvasElement canvas;
     private final CanvasSurface surface;
-    private final CssStyleSheet sheet;
+    private final GcssStyleSheet sheet;
     private final BrowserInput input;
     private UiRuntime runtime;
     private CursorShape cursor;
 
-    private WebDemo(HTMLCanvasElement canvas, CssStyleSheet sheet) {
+    private WebDemo(HTMLCanvasElement canvas, GcssStyleSheet sheet) {
         this.canvas = canvas;
         this.sheet = sheet;
         surface = new CanvasSurface(canvas);
@@ -31,7 +31,7 @@ public final class WebDemo {
         HTMLDocument document = HTMLDocument.current();
         HTMLCanvasElement canvas = (HTMLCanvasElement) document.getElementById("demo");
         HTMLSelectElement selector = (HTMLSelectElement) document.getElementById("example");
-        WebDemo demo = new WebDemo(canvas, CssStyleSheet.parse(document.getElementById("guil-css").getTextContent()));
+        WebDemo demo = new WebDemo(canvas, GcssStyleSheet.parse(document.getElementById("guil-css").getTextContent()));
         demo.show(selector.getValue());
         selector.addEventListener("change", event -> demo.show(selector.getValue()));
         demo.renderFrame();

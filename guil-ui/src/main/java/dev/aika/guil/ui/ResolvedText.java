@@ -3,7 +3,7 @@ package dev.aika.guil.ui;
 import java.util.List;
 import java.util.Objects;
 
-/** Immutable CSS snapshot. Revisions are local to a text node, not global cache keys. */
+/** Immutable GCSS snapshot. Revisions are local to a text node, not global cache keys. */
 public final class ResolvedText {
     private final InlineContent content;
     private final ComputedStyle style;
@@ -39,7 +39,7 @@ public final class ResolvedText {
         for (int i = 0; i < nodes.length; i++) {
             var element = elements.get(i);
             int parent = element.parentIndex();
-            nodes[i] = CssStyleResolver.inline(block, parent < 0 ? block : nodes[parent], element.type());
+            nodes[i] = GcssStyleResolver.inline(block, parent < 0 ? block : nodes[parent], element.type());
             colored[i] = parent >= 0 && colored[parent] || nodes[i].computedStyle().specified("color");
         }
         ResolvedRun[] runs = new ResolvedRun[content.runs().size()];
@@ -52,7 +52,7 @@ public final class ResolvedText {
             if (!metrics && metricsChanged(computed, previous.run(i).style())) metrics = true;
             if (!paint && !computed.sameValues(previous.run(i).style())) paint = true;
             String text = run.span().text();
-            TextSpan span = CssTypography.span(style, run.span()).withText(CssTypography.transform(style, text, wordStart));
+            TextSpan span = GcssTypography.span(style, run.span()).withText(GcssTypography.transform(style, text, wordStart));
             if (!text.isEmpty()) wordStart = !Character.isLetterOrDigit(text.codePointBefore(text.length()));
             if (span.color() == null || index >= 0 && colored[index]) {
                 if (style.textColor() != null) span = span.withColor(style.textColor());
@@ -82,6 +82,6 @@ public final class ResolvedText {
     }
 
     private static boolean metricsChanged(ComputedStyle a, ComputedStyle b) {
-        return CssTypography.changed(a.values(), b.values()) || a.layoutDiffers(b);
+        return GcssTypography.changed(a.values(), b.values()) || a.layoutDiffers(b);
     }
 }

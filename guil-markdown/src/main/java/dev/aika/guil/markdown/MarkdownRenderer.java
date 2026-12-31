@@ -82,7 +82,7 @@ public class MarkdownRenderer {
      * Lists, quotes, code blocks and tables each mount as a unit.
      * Use descendant selectors: virtual rows introduce wrappers between the root and its blocks.
      * To skip gaps around omitted blocks, theme spacing is top padding on {@code markdown-row} wrappers,
-     * not a list gap. CSS {@code gap} on the viewport adds space between all rows, even omitted ones.
+     * not a list gap. GCSS {@code gap} on the viewport adds space between all rows, even omitted ones.
      */
     public ScrollView renderVirtual(MarkdownDocument document) {
         var blocks = document.blocks();

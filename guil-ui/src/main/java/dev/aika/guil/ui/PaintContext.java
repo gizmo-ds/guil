@@ -132,17 +132,17 @@ public final class PaintContext {
         }
     }
 
-    /** Paints the CSS box directly without invoking the current slot's painters. */
-    public void paintCssBox() {
-        CssBox.paint(this, part == null ? node.style() : part.style(), bounds, visibleBounds, backgroundColor());
+    /** Paints the GCSS box directly without invoking the current slot's painters. */
+    public void paintGcssBox() {
+        GcssBox.paint(this, part == null ? node.style() : part.style(), bounds, visibleBounds, backgroundColor());
     }
 
     /** Draws a registered virtual part, including any painters registered for its name. */
-    public void paintCssBox(StylePart part, UiRect area) {
+    public void paintGcssBox(StylePart part, UiRect area) {
         if (part.key == null) throw new IllegalArgumentException("Expected a virtual part");
         if (part.owner() != node && part != this.part) throw new IllegalArgumentException("Part belongs to another node");
         if (part == this.part) {
-            CssBox.paint(this, part.style(), area, visibleBounds.intersect(area), backgroundColor());
+            GcssBox.paint(this, part.style(), area, visibleBounds.intersect(area), backgroundColor());
         } else {
             ControlPart.paint(this, node, part.key, part.style(), area, 0);
         }

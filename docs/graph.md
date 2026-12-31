@@ -40,7 +40,7 @@ When embedding in a page, give the parent a definite size. For example, use `Gra
 
 ## Virtualize cards
 
-The editor keeps every card mounted by default. Use `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` to enable virtualization. Both limits must be positive, finite upper bounds in world units, measured from each node's origin. They must cover every parameter-free card, including socket anchors, in every theme and CSS state. If you cannot guarantee these bounds, keep the default.
+The editor keeps every card mounted by default. Use `GraphEditor.builder(graph).virtualize(maxWidth, maxHeight).build()` to enable virtualization. Both limits must be positive, finite upper bounds in world units, measured from each node's origin. They must cover every parameter-free card, including socket anchors, in every theme and GCSS state. If you cannot guarantee these bounds, keep the default.
 
 Cards with parameters stay mounted. A wire crossing the viewport may require both endpoints even when both are offscreen. Selectors that can test card position or siblings, such as `graph-node:nth-child(2)`, or the world’s `:empty` state fall back to mounting all cards. Unrelated selectors such as `h1 + p` do not. Keyboard traversal reaches only mounted controls.
 
@@ -52,7 +52,7 @@ Open **UI → Themed Graph** to see the same demo with [BeveledGraphTheme.java](
 
 ![Light beveled panels with outlined orthogonal wires](images/graph-theme.svg)
 
-Use `themed` in place of `GraphEditor.create(graph)` above. The editor supplies geometry and interaction, not the skin in these illustrations. Set colors or painters explicitly for each editor, even when editors share a graph. Style embedded controls separately with [UI styles](ui.md#css-styles).
+Use `themed` in place of `GraphEditor.create(graph)` above. The editor supplies geometry and interaction, not the skin in these illustrations. Set colors or painters explicitly for each editor, even when editors share a graph. Style embedded controls separately with [UI styles](ui.md#gcss-styles).
 
 ```java
 var wire = WireStyle.builder().path(WirePath.ORTHOGONAL)
@@ -69,7 +69,7 @@ var theme = GraphTheme.builder()
 Element themed = GraphEditor.builder(graph).theme(theme).build();
 ```
 
-For CSS, target `graph-editor`, `graph-canvas`, `graph-node` and `graph-port`. Each card exposes `::part(header)`, `::part(title)`, `::part(toggle)`, `::part(body)`, `::part(parameters)`, `::part(port)` and `::part(label)`. For example, `graph-node::part(header) { background: #304860; color: white; }` styles the header; `graph-port[direction="input"]` selects input sockets (nodes also expose `[collapsed="true"]` and ports `[connected="true"]`). Unset `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` return `null` to inherit.
+For GCSS, target `graph-editor`, `graph-canvas`, `graph-node` and `graph-port`. Each card exposes `::part(header)`, `::part(title)`, `::part(toggle)`, `::part(body)`, `::part(parameters)`, `::part(port)` and `::part(label)`. For example, `graph-node::part(header) { background: #304860; color: white; }` styles the header; `graph-port[direction="input"]` selects input sockets (nodes also expose `[collapsed="true"]` and ports `[connected="true"]`). Unset `GraphTheme.titleColor()`, `labelColor()` and `textShadow()` return `null` to inherit.
 
 - `canvasPainter` paints the canvas underneath all wires. The graph origin is at `ctx.bounds()`’s top left plus `view.panX()` and `view.panY()`. Multiply world distances by `view.zoom()` here. Card painters already have the transform applied.
 - `nodePainter`, `headerPainter`, `parametersPainter` and `togglePainter` replace individual surfaces. The header spans the full row. The toggle painter draws its own arrow and focus indication. Each receives the current node snapshot and collapsed state. Paint within `bounds()` using `visibleBounds()` to limit work. Keep graph edits in input handlers.

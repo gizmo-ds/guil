@@ -1,6 +1,6 @@
 package dev.aika.guil.ui;
 
-/** Scan converts rounded rectangles into disjoint fills with the same corner sampling as CSS boxes. */
+/** Scan converts rounded rectangles into disjoint fills with the same corner sampling as GCSS boxes. */
 final class RoundedRect {
     private RoundedRect() { }
 

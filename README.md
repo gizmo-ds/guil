@@ -7,7 +7,7 @@ Zero-dependency UI and layout library for Java 17, built primarily for Minecraft
 | Module | What it provides | Guide | Maven |
 | --- | --- | --- | --- |
 | [`guil-layout`](guil-layout) | Flexbox, CSS Grid, and Block layout aligned with [Taffy](https://github.com/DioxusLabs/taffy) | [Layout](docs/layout.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
-| [`guil-ui`](guil-ui) | Host-independent UI runtime, reactive state, CSS styling, and controls | [UI runtime](docs/ui.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
+| [`guil-ui`](guil-ui) | Host-independent UI runtime, reactive state, GCSS styling, and controls | [UI runtime](docs/ui.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
 | [`guil-graph`](guil-graph) | Optional node editor with zoomable canvas and connection policies | [Node editor](docs/graph.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph) |
 | [`guil-markdown`](guil-markdown) | Optional Markdown parser and renderer | [Markdown](docs/markdown.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-markdown%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-markdown&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-markdown) |
 
@@ -47,7 +47,7 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
-**Controls are unstyled.** GUIL handles layout, focus and input, but does not load a skin. The counter below uses the host’s text rendering. To draw the button background without replacing its label, use [CSS](docs/ui.md#css-styles) or register a [theme painter](docs/ui.md#painters) with `surfacePainter("button", painter)`. The [demo sheet](examples/shared/src/main/resources/guil-demo.css) belongs to the examples, not `guil-ui`.
+**Controls are unstyled.** GUIL handles layout, focus and input, but does not load a skin. The counter below uses the host’s text rendering. To draw the button background without replacing its label, use [GCSS](docs/ui.md#gcss-styles) or register a [theme painter](docs/ui.md#painters) with `surfacePainter("button", painter)`. The [demo sheet](examples/shared/src/main/resources/guil-demo.css) belongs to the examples, not `guil-ui`.
 
 Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing — see [Connect a host](docs/ui.md#connect-a-host).
 

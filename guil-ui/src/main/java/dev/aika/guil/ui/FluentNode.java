@@ -26,9 +26,9 @@ public abstract class FluentNode<S extends FluentNode<S>> extends UiNode {
     @Override public S removeClass(String name) { super.removeClass(name); return self(); }
     @Override public S toggleClass(String name, boolean present) { super.toggleClass(name, present); return self(); }
     @Override public S bindClass(String name, ReadOnlyState<Boolean> state) { super.bindClass(name, state); return self(); }
-    @Override public S styleSheet(CssStyleSheet sheet) { super.styleSheet(sheet); return self(); }
+    @Override public S styleSheet(GcssStyleSheet sheet) { super.styleSheet(sheet); return self(); }
     @Override public S style(String declarations) { super.style(declarations); return self(); }
-    @Override public S style(List<CssDeclaration> declarations) { super.style(declarations); return self(); }
+    @Override public S style(List<GcssDeclaration> declarations) { super.style(declarations); return self(); }
     @Override public S variables(Consumer<VariableEditor> editor) { super.variables(editor); return self(); }
     @Override public S defaultStyle(Consumer<UiStyle.Builder> editor) { super.defaultStyle(editor); return self(); }
 

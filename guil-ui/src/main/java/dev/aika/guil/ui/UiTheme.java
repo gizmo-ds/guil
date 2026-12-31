@@ -100,7 +100,7 @@ public final class UiTheme {
         return false;
     }
 
-    /** The surface registered for this exact CSS type, or null for the built-in surface. */
+    /** The surface registered for this exact GCSS type, or null for the built-in surface. */
     public CustomPainter surfacePainter(String type) { return surfaces.get(type); }
     public CustomPainter overlayPainter(String type) { return overlays.get(type); }
     public CustomPainter partPainter(String type, String name) {
@@ -225,7 +225,7 @@ public final class UiTheme {
             this.scrollbarPainter = t.scrollbarPainter;
         }
 
-        /** Sets a surface by CSS type. Use "panel" for opt-in panel backgrounds. Null clears it. */
+        /** Sets a surface by GCSS type. Use "panel" for opt-in panel backgrounds. Null clears it. */
         public Builder surfacePainter(String type, CustomPainter painter) {
             UiNode.requireIdentifier(type);
             if (painter == null) surfaces.remove(type);

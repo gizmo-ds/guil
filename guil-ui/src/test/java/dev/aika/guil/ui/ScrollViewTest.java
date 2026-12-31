@@ -17,7 +17,7 @@ class ScrollViewTest {
     void styledScrollbarUsesTheSameGeometryForPaintingHitTestingAndDragging() {
         Button child = Ui.button("child").style(s -> s.size(100, 240).flexShrink(0));
         ScrollView view = Ui.scroll(child).style(s -> s.size(100, 80));
-        view.styleSheet(CssStyleSheet.parse("""
+        view.styleSheet(GcssStyleSheet.parse("""
             scrollbar::part(track) { width: 12px; background: #123456; }
             scrollbar::part(thumb) { width: 6px; height: 20px; background: #aabbcc; }
             """));
@@ -41,7 +41,7 @@ class ScrollViewTest {
     void thumbAloneInterceptsItsBoundsAndKeepsCaptureWhenPointerEventsChange() {
         Button child = Ui.button("child").style(s -> s.size(100, 240).flexShrink(0));
         ScrollView view = Ui.scroll(child).style(s -> s.size(100, 80));
-        view.styleSheet(CssStyleSheet.parse("""
+        view.styleSheet(GcssStyleSheet.parse("""
             scrollbar::part(track) { width: 12px; pointer-events: none; }
             scrollbar::part(thumb) { width: 6px; height: 20px; opacity: 0; }
             scrollbar::part(thumb):active { pointer-events: none; }
@@ -64,7 +64,7 @@ class ScrollViewTest {
     void hiddenThumbLetsTrackCenterOnPressAndInactiveHorizontalTrackYieldsCorner() {
         Button child = Ui.button("child").style(s -> s.size(200, 160));
         ScrollView view = Ui.scrollBoth(child).style(s -> s.size(100, 80));
-        view.styleSheet(CssStyleSheet.parse("""
+        view.styleSheet(GcssStyleSheet.parse("""
             scrollbar[orientation=vertical]::part(track) { width: 10px; }
             scrollbar[orientation=vertical]::part(thumb) { visibility: hidden; }
             scrollbar[orientation=horizontal]::part(track) { height: 10px; pointer-events: none; }

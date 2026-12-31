@@ -50,7 +50,7 @@ class TabIconTest {
         List<PaintContext> icons = new ArrayList<>();
         UiNode page = Ui.text("Page");
         Tabs tabs = Ui.tabs(new Tabs.Tab("A", page), new Tabs.Tab("B", Ui.text("Other"), icons::add));
-        tabs.theme(THEME).styleSheet(CssStyleSheet.parse("""
+        tabs.theme(THEME).styleSheet(GcssStyleSheet.parse("""
             tabs::part(list) { gap: 5px; }
             tabs::part(tab) { padding: 2px 3px; gap: 1px; }
             tabs::part(icon) { width: 15px; height: 10px; color: #fedcba; }

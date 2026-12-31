@@ -28,7 +28,7 @@ var guide = Markdown.parse("""
 
 Element page = scope -> Ui.scroll(Markdown.render(guide))
     .style(s -> s.fill().padding(8))
-    .styleSheet(CssStyleSheet.parse("scroll { color: #edf3fa; background-color: #18212c; }"));
+    .styleSheet(GcssStyleSheet.parse("scroll { color: #edf3fa; background-color: #18212c; }"));
 var runtime = new UiRuntime(page, host, 320, 120);
 ````
 
@@ -60,7 +60,7 @@ var runtime = new UiRuntime(page, host, 320, 120);
 
 ![同一张表在窄视口下滚到最左和最右的效果](images/markdown-table.svg)
 
-列宽默认按内容自适应，超出容器时横向滚动。设置 `tableCellMaxWidth` 让长文本换行，用 `tableCellPadding(vertical, horizontal)` 设置内边距，也可通过 CSS 选中 `th` 和 `td`。未指定对齐的列（`---`）使用 `START`（RTL 下靠右），显式 `:---` / `---:` 保持物理 `LEFT` / `RIGHT`。
+列宽默认按内容自适应，超出容器时横向滚动。设置 `tableCellMaxWidth` 让长文本换行，用 `tableCellPadding(vertical, horizontal)` 设置内边距，也可通过 GCSS 选中 `th` 和 `td`。未指定对齐的列（`---`）使用 `START`（RTL 下靠右），显式 `:---` / `---:` 保持物理 `LEFT` / `RIGHT`。
 
 用 `markdown table { border-color: #444; }` 绘制外框和单元格分隔线。即使未指定颜色，`table-grid` 也会为每条线预留 1px。设置 `border-width: 0` 可取消外框及其留白，设置 `gap: 0` 可取消分隔线及其留白。
 
@@ -92,10 +92,10 @@ var content = new MarkdownRenderer(theme).render(guide);
 - `headingScale(level, scale)` 设置单级标题（`1`–`6`）；单参数 `headingScale(scale)` 从 H1 线性插值到 H6 的 `1`。倍率大于 `1` 时需要 `PaintCanvas.supportsTransforms()`。
 - `bulletMarker` 和 `taskMarkers(unchecked, checked)` 默认为 `•`、`☐`、`☑`。
 
-`Markdown.render` 和 `Markdown.renderVirtual` 都提供 `markdown` 根节点和语义块类型：`h1`–`h6`、`p`、`blockquote`、`pre`、`table`、`ul`、`ol`、`li`。用[子树样式表](ui.zh-CN.md#css-样式)覆盖主题默认值。即使虚拟列表在块外包了一层行节点，后代选择器也能匹配。片段显式指定的颜色仍优先于块的文字颜色。
+`Markdown.render` 和 `Markdown.renderVirtual` 都提供 `markdown` 根节点和语义块类型：`h1`–`h6`、`p`、`blockquote`、`pre`、`table`、`ul`、`ol`、`li`。用[子树样式表](ui.zh-CN.md#gcss-样式)覆盖主题默认值。即使虚拟列表在块外包了一层行节点，后代选择器也能匹配。片段显式指定的颜色仍优先于块的文字颜色。
 
 ```java
-content.styleSheet(CssStyleSheet.parse("""
+content.styleSheet(GcssStyleSheet.parse("""
     markdown { --accent: #72d5ff; background: #18212c; color: white; }
     markdown strong { font-weight: bold; }
     markdown em { font-style: italic; }

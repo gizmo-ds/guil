@@ -46,7 +46,7 @@ final class TextEditing {
         private final TextLineLayout layout;
         private final UiStyle style;
         private final TextSpan span;
-        private final CssTextPaint.Glyphs glyphs;
+        private final GcssTextPaint.Glyphs glyphs;
         private final float scale;
         private final float naturalWidth;
         private int selectionStart, selectionEnd;
@@ -58,16 +58,16 @@ final class TextEditing {
             this.measurer = measurer;
             this.rtl = rtl;
             this.style = style;
-            scale = CssTypography.scale(style, measurer);
-            span = CssTypography.span(style, TextSpan.of(CssTypography.transform(style, this.text)));
-            float spacing = CssTypography.spacing(style);
-            glyphs = spacing == 0 || scale == 0 ? null : new CssTextPaint.Glyphs(measurer, span, spacing / scale);
+            scale = GcssTypography.scale(style, measurer);
+            span = GcssTypography.span(style, TextSpan.of(GcssTypography.transform(style, this.text)));
+            float spacing = GcssTypography.spacing(style);
+            glyphs = spacing == 0 || scale == 0 ? null : new GcssTextPaint.Glyphs(measurer, span, spacing / scale);
             // The host layout API accepts unstyled strings and returns UTF-16 indices into that string.
             // When casing expands a character, keep caret positions in source space via prefix measurement.
             layout = scale > 0 && span.isPlain() && glyphs == null && span.text().length() == this.text.length()
                 ? measurer.layoutLine(span.text(), rtl ? Direction.RTL : Direction.LTR) : null;
             naturalWidth = layout != null ? layout.width() : glyphs != null ? glyphs.size().width()
-                : CssTypography.measure(measurer, style, span, scale).width();
+                : GcssTypography.measure(measurer, style, span, scale).width();
         }
 
         String text() { return text; }
@@ -120,7 +120,7 @@ final class TextEditing {
         int alignment(int available) {
             int spare = available - width();
             if (spare <= 0) return 0;
-            int left = CssTypography.align(style, TextHorizontalAlign.START).offset(spare, rtl);
+            int left = GcssTypography.align(style, TextHorizontalAlign.START).offset(spare, rtl);
             return rtl ? spare - left : left;
         }
 
@@ -131,7 +131,7 @@ final class TextEditing {
             PaintCanvas backend = scale == 1 ? null : TextScale.requireTransforms(canvas);
             if (backend != null) backend.pushTransform(TextScale.translate(x, scale), TextScale.translate(top, scale), scale, 1);
             try {
-                CssTextPaint.draw(canvas, style, span, x, top, Math.round(naturalWidth), glyphHeight,
+                GcssTextPaint.draw(canvas, style, span, x, top, Math.round(naturalWidth), glyphHeight,
                     context.textColor(), context.textShadow(), scale, glyphs);
             } finally {
                 if (backend != null) backend.popTransform();
@@ -199,9 +199,9 @@ final class TextEditing {
             if (end == 0) return 0;
             if (end == text.length()) return naturalWidth * scale;
             String prefix = span.text().length() == text.length() ? span.text().substring(0, end)
-                : CssTypography.transform(style, text.substring(0, end));
+                : GcssTypography.transform(style, text.substring(0, end));
             if (span.isPlain() && glyphs == null) return measurer.measure(prefix).width() * scale;
-            return CssTypography.measure(measurer, style, span.withText(prefix), scale).width() * scale;
+            return GcssTypography.measure(measurer, style, span.withText(prefix), scale).width() * scale;
         }
 
         int indexAt(double distance) {

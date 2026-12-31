@@ -5,7 +5,7 @@ import dev.aika.guil.Justify;
 import dev.aika.guil.Length;
 import dev.aika.guil.minecraft.fabric.MinecraftInlineLayout;
 import dev.aika.guil.minecraft.fabric.MinecraftText;
-import dev.aika.guil.ui.CssStyleSheet;
+import dev.aika.guil.ui.GcssStyleSheet;
 import dev.aika.guil.ui.InlineContent;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.Ui;
@@ -52,7 +52,7 @@ final class NativeControlsDemoScreen extends DemoScreen {
                     .style(style -> style.textColor(0xFF404040).textShadow(false)),
                 Ui.hostText(hint, new MinecraftInlineLayout(font)).wrap(true)
                     .onRunClick(index -> { if (index == 1) openCompass.run(); })
-                    .styleSheet(CssStyleSheet.parse("text a { text-decoration: underline } text:hover a { color: #486aa2 }"))
+                    .styleSheet(GcssStyleSheet.parse("text a { text-decoration: underline } text:hover a { color: #486aa2 }"))
                     .style(style -> style.textColor(0xFF404040).textShadow(false)),
                 icon,
                 Ui.textField().placeholder("Type or paste").style(style -> style.width(128).height(20)),

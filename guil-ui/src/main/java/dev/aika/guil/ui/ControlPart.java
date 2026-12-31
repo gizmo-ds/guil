@@ -55,7 +55,7 @@ final class ControlPart {
                       int fallback, int outline, CustomPainter specialized, CustomPainter glyph) {
         if (bounds.isEmpty() || style.layoutStyle().display() == Display.NONE
                 || "hidden".equals(style.property("visibility", String.class))) return;
-        StylePart handle = owner.css.handles.get(key);
+        StylePart handle = owner.gcss.handles.get(key);
         String name = handle != null ? handle.name : key;
         CustomPainter local = owner.localPartPainter(name);
         CustomPainter themed = context.theme().partPainter(owner.styleType(), name);
@@ -65,7 +65,7 @@ final class ControlPart {
         if (themed == null) themed = specialized;
         boolean custom = local != null || themed != null || glyph != null;
         if (!custom && style == UiStyle.DEFAULT && ((fallback | outline) >>> 24) == 0) return;
-        Visual effect = CssEffects.part(owner, key, context.nanoTime(), bounds);
+        Visual effect = GcssEffects.part(owner, key, context.nanoTime(), bounds);
         if (effect.alpha() == 0) return;
         Integer background = effect.backgroundColor() != null ? effect.backgroundColor() : style.backgroundColor();
         if (background == null && (fallback >>> 24) != 0) background = fallback;

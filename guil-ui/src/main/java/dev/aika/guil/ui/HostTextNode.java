@@ -132,8 +132,8 @@ public final class HostTextNode extends TextLeaf<HostTextNode> {
         if (!intrinsic && constrainedLayout != null && width == constrainedWidth) return constrainedLayout;
         ResolvedText snapshot = resolvedText();
         if (snapshot == null) throw new IllegalStateException("Semantic host text has not been mounted");
-        var request = new TextLayoutRequest(width, CssTypography.wrap(style, wrap), current,
-            CssTypography.align(style, align).physical(current == Direction.RTL), effectiveScale(), hostMetricsRevision);
+        var request = new TextLayoutRequest(width, GcssTypography.wrap(style, wrap), current,
+            GcssTypography.align(style, align).physical(current == Direction.RTL), effectiveScale(), hostMetricsRevision);
         var result = Objects.requireNonNull(engine.layout(snapshot, request), "HostTextLayoutEngine returned null");
         if (intrinsic) unboundedLayout = result;
         else {
@@ -154,8 +154,8 @@ public final class HostTextNode extends TextLeaf<HostTextNode> {
         if (context.visibleBounds().isEmpty()) return;
         UiRect content = contentBounds();
         if (content.isEmpty()) return;
-        TextHorizontalAlign physicalAlign = CssTypography.align(style, align).physical(isRtl());
-        boolean wrap = CssTypography.wrap(style, this.wrap);
+        TextHorizontalAlign physicalAlign = GcssTypography.align(style, align).physical(isRtl());
+        boolean wrap = GcssTypography.wrap(style, this.wrap);
         float s = effectiveScale();
         if (s == 0) return;
         if (s == 1.0f && engine == null) {
@@ -197,16 +197,16 @@ public final class HostTextNode extends TextLeaf<HostTextNode> {
     }
 
     private float effectiveScale() {
-        // Detached native content can measure itself without an attached host or computed CSS.
+        // Detached native content can measure itself without an attached host or computed GCSS.
         if (runtime == null) return scale;
-        if (Float.isNaN(effectiveScale)) effectiveScale = scale * CssTypography.scale(style, runtime.textMeasurer());
+        if (Float.isNaN(effectiveScale)) effectiveScale = scale * GcssTypography.scale(style, runtime.textMeasurer());
         return effectiveScale;
     }
 
     private Size measureContent(MeasureInput input) {
         float s = effectiveScale();
         if (s == 0) return Size.ZERO;
-        float width = CssTypography.wrap(style, wrap) ? TextScale.wrapWidth(input, s) : Float.POSITIVE_INFINITY;
+        float width = GcssTypography.wrap(style, wrap) ? TextScale.wrapWidth(input, s) : Float.POSITIVE_INFINITY;
         if (width == Float.POSITIVE_INFINITY) {
             if (unboundedSize == null) unboundedSize = measureText(width);
             return unboundedSize;
@@ -219,7 +219,7 @@ public final class HostTextNode extends TextLeaf<HostTextNode> {
     }
 
     private Size measureText(float width) {
-        Size size = engine == null ? text.measure(width, CssTypography.wrap(style, wrap), style) : nativeLayout(width).size();
+        Size size = engine == null ? text.measure(width, GcssTypography.wrap(style, wrap), style) : nativeLayout(width).size();
         return TextScale.size(validateSize(size, engine == null ? "HostText.measure" : "HostTextLayout.size"), effectiveScale());
     }
 

@@ -1,7 +1,7 @@
 package dev.aika.guil.examples.java2d;
 
-import dev.aika.guil.ui.CssParser;
-import dev.aika.guil.ui.CssStyleSheet;
+import dev.aika.guil.ui.GcssParser;
+import dev.aika.guil.ui.GcssStyleSheet;
 import dev.aika.guil.ui.Easing;
 import dev.aika.guil.ui.Motion;
 import dev.aika.guil.ui.Tabs;
@@ -15,7 +15,7 @@ import java.time.Duration;
 
 /** Segmented and underlined tabs sharing the same sliding indicator. */
 public final class SegmentedTabsDemo {
-    private static final CssStyleSheet SHEET = new CssParser().strict(true).parse("""
+    private static final GcssStyleSheet SHEET = new GcssParser().strict(true).parse("""
         .page { background: #18181c; color: #e6e6e9; padding: 24px; gap: 24px; }
         tabs { width: 100%; focus-outline-color: transparent; }
         tabs:focus-visible { focus-outline-color: #a8a8b3; }

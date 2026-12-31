@@ -238,7 +238,7 @@ class TextAreaTest {
     @Test
     void scrollbarPartsStyleOnlyTheHoveredOrCapturedAxis() {
         TextArea area = overflowingArea();
-        area.styleSheet(CssStyleSheet.parse("""
+        area.styleSheet(GcssStyleSheet.parse("""
             scrollbar[orientation=vertical]::part(track) { width: 10px; }
             scrollbar[orientation=horizontal]::part(track) { height: 10px; }
             scrollbar::part(thumb):hover { background-color: #112233; }
@@ -273,7 +273,7 @@ class TextAreaTest {
         for (String rule : List.of("pointer-events: none", "visibility: hidden", "display: none")) {
             TextArea area = new TextArea().text("ABC\n".repeat(19) + "ABC").style(s -> s.size(120, 60));
             area.theme(UiTheme.builder().metrics(m -> m.scrollbarThickness(10)).build());
-            area.styleSheet(CssStyleSheet.parse("scrollbar::part(track), scrollbar::part(thumb) { " + rule + "; }"));
+            area.styleSheet(GcssStyleSheet.parse("scrollbar::part(track), scrollbar::part(thumb) { " + rule + "; }"));
             try (UiRuntime runtime = new UiRuntime(scope -> area, HOST, 120, 60)) {
                 runtime.mouseMove(115, 5);
                 assertFalse(area.scrollbarThumb(true).hovered(), rule);
@@ -447,9 +447,9 @@ class TextAreaTest {
     }
 
     @Test
-    void hardLinesDetermineNaturalHeightAndRespondToEditingAndCss() {
+    void hardLinesDetermineNaturalHeightAndRespondToEditingAndGcss() {
         TextArea area = Ui.textArea().text("one\ntwo");
-        UiNode root = Ui.column(area).style(s -> s.size(160, 120)).styleSheet(CssStyleSheet.parse("""
+        UiNode root = Ui.column(area).style(s -> s.size(160, 120)).styleSheet(GcssStyleSheet.parse("""
             textarea.tall { line-height: 18px; padding: 2px 4px; }
             """));
         try (UiRuntime runtime = new UiRuntime(scope -> root, HOST, 160, 120)) {

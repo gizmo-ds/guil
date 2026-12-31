@@ -20,7 +20,7 @@ public final class TextNode extends TextLeaf<TextNode> {
     private boolean wrap;
     private TextHorizontalAlign align = TextHorizontalAlign.START;
     private float scale = 1.0f;
-    private CssTextRuns runs;
+    private GcssTextRuns runs;
     private float fontScale = Float.NaN;
     private float glyphHeight;
     private int lineInset;
@@ -28,7 +28,7 @@ public final class TextNode extends TextLeaf<TextNode> {
     private List<List<TextSpan>> preparedLines;
     private int[][] preparedSpanIndices;
     private int[][] preparedSpanWidths;
-    private CssTextPaint.Glyphs[][] preparedGlyphs;
+    private GcssTextPaint.Glyphs[][] preparedGlyphs;
     private int[][] preparedRtlOffsets;
     private int[] preparedLineWidths;
     private Size preparedSize;
@@ -120,13 +120,13 @@ public final class TextNode extends TextLeaf<TextNode> {
     private boolean textEmpty() { return richText != null && richText.isEmpty(); }
 
     private float fontScale() {
-        if (Float.isNaN(fontScale)) fontScale = CssTypography.scale(style, runtime.textMeasurer());
+        if (Float.isNaN(fontScale)) fontScale = GcssTypography.scale(style, runtime.textMeasurer());
         return fontScale;
     }
 
     private float paintWidth(float available) {
         if ("ellipsis".equals(style.property("text-overflow", String.class))) return available;
-        return CssTypography.wrap(style, wrap) ? (available > 0 ? available : Float.POSITIVE_INFINITY) : Float.NaN;
+        return GcssTypography.wrap(style, wrap) ? (available > 0 ? available : Float.POSITIVE_INFINITY) : Float.NaN;
     }
 
     public TextNode wrap(boolean wrap) {
@@ -193,7 +193,7 @@ public final class TextNode extends TextLeaf<TextNode> {
         List<TextSpan> lineSpans = preparedLines.get(li);
         int[] widths = preparedSpanWidths[li];
         boolean rtl = isRtl();
-        int left = CssTypography.align(style, align).offset(textWidth - preparedLineWidths[li], rtl);
+        int left = GcssTypography.align(style, align).offset(textWidth - preparedLineWidths[li], rtl);
         int[] offsets = rtl && lineSpans.size() > 1 ? rtlOffsets(li) : null;
         int spanX = left;
         for (int i = 0; i < lineSpans.size(); i++) {
@@ -231,7 +231,7 @@ public final class TextNode extends TextLeaf<TextNode> {
         if (runtime == null) throw new IllegalStateException("Text node has not been mounted");
         float s = scale * fontScale();
         if (s == 0) return Size.ZERO;
-        float width = CssTypography.wrap(style, wrap) ? TextScale.wrapWidth(input, s) : Float.NaN;
+        float width = GcssTypography.wrap(style, wrap) ? TextScale.wrapWidth(input, s) : Float.NaN;
         // Intrinsic probes alternate with finite widths. Keep the wrapped lines ready for paint.
         if (width == Float.POSITIVE_INFINITY) {
             if (unboundedSize == null) unboundedSize = TextScale.size(prepare(width, false), s);
@@ -250,7 +250,7 @@ public final class TextNode extends TextLeaf<TextNode> {
         if (spanCount == 0) {
             Size s = validateSize(measurer.measure(""), "TextMeasurer");
             if (style.property("line-height", Object.class) != null) {
-                s = new Size(s.width(), CssTypography.lineHeight(style, s.height(), fontScale()) / fontScale());
+                s = new Size(s.width(), GcssTypography.lineHeight(style, s.height(), fontScale()) / fontScale());
             }
             if (!retainLines) return s;
             preparedMaxWidth = maxWidth;
@@ -263,8 +263,8 @@ public final class TextNode extends TextLeaf<TextNode> {
             preparedLineStep = 1;
             return s;
         }
-        if (runs == null) runs = new CssTextRuns(this, source, measurer, fontScale());
-        boolean wrapping = CssTypography.wrap(style, wrap);
+        if (runs == null) runs = new GcssTextRuns(this, source, measurer, fontScale());
+        boolean wrapping = GcssTypography.wrap(style, wrap);
         boolean fragmented = wrapping || style.property("white-space", String.class) != null || Float.isFinite(maxWidth);
         List<int[]> spanIndices = fragmented && spanCount > 1 ? new ArrayList<>() : null;
         List<List<TextSpan>> wrapped = runs.lines(wrapping, maxWidth, spanIndices);
@@ -275,7 +275,7 @@ public final class TextNode extends TextLeaf<TextNode> {
         float lineH = multiline ? measurer.lineHeight() : 0f;
         float tallest = 0f;
         int[][] spanWidths = retainLines ? new int[count][] : null;
-        CssTextPaint.Glyphs[][] glyphs = null;
+        GcssTextPaint.Glyphs[][] glyphs = null;
         int[] lineWidths = retainLines ? new int[count] : null;
         float maxW = 0f;
         for (int li = 0; li < count; li++) {
@@ -286,13 +286,13 @@ public final class TextNode extends TextLeaf<TextNode> {
             for (int i = 0; i < lineSpans.size(); i++) {
                 int index = spanIndices == null || spanIndices.isEmpty() ? i : spanIndices.get(li)[i];
                 TextSpan span = lineSpans.get(i);
-                float spacing = CssTypography.spacing(runs.style(index));
+                float spacing = GcssTypography.spacing(runs.style(index));
                 float ratio = runs.ratio(index);
                 Size s;
                 if (retainLines && spacing != 0 && ratio > 0 && !span.text().isEmpty()) {
-                    if (glyphs == null) glyphs = new CssTextPaint.Glyphs[count][];
-                    if (glyphs[li] == null) glyphs[li] = new CssTextPaint.Glyphs[lineSpans.size()];
-                    var positions = new CssTextPaint.Glyphs(measurer, span, spacing / (fontScale() * ratio));
+                    if (glyphs == null) glyphs = new GcssTextPaint.Glyphs[count][];
+                    if (glyphs[li] == null) glyphs[li] = new GcssTextPaint.Glyphs[lineSpans.size()];
+                    var positions = new GcssTextPaint.Glyphs(measurer, span, spacing / (fontScale() * ratio));
                     glyphs[li][i] = positions;
                     s = TextScale.size(positions.size(), ratio);
                 } else s = runs.measure(span, index);
@@ -314,7 +314,7 @@ public final class TextNode extends TextLeaf<TextNode> {
         lineH = Math.max(lineH, tallest);
         float natural = lineH;
         if (style.property("line-height", Object.class) != null) {
-            lineH = CssTypography.lineHeight(style, natural, fontScale()) / fontScale();
+            lineH = GcssTypography.lineHeight(style, natural, fontScale()) / fontScale();
         }
         // Only line origins are rounded. The last line keeps its full height.
         float lineStep = style.property("line-height", Object.class) == null ? Math.max(1, Math.round(lineH)) : lineH;
@@ -346,7 +346,7 @@ public final class TextNode extends TextLeaf<TextNode> {
         int contentWidth = content.width();
         float s = scale * fontScale();
         if (s == 0) return;
-        TextHorizontalAlign align = CssTypography.align(style, this.align);
+        TextHorizontalAlign align = GcssTypography.align(style, this.align);
         float available = contentWidth / s;
         int textWidth = s == 1.0f ? contentWidth : Math.round(available);
         prepare(paintWidth(available), true);
@@ -389,7 +389,7 @@ public final class TextNode extends TextLeaf<TextNode> {
                             int index = sourceIndex(li, i);
                             UiStyle run = runs.style(index);
                             float ratio = runs.ratio(index);
-                            CssTextPaint.Glyphs glyphs = preparedGlyphs == null || preparedGlyphs[li] == null ? null : preparedGlyphs[li][i];
+                            GcssTextPaint.Glyphs glyphs = preparedGlyphs == null || preparedGlyphs[li] == null ? null : preparedGlyphs[li][i];
                             if (ratio > 0) drawRun(canvas, span, run, ratio, x, y, widths[i], runs.color(index, fallbackColor), shadow, glyphs);
                         }
                         x += widths[i];
@@ -404,11 +404,11 @@ public final class TextNode extends TextLeaf<TextNode> {
     }
 
     private void drawRun(PaintCanvas canvas, TextSpan span, UiStyle run, float ratio, int x, int y,
-                         int width, int color, boolean shadow, CssTextPaint.Glyphs glyphs) {
+                         int width, int color, boolean shadow, GcssTextPaint.Glyphs glyphs) {
         PaintCanvas backend = ratio == 1 ? null : TextScale.requireTransforms(canvas);
         if (backend != null) backend.pushTransform(TextScale.translate(x, ratio), TextScale.translate(y, ratio), ratio, 1);
         try {
-            CssTextPaint.draw(canvas, run, span, x, y, Math.round(width / ratio), Math.round(glyphHeight / ratio),
+            GcssTextPaint.draw(canvas, run, span, x, y, Math.round(width / ratio), Math.round(glyphHeight / ratio),
                 color, shadow, fontScale() * ratio, glyphs);
         } finally {
             if (backend != null) backend.popTransform();

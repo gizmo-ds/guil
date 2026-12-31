@@ -47,8 +47,8 @@ final class CanvasWindow<K> extends UiNode {
     }
 
     private boolean readsChildren() {
-        if (css == null || css.scope == null || !css.scope.siblings) return false;
-        for (var scope = css.scope; scope != null; scope = scope.outer) {
+        if (gcss == null || gcss.scope == null || !gcss.scope.siblings) return false;
+        for (var scope = gcss.scope; scope != null; scope = scope.outer) {
             if (scope.sheet.readsChildren(this, scope.root)) return true;
         }
         return false;
@@ -194,7 +194,7 @@ final class CanvasWindow<K> extends UiNode {
     }
 
     private static boolean reusable(UiNode node) {
-        if (node.visuals != null || node.css != null && node.css.partEffects != null) return false;
+        if (node.visuals != null || node.gcss != null && node.gcss.partEffects != null) return false;
         for (int i = 0; i < node.children.size(); i++) if (!reusable(node.children.get(i))) return false;
         return true;
     }

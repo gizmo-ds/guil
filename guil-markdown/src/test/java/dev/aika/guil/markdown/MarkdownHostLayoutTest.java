@@ -20,7 +20,7 @@ class MarkdownHostLayoutTest implements PaintCanvas, HostTextLayoutEngine {
     private int ink;
 
     @Test
-    void nativeHeadingSharesNestedCssAndReusesGeometryForColorButNotFontChanges() {
+    void nativeHeadingSharesNestedGcssAndReusesGeometryForColorButNotFontChanges() {
         var renderer = new MarkdownRenderer(MarkdownTheme.builder().headingScale(1, 2).build()) {
             @Override protected UiNode renderText(MarkdownText text) {
                 return Ui.hostText(text.content(), MarkdownHostLayoutTest.this).wrap(true).scale(text.scale())
@@ -30,7 +30,7 @@ class MarkdownHostLayoutTest implements PaintCanvas, HostTextLayoutEngine {
                     });
             }
         };
-        var page = renderer.render("# [**go**](page:go)!").styleSheet(CssStyleSheet.parse("""
+        var page = renderer.render("# [**go**](page:go)!").styleSheet(GcssStyleSheet.parse("""
             markdown h1 { font-size: 10px; padding: 2px }
             markdown a { --ink: #123456; font-size: 1.5em }
             markdown a > strong { color: var(--ink); text-transform: uppercase; font-size: 2em }

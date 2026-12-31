@@ -155,8 +155,8 @@ class PartPainterTest {
         StylePart first = root.createPart("badge"), second = root.createPart("badge");
         root.partPainter("badge", ctx -> seen.add(ctx.part()));
         root.painter(ctx -> {
-            ctx.paintCssBox(first, new UiRect(0, 0, 10, 8));
-            ctx.paintCssBox(second, new UiRect(10, 0, 20, 8));
+            ctx.paintGcssBox(first, new UiRect(0, 0, 10, 8));
+            ctx.paintGcssBox(second, new UiRect(10, 0, 20, 8));
         });
         try (UiRuntime runtime = mount(root)) {
             render(runtime);
@@ -165,7 +165,7 @@ class PartPainterTest {
     }
 
     @Test
-    void themeSnapshotsAreIndependentAndMatchExactCssTypes() {
+    void themeSnapshotsAreIndependentAndMatchExactGcssTypes() {
         CustomPainter painter = ctx -> ctx.canvas().fillRect(0, 0, 1, 1, SPARK);
         UiTheme.Builder builder = UiTheme.builder().partPainter("health", "fill", painter);
         UiTheme theme = builder.build();
@@ -191,11 +191,11 @@ class PartPainterTest {
             ctx.paintDefault();
             ctx.canvas().fillRect(1, 0, 2, 1, SPARK);
         });
-        bar.styleSheet(CssStyleSheet.parse("progress::part(fill) { opacity: .5; background: #ff6600; }"));
+        bar.styleSheet(GcssStyleSheet.parse("progress::part(fill) { opacity: .5; background: #ff6600; }"));
         try (UiRuntime runtime = mount(bar)) {
             assertEquals(List.of(0x40ff6600, 0x40ffddaa), render(runtime).fills.stream().map(Fill::argb).toList());
             for (String hidden : List.of("opacity: 0", "display: none", "visibility: hidden", "width: 0")) {
-                bar.styleSheet(CssStyleSheet.parse("progress::part(fill) { " + hidden + "; }"));
+                bar.styleSheet(GcssStyleSheet.parse("progress::part(fill) { " + hidden + "; }"));
                 assertTrue(render(runtime).fills.isEmpty(), hidden);
             }
         }
@@ -203,7 +203,7 @@ class PartPainterTest {
 
     @Test
     void delegatingToTheBuiltInBoxPreservesItsOutlineOutsideThePart() {
-        ProgressBar bar = Ui.progressBar().value(.5).styleSheet(CssStyleSheet.parse(
+        ProgressBar bar = Ui.progressBar().value(.5).styleSheet(GcssStyleSheet.parse(
             "progress::part(fill) { height: 4px; background: red; outline: 1px solid blue; }"));
         try (UiRuntime runtime = mount(bar)) {
             List<Fill> expected = render(runtime).fills;
@@ -215,16 +215,16 @@ class PartPainterTest {
 
     @Test
     void surfaceAndRealPartPaintersKeepOuterShadowsWithoutLettingPlainNodesOverdraw() {
-        String css = "background: #336699; box-shadow: 2px 1px 6px 2px #000; outline: 1px solid red; outline-offset: 2px;";
+        String gcss = "background: #336699; box-shadow: 2px 1px 6px 2px #000; outline: 1px solid red; outline-offset: 2px;";
         CustomPainter overdraw = ctx -> ctx.canvas().fillRect(-100, -100, 200, 200, SPARK);
         for (boolean part : new boolean[]{false, true}) {
-            UiNode box = Ui.row().style(css).style(s -> s.size(20, 10));
+            UiNode box = Ui.row().style(gcss).style(s -> s.size(20, 10));
             UiNode root = Ui.column(box).style(s -> s.padding(14).size(40, 50));
             if (part) box.partOf(root, "card");
             try (UiRuntime runtime = new UiRuntime(scope -> root, () -> text -> Size.ZERO, 40, 50)) {
                 List<Fill> expected = render(runtime).fills;
                 assertTrue(expected.stream().anyMatch(f -> !box.bounds().contains(f.bounds())));
-                for (CustomPainter painter : List.<CustomPainter>of(PaintContext::paintDefault, PaintContext::paintCssBox)) {
+                for (CustomPainter painter : List.<CustomPainter>of(PaintContext::paintDefault, PaintContext::paintGcssBox)) {
                     if (part) root.partPainter("card", painter);
                     else box.surfacePainter(painter);
                     assertEquals(expected, render(runtime).fills);
@@ -238,10 +238,10 @@ class PartPainterTest {
     }
 
     @Test
-    void cssBoxInsideARealPartUsesTheNodesThemeAndInteractionBackground() {
+    void gcssBoxInsideARealPartUsesTheNodesThemeAndInteractionBackground() {
         Dropdown<String> dropdown = Ui.dropdown("A", "B").theme(UiTheme.builder()
             .buttonBackground(TRACK).buttonHoverBackground(FILL).build());
-        for (CustomPainter painter : List.<CustomPainter>of(PaintContext::paintDefault, PaintContext::paintCssBox)) {
+        for (CustomPainter painter : List.<CustomPainter>of(PaintContext::paintDefault, PaintContext::paintGcssBox)) {
             dropdown.partPainter("trigger", painter);
             try (UiRuntime runtime = mount(dropdown)) {
                 UiRect bounds = dropdown.button().bounds();
@@ -255,16 +255,16 @@ class PartPainterTest {
 
     @Test
     void scrollbarThemePartsWorkWithAndWithoutAStyleSheet() {
-        for (String css : List.of("", "button { color: red; }", "scrollbar::part(track) { background: #222; }")) {
+        for (String gcss : List.of("", "button { color: red; }", "scrollbar::part(track) { background: #222; }")) {
             List<String> calls = new ArrayList<>();
             UiNode content = Ui.column().style(s -> s.size(10, 200).flexShrink(0));
             ScrollView scroll = Ui.scroll(content).theme(UiTheme.builder()
                 .partPainter("scrollbar", "track", ctx -> calls.add("track"))
                 .partPainter("scrollbar", "thumb", ctx -> calls.add("thumb")).build());
-            scroll.styleSheet(CssStyleSheet.parse(css)).style(s -> s.size(40, 40));
+            scroll.styleSheet(GcssStyleSheet.parse(gcss)).style(s -> s.size(40, 40));
             try (UiRuntime runtime = new UiRuntime(scope -> scroll, () -> text -> Size.ZERO, 40, 40)) {
                 render(runtime);
-                assertEquals(List.of("track", "thumb"), calls, css);
+                assertEquals(List.of("track", "thumb"), calls, gcss);
             }
         }
     }

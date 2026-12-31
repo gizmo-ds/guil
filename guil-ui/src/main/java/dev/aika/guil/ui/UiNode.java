@@ -49,7 +49,7 @@ public class UiNode {
     UiNode parent;
     UiStyle style = UiStyle.DEFAULT;
     UiStyle componentDefaults;
-    CssData css;
+    GcssData gcss;
     private String styleType;
     private int interactionStates;
     String partName;
@@ -127,9 +127,9 @@ public class UiNode {
 
     /** Snapshot of resolved author values, before animation sampling and painter fallbacks. */
     public ComputedStyle computedStyle() {
-        if (css == null || css.base == null) return new ComputedStyle(this, null);
-        if (css.computed == null) css.computed = new ComputedStyle(this, null);
-        return css.computed;
+        if (gcss == null || gcss.base == null) return new ComputedStyle(this, null);
+        if (gcss.computed == null) gcss.computed = new ComputedStyle(this, null);
+        return gcss.computed;
     }
 
     /** Effective inline direction, inherited from ancestors, then {@link UiHost#defaultDirection()} (LTR when detached). */
@@ -197,12 +197,12 @@ public class UiNode {
         return this;
     }
 
-    final CssData cssData() {
-        if (css == null) css = new CssData();
-        return css;
+    final GcssData gcssData() {
+        if (gcss == null) gcss = new GcssData();
+        return gcss;
     }
 
-    final String cssType() {
+    final String gcssType() {
         if (styleType != null) return styleType;
         if (this instanceof Button) return "button";
         if (this instanceof TextField) return "input";
@@ -222,30 +222,30 @@ public class UiNode {
         return "node";
     }
 
-    final String cssId() { return css == null ? null : css.id; }
-    final Set<String> cssClasses() { return css == null ? Set.of() : css.classes; }
-    final int cssStates() {
-        int states = interactionStates | (isEnabled() && isInputEnabledInTree() ? CssData.ENABLED : CssData.DISABLED);
-        if (this instanceof TextEditor<?> editor && editor.placeholderShown()) states |= CssData.PLACEHOLDER_SHOWN;
-        if ((states & CssData.DISABLED) != 0) states &= ~(CssData.READ_WRITE | CssData.VALID | CssData.INVALID);
-        if ((states & CssData.READ_WRITE) == 0) states |= CssData.READ_ONLY;
+    final String gcssId() { return gcss == null ? null : gcss.id; }
+    final Set<String> gcssClasses() { return gcss == null ? Set.of() : gcss.classes; }
+    final int gcssStates() {
+        int states = interactionStates | (isEnabled() && isInputEnabledInTree() ? GcssData.ENABLED : GcssData.DISABLED);
+        if (this instanceof TextEditor<?> editor && editor.placeholderShown()) states |= GcssData.PLACEHOLDER_SHOWN;
+        if ((states & GcssData.DISABLED) != 0) states &= ~(GcssData.READ_WRITE | GcssData.VALID | GcssData.INVALID);
+        if ((states & GcssData.READ_WRITE) == 0) states |= GcssData.READ_ONLY;
         return states;
     }
 
-    final void cssState(int bit, boolean on) {
+    final void gcssState(int bit, boolean on) {
         int previous = interactionStates;
         interactionStates = on ? previous | bit : previous & ~bit;
         if (previous != interactionStates) {
-            if ((bit & CssData.READ_WRITE) != 0) bit |= CssData.READ_ONLY;
-            CssStyleResolver.stateChanged(this, bit);
+            if ((bit & GcssData.READ_WRITE) != 0) bit |= GcssData.READ_ONLY;
+            GcssStyleResolver.stateChanged(this, bit);
         }
     }
 
-    final void refreshCss() { if (runtime != null) CssStyleResolver.refresh(this); }
-    final UiStyle baseStyle() { return css == null || css.base == null ? style : css.base; }
+    final void refreshGcss() { if (runtime != null) GcssStyleResolver.refresh(this); }
+    final UiStyle baseStyle() { return gcss == null || gcss.base == null ? style : gcss.base; }
 
     static void requireIdentifier(String name) {
-        if (name == null || !CssSelector.isIdentifier(name)) throw new IllegalArgumentException("Invalid CSS identifier: " + name);
+        if (name == null || !GcssSelector.isIdentifier(name)) throw new IllegalArgumentException("Invalid GCSS identifier: " + name);
     }
 
     /** Associates metadata with this node for attribute selectors. Null removes the attribute. */
@@ -256,22 +256,22 @@ public class UiNode {
         if (name.equals("class")) {
             String[] tokens = value == null || value.isBlank() ? new String[0] : value.strip().split("\\s+");
             for (String token : tokens) requireIdentifier(token);
-            cssData().classes = new HashSet<>(Arrays.asList(tokens));
+            gcssData().classes = new HashSet<>(Arrays.asList(tokens));
         } else {
             if (Objects.equals(attribute(name), value)) return this;
-            CssData data = cssData();
+            GcssData data = gcssData();
             if (data.attributes.isEmpty()) data.attributes = new HashMap<>();
             if (value == null) data.attributes.remove(name);
             else data.attributes.put(name, value);
         }
-        CssStyleResolver.identityChanged(this);
+        GcssStyleResolver.identityChanged(this);
         return this;
     }
 
     public String attribute(String name) {
-        if (name.equals("id")) return cssId();
-        if (name.equals("class")) return cssClasses().isEmpty() ? null : String.join(" ", cssClasses());
-        return css == null ? null : css.attributes.get(name);
+        if (name.equals("id")) return gcssId();
+        if (name.equals("class")) return gcssClasses().isEmpty() ? null : String.join(" ", gcssClasses());
+        return gcss == null ? null : gcss.attributes.get(name);
     }
 
     /** Exposes this real node as the owner's {@code ::part(name)} without changing its layout parent. */
@@ -282,14 +282,14 @@ public class UiNode {
         for (UiNode p = owner; p != null; p = p.partOwner != null ? p.partOwner : p.parent) {
             if (p == this) throw new IllegalArgumentException("Circular part owner");
         }
-        if (runtime != null) CssStyleResolver.unlink(this);
+        if (runtime != null) GcssStyleResolver.unlink(this);
         partOwner = owner;
         partName = name;
         realPart = null;
         owner.declareChildPart(name);
         if (runtime != null) {
-            CssStyleResolver.link(this);
-            refreshCss();
+            GcssStyleResolver.link(this);
+            refreshGcss();
         }
         return this;
     }
@@ -298,10 +298,10 @@ public class UiNode {
     public UiNode registerParts(String... names) {
         checkMutation();
         for (String name : names) requireIdentifier(name);
-        CssData data = cssData();
+        GcssData data = gcssData();
         if (data.parts.isEmpty()) data.parts = new HashSet<>();
         for (String name : names) data.parts.add(name);
-        refreshCss();
+        refreshGcss();
         return this;
     }
 
@@ -309,26 +309,26 @@ public class UiNode {
     public StylePart createPart(String name) {
         checkMutation();
         requireIdentifier(name);
-        CssData data = cssData();
+        GcssData data = gcssData();
         String key = data.parts.contains(name) ? name + ":" + data.parts.size() : name;
         if (data.parts.isEmpty()) data.parts = new HashSet<>();
         data.parts.add(key);
         if (data.handles.isEmpty()) data.handles = new java.util.HashMap<>();
         StylePart handle = new StylePart(this, name, key);
         data.handles.put(key, handle);
-        refreshCss();
+        refreshGcss();
         return handle;
     }
 
     /** Returns the first registered virtual part with this name. Throws if the name is unknown. */
     public StylePart partHandle(String name) {
-        if (css == null || !css.parts.contains(name)) throw new IllegalArgumentException("Unknown part: " + name);
-        if (css.handles.isEmpty()) css.handles = new java.util.HashMap<>();
-        StylePart part = css.handles.get(name);
+        if (gcss == null || !gcss.parts.contains(name)) throw new IllegalArgumentException("Unknown part: " + name);
+        if (gcss.handles.isEmpty()) gcss.handles = new java.util.HashMap<>();
+        StylePart part = gcss.handles.get(name);
         if (part == null) {
             part = new StylePart(this, name, name);
-            css.handles.put(name, part);
-            part.variables = CssStyleResolver.variables(css.variables, css.partRules.getOrDefault(name, Map.of()));
+            gcss.handles.put(name, part);
+            part.variables = GcssStyleResolver.variables(gcss.variables, gcss.partRules.getOrDefault(name, Map.of()));
         }
         return part;
     }
@@ -336,91 +336,91 @@ public class UiNode {
     boolean activatesPart(StylePart part) { return part.hovered(); }
     void preparePartHosts() { }
     void updatePartPointer(boolean inside, double x, double y) {
-        if (css == null || css.handles.isEmpty()) return;
-        for (StylePart part : css.handles.values()) part.pointer(inside, x, y);
+        if (gcss == null || gcss.handles.isEmpty()) return;
+        for (StylePart part : gcss.handles.values()) part.pointer(inside, x, y);
     }
 
     /** Reads a virtual part's style without creating a handle. Unknown or unstyled parts return {@link UiStyle#DEFAULT}. */
     public UiStyle partStyle(String name) {
-        return css == null ? UiStyle.DEFAULT : css.partStyles.getOrDefault(name, UiStyle.DEFAULT);
+        return gcss == null ? UiStyle.DEFAULT : gcss.partStyles.getOrDefault(name, UiStyle.DEFAULT);
     }
 
-    final CssEffects.Frames keyframes(String name) {
-        for (CssData.Scope scope = css == null ? null : css.scope; scope != null; scope = scope.outer) {
-            CssEffects.Frames frames = scope.sheet.keyframes(name, this);
+    final GcssEffects.Frames keyframes(String name) {
+        for (GcssData.Scope scope = gcss == null ? null : gcss.scope; scope != null; scope = scope.outer) {
+            GcssEffects.Frames frames = scope.sheet.keyframes(name, this);
             if (frames != null) return frames;
         }
         return null;
     }
 
-    final void refreshViewportCss() {
-        if (css != null && css.usesViewport()) refreshCss();
-        else for (UiNode child : children) child.refreshViewportCss();
+    final void refreshViewportGcss() {
+        if (gcss != null && gcss.usesViewport()) refreshGcss();
+        else for (UiNode child : children) child.refreshViewportGcss();
     }
 
-    final void refreshDirectionCss() {
-        if (css != null && css.base != null) {
-            if (css.rtl != isRtl()) refreshCss();
+    final void refreshDirectionGcss() {
+        if (gcss != null && gcss.base != null) {
+            if (gcss.rtl != isRtl()) refreshGcss();
             return;
         }
-        for (UiNode child : children) child.refreshDirectionCss();
+        for (UiNode child : children) child.refreshDirectionGcss();
     }
 
     private void updateViewportDependency(boolean previous) {
-        if (runtime != null && previous != css.usesViewport()) runtime.viewportCssNodes += previous ? -1 : 1;
+        if (runtime != null && previous != gcss.usesViewport()) runtime.viewportGcssNodes += previous ? -1 : 1;
     }
 
-    /** Returns the effective CSS type, defaulting to the built-in type. */
-    public String styleType() { return cssType(); }
+    /** Returns the effective GCSS type, defaulting to the built-in type. */
+    public String styleType() { return gcssType(); }
 
-    /** Overrides the built-in CSS type; null restores the built-in type. */
+    /** Overrides the built-in GCSS type; null restores the built-in type. */
     public UiNode styleType(String type) {
         checkMutation();
         if (!Objects.equals(styleType, type)) {
             if (type != null) requireIdentifier(type);
             styleType = type;
             if (runtime != null && (this instanceof Dropdown || this instanceof CycleButton)) markDirty();
-            if (parent != null && parent.css != null) parent.css.childIndex = null;
-            CssStyleResolver.identityChanged(this);
+            if (parent != null && parent.gcss != null) parent.gcss.childIndex = null;
+            GcssStyleResolver.identityChanged(this);
         }
         return this;
     }
 
-    /** Returns the CSS ID, or null if unset. */
-    public String id() { return cssId(); }
+    /** Returns the GCSS ID, or null if unset. */
+    public String id() { return gcssId(); }
 
-    /** Sets the CSS ID; null clears it. */
+    /** Sets the GCSS ID; null clears it. */
     public UiNode id(String id) {
         checkMutation();
-        if (!Objects.equals(cssId(), id)) {
+        if (!Objects.equals(gcssId(), id)) {
             if (id != null) requireIdentifier(id);
-            cssData().id = id;
-            CssStyleResolver.identityChanged(this);
+            gcssData().id = id;
+            GcssStyleResolver.identityChanged(this);
         }
         return this;
     }
 
-    /** Returns whether this node has the named CSS class. */
-    public boolean hasClass(String name) { return name != null && cssClasses().contains(name); }
+    /** Returns whether this node has the named GCSS class. */
+    public boolean hasClass(String name) { return name != null && gcssClasses().contains(name); }
 
-    /** Returns an immutable snapshot of this node's CSS classes. */
-    public Set<String> classes() { return Set.copyOf(cssClasses()); }
+    /** Returns an immutable snapshot of this node's GCSS classes. */
+    public Set<String> classes() { return Set.copyOf(gcssClasses()); }
 
     public UiNode addClass(String... names) {
         checkMutation();
         if (names.length == 0) return this;
         for (String name : names) requireIdentifier(name);
-        CssData data = cssData();
+        GcssData data = gcssData();
         if (data.classes.isEmpty()) data.classes = new HashSet<>();
         boolean changed = false;
         for (String name : names) changed |= data.classes.add(name);
-        if (changed) CssStyleResolver.identityChanged(this);
+        if (changed) GcssStyleResolver.identityChanged(this);
         return this;
     }
 
     public UiNode removeClass(String name) {
         checkMutation();
-        if (!cssClasses().isEmpty() && css.classes.remove(name)) CssStyleResolver.identityChanged(this);
+        if (!gcssClasses().isEmpty() && gcss.classes.remove(name)) GcssStyleResolver.identityChanged(this);
         return this;
     }
 
@@ -435,46 +435,46 @@ public class UiNode {
     }
 
     /** Returns the stylesheet attached directly to this node, or null if unset. */
-    public CssStyleSheet styleSheet() { return css == null ? null : css.sheet; }
+    public GcssStyleSheet styleSheet() { return gcss == null ? null : gcss.sheet; }
 
     /** Adds a stylesheet scoped to this node and its descendants. Pass null to remove it. */
-    public UiNode styleSheet(CssStyleSheet sheet) {
+    public UiNode styleSheet(GcssStyleSheet sheet) {
         checkMutation();
-        if ((css == null ? null : css.sheet) != sheet) {
-            CssData data = cssData();
+        if ((gcss == null ? null : gcss.sheet) != sheet) {
+            GcssData data = gcssData();
             boolean previous = data.usesViewport();
             data.sheet = sheet;
             updateViewportDependency(previous);
-            refreshCss();
+            refreshGcss();
         }
         return this;
     }
 
-    /** Replaces the inline CSS declarations; an empty string clears them. */
+    /** Replaces the inline GCSS declarations; an empty string clears them. */
     public UiNode style(String declarations) {
         checkMutation();
-        return style(new CssParser().parseDeclarations(declarations));
+        return style(new GcssParser().parseDeclarations(declarations));
     }
 
-    /** Replaces inline CSS, retaining the parser's typed extension declarations. */
-    public UiNode style(List<CssDeclaration> declarations) {
+    /** Replaces inline GCSS, retaining the parser's typed extension declarations. */
+    public UiNode style(List<GcssDeclaration> declarations) {
         checkMutation();
-        CssData data = cssData();
+        GcssData data = gcssData();
         var previous = data.inline;
         replaceInline(declarations);
-        if (data.scope == null || hasExtensions(previous) || hasExtensions(data.inline)) refreshCss();
-        else CssStyleResolver.inlineChanged(this);
+        if (data.scope == null || hasExtensions(previous) || hasExtensions(data.inline)) refreshGcss();
+        else GcssStyleResolver.inlineChanged(this);
         return this;
     }
 
-    private void replaceInline(List<CssDeclaration> declarations) {
-        boolean previous = css.usesViewport();
-        css.inline = List.copyOf(declarations);
-        css.inlineViewport = CssDeclaration.usesViewport(css.inline);
+    private void replaceInline(List<GcssDeclaration> declarations) {
+        boolean previous = gcss.usesViewport();
+        gcss.inline = List.copyOf(declarations);
+        gcss.inlineViewport = GcssDeclaration.usesViewport(gcss.inline);
         updateViewportDependency(previous);
     }
 
-    private static boolean hasExtensions(List<CssDeclaration> declarations) {
+    private static boolean hasExtensions(List<GcssDeclaration> declarations) {
         for (var declaration : declarations) if (declaration.property() != null) return true;
         return false;
     }
@@ -482,13 +482,13 @@ public class UiNode {
     /** Edits inline custom properties as a single cascade mutation. Null removes a local binding. */
     public UiNode variables(Consumer<VariableEditor> edit) {
         checkMutation();
-        VariableEditor editor = new VariableEditor(css == null ? List.of() : css.inline);
+        VariableEditor editor = new VariableEditor(gcss == null ? List.of() : gcss.inline);
         edit.accept(editor);
         if (editor.changed()) {
-            CssData data = cssData();
+            GcssData data = gcssData();
             replaceInline(editor.declarations());
-            if (data.base == null || data.scope == null && data.inline.isEmpty()) refreshCss();
-            else CssStyleResolver.inlineChanged(this);
+            if (data.base == null || data.scope == null && data.inline.isEmpty()) refreshGcss();
+            else GcssStyleResolver.inlineChanged(this);
         }
         return this;
     }
@@ -656,7 +656,7 @@ public class UiNode {
     }
 
     /**
-     * Opts a container into the theme's "panel" surface when its CSS type has no surface.
+     * Opts a container into the theme's "panel" surface when its GCSS type has no surface.
      *
      * <p>Off by default. When enabled and the active theme provides a panel painter, that painter
      * replaces this node's style background and border painting, and the runtime clips it to the
@@ -679,11 +679,11 @@ public class UiNode {
         return this;
     }
 
-    /** Replaces one virtual or child part by its CSS name. Null restores the theme painter. */
+    /** Replaces one virtual or child part by its GCSS name. Null restores the theme painter. */
     public UiNode partPainter(String name, CustomPainter painter) {
         checkMutation();
         requireIdentifier(name);
-        if (css == null || !css.parts.contains(name) && (css.childParts == null || !css.childParts.contains(name))) {
+        if (gcss == null || !gcss.parts.contains(name) && (gcss.childParts == null || !gcss.childParts.contains(name))) {
             throw new IllegalArgumentException("Unknown part " + styleType() + "::part(" + name + ")");
         }
         if (painter == null && partPainters == null) return this;
@@ -697,7 +697,7 @@ public class UiNode {
     void partPainterChanged(String name) { }
 
     final void declareChildPart(String name) {
-        CssData data = cssData();
+        GcssData data = gcssData();
         if (data.childParts == null) data.childParts = new HashSet<>();
         data.childParts.add(name);
     }
@@ -729,7 +729,7 @@ public class UiNode {
         checkMutation();
         if (inputEnabled == enabled) return this;
         inputEnabled = enabled;
-        refreshCss();
+        refreshGcss();
         notifyAvailability();
         return this;
     }
@@ -909,10 +909,10 @@ public class UiNode {
         checkMutation();
         if (this.disabled == disabled) return;
         this.disabled = disabled;
-        CssStyleResolver.stateChanged(this, CssData.ENABLED | CssData.DISABLED | CssData.VALID | CssData.INVALID
-            | CssData.READ_ONLY | CssData.READ_WRITE);
+        GcssStyleResolver.stateChanged(this, GcssData.ENABLED | GcssData.DISABLED | GcssData.VALID | GcssData.INVALID
+            | GcssData.READ_ONLY | GcssData.READ_WRITE);
         if (disabled) {
-            if (css != null) for (StylePart part : css.handles.values()) part.clear();
+            if (gcss != null) for (StylePart part : gcss.handles.values()) part.clear();
             onDisabled();
         }
         notifyAvailability();
@@ -1034,7 +1034,7 @@ public class UiNode {
             children.add(child);
             if (runtime != null) child.bind(runtime);
         }
-        CssStyleResolver.structureChanged(this);
+        GcssStyleResolver.structureChanged(this);
         markDirty();
         return this;
     }
@@ -1050,7 +1050,7 @@ public class UiNode {
         child.parent = null;
         markDirty();
         if (runtime != null) child.unbind();
-        CssStyleResolver.structureChanged(this);
+        GcssStyleResolver.structureChanged(this);
         return this;
     }
 
@@ -1075,7 +1075,7 @@ public class UiNode {
             if (!nextSet.contains(old)) { old.parent = null; removed.add(old); }
         }
         childContainerLayout().setChildren(layoutNodes);
-        if (css != null) css.childIndex = null;
+        if (gcss != null) gcss.childIndex = null;
         children.clear();
         for (UiNode child : nodes) {
             boolean newlyAttached = child.parent != this;
@@ -1086,7 +1086,7 @@ public class UiNode {
         markDirty();
         Throwable failure = null;
         for (UiNode old : removed) failure = UiRuntime.cleanup(failure, old::unbind);
-        CssStyleResolver.structureChanged(this);
+        GcssStyleResolver.structureChanged(this);
         UiRuntime.rethrow(failure);
         return this;
     }
@@ -1132,14 +1132,14 @@ public class UiNode {
     }
 
     void applyStyle(UiStyle next) {
-        if (css != null && css.base != null) {
-            css.base = next;
-            CssStyleResolver.recompute(this);
+        if (gcss != null && gcss.base != null) {
+            gcss.base = next;
+            GcssStyleResolver.recompute(this);
         } else {
             useStyle(next);
             if (runtime != null) {
                 for (UiNode child : children) {
-                    if (child.css != null && child.css.base != null) CssStyleResolver.recompute(child);
+                    if (child.gcss != null && child.gcss.base != null) GcssStyleResolver.recompute(child);
                 }
             }
         }
@@ -1149,12 +1149,12 @@ public class UiNode {
         UiStyle previous = style;
         style = next;
         if (previous == next) return;
-        if (css != null && css.base == null) {
-            for (StylePart part : css.handles.values()) part.computed = null;
+        if (gcss != null && gcss.base == null) {
+            for (StylePart part : gcss.handles.values()) part.computed = null;
         }
         onStyleChanged(previous);
-        if ((css == null || css.base == null) && hasInlineContent()) onComputedStyleChanged();
-        if (CssTypography.changed(previous, next)) {
+        if ((gcss == null || gcss.base == null) && hasInlineContent()) onComputedStyleChanged();
+        if (GcssTypography.changed(previous, next)) {
             onInvalidateTextMetrics();
             markDirty();
         }
@@ -1191,10 +1191,10 @@ public class UiNode {
         if (runtime != null) throw new IllegalArgumentException("A UiNode tree can only be mounted once");
         validateBindingsOwner(owner);
         runtime = owner;
-        if (css != null && css.usesViewport()) owner.viewportCssNodes++;
-        if (this instanceof ToggleControl<?> toggle && toggle.checked()) interactionStates |= CssData.CHECKED;
-        CssStyleResolver.link(this);
-        CssStyleResolver.mount(this);
+        if (gcss != null && gcss.usesViewport()) owner.viewportGcssNodes++;
+        if (this instanceof ToggleControl<?> toggle && toggle.checked()) interactionStates |= GcssData.CHECKED;
+        GcssStyleResolver.link(this);
+        GcssStyleResolver.mount(this);
         if (visuals != null) owner.addVisualNode(this);
         onMount(owner);
         for (StateBinding<?> binding : List.copyOf(bindings)) {
@@ -1224,12 +1224,12 @@ public class UiNode {
         geometry = VisualGeometry.IDENTITY;
         localGeometry = VisualGeometry.IDENTITY;
         failure = UiRuntime.cleanup(failure, () -> runtime.nodeDetached(this));
-        CssStyleResolver.unlink(this);
-        if (css != null && css.usesViewport()) runtime.viewportCssNodes--;
+        GcssStyleResolver.unlink(this);
+        if (gcss != null && gcss.usesViewport()) runtime.viewportGcssNodes--;
         runtime = null;
-        interactionStates &= ~(CssData.HOVER | CssData.ACTIVE | CssData.FOCUS | CssData.FOCUS_WITHIN | CssData.FOCUS_VISIBLE);
-        if (css != null) for (StylePart part : css.handles.values()) part.clear();
-        CssStyleResolver.detach(this);
+        interactionStates &= ~(GcssData.HOVER | GcssData.ACTIVE | GcssData.FOCUS | GcssData.FOCUS_WITHIN | GcssData.FOCUS_VISIBLE);
+        if (gcss != null) for (StylePart part : gcss.handles.values()) part.clear();
+        GcssStyleResolver.detach(this);
         unbinding = false;
         RuntimeScope scope = elementScope;
         elementScope = null;
@@ -1347,14 +1347,14 @@ public class UiNode {
         else context.paintClipped(paintClip(), surfacePainter, themed, this::paintDefaultSurface);
     }
 
-    /** Contains custom drawing without cutting off this node's own outer CSS shadows and outline. */
+    /** Contains custom drawing without cutting off this node's own outer GCSS shadows and outline. */
     final UiRect paintClip() {
         UiRect area = BoxPainter.overflow(style, bounds);
         return area == bounds ? visibleBounds : area.intersect(geometry.localClip(screenClip));
     }
 
     void paintDefaultSurface(PaintContext context) {
-        context.paintCssBox();
+        context.paintGcssBox();
     }
 
     boolean paintChildren() { return true; }

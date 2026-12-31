@@ -7,7 +7,7 @@
 | 模块 | 说明 | 指南 | Maven |
 | --- | --- | --- | --- |
 | [`guil-layout`](guil-layout) | Flexbox、CSS Grid 与 Block 布局引擎，行为对齐 [Taffy](https://github.com/DioxusLabs/taffy) | [布局](docs/layout.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
-| [`guil-ui`](guil-ui) | 独立于宿主的 UI 运行时，提供响应式状态、CSS 样式与内置控件 | [UI 运行时](docs/ui.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
+| [`guil-ui`](guil-ui) | 独立于宿主的 UI 运行时，提供响应式状态、GCSS 样式与内置控件 | [UI 运行时](docs/ui.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
 | [`guil-graph`](guil-graph) | 可选的节点编辑器，支持可缩放画布与自定义连接策略 | [节点编辑器](docs/graph.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph) |
 | [`guil-markdown`](guil-markdown) | 可选的 Markdown 解析与渲染模块 | [Markdown](docs/markdown.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-markdown%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-markdown&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-markdown) |
 
@@ -47,7 +47,7 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
-**控件不自带皮肤。** GUIL 负责布局、焦点和输入，不会自动加载样式表。下方计数器使用宿主绘制文字。要给按钮加背景并保留标签，可使用 [CSS](docs/ui.zh-CN.md#css-样式)，或在主题上注册 [`surfacePainter("button", painter)`](docs/ui.zh-CN.md#绘制器)。[演示样式表](examples/shared/src/main/resources/guil-demo.css)仅供示例使用，不随 `guil-ui` 提供。
+**控件不自带皮肤。** GUIL 负责布局、焦点和输入，不会自动加载样式表。下方计数器使用宿主绘制文字。要给按钮加背景并保留标签，可使用 [GCSS](docs/ui.zh-CN.md#gcss-样式)，或在主题上注册 [`surfacePainter("button", painter)`](docs/ui.zh-CN.md#绘制器)。[演示样式表](examples/shared/src/main/resources/guil-demo.css)仅供示例使用，不随 `guil-ui` 提供。
 
 `host`（`UiHost`）负责文本测量，`canvas`（`PaintCanvas`）负责绘制，详见[接入宿主](docs/ui.zh-CN.md#接入宿主)。
 

@@ -148,7 +148,7 @@ final class GraphWindow implements CanvasItemSource.Recycling<GraphWindow.Entry>
         }
         int spare = 0;
         if (sweeping || returning) {
-            // A fractional row entering and leaving the window should not cause a new CSS
+            // A fractional row entering and leaving the window should not cause a new GCSS
             // mount every few frames. Absorb shrinkage, but never keep an unbounded trail.
             int resident = 0, needed = 0;
             for (Entry entry : order.values()) {

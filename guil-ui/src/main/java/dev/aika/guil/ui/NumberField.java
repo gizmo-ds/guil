@@ -70,7 +70,7 @@ public final class NumberField extends FluentNode<NumberField> {
         decrementButton.partOf(this, "decrement");
         incrementButton.partOf(this, "increment");
         field.text(formatValue(value));
-        cssState(CssData.READ_WRITE, true);
+        gcssState(GcssData.READ_WRITE, true);
         setValid(true);
         field.onChange(this::onTextEdited);
         field.onSubmit(ignored -> {
@@ -172,7 +172,7 @@ public final class NumberField extends FluentNode<NumberField> {
     public NumberField readOnly(boolean value) {
         checkMutation();
         field.readOnly(value);
-        cssState(CssData.READ_WRITE, !value);
+        gcssState(GcssData.READ_WRITE, !value);
         updateValidityStates();
         applyDisabledToChildren(disabled);
         return this;
@@ -273,8 +273,8 @@ public final class NumberField extends FluentNode<NumberField> {
     }
 
     private void updateValidityStates() {
-        cssState(CssData.VALID, !readOnly() && valid);
-        cssState(CssData.INVALID, !readOnly() && !valid);
+        gcssState(GcssData.VALID, !readOnly() && valid);
+        gcssState(GcssData.INVALID, !readOnly() && !valid);
     }
 
     private double clamp(double raw) {

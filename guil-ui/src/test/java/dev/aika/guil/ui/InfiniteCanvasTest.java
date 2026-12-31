@@ -83,7 +83,7 @@ class InfiniteCanvasTest {
     }
 
     @Test
-    void worldProjectionIncludesBoundAndCssTransformsButNotTheViewportTransform() {
+    void worldProjectionIncludesBoundAndGcssTransformsButNotTheViewportTransform() {
         var canvas = Ui.infiniteCanvas().visual(v -> v.translateX(3).translateY(4));
         var marker = Ui.row().style(s -> s.absolute().left(4).top(5).size(4, 4));
         canvas.world().add(marker);
@@ -273,7 +273,7 @@ class InfiniteCanvasTest {
         var source = new Tiles();
         source.keys = List.of(500, 1);
         var canvas = Ui.infiniteCanvas(0, source);
-        canvas.styleSheet(new CssParser().strict(true).parse("""
+        canvas.styleSheet(new GcssParser().strict(true).parse("""
             h1 + p, a ~ b, text:only-child, button:not(:first-child) { color: red; }
             @media (min-width: 100px) {
                 row[tile="2"]:not(:where(:first-child)) { min-width: 30px; }
@@ -302,12 +302,12 @@ class InfiniteCanvasTest {
         var source = new Tiles();
         source.keys = List.of(500, 1);
         var canvas = Ui.infiniteCanvas(0, source);
-        var unrelated = CssStyleSheet.parse("h1 + p, .row + #row, row:empty { color: red; }");
-        var byIdentity = CssStyleSheet.parse("""
+        var unrelated = GcssStyleSheet.parse("h1 + p, .row + #row, row:empty { color: red; }");
+        var byIdentity = GcssStyleSheet.parse("""
             #active:is(:nth-child(2)), .tile.selected:where(:last-child) { min-width: 30px; }
             """);
         try (var ui = mount(canvas)) {
-            ui.styleSheet(CssStyleSheet.combine(unrelated, byIdentity));
+            ui.styleSheet(GcssStyleSheet.combine(unrelated, byIdentity));
             ui.layout();
             var world = canvas.world();
             assertEquals(1, world.children().size());
@@ -323,7 +323,7 @@ class InfiniteCanvasTest {
             ui.layout();
             assertEquals(2, world.children().size());
             assertEquals(30, tile.bounds().width());
-            ui.styleSheet(CssStyleSheet.combine(unrelated, CssStyleSheet.parse("* + * { min-width: 40px; }")));
+            ui.styleSheet(GcssStyleSheet.combine(unrelated, GcssStyleSheet.parse("* + * { min-width: 40px; }")));
             ui.layout();
             assertEquals(40, tile.bounds().width());
         }
@@ -335,10 +335,10 @@ class InfiniteCanvasTest {
         source.keys = List.of(500);
         var canvas = Ui.infiniteCanvas(0, source);
         try (var ui = mount(canvas)) {
-            ui.styleSheet(CssStyleSheet.parse("canvas-world:empty { visibility: hidden; }"));
+            ui.styleSheet(GcssStyleSheet.parse("canvas-world:empty { visibility: hidden; }"));
             ui.render(PAINT);
             assertEquals(1, canvas.world().children().size());
-            ui.styleSheet(CssStyleSheet.parse("row:empty { visibility: hidden; }"));
+            ui.styleSheet(GcssStyleSheet.parse("row:empty { visibility: hidden; }"));
             ui.render(PAINT);
             assertTrue(canvas.world().children().isEmpty());
         }
@@ -412,7 +412,7 @@ class InfiniteCanvasTest {
         var source = new Tiles();
         var canvas = Ui.infiniteCanvas(0, source);
         try (var ui = mount(canvas)) {
-            ui.styleSheet(new CssParser().strict(true).parse("button { transition: opacity 1s; }"));
+            ui.styleSheet(new GcssParser().strict(true).parse("button { transition: opacity 1s; }"));
             ui.render(PAINT);
             var tile = ui.hitTest(14, 14);
             source.keys = List.of(30);
@@ -432,7 +432,7 @@ class InfiniteCanvasTest {
     void recycledTileTransitionsOnlyAfterTheNewBinding() {
         var source = new Tiles();
         var canvas = Ui.infiniteCanvas(0, source);
-        canvas.styleSheet(new CssParser().strict(true).parse("""
+        canvas.styleSheet(new GcssParser().strict(true).parse("""
             [tile="2"] { transform: translateX(20px); transition: transform 1s linear; }
             [tile="2"].moved { transform: translateX(40px); }
             """));
@@ -455,7 +455,7 @@ class InfiniteCanvasTest {
 
     @Test
     void transferSkipsTransitionsForScopedDescendantsAndTheirParts() {
-        var sheet = new CssParser().strict(true).parse("""
+        var sheet = new GcssParser().strict(true).parse("""
             [tile="2"] .child { transform: translateX(20px); transition: transform 1s linear; }
             [tile="2"] .child::part(thumb) { opacity: .5; transition: opacity 1s linear; }
             """);
@@ -475,7 +475,7 @@ class InfiniteCanvasTest {
             canvas.invalidateItems();
             ui.render(PAINT);
             assertSame(child, ui.hitTest(35, 14));
-            assertEquals(.5, CssEffects.part(child, "thumb", ui.nanoTime(), child.bounds()).opacity());
+            assertEquals(.5, GcssEffects.part(child, "thumb", ui.nanoTime(), child.bounds()).opacity());
         }
     }
 

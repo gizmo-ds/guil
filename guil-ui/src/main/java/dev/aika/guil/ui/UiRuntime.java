@@ -32,12 +32,12 @@ public final class UiRuntime implements AutoCloseable {
     private final List<UiNode> geometryUpdates = new ArrayList<>();
     private Direction defaultDirection;
     private UiTheme theme;
-    CssStyleSheet styleSheet;
+    GcssStyleSheet styleSheet;
     UiNode rebinding;
     // Mounted local sources only; the global sheet applies to every layer separately.
-    int viewportCssNodes;
-    private final CssPath hoverPath = new CssPath(CssData.HOVER);
-    private final CssPath focusPath = new CssPath(CssData.FOCUS_WITHIN);
+    int viewportGcssNodes;
+    private final GcssPath hoverPath = new GcssPath(GcssData.HOVER);
+    private final GcssPath focusPath = new GcssPath(GcssData.FOCUS_WITHIN);
     private UiNode active;
     private boolean hoverDirty;
     private UiRect viewport;
@@ -264,23 +264,23 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     /** Returns the global stylesheet or {@code null} if unset, excluding node-scoped stylesheets. */
-    public CssStyleSheet styleSheet() { checkThread(); return styleSheet; }
+    public GcssStyleSheet styleSheet() { checkThread(); return styleSheet; }
 
     /** Replaces the global stylesheet on the main tree and every overlay. Null removes it. */
-    public void styleSheet(CssStyleSheet sheet) {
+    public void styleSheet(GcssStyleSheet sheet) {
         checkOverlayMutation();
         if (styleSheet == sheet) return;
         styleSheet = sheet;
-        refreshAllCss();
+        refreshAllGcss();
     }
 
-    private void refreshAllCss() {
-        CssStyleResolver.refresh(root, false);
-        for (int i = 0; i < overlays.size(); i++) CssStyleResolver.refresh(overlays.get(i).root, false);
+    private void refreshAllGcss() {
+        GcssStyleResolver.refresh(root, false);
+        for (int i = 0; i < overlays.size(); i++) GcssStyleResolver.refresh(overlays.get(i).root, false);
     }
 
     /** Applies both inputs before the next layout, retaining the mounted trees and bindings. */
-    public void applyTheme(UiTheme theme, CssStyleSheet sheet) {
+    public void applyTheme(UiTheme theme, GcssStyleSheet sheet) {
         theme(theme);
         styleSheet(sheet);
     }
@@ -379,14 +379,14 @@ public final class UiRuntime implements AutoCloseable {
         showFocus = next != null && visible;
         if (previous != next) {
             if (previous != null) {
-                if (wasVisible) previous.cssState(CssData.FOCUS_VISIBLE, false);
-                previous.cssState(CssData.FOCUS, false);
+                if (wasVisible) previous.gcssState(GcssData.FOCUS_VISIBLE, false);
+                previous.gcssState(GcssData.FOCUS, false);
             }
             focusPath.set(next);
-            if (next != null) next.cssState(CssData.FOCUS, true);
+            if (next != null) next.gcssState(GcssData.FOCUS, true);
         }
         if (next != null && (previous != next || wasVisible != visible)) {
-            next.cssState(CssData.FOCUS_VISIBLE, visible);
+            next.gcssState(GcssData.FOCUS_VISIBLE, visible);
         }
     }
 
@@ -416,7 +416,7 @@ public final class UiRuntime implements AutoCloseable {
         // Virtual row builders run before the current geometry pass has committed its window.
         if (phase == PHASE_GEOMETRY_UPDATE || !isMounted(node)) return false;
         ensureGeometryReady();
-        if (!isMounted(node) || node.bounds.isEmpty() || cssHidden(node)) return false;
+        if (!isMounted(node) || node.bounds.isEmpty() || gcssHidden(node)) return false;
         if (boundary == null) {
             if (!node.isFocusableNode() || !node.isEnabled() || !node.isInputEnabledInTree() || !inFocusScope(node)) {
                 return false;
@@ -454,10 +454,10 @@ public final class UiRuntime implements AutoCloseable {
         viewport = next;
         if (resized) {
             markLayoutDirty();
-            if (styleSheet != null && styleSheet.usesViewport()) refreshAllCss();
-            else if (viewportCssNodes != 0) {
-                root.refreshViewportCss();
-                for (UiOverlay overlay : overlays) overlay.root.refreshViewportCss();
+            if (styleSheet != null && styleSheet.usesViewport()) refreshAllGcss();
+            else if (viewportGcssNodes != 0) {
+                root.refreshViewportGcss();
+                for (UiOverlay overlay : overlays) overlay.root.refreshViewportGcss();
             }
             clearCapture();
         } else markBoundsDirty();
@@ -530,8 +530,8 @@ public final class UiRuntime implements AutoCloseable {
         Direction next = readDefaultDirection();
         if (next == defaultDirection) return;
         defaultDirection = next;
-        root.refreshDirectionCss();
-        for (UiOverlay overlay : overlays) overlay.root.refreshDirectionCss();
+        root.refreshDirectionGcss();
+        for (UiOverlay overlay : overlays) overlay.root.refreshDirectionGcss();
         invalidateTextMetrics();
     }
 
@@ -733,8 +733,8 @@ public final class UiRuntime implements AutoCloseable {
                         updateActive();
                         try {
                             node.onMouseCapture(button);
-                            if (capture == node && node.css != null) {
-                                for (StylePart part : node.css.handles.values()) part.captured(true);
+                            if (capture == node && node.gcss != null) {
+                                for (StylePart part : node.gcss.handles.values()) part.captured(true);
                             }
                         } catch (RuntimeException | Error failure) {
                             cleanup(failure, this::clearCapture);
@@ -1095,7 +1095,7 @@ public final class UiRuntime implements AutoCloseable {
     private void resetCapture() {
         UiNode previous = capture;
         capture = null;
-        if (previous != null && previous.css != null) for (StylePart part : previous.css.handles.values()) part.captured(false);
+        if (previous != null && previous.gcss != null) for (StylePart part : previous.gcss.handles.values()) part.captured(false);
         captureButton = -1;
         activeDrag = null;
         dragging = false;
@@ -1105,9 +1105,9 @@ public final class UiRuntime implements AutoCloseable {
     private void updateActive() {
         UiNode next = capture != null && isPressed(capture, hoverX, hoverY) ? capture : null;
         if (next == active) return;
-        if (active != null) active.cssState(CssData.ACTIVE, false);
+        if (active != null) active.gcssState(GcssData.ACTIVE, false);
         active = next;
-        if (active != null) active.cssState(CssData.ACTIVE, true);
+        if (active != null) active.gcssState(GcssData.ACTIVE, true);
     }
 
     private void clearCapture() {
@@ -1282,7 +1282,7 @@ public final class UiRuntime implements AutoCloseable {
             ? VisualGeometry.local(node.bounds, node.visuals) : VisualGeometry.IDENTITY;
         node.geometry = parentGeometry.append(node.localGeometry);
         // Unlike display:none, visibility:hidden may be overridden by a descendant.
-        node.screenClip = hidden || cssHidden(node) ? UiRect.EMPTY : inheritedClip;
+        node.screenClip = hidden || gcssHidden(node) ? UiRect.EMPTY : inheritedClip;
         UiRect localClip = node.geometry == parentGeometry ? parentLocalClip : node.geometry.localClip(inheritedClip);
         node.visibleBounds = node.screenClip.isEmpty() ? UiRect.EMPTY : node.bounds.intersect(localClip);
         if (!node.visibleBounds.isEmpty() && (node.geometry != VisualGeometry.IDENTITY || !viewport.contains(node.bounds))) {
@@ -1346,7 +1346,7 @@ public final class UiRuntime implements AutoCloseable {
         double opacity, long frameTime, UiNode currentHover, double mouseX, double mouseY
     ) {
         UiTheme theme = node.themeOverride != null ? node.themeOverride : inheritedTheme;
-        boolean computed = node.css != null && node.css.base != null;
+        boolean computed = node.gcss != null && node.gcss.base != null;
         Integer localTextColor = node.textColor(theme);
         Integer textColor = localTextColor != null || (computed && node.style.declares("color"))
             ? localTextColor : inheritedTextColor;
@@ -1403,21 +1403,21 @@ public final class UiRuntime implements AutoCloseable {
             && node.interceptsPointer(node.geometry.localX(x), node.geometry.localY(y));
     }
 
-    private static boolean cssHidden(UiNode node) {
+    private static boolean gcssHidden(UiNode node) {
         return "hidden".equals(node.style.property("visibility", String.class));
     }
 
     private static boolean acceptsPointer(UiNode node) {
-        return !cssHidden(node) && !"none".equals(node.style.property("pointer-events", String.class));
+        return !gcssHidden(node) && !"none".equals(node.style.property("pointer-events", String.class));
     }
 
     private static CursorShape resolveCursor(UiNode target, double x, double y) {
         for (UiNode node = target; node != null; node = node.parent) {
             if (!node.containsPointer(x, y) || !acceptsPointer(node)) continue;
             boolean interactive = node.isInteractiveHit() || node.hasPointerAction() || interceptsHit(node, x, y);
-            CursorShape css = node.style.property("cursor", CursorShape.class);
+            CursorShape gcss = node.style.property("cursor", CursorShape.class);
             if (!node.isEnabled()) {
-                if (css != null) return css;
+                if (gcss != null) return gcss;
                 if (interactive || node.cursor != null || (node.cursorResolver != null
                         && node.cursorResolver.resolve(node.localX(x), node.localY(y)) != null)) return CursorShape.DISABLED;
                 continue;
@@ -1427,7 +1427,7 @@ public final class UiRuntime implements AutoCloseable {
                 if (dynamic != null) return dynamic;
             }
             if (node.cursor != null) return node.cursor;
-            if (css != null) return css;
+            if (gcss != null) return gcss;
             if (interactive) return node.defaultCursor(node.localX(x), node.localY(y));
             if (node.style.declares("cursor")) return CursorShape.DEFAULT;
         }
@@ -1532,7 +1532,7 @@ public final class UiRuntime implements AutoCloseable {
 
     // At most one child of a given parent belongs to each interaction path.
     UiNode interactionChild(UiNode parent, int required) {
-        CssPath path = (required & CssData.HOVER) != 0 ? hoverPath : focusPath;
+        GcssPath path = (required & GcssData.HOVER) != 0 ? hoverPath : focusPath;
         for (int i = path.nodes.size() - 1; i >= 0; i--) {
             UiNode node = path.nodes.get(i);
             if (node.parent == parent) return node;
@@ -1543,11 +1543,11 @@ public final class UiRuntime implements AutoCloseable {
 
     // Parent links are already severed when a child is unbound. Retain each path so
     // that the old ancestors can be cleared without scanning the rest of the tree.
-    private static final class CssPath {
+    private static final class GcssPath {
         private final int bit;
         private final List<UiNode> nodes = new ArrayList<>();
 
-        CssPath(int bit) { this.bit = bit; }
+        GcssPath(int bit) { this.bit = bit; }
 
         private UiNode leaf() { return nodes.isEmpty() ? null : nodes.get(nodes.size() - 1); }
 
@@ -1565,7 +1565,7 @@ public final class UiRuntime implements AutoCloseable {
             if (depth == nodes.size() || nodes.get(depth) != node) {
                 truncate(depth);
                 nodes.add(node);
-                node.cssState(bit, true);
+                node.gcssState(bit, true);
             }
             return depth + 1;
         }
@@ -1573,8 +1573,8 @@ public final class UiRuntime implements AutoCloseable {
         private void truncate(int size) {
             while (nodes.size() > size) {
                 UiNode removed = nodes.remove(nodes.size() - 1);
-                if (bit == CssData.HOVER) removed.updatePartPointer(false, 0, 0);
-                removed.cssState(bit, false);
+                if (bit == GcssData.HOVER) removed.updatePartPointer(false, 0, 0);
+                removed.gcssState(bit, false);
             }
         }
     }

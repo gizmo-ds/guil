@@ -14,7 +14,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MarkdownRtlTest implements PaintCanvas {
-    private static final CssStyleSheet SPACING = CssStyleSheet.parse("""
+    private static final GcssStyleSheet SPACING = GcssStyleSheet.parse("""
         markdown blockquote { column-gap: 5px; }
         markdown blockquote-bar { width: 2px; background-color: #8794a8; }
         markdown pre > code { padding: 5px; }
@@ -125,7 +125,7 @@ class MarkdownRtlTest implements PaintCanvas {
             assertEquals(0, textX.get("01234567890123456789"));
             assertEquals(Direction.RTL, table.direction());
 
-            page.styleSheet(CssStyleSheet.parse("markdown pre { direction: rtl; }"));
+            page.styleSheet(GcssStyleSheet.parse("markdown pre { direction: rtl; }"));
             runtime.layout();
             assertEquals(Direction.RTL, code.direction());
             assertEquals(Direction.RTL, table.direction());

@@ -180,7 +180,7 @@ class SplitTest {
     @Test
     void arrowsAndDraggingUseThePaneSpaceBetweenGaps() {
         var split = Ui.split(Ui.row(), Ui.row());
-        split.styleSheet(CssStyleSheet.parse("split { gap: 10px; }"));
+        split.styleSheet(GcssStyleSheet.parse("split { gap: 10px; }"));
         try (var runtime = new UiRuntime(scope -> split, HOST, 203, 40)) {
             assertEquals(new UiRect(0, 0, 90, 40), split.firstPane().bounds());
             assertEquals(new UiRect(113, 0, 203, 40), split.secondPane().bounds());
@@ -204,7 +204,7 @@ class SplitTest {
     @Test
     void arrowStepAccountsForTheDividersMinimumWidth() {
         var split = Ui.split(Ui.row(), Ui.row());
-        split.styleSheet(CssStyleSheet.parse("split::part(divider) { min-width: 11px; }"));
+        split.styleSheet(GcssStyleSheet.parse("split::part(divider) { min-width: 11px; }"));
         try (var runtime = new UiRuntime(scope -> split, HOST, 111, 40)) {
             assertEquals(new UiRect(50, 0, 61, 40), split.divider().bounds());
             assertTrue(runtime.focus(split.divider()));
@@ -220,7 +220,7 @@ class SplitTest {
     void verticalLimitsTrackRemainingHeightAsTheDividerAndGapsChange() {
         var split = Ui.split(Ui.row(), Ui.row()).vertical(true)
             .size(Length.px(50)).min(Length.px(60)).max(Length.percent(75));
-        split.styleSheet(CssStyleSheet.parse("""
+        split.styleSheet(GcssStyleSheet.parse("""
             split { gap: 8px; }
             split::part(divider) { min-height: 12px; }
             """));
@@ -259,7 +259,7 @@ class SplitTest {
     void paneDecorationsDoNotConsumePartOfTheOtherPanesShare() {
         for (String rule : List.of("split::part(first) { padding: 0 10px; }",
                 "split::part(second) { border: 5px solid red; }")) {
-            var split = Ui.split(Ui.row(), Ui.row()).styleSheet(CssStyleSheet.parse(rule));
+            var split = Ui.split(Ui.row(), Ui.row()).styleSheet(GcssStyleSheet.parse(rule));
             try (var runtime = new UiRuntime(scope -> split, HOST, 203, 40)) {
                 assertEquals(100, split.firstPane().bounds().width());
                 assertEquals(100, split.secondPane().bounds().width());
@@ -332,7 +332,7 @@ class SplitTest {
     void arrowsMoveOneVisiblePixelWithFractionalDividerAndParentOffsets() {
         for (boolean rtl : new boolean[]{false, true}) {
             var split = Ui.split(Ui.row(), Ui.row()).size(Length.percent(85));
-            split.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 10%; }"));
+            split.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: 10%; }"));
             if (rtl) split.style(s -> s.direction(Direction.RTL).paddingRight(0.6f));
             try (var runtime = new UiRuntime(scope -> split, HOST, 116, 40)) {
                 int edge = rtl ? split.divider().bounds().right() : split.divider().bounds().left();
@@ -389,11 +389,11 @@ class SplitTest {
     }
 
     @Test
-    void dividerCssOverridesComponentThicknessAndLeavesThePanesTheirShare() {
+    void dividerGcssOverridesComponentThicknessAndLeavesThePanesTheirShare() {
         for (int pixels : new int[]{3, 7}) {
             var split = Ui.split(Ui.row(), Ui.row()).dividerSize(pixels);
             try (var runtime = new UiRuntime(scope -> split, HOST, 211, 200)) {
-                runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 11px; }"));
+                runtime.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: 11px; }"));
                 runtime.layout();
                 assertEquals(new UiRect(100, 0, 111, 200), split.divider().bounds());
                 split.dividerSize(9);
@@ -404,7 +404,7 @@ class SplitTest {
                 runtime.layout();
                 assertEquals(new UiRect(101, 0, 110, 200), split.divider().bounds());
                 split.vertical(true).size(Length.percent(25));
-                runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 10%; }"));
+                runtime.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: 10%; }"));
                 runtime.layout();
                 assertEquals(new UiRect(0, 45, 211, 65), split.divider().bounds());
             }
@@ -415,11 +415,11 @@ class SplitTest {
     void autoBasisTracksMainAxisSizeWhenStylesOrOrientationChange() {
         var split = Ui.split(Ui.row(), Ui.row());
         try (var runtime = new UiRuntime(scope -> split, HOST, 208, 208)) {
-            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: auto; width: 8px; }"));
+            runtime.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: auto; width: 8px; }"));
             runtime.layout();
             assertEquals(new UiRect(100, 0, 108, 208), split.divider().bounds());
 
-            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: auto; width: 12px; height: 8px; }"));
+            runtime.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: auto; width: 12px; height: 8px; }"));
             runtime.layout();
             assertEquals(98, split.firstPane().bounds().width());
             assertEquals(98, split.secondPane().bounds().width());
@@ -428,10 +428,10 @@ class SplitTest {
             assertEquals(100, split.firstPane().bounds().height());
             assertEquals(100, split.secondPane().bounds().height());
 
-            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: auto; height: 12px; }"));
+            runtime.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: auto; height: 12px; }"));
             runtime.layout();
             assertEquals(new UiRect(0, 98, 208, 110), split.divider().bounds());
-            runtime.styleSheet(CssStyleSheet.parse("split::part(divider) { flex-basis: 8px; height: 12px; }"));
+            runtime.styleSheet(GcssStyleSheet.parse("split::part(divider) { flex-basis: 8px; height: 12px; }"));
             runtime.layout();
             assertEquals(new UiRect(0, 100, 208, 108), split.divider().bounds());
         }
@@ -441,7 +441,7 @@ class SplitTest {
     void nestedVerticalDividerUsesItsOwnAxisAndAvailableSpace() {
         Split inner = Ui.split(Ui.row(), Ui.row()).vertical(true).size(Length.percent(25));
         Split outer = Ui.split(Ui.row(), inner);
-        outer.styleSheet(CssStyleSheet.parse("""
+        outer.styleSheet(GcssStyleSheet.parse("""
             split[orientation=vertical]::part(divider) { color: #123456; }
             split[orientation=horizontal]::part(divider) { color: #abcdef; }
             """));

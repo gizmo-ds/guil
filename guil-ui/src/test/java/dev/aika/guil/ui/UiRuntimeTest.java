@@ -46,7 +46,7 @@ class UiRuntimeTest {
         UiNode second = Ui.custom().focusable(true).onClick(() -> clicks.add(2))
             .style(s -> s.absolute().left(0).top(0).size(40, 20)).id("second");
         UiNode root = Ui.column(first, second).style(s -> s.relative().size(40, 20))
-            .styleSheet(CssStyleSheet.parse("""
+            .styleSheet(GcssStyleSheet.parse("""
                 #first { background: #a00; cursor: grab; }
                 #second { background: #00b; cursor: text; }
                 #first:hover { background: #f00; }
@@ -156,7 +156,7 @@ class UiRuntimeTest {
             @Override public Direction defaultDirection() { return direction.get(); }
         };
         StyleProbe child = new StyleProbe();
-        UiNode root = Ui.column(child.addClass("item")).style(s -> s.fill()).styleSheet(CssStyleSheet.parse(
+        UiNode root = Ui.column(child.addClass("item")).style(s -> s.fill()).styleSheet(GcssStyleSheet.parse(
             ".item { width: 50%; height: 20px; padding-inline-start: 7px; }"));
         try (UiRuntime runtime = new UiRuntime(scope -> root, host, 100, 60)) {
             runtime.layout();
@@ -178,9 +178,9 @@ class UiRuntimeTest {
 
     @Test
     void combinedSheetsAndInlineVariableFallbackTrackViewportWithoutMediaRules() {
-        UiNode scoped = Ui.row().addClass("item").styleSheet(CssStyleSheet.combine(
-            CssStyleSheet.parse(".item { height: 10px; }"),
-            CssStyleSheet.parse(".item { width: 50vw; }")));
+        UiNode scoped = Ui.row().addClass("item").styleSheet(GcssStyleSheet.combine(
+            GcssStyleSheet.parse(".item { height: 10px; }"),
+            GcssStyleSheet.parse(".item { width: 50vw; }")));
         UiNode inline = Ui.row().style("width: var(--missing, 25vw); height: 10px");
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(scoped), new RecordingHost(), 100, 60);
              UiOverlay ignored = runtime.showOverlay(inline, 0, 30)) {
@@ -225,7 +225,7 @@ class UiRuntimeTest {
         RecordingHost host = new RecordingHost() {
             @Override public Direction defaultDirection() { return direction.get(); }
         };
-        CssStyleSheet sheet = CssStyleSheet.parse("""
+        GcssStyleSheet sheet = GcssStyleSheet.parse("""
             .responsive { width: 50vw; height: 20px; padding-inline-start: 7px; }
             @media (min-width: 150px) { .responsive { width: 75vw; cursor: grab; } }
             """);
@@ -286,13 +286,13 @@ class UiRuntimeTest {
     }
 
     @Test
-    void switchingBackendsKeepsTheCssClockButOnlyUsesSupportedGeometry() {
+    void switchingBackendsKeepsTheGcssClockButOnlyUsesSupportedGeometry() {
         long[] now = { 0L };
         RecordingHost host = new RecordingHost() {
             @Override public long nanoTime() { return now[0]; }
         };
         UiNode target = Ui.row().style(s -> s.size(20, 20).backgroundColor(0xff112233))
-            .styleSheet(CssStyleSheet.parse("""
+            .styleSheet(GcssStyleSheet.parse("""
                 @keyframes slide {
                     from { opacity: 0; transform: translateX(0px); }
                     to { opacity: 1; transform: translateX(40px); }
@@ -655,9 +655,9 @@ class UiRuntimeTest {
 
     @Test
     void matchingRulesReachLayoutAndCustomPainting() {
-        CssProperty<Integer> fillColor = CssProperty.builder("fill-color", CssParser::parseColor)
-            .initial(0).affects(CssProperty.Impact.PAINT).build();
-        CssStyleSheet sheet = new CssParser().register(fillColor).parse("""
+        GcssProperty<Integer> fillColor = GcssProperty.builder("fill-color", GcssParser::parseColor)
+            .initial(0).affects(GcssProperty.Impact.PAINT).build();
+        GcssStyleSheet sheet = new GcssParser().register(fillColor).parse("""
             .health-bar { width: 80px; height: 6px; background-color: #333; fill-color: #8c4; }
             .health-bar.low { fill-color: #d44; }
             """);

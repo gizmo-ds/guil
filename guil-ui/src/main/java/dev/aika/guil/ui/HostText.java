@@ -3,7 +3,7 @@ package dev.aika.guil.ui;
 import dev.aika.guil.Size;
 
 /**
- * Opaque native content such as a translated label. For CSS-addressable runs and source hit
+ * Opaque native content such as a translated label. For GCSS-addressable runs and source hit
  * testing use {@link Ui#hostText(InlineContent, HostTextLayoutEngine)} instead.
  */
 public non-sealed interface HostText extends TextContent {

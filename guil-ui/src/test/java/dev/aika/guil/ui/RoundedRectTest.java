@@ -15,7 +15,7 @@ class RoundedRectTest {
     private static final int COLOR = 0x804080ff;
 
     @Test
-    void fillAndStrokeCoverTheCssShapeExactlyOnce() {
+    void fillAndStrokeCoverTheGcssShapeExactlyOnce() {
         for (int width : new int[]{1, 2, 5, 8, 13}) {
             for (int height : new int[]{1, 2, 5, 8, 13}) {
                 for (double radius : new double[]{0, .75, 2, 3.5, 6, 100}) {
@@ -74,7 +74,7 @@ class RoundedRectTest {
     }
 
     @Test
-    void cssUsesNativeShapesForSolidFillsBordersAndOutlines() {
+    void gcssUsesNativeShapesForSolidFillsBordersAndOutlines() {
         NativeCanvas canvas = render("background: #f00; border: 2px solid #0f0; border-radius: 6px;"
             + "outline: 1px solid #00f; outline-offset: -4px", 20, 16, 16);
         assertEquals(List.of(new Shape(new UiRect(0, 0, 20, 16), 6, 0, 0xffff0000),
@@ -87,28 +87,28 @@ class RoundedRectTest {
     }
 
     @Test
-    void cssKeepsUnsupportedShapesOnTheRectanglePath() {
-        for (String css : List.of("background: #f00",
+    void gcssKeepsUnsupportedShapesOnTheRectanglePath() {
+        for (String gcss : List.of("background: #f00",
             "background: #f00; border-radius: 6px 6px 0 0",
             "background: #f00; border-radius: 6px / 3px",
             "border: 1px dashed #f00; border-radius: 6px",
             "border: 1px solid #f00; border-left-width: 3px; border-radius: 6px",
             "border: 1px solid #f00; border-left-color: #0f0; border-radius: 6px")) {
-            NativeCanvas canvas = render(css, 20, 16, 16);
-            assertTrue(canvas.shapes.isEmpty(), css);
-            assertFalse(canvas.pixels.isEmpty(), css);
+            NativeCanvas canvas = render(gcss, 20, 16, 16);
+            assertTrue(canvas.shapes.isEmpty(), gcss);
+            assertFalse(canvas.pixels.isEmpty(), gcss);
         }
     }
 
     @Test
-    void clippedCssBoxesCropHiddenRowsWithoutMovingVisibleCorners() {
+    void clippedGcssBoxesCropHiddenRowsWithoutMovingVisibleCorners() {
         NativeCanvas canvas = render("background: #f00; border-radius: 6px", 20, 10_000, 30);
         assertEquals(List.of(new Shape(new UiRect(0, 0, 20, 36), 6, 0, 0xffff0000)), canvas.shapes);
         assertEquals(List.of(new UiRect(0, 0, 20, 30)), canvas.shapeClips);
     }
 
-    private static NativeCanvas render(String css, int width, int height, int viewportHeight) {
-        UiNode box = Ui.row().style(css).style(s -> s.size(width, height).flexShrink(0));
+    private static NativeCanvas render(String gcss, int width, int height, int viewportHeight) {
+        UiNode box = Ui.row().style(gcss).style(s -> s.size(width, height).flexShrink(0));
         UiNode root = Ui.column(box).style(s -> s.size(width, viewportHeight).clip());
         try (UiRuntime runtime = new UiRuntime(scope -> root, () -> text -> Size.ZERO, width, viewportHeight)) {
             NativeCanvas canvas = new NativeCanvas();

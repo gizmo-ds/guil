@@ -31,7 +31,7 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
 
     final UiRect slotBounds() { return slot.isEffectivelyVisible() ? slot.bounds() : UiRect.EMPTY; }
 
-    // Reserve the part's CSS box in the row without painting a second surface.
+    // Reserve the part's GCSS box in the row without painting a second surface.
     final void sizeSlot(String part, int width, int height) {
         var layout = partStyle(part).layoutStyle();
         var style = layout.toBuilder().border(0);
@@ -48,7 +48,7 @@ abstract class ToggleControl<S extends ToggleControl<S>> extends FluentNode<S> {
         if (checked == value) return self();
         checked = value;
         if (runtime != null) runtime.invalidateHover();
-        cssState(CssData.CHECKED, value);
+        gcssState(GcssData.CHECKED, value);
         onCheckedChanged();
         return self();
     }

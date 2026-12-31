@@ -118,7 +118,7 @@ class TextFieldTest {
     @Test
     void placeholderStateTracksTypedAndProgrammaticChangesInBothEditors() {
         for (TextEditor<?> editor : java.util.List.<TextEditor<?>>of(Ui.textField(), Ui.textArea())) {
-            editor.styleSheet(CssStyleSheet.parse("""
+            editor.styleSheet(GcssStyleSheet.parse("""
                 :placeholder-shown { color: #123456; }
                 :placeholder-shown::placeholder { color: #abcdef; }
                 """));

@@ -9,11 +9,11 @@ final class NodeVisuals {
     Transition transition = Transition.NONE;
     private Visual[] states;
     private VisualMotion track;
-    CssTimeline css;
+    GcssTimeline gcss;
     private Visual lastTarget;
     private Transition lastTransition;
     private Visual sampled = Visual.EMPTY;
-    private Visual publishedBase, publishedCss, publishedPresence;
+    private Visual publishedBase, publishedGcss, publishedPresence;
     Visual displayed = Visual.EMPTY;
 
     void putState(UiState state, Visual visual) {
@@ -22,7 +22,7 @@ final class NodeVisuals {
     }
 
     void advance(long now) {
-        if (css != null) css.sample(now);
+        if (gcss != null) gcss.sample(now);
         if (track != null && track.active()) {
             track.advance(now);
             sampled = track.value();
@@ -30,7 +30,7 @@ final class NodeVisuals {
     }
 
     void resolve(UiNode node, UiTheme theme, boolean hovered, boolean pressed, boolean focused, long now) {
-        if (css != null) css.sample(now);
+        if (gcss != null) gcss.sample(now);
         Visual target = target(node, theme, hovered, pressed, focused);
         if (target.equals(lastTarget) && transition.equals(lastTransition)) return;
         if (transition == Transition.NONE && base == Visual.EMPTY && states == null) {
@@ -53,8 +53,8 @@ final class NodeVisuals {
 
     boolean publish(UiNode node) {
         Visual source = lastTarget == null ? base : sampled;
-        Visual effect = css == null ? Visual.EMPTY : css.visual;
-        if (source == publishedBase && effect == publishedCss && bound != null && presence == publishedPresence) {
+        Visual effect = gcss == null ? Visual.EMPTY : gcss.visual;
+        if (source == publishedBase && effect == publishedGcss && bound != null && presence == publishedPresence) {
             return false;
         }
         Visual bindings = bound == null ? node.combinedVisualBindings() : bound;
@@ -63,7 +63,7 @@ final class NodeVisuals {
         if (bindings != Visual.EMPTY) next = next == Visual.EMPTY ? bindings : next.combine(bindings);
         if (presence != Visual.EMPTY) next = next.combine(presence);
         publishedBase = source;
-        publishedCss = effect;
+        publishedGcss = effect;
         bound = bindings;
         publishedPresence = presence;
         boolean geometryChanged = displayed.x() != next.x() || displayed.y() != next.y()
@@ -73,13 +73,13 @@ final class NodeVisuals {
     }
 
     void reset() {
-        css = null;
+        gcss = null;
         track = null;
         lastTarget = null;
         lastTransition = null;
         sampled = Visual.EMPTY;
         bound = null;
-        publishedBase = publishedCss = publishedPresence = null;
+        publishedBase = publishedGcss = publishedPresence = null;
         displayed = Visual.EMPTY;
     }
 

@@ -415,12 +415,12 @@ public final class Tree extends FluentNode<Tree> {
 
     // Use the runtime's topmost hit path, including transforms, overlays and scrollbar interception.
     private Row hoveredRow() {
-        UiNode child = runtime.interactionChild(viewport == null ? this : viewport, CssData.HOVER);
+        UiNode child = runtime.interactionChild(viewport == null ? this : viewport, GcssData.HOVER);
         return child instanceof Row row && !"none".equals(row.style.property("pointer-events", String.class)) ? row : null;
     }
 
     private boolean overIndicator(Row row) {
-        return row.branch() && runtime.interactionChild(row, CssData.HOVER) == row.indicator;
+        return row.branch() && runtime.interactionChild(row, GcssData.HOVER) == row.indicator;
     }
 
     @Override boolean onMouseDown(double x, double y, int button) {
@@ -751,7 +751,7 @@ public final class Tree extends FluentNode<Tree> {
             if (style.backgroundColor() != null) return style.backgroundColor();
             Tree tree = (Tree) partOwner;
             if (tree.selection == index) return tree.disabled ? theme.buttonDisabledBackground() : theme.controlBackground();
-            return !tree.disabled && (cssStates() & CssData.HOVER) != 0 ? theme.buttonHoverBackground() : null;
+            return !tree.disabled && (gcssStates() & GcssData.HOVER) != 0 ? theme.buttonHoverBackground() : null;
         }
 
         @Override void paintSelf(PaintContext context) {
@@ -770,9 +770,9 @@ public final class Tree extends FluentNode<Tree> {
     }
 
     private PaintContext partContext(PaintContext c, Row row, boolean focused) {
-        boolean hovered = !disabled && (c.node().cssStates() & CssData.HOVER) != 0;
+        boolean hovered = !disabled && (c.node().gcssStates() & GcssData.HOVER) != 0;
         return new PaintContext(c.canvas(), c.node(), c.bounds(), c.visibleBounds(), hovered, focused,
-            hovered && pressed == row && (cssStates() & CssData.ACTIVE) != 0, disabled,
+            hovered && pressed == row && (gcssStates() & GcssData.ACTIVE) != 0, disabled,
             c.mouseX(), c.mouseY(), c.textColor(), c.textShadow(), c.nanoTime(), c.theme(), c.opacity(),
             focused && runtime.focusVisible());
     }

@@ -112,7 +112,7 @@ class DemoPanelTest {
     }
 
     @Test
-    void liveDemoSwitchesCssVariablesForNativeAndPortableDrawing() throws Exception {
+    void liveDemoSwitchesGcssVariablesForNativeAndPortableDrawing() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var now = new AtomicLong();
             DemoPanel panel = new DemoPanel(now::get);

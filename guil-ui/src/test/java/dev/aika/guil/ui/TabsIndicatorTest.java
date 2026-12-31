@@ -26,8 +26,8 @@ class TabsIndicatorTest {
         return Ui.tabs(tabs);
     }
 
-    private UiRuntime mount(Tabs tabs, int width, String css) {
-        tabs.styleSheet(CssStyleSheet.parse(css.replace("tabs::", ":root::")));
+    private UiRuntime mount(Tabs tabs, int width, String gcss) {
+        tabs.styleSheet(GcssStyleSheet.parse(gcss.replace("tabs::", ":root::")));
         UiRuntime runtime = new UiRuntime(scope -> tabs, host, width, 60);
         runtime.render(canvas);
         return runtime;
@@ -143,9 +143,9 @@ class TabsIndicatorTest {
 
     @Test
     void movingIndicatorStaysInsideTheOverflowViewport() {
-        for (String css : List.of(RED, FILLED)) {
+        for (String gcss : List.of(RED, FILLED)) {
             Tabs tabs = tabs("First label", "Second label", "Third label").indicatorMotion(TWEEN);
-            try (UiRuntime runtime = mount(tabs, 100, css)) {
+            try (UiRuntime runtime = mount(tabs, 100, gcss)) {
                 tabs.selectedIndex(2);
                 for (int millis = 0; millis <= 100; millis += 10) {
                     frame(runtime, millis);
@@ -177,11 +177,11 @@ class TabsIndicatorTest {
     @Test
     void bouncingIndicatorKeepsItsWidthOnNarrowTabs() {
         Motion spring = Motion.spring(Duration.ofMillis(200), 0.5);
-        for (String css : List.of(RED, FILLED)) {
+        for (String gcss : List.of(RED, FILLED)) {
             for (int target : new int[]{0, 2}) {
                 host.nanos = 0;
                 Tabs tabs = tabs("X", "Very long label", "X").selectedIndex(1).indicatorMotion(spring);
-                try (UiRuntime runtime = mount(tabs, 300, css)) {
+                try (UiRuntime runtime = mount(tabs, 300, gcss)) {
                     int narrowest = tab(tabs, target).width();
                     tabs.selectedIndex(target);
                     for (int millis = 0; millis <= 120; millis += 5) {

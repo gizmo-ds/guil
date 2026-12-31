@@ -25,7 +25,7 @@ public final class Checkbox extends ToggleControl<Checkbox> {
         checkMutation();
         indeterminate = value;
         if (runtime != null) runtime.invalidateHover();
-        cssState(CssData.INDETERMINATE, value);
+        gcssState(GcssData.INDETERMINATE, value);
         return this;
     }
 

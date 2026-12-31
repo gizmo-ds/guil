@@ -91,7 +91,7 @@ class DropdownTest {
     void virtualRowsKeepTheirOuterHeightAndGapThroughWheelAndPointerSelection() {
         var dropdown = Ui.dropdown(IntStream.range(0, 100).boxed().toList(), Object::toString)
             .virtualize(18).style(s -> s.width(70));
-        dropdown.styleSheet(CssStyleSheet.parse("""
+        dropdown.styleSheet(GcssStyleSheet.parse("""
             dropdown::part(menu) { width: 120px; height: 64px; border: 2px solid #123456; gap: 3px; }
             dropdown::part(option) { height: 40px; padding: 2px; border: 1px solid #abcdef; }
             """));
@@ -149,7 +149,7 @@ class DropdownTest {
     void menuInsetReservesSpaceAndKeepsBorderClicksOutOfOptions() {
         Dropdown<String> dropdown = Ui.dropdown("First", "Second").style(s -> s.width(40));
         dropdown.theme(UiTheme.builder().metrics(m -> m.dropdownMenuInset(2)).build());
-        dropdown.styleSheet(CssStyleSheet.parse("dropdown::part(option) { padding: 4px 12px; }"));
+        dropdown.styleSheet(GcssStyleSheet.parse("dropdown::part(option) { padding: 4px 12px; }"));
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
                 () -> text -> new Size(text.length() * 5, 10), 30, 40, 140, 100)) {
             assertTrue(runtime.focus(dropdown.button()));
@@ -235,7 +235,7 @@ class DropdownTest {
     @Test
     void scopedPartsStyleTheDetachedMenuAndResizeItWhileOpen() {
         var dropdown = Ui.dropdown("One", "Second").style(s -> s.width(32));
-        UiNode root = Ui.column(dropdown).styleSheet(CssStyleSheet.parse("""
+        UiNode root = Ui.column(dropdown).styleSheet(GcssStyleSheet.parse("""
             column { --ink: #aabbcc; }
             dropdown::part(trigger) { padding: 2px; }
             dropdown::part(arrow) { width: 11px; color: #345678; }
@@ -258,7 +258,7 @@ class DropdownTest {
             runtime.layout();
             assertEquals(60, menu.bounds().width());
             assertEquals(49, menu.bounds().height());
-            root.styleSheet(CssStyleSheet.parse("dropdown::part(menu) { width: 30px; height: 44px; }"));
+            root.styleSheet(GcssStyleSheet.parse("dropdown::part(menu) { width: 30px; height: 44px; }"));
             runtime.layout();
             assertEquals(30, menu.bounds().width());
             assertEquals(44, menu.bounds().height());

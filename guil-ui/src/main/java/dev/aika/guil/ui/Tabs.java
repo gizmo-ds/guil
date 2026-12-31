@@ -27,7 +27,7 @@ import java.util.function.Function;
  * {@link UiKey#HOME} and {@link UiKey#END} jump to the first and last tab. The default selection
  * is the first tab.</p>
  *
- * <p>The {@code indicator} part paints over the selected tab. Give it a negative CSS {@code z-index}
+ * <p>The {@code indicator} part paints over the selected tab. Give it a negative GCSS {@code z-index}
  * to paint it beneath every tab instead, for example as the filled surface of a segmented control.</p>
  */
 public final class Tabs extends FluentNode<Tabs> {
@@ -81,7 +81,7 @@ public final class Tabs extends FluentNode<Tabs> {
             if (style.backgroundColor() != null) return style.backgroundColor();
             Tabs tabs = (Tabs) partOwner;
             if (tabs.selection == index) return tabs.disabled ? theme.buttonDisabledBackground() : theme.controlBackground();
-            return !tabs.disabled && (cssStates() & CssData.HOVER) != 0 ? theme.buttonHoverBackground() : null;
+            return !tabs.disabled && (gcssStates() & GcssData.HOVER) != 0 ? theme.buttonHoverBackground() : null;
         }
 
         @Override void paintSelf(PaintContext context) {
@@ -581,10 +581,10 @@ public final class Tabs extends FluentNode<Tabs> {
     }
 
     private PaintContext tabContext(PaintContext context, int index, UiRect clip) {
-        boolean hovered = !disabled && (headers[index].cssStates() & CssData.HOVER) != 0;
+        boolean hovered = !disabled && (headers[index].gcssStates() & GcssData.HOVER) != 0;
         boolean focused = index == selection && runtime.focused() == this;
         return new PaintContext(context.canvas(), this, context.bounds(), clip, hovered, focused,
-            index == pressedTarget && hovered && (cssStates() & CssData.ACTIVE) != 0, disabled,
+            index == pressedTarget && hovered && (gcssStates() & GcssData.ACTIVE) != 0, disabled,
             context.mouseX(), context.mouseY(), context.textColor(), context.textShadow(), context.nanoTime(),
             context.theme(), context.opacity(), focused && runtime.focusVisible());
     }
