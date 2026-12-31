@@ -341,6 +341,8 @@ For custom layouts, `Ui.colorSwatch(...)` displays a color over a transparency g
 
 `tabs.tabCount()` includes offscreen tabs. `tabs.header(index)` returns the header node in declaration order, starting at zero, and `tabs.selectedHeader()` returns the current one. A painter can read the header’s `style()` or `visibleBounds()` directly.
 
+`content` is the shared container; `page` wraps each tab’s content. To fill the remaining height of a fixed-height tab control, use `tabs::part(content), tabs::part(page) { flex-grow: 1; }`.
+
 `indicatorMotion` slides the tabs' selection indicator to each newly selected tab. It moves instantly by default. With GCSS, the indicator can become the filled surface of a segmented control:
 
 ```java
@@ -462,7 +464,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `cycle-button` | `trigger`, `indicator` |
 | `collapsible` | `header`, `indicator`, `content` |
 | `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
-| `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
+| `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content`, `page` |
 
 `TextArea` enables scrollbars by default on each axis where text overflows. Users can click the track or drag the thumb. Call `textArea.showScrollbar(false)` to turn off both bars. A custom painter for the entire editor replaces the built-in scrollbars, while a `surfacePainter` keeps them.
 

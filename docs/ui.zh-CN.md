@@ -341,6 +341,8 @@ Ui.colorField(color)
 
 `tabs.tabCount()` 统计所有标签，包括滚动区域外的标签。`tabs.header(index)` 按声明顺序获取标题节点，索引从零开始；`tabs.selectedHeader()` 返回当前选中的标题节点。绘制器可直接读取节点的 `style()` 或 `visibleBounds()`。
 
+`content` 是所有页面共用的容器，`page` 是每个页面各自的内容包装节点。标签页控件高度固定时，用 `tabs::part(content), tabs::part(page) { flex-grow: 1; }` 让页面填满剩余高度。
+
 `indicatorMotion` 让标签页的选中指示条滑向新标签，默认瞬时切换。配合 GCSS 可把指示条做成分段控件的选中块：
 
 ```java
@@ -462,7 +464,7 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `cycle-button` | `trigger`, `indicator` |
 | `collapsible` | `header`, `indicator`, `content` |
 | `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
-| `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content` |
+| `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content`, `page` |
 
 `TextArea` 默认在文字溢出的方向启用滚动条，用户可点击轨道或拖动滑块。调用 `textArea.showScrollbar(false)` 可关闭两个方向的滚动条。自定义整个编辑器的绘制器会替换内置滚动条，而使用 `surfacePainter` 会保留滚动条。
 

@@ -73,6 +73,31 @@ class TabsTest {
     }
 
     @Test
+    void pagePartFillsTheContentAreaWithoutStretchingHeadersOrCallerNodes() {
+        UiNode first = fixed(30, 20);
+        UiNode second = fixed(50, 40);
+        Tabs tabs = Ui.tabs(new Tabs.Tab("One", first), new Tabs.Tab("Two", second))
+            .styleSheet(GcssStyleSheet.parse("""
+                tabs { height: 150px; }
+                tabs::part(content), tabs::part(page) { flex-grow: 1; }
+                """));
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(), 300, 200)) {
+            int headerHeight = tabs.header(0).bounds().height();
+            assertEquals(10, headerHeight);
+            assertEquals(150 - headerHeight, first.parent().bounds().height());
+            assertEquals(20, first.bounds().height());
+            assertTrue(second.parent().bounds().isEmpty());
+
+            tabs.selectedIndex(1);
+            runtime.layout();
+            assertSame(tabs.header(1), tabs.selectedHeader());
+            assertTrue(first.parent().bounds().isEmpty());
+            assertEquals(150 - headerHeight, second.parent().bounds().height());
+            assertEquals(40, second.bounds().height());
+        }
+    }
+
+    @Test
     void pointerAndKeyboardChangeSelection() {
         AtomicReference<Tabs> ref = new AtomicReference<>();
         try (UiRuntime runtime = new UiRuntime(scope -> {

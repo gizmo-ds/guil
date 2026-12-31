@@ -250,6 +250,7 @@ public final class Tabs extends FluentNode<Tabs> {
         declareChildPart("icon");
         headerRow.partOf(this, "list");
         contentArea.partOf(this, "content");
+        for (UiNode page : contentArea.children) page.partOf(this, "page");
         for (UiNode header : headerRow.children) {
             header.partOf(this, "tab");
             if (header.children.get(0) instanceof Icon icon) icon.partOf(this, "icon");
