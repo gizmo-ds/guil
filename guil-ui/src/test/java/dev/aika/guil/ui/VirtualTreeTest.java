@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,10 +22,6 @@ class VirtualTreeTest {
     private static Tree tree(Tree.Item... items) {
         return Ui.tree(items).virtualize(24).overscan(0)
             .style("width: 100%; height: 96px; gap: 0px");
-    }
-
-    private static ScrollView viewport(Tree tree) {
-        return (ScrollView) tree.children().get(0);
     }
 
     private static void click(UiRuntime runtime, UiRect bounds) {
@@ -47,7 +45,7 @@ class VirtualTreeTest {
             assertTrue(built.isEmpty());
             tree.expanded(0, true);
             runtime.layout();
-            var scroll = viewport(tree);
+            var scroll = tree.viewport();
             assertEquals(10_001 * 24 - 96, scroll.maxScrollY());
             assertEquals(List.of(0, 1, 2, 3, 4), built.stream().sorted().toList());
 
@@ -141,7 +139,7 @@ class VirtualTreeTest {
             return tree;
         }, HOST, 240, 96)) {
             assertTrue(runtime.focus(tree, true));
-            var scroll = viewport(tree);
+            var scroll = tree.viewport();
             scroll.scrollTo(0, scroll.maxScrollY());
             runtime.layout();
             assertTrue(scroll.scrollY() >= 96);
@@ -237,7 +235,7 @@ class VirtualTreeTest {
         Arrays.fill(items, new Tree.Item("Leaf"));
         var tree = tree(new Tree.Item("Root", items)).expanded(0, true);
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
-            var view = viewport(tree);
+            var view = tree.viewport();
             tree.theme(UiTheme.builder().metrics(m -> m.treeIndent(17)).build()).leafIndent(4)
                 .virtualize(30).style("width: 100%; height: 96px; gap: 3px");
             runtime.layout();
@@ -262,7 +260,7 @@ class VirtualTreeTest {
             if (selected) selectedRows.add(index);
         }).build());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
-            var scroll = viewport(tree);
+            var scroll = tree.viewport();
             assertEquals(100 * 20 + 99 * 6 - 96, scroll.maxScrollY());
             assertTrue(runtime.focus(tree));
             assertTrue(runtime.keyDown(UiKey.END, 0));
@@ -306,7 +304,7 @@ class VirtualTreeTest {
             return tree;
         }, HOST, 240, 96)) {
             var tree = ref.get();
-            var scroll = viewport(tree);
+            var scroll = tree.viewport();
             click(runtime, actions.get(0).visibleBounds());
             assertEquals(-1, tree.selectedIndex());
             click(runtime, icon.visibleBounds());
@@ -340,7 +338,7 @@ class VirtualTreeTest {
         tree.theme(UiTheme.builder().metrics(m -> m.treeIndent(20))
             .painter(Tree.LinePainter.class, (c, line) -> lines.add(line)).build());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
-            var scroll = viewport(tree);
+            var scroll = tree.viewport();
             scroll.scrollTo(0, scroll.maxScrollY());
             runtime.render(new Canvas());
             int x = scroll.bounds().left() + 10;
@@ -369,8 +367,13 @@ class VirtualTreeTest {
         var tree = Ui.tree(items).style("width: 100%; height: 96px");
         assertTrue(tree.children().isEmpty());
         assertTrue(built.isEmpty());
+        assertNull(tree.viewport());
         tree.virtualize(24);
+        ScrollView viewport = tree.viewport();
+        assertNotNull(viewport);
+        assertTrue(built.isEmpty());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
+            assertSame(viewport, tree.viewport());
             assertEquals(List.of(0, 1, 2, 3, 4), built);
         }
     }
@@ -384,7 +387,7 @@ class VirtualTreeTest {
             tree::part(row) { margin-top: 8px; height: 40px; padding: 2px; border: 1px solid #abcdef; }
             """));
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
-            var view = viewport(tree);
+            var view = tree.viewport();
             view.scrollTo(0, view.maxScrollY());
             runtime.layout();
             var last = view.children().get(view.children().size() - 1).bounds();
@@ -405,6 +408,7 @@ class VirtualTreeTest {
         assertThrows(IllegalArgumentException.class, () -> tree.overscan(-1));
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
             assertThrows(IllegalStateException.class, () -> tree.virtualize(24));
+            assertNull(tree.viewport());
         }
     }
 

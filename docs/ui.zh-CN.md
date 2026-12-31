@@ -168,6 +168,8 @@ var tree = Ui.tree(new Tree.Item("音频").suffix(() -> Ui.checkbox("静音", mu
 
 只挂载视口内的行及其上下各 `overscan` 行。`overscan` 默认为 1，可设为 0 或更大的整数。传给 `virtualize` 的行高必须为正数，单位为逻辑像素，包含内边距和边框。行间距用树形控件的 GCSS `gap` 设置，不使用行外边距。挂载前读取 `children()` 不会创建行或调用插槽工厂。
 
+调用 `virtualize(...)` 后，`tree.viewport()` 即可获取内置的 `ScrollView`；未启用虚拟化时返回 `null`。用 `scrollY()` 读取纵向滚动位置，用 `scrollTo(0, offset)` 恢复位置。
+
 滚动不改变选中状态、展开状态和先序索引。直接传入的插槽节点会复用，但行重新挂载时会再次调用前后缀工厂。若要保留用户的修改，请像上例中的 `muted` 一样，将控件绑定到外部状态。
 
 ## 分割面板

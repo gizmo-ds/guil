@@ -12,6 +12,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 - `Tabs` exposes the tab count and individual or selected headers through `tabCount()`, `header(index)` and `selectedHeader()`.
 - `tabs::part(page)` styles the wrapper around each tab’s content.
+- `Tree.viewport()` provides access to the built-in scroll view of a virtualized tree.
 
 ### Changed
 

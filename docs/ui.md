@@ -168,6 +168,8 @@ var tree = Ui.tree(new Tree.Item("Audio").suffix(() -> Ui.checkbox("Mute", muted
 
 Only rows in the viewport and `overscan` extra rows on each side are mounted. `overscan` defaults to 1 and can be 0 or more. Pass a positive row height in logical pixels to `virtualize`, including padding and borders. Set the tree’s GCSS `gap` for spacing between rows instead of using row margins. Reading `children()` before mounting does not create rows or run slot factories.
 
+`tree.viewport()` returns the built-in `ScrollView` as soon as you call `virtualize(...)`, or `null` for a non-virtual tree. Use `scrollY()` to read the vertical offset and `scrollTo(0, offset)` to restore it.
+
 Selection, expansion and preorder indices survive scrolling. Direct slot nodes are reused, but prefix and suffix factories run again when a row remounts. Bind controls to external state like `muted` above to preserve edits.
 
 ## Split panes

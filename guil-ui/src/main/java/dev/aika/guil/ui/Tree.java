@@ -124,6 +124,9 @@ public final class Tree extends FluentNode<Tree> {
         return this;
     }
 
+    /** Returns the built-in scroll view after {@link #virtualize(int)}, or {@code null} for a non-virtual tree. */
+    public ScrollView viewport() { return viewport; }
+
     public int rowHeight() { return fixed == null ? 0 : fixed.height(); }
 
     /** Extra rows mounted above and below the visible window. */
