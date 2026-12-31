@@ -17,7 +17,7 @@
     color: var(--text);
 }
 
-.light {
+.light, .light color-field::part(popup) {
     --page: #eef3fa;
     --surface: white;
     --field: #f6f9fd;
@@ -64,6 +64,22 @@ switch:focus::part(track) { border: 1px solid var(--focus); }
 switch:disabled { color: var(--muted); cursor: not-allowed; }
 switch:disabled::part(track) { background: var(--disabled); border: 1px solid var(--line); }
 switch:disabled::part(thumb) { background: var(--muted); }
+
+color-area { focus-outline-color: var(--focus); }
+color-field::part(swatch) { border: 1px solid var(--line); }
+color-field::part(popup) {
+    width: 240px;
+    padding: 8px;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text);
+}
+color-field::part(accept), color-field::part(cancel) { flex-basis: 0; }
+color-picker { width: 100%; gap: 6px; }
+color-picker::part(area) { height: 100px; }
+color-picker::part(hex) { height: auto; padding: 3px; }
+color-picker::part(presets) { gap: 4px; }
 
 slider, progress { min-width: 80px; }
 slider::part(track), progress::part(track) { background: var(--field); }

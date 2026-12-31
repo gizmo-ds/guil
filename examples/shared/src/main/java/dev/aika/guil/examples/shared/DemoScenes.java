@@ -4,6 +4,7 @@ import dev.aika.guil.Align;
 import dev.aika.guil.Display;
 import dev.aika.guil.FlexWrap;
 import dev.aika.guil.Justify;
+import dev.aika.guil.ui.ReadOnlyState;
 import dev.aika.guil.ui.Tree;
 import dev.aika.guil.ui.Ui;
 import dev.aika.guil.ui.UiNode;
@@ -29,18 +30,28 @@ public final class DemoScenes {
         var icons = scope.state(true);
         var checkboxes = scope.state(true);
         var leafIndent = scope.state(8.0);
+        var folderColor = scope.state(0xFF5B9BD5);
+        var preview = scope.state(folderColor.get());
         var tree = Ui.tree(
-            category("Building blocks",
-                category("Stone", stack("Cobblestone", 64), stack("Granite", 32), stack("Andesite", 16)),
-                category("Wood", stack("Oak planks", 48), stack("Spruce logs", 12))),
-            category("Supplies", stack("Torches", 24), stack("Bread", 8), stack("Arrows", 16))
+            category(preview, "Building blocks",
+                category(preview, "Stone", stack("Cobblestone", 64), stack("Granite", 32), stack("Andesite", 16)),
+                category(preview, "Wood", stack("Oak planks", 48), stack("Spruce logs", 12))),
+            category(preview, "Supplies", stack("Torches", 24), stack("Bread", 8), stack("Arrows", 16))
         ).expanded(0, true).expanded(1, true).selectedIndex(2).showLines(lines)
             .bindClass("show-icons", icons).bindClass("show-checkboxes", checkboxes)
             .leafIndent(scope.derived(leafIndent, Double::intValue))
             .virtualize(24).overscan(3)
             .style(s -> s.fillWidth().grow(1).minHeight(0).paddingRight(6));
         return Ui.column(
-            Ui.text("Tree · Inventory"),
+            Ui.row(
+                Ui.text("Tree · Inventory"),
+                Ui.row(
+                    Ui.text("Folder color"),
+                    Ui.colorField(folderColor).alpha(true)
+                        .presets(0xFF5B9BD5, 0xFFE9A23B, 0xFF38A780, 0xFFC475C9)
+                        .onPreview(preview::set)
+                ).style(s -> s.alignItems(Align.CENTER).gap(6))
+            ).style(s -> s.alignItems(Align.CENTER).flexWrap(FlexWrap.WRAP).gap(8).flexShrink(0)),
             tree,
             Ui.row(
                 Ui.text("Leaf indent"),
@@ -55,12 +66,13 @@ public final class DemoScenes {
         ).addClass("tree-demo").style(s -> s.fill().gap(8).padding(12));
     }
 
-    private static Tree.Item category(String label, Tree.Item... children) {
+    private static Tree.Item category(ReadOnlyState<Integer> color, String label, Tree.Item... children) {
         return new Tree.Item(label, children).prefix(Ui.custom(ctx -> {
             var b = ctx.bounds();
             ctx.canvas().fillRect(b.left(), b.top(), b.left() + 6, b.top() + 2, ctx.textColor());
             ctx.canvas().fillRect(b.left(), b.top() + 2, b.right(), b.bottom(), ctx.textColor());
-        }).addClass("folder-icon").style(s -> s.size(12, 10)));
+        }).addClass("folder-icon").style(s -> s.size(12, 10))
+            .bindStyle(color, (value, style) -> style.textColor(value)));
     }
 
     private static Tree.Item stack(String label, int quantity) {

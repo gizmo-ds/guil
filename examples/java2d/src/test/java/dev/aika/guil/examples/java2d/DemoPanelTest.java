@@ -3,6 +3,8 @@ package dev.aika.guil.examples.java2d;
 import dev.aika.guil.examples.shared.DemoScenes;
 import dev.aika.guil.ui.Button;
 import dev.aika.guil.ui.Checkbox;
+import dev.aika.guil.ui.ColorField;
+import dev.aika.guil.ui.ColorPicker;
 import dev.aika.guil.ui.CustomInputHandler;
 import dev.aika.guil.ui.CustomNode;
 import dev.aika.guil.ui.KeyModifiers;
@@ -188,6 +190,47 @@ class DemoPanelTest {
             }
         }
         assertTrue(bright > 4, "Expected white state text on the exposed track");
+    }
+
+    @Test
+    void folderColorPopupUsesTheActiveThemeAndEscapeRestoresItsPreview() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new DemoPanel();
+            try {
+                panel.setSize(800, 500);
+                var runtime = panel.runtime;
+                var field = find(runtime.root(), ColorField.class);
+                var keys = panel.getKeyListeners()[0];
+                for (int surface : new int[] {0xff161d27, 0xffffffff}) {
+                    if (surface == 0xffffffff) {
+                        assertTrue(runtime.focus(find(runtime.root(), Switch.class)));
+                        assertTrue(runtime.keyDown(UiKey.SPACE));
+                    }
+                    paint(panel, 1);
+                    assertTrue(runtime.focus(field.button()));
+                    keys.keyPressed(new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ENTER, '\n'));
+                    assertTrue(field.isOpen());
+                    UiNode popup = runtime.focused();
+                    while (popup.parent() != null) popup = popup.parent();
+                    ColorPicker picker = find(popup, ColorPicker.class);
+                    var image = paint(panel, 1);
+                    assertEquals(surface, image.getRGB(popup.bounds().left() + 3, popup.bounds().top() + 3));
+                    assertTrue(picker.hexField().bounds().height() > 20);
+                    var label = find(field, TextNode.class);
+                    String original = label.text();
+                    keys.keyPressed(new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_LEFT, KeyEvent.CHAR_UNDEFINED));
+                    assertNotEquals(original, label.text());
+                    var esc = new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE, (char) 27);
+                    keys.keyPressed(esc);
+                    assertTrue(esc.isConsumed());
+                    assertFalse(field.isOpen());
+                    assertSame(field.button(), runtime.focused());
+                    assertEquals(original, label.text());
+                }
+            } finally {
+                panel.close();
+            }
+        });
     }
 
     @Test
