@@ -286,8 +286,14 @@ class DropdownTest {
             assertTrue(runtime.focus(dropdown.button()));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));
             assertTrue(dropdown.isOpen());
+            selected.get().set(null);
+            selected.get().set(-1);
+            selected.get().set(options.size());
+            assertEquals(5, dropdown.selectedIndex());
             assertTrue(runtime.keyDown(UiKey.END, 0));
             assertTrue(runtime.keyDown(UiKey.UP, 0));
+            assertEquals(5, dropdown.selectedIndex());
+            assertTrue(changes.isEmpty());
             assertTrue(runtime.keyDown(UiKey.SPACE, 0));
             assertEquals(18, selected.get().get());
             assertEquals(List.of(18), changes);

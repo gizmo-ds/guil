@@ -138,9 +138,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
     /** Binds the selection in both directions. Null and out-of-range state values are ignored. */
     public Dropdown<T> selectedIndex(State<Integer> state) {
-        bindReplacing("selectedIndex", state, index -> {
-            if (index != null && index >= 0 && index < options.size()) selectedIndex(index);
-        });
+        bindSelectedIndex(state, options.size(), this::selectedIndex);
         boundState = state;
         return this;
     }

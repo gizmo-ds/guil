@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 /** Retained UI node backed by a {@link Node}, with styling, dynamic children, and reactive {@link State} bindings. */
@@ -906,6 +907,12 @@ public class UiNode {
             onDisabled();
         }
         notifyAvailability();
+    }
+
+    final void bindSelectedIndex(State<Integer> state, int size, IntConsumer select) {
+        bindReplacing("selectedIndex", state, index -> {
+            if (index != null && index >= 0 && index < size) select.accept(index);
+        });
     }
 
     final void bindDisabled(ReadOnlyState<Boolean> state) {

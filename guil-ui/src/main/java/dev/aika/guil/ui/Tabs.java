@@ -369,13 +369,7 @@ public final class Tabs extends FluentNode<Tabs> {
 
     /** Two-way binding to the selected index. Out-of-range values are ignored. */
     public Tabs selectedIndex(State<Integer> state) {
-        Objects.requireNonNull(state, "state must not be null");
-        bindReplacing("selectedIndex", state, value -> {
-            if (value == null) return;
-            int index = value;
-            if (index < 0 || index >= tabs.length) return;
-            selectedIndex(index);
-        });
+        bindSelectedIndex(state, tabs.length, this::selectedIndex);
         this.boundState = state;
         return this;
     }
