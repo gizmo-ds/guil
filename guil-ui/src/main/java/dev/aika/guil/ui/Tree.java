@@ -537,11 +537,7 @@ public final class Tree extends FluentNode<Tree> {
         @Override void onGeometryReady() {
             if (runtime == null) return;
             int count = model.visibleCount();
-            float gap = pitch - fixed.height();
-            if (childContainerLayout().style().gapY().pixels() != gap) {
-                FixedRows.configureContent(childContainerLayout(), gap);
-                markDirty();
-            }
+            fixed.syncGap(this, pitch);
             int start = 0, end = 0;
             if (!visibleBounds.isEmpty() && count > 0) {
                 long origin = (long) bounds.top() + super.childOriginOffsetY() + paddingTop();

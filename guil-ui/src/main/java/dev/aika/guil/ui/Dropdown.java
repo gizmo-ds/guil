@@ -450,12 +450,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
         @Override void onGeometryReady() {
             if (runtime == null) return;
-            // Percentage gaps resolve against the content width, not the height of the mounted slice.
-            float gap = pitch - rowHeight();
-            if (childContainerLayout().style().gapY().pixels() != gap) {
-                FixedRows.configureContent(childContainerLayout(), gap);
-                markDirty();
-            }
+            rows.syncGap(this, pitch);
             int height = viewportHeight;
             if (height <= 0) return;
             if (revealHighlight) {

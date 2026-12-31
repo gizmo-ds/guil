@@ -30,6 +30,16 @@ record FixedRows(int height) {
             .gap(gap).alignItems(Align.START).alignContent(Justify.START).justifyContent(Justify.START).build());
     }
 
+    // Percentage gaps resolve against the content width, not the height of the mounted slice.
+    void syncGap(ScrollView viewport, float pitch) {
+        Node content = viewport.childContainerLayout();
+        float gap = pitch - height;
+        if (content.style().gapY().pixels() != gap) {
+            configureContent(content, gap);
+            viewport.markDirty();
+        }
+    }
+
     float pitch(Length gap, Layout content) {
         float width = content == null ? 0 : Math.max(0, content.width() - content.padding().horizontalSum());
         float resolved = gap.resolve(width);
