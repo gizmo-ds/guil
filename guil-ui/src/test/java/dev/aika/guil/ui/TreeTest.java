@@ -307,14 +307,14 @@ class TreeTest {
         List<Integer> runtimePainted = new ArrayList<>();
         UiTheme runtimeTheme = UiTheme.builder()
             .metrics(m -> m.treeIndent(19))
-            .treeRowPainter((context, index, selected) -> runtimePainted.add(index))
+            .painter(Tree.RowPainter.class, (context, index, selected) -> runtimePainted.add(index))
             .build();
         List<Integer> scopedPainted = new ArrayList<>();
         List<Boolean> indicators = new ArrayList<>();
         UiTheme scoped = UiTheme.builder()
             .metrics(m -> m.treeIndent(31))
-            .treeRowPainter((context, index, selected) -> scopedPainted.add(index))
-            .treeIndicatorPainter((context, expanded) -> indicators.add(expanded))
+            .painter(Tree.RowPainter.class, (context, index, selected) -> scopedPainted.add(index))
+            .painter(Tree.IndicatorPainter.class, (context, expanded) -> indicators.add(expanded))
             .build();
         Tree tree = Ui.tree(new Tree.Item("Root", new Tree.Item("Child")),
             new Tree.Item("Leaf"));
@@ -337,7 +337,7 @@ class TreeTest {
     void leafIndentMovesOnlyLeafContentAndKeepsZeroWidthConnectors() {
         List<Tree.Line> lines = new ArrayList<>();
         var theme = UiTheme.builder().metrics(m -> m.treeIndent(20))
-            .treeLinePainter((context, line) -> lines.add(line)).build();
+            .painter(Tree.LinePainter.class, (context, line) -> lines.add(line)).build();
         var prefix = Ui.checkbox();
         var tree = Ui.tree(new Tree.Item("Blocks", new Tree.Item("Stone",
             new Tree.Item("Cobblestone").prefix(prefix)))).expanded(0, true).expanded(1, true).showLines(true);
@@ -373,7 +373,7 @@ class TreeTest {
     @Test
     void trunksStayUnderParentArrowsAndConnectBranchesAndLeavesAcrossGaps() {
         List<Tree.Line> lines = new ArrayList<>();
-        var theme = UiTheme.builder().treeLinePainter((context, line) -> lines.add(line)).build();
+        var theme = UiTheme.builder().painter(Tree.LinePainter.class, (context, line) -> lines.add(line)).build();
         var tree = Ui.tree(new Tree.Item("Root",
             new Tree.Item("Branch", new Tree.Item("First"), new Tree.Item("Last")),
             new Tree.Item("Sibling")), new Tree.Item("Other root"))
@@ -424,7 +424,7 @@ class TreeTest {
     @Test
     void lastExpandedBranchEndsItsParentsTrunkAtTheArrowNotBelowItsChildren() {
         List<Tree.Line> lines = new ArrayList<>();
-        var theme = UiTheme.builder().treeLinePainter((context, line) -> lines.add(line)).build();
+        var theme = UiTheme.builder().painter(Tree.LinePainter.class, (context, line) -> lines.add(line)).build();
         var tree = Ui.tree(new Tree.Item("Blocks",
             new Tree.Item("Stone", new Tree.Item("Granite")),
             new Tree.Item("Wood", new Tree.Item("Oak"))))
@@ -446,7 +446,7 @@ class TreeTest {
     @Test
     void linePartStylesBothAxesAndMirrorsLeafElbowsInRtl() {
         List<Tree.Line> lines = new ArrayList<>();
-        var theme = UiTheme.builder().treeLinePainter((context, line) -> lines.add(line)).build();
+        var theme = UiTheme.builder().painter(Tree.LinePainter.class, (context, line) -> lines.add(line)).build();
         var tree = Ui.tree(new Tree.Item("Root", new Tree.Item("Leaf")))
             .expanded(0, true).showLines(true).leafIndent(8).style("width: 100%; direction: rtl")
             .styleSheet(GcssStyleSheet.parse("tree::part(line) { background-color: #43efbd; width: 3px; }"));

@@ -540,7 +540,7 @@ class ThemePaintersTest {
             runtime.theme(theme.toBuilder()
                 .partPainter("dropdown", "trigger", context -> triggers.add(context.node()))
                 .partPainter("dropdown", "menu", context -> menus.add(context.node()))
-                .dropdownOptionPainter((context, index, selected, highlighted) ->
+                .painter(Dropdown.OptionPainter.class, (context, index, selected, highlighted) ->
                     options.add(new OptionState(index, selected, highlighted)))
                 .build().toBuilder().build());
             buttons.clear();
@@ -563,7 +563,7 @@ class ThemePaintersTest {
         int color = 0xff123456;
         List<UiRect> tracks = new ArrayList<>();
         UiTheme theme = UiTheme.builder().metrics(m -> m.dropdownMenuInset(1))
-            .dropdownOptionPainter((ctx, index, selected, highlighted) -> ctx.canvas().fillRect(0, 0, 200, 200, color))
+            .painter(Dropdown.OptionPainter.class, (ctx, index, selected, highlighted) -> ctx.canvas().fillRect(0, 0, 200, 200, color))
             .scrollbarPainter((ctx, vertical, track, thumb) -> tracks.add(track)).build();
         Dropdown<String> dropdown = Ui.dropdown("A", "B", "C", "D", "E", "F", "G", "H", "I", "J");
         try (UiRuntime runtime = new UiRuntime(scope -> dropdown, host(theme), 100, 80)) {
@@ -776,7 +776,7 @@ class ThemePaintersTest {
     void tabPainterReceivesClippedHeadersAndPerTabInteractionState() {
         List<PaintContext> headers = new ArrayList<>();
         List<Integer> selected = new ArrayList<>();
-        UiTheme theme = tabTheme().tabPainter((context, index, active) -> {
+        UiTheme theme = tabTheme().painter(Tabs.TabPainter.class, (context, index, active) -> {
             headers.add(context);
             if (active) selected.add(index);
         }).build().toBuilder().build();
@@ -804,7 +804,7 @@ class ThemePaintersTest {
     @Test
     void overflowingTabPainterCannotDrawOverScrollArrows() {
         int surface = 0xFF123456;
-        UiTheme theme = tabTheme().tabPainter((context, index, active) ->
+        UiTheme theme = tabTheme().painter(Tabs.TabPainter.class, (context, index, active) ->
             context.canvas().fillRect(-100, -100, 200, 200, surface)).build();
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
             new Tabs.Tab("Three", Ui.text("C")));
@@ -825,14 +825,14 @@ class ThemePaintersTest {
     void tabArrowPainterReceivesClippedButtonsAndInteractionStateOnlyOnOverflow() {
         List<PaintContext> arrows = new ArrayList<>();
         int color = 0xFF123456;
-        UiTheme theme = tabTheme().metrics(m -> m.tabArrowWidth(40)).tabArrowPainter((ctx, left) -> {
+        UiTheme theme = tabTheme().metrics(m -> m.tabArrowWidth(40)).painter(Tabs.ArrowPainter.class, (ctx, left) -> {
             assertEquals(left, ctx.bounds().left() == 0);
             arrows.add(ctx);
             ctx.canvas().fillRect(-100, -100, 200, 200, color);
         }).build();
         assertEquals(16, UiTheme.DEFAULT.metrics().tabArrowWidth());
         assertThrows(IllegalArgumentException.class, () -> UiTheme.builder().metrics(m -> m.tabArrowWidth(0)).build());
-        assertNull(theme.toBuilder().tabArrowPainter(null).build().tabArrowPainter());
+        assertNull(theme.toBuilder().painter(Tabs.ArrowPainter.class, null).build().painter(Tabs.ArrowPainter.class));
         Tabs tabs = Ui.tabs(new Tabs.Tab("One", Ui.text("A")), new Tabs.Tab("Two", Ui.text("B")),
             new Tabs.Tab("Three", Ui.text("C")));
         try (UiRuntime runtime = new UiRuntime(scope -> tabs, host(theme.toBuilder().build()), 76, 80)) {

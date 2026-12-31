@@ -145,7 +145,7 @@ var tree = Ui.tree(
 
 空格键切换当前行直接放在插槽中的第一个可见且可用的 `Checkbox`（前缀优先于后缀），不改变行选择和展开状态。没有这样的复选框时，空格键选中当前行。这些复选框与树共用一个 Tab 停靠点。鼠标点击复选框后，方向键从该行继续导航。同一行的第二个复选框、嵌套控件和其他交互控件仍可单独用 Tab 访问。
 
-每行提供 `treeitem` 角色和 `aria-selected` 属性，分支另有 `aria-expanded`。可用 GCSS 设置 `tree::part(row)`、`tree::part(indicator)` 和 `tree::part(label)` 的样式。自定义绘制时，`UiTheme.treeRowPainter()` 对应的绘制器接收 `(context, index, selected)`，`treeIndicatorPainter()` 对应的绘制器接收 `(context, expanded)`。`UiMetrics.treeIndent()` 默认每级缩进 24。
+每行提供 `treeitem` 角色和 `aria-selected` 属性，分支另有 `aria-expanded`。可用 GCSS 设置 `tree::part(row)`、`tree::part(indicator)` 和 `tree::part(label)` 的样式。自定义行绘制器接收 `(context, index, selected)`，指示符绘制器接收 `(context, expanded)`。分别用 `theme.painter(Tree.RowPainter.class)` 和 `theme.painter(Tree.IndicatorPainter.class)` 读取。`UiMetrics.treeIndent()` 默认每级缩进 24。
 
 连接线默认关闭。用 `tree.showLines(true)` 开启，或用 `tree.showLines(state)` 绑定 `ReadOnlyState<Boolean>`，用 `tree.showLines()` 读取当前设置。竖线从父节点展开箭头下方延伸至最后一个子节点的行中心，横线连接每个分支和叶节点。
 
@@ -153,7 +153,7 @@ var tree = Ui.tree(
 tree::part(line) { background-color: #8090a0; width: 2px; }
 ```
 
-`width` 同时设置横线和竖线的粗细。`background-color` 覆盖 `UiTheme.treeLineColor()`（默认使用不透明度为 20% 的文字颜色）。如需自定义绘制，可将 `Tree.LinePainter` 传给 `UiTheme.Builder.treeLinePainter(...)`。其 `paint(context, line)` 接收的 `Tree.Line` 提供 `bounds()`、`color()`、`vertical()` 和 `index()`（竖线对应父节点索引，横线对应子节点索引）。
+`width` 同时设置横线和竖线的粗细。`background-color` 覆盖 `UiTheme.treeLineColor()`（默认使用不透明度为 20% 的文字颜色）。如需自定义绘制，可将 `Tree.LinePainter` 传给 `builder.painter(Tree.LinePainter.class, p)`。其 `paint(context, line)` 接收的 `Tree.Line` 提供 `bounds()`、`color()`、`vertical()` 和 `index()`（竖线对应父节点索引，横线对应子节点索引）。
 
 #### 虚拟滚动
 
@@ -507,7 +507,7 @@ runtime.theme(theme);
 
 - **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`）。为自动定宽的指示符添加或移除绘制器时，控件会调整预留空间。
 - **输入框与进度条：** `surfacePainter("input", p)` 和 `surfacePainter("textarea", p)` 只替换表面，保留文字、选区和光标。主题的 `textFieldPainter` / `textAreaPainter` 则接管整个编辑器。`inputTextColor` 设置文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
-- **指示符与标签页：** 用 `partPainter("dropdown", "arrow", p)` 或 `partPainter("cycle-button", "indicator", p)` 绘制指示符。`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `tabArrowPainter((ctx, left) -> ...)`。
+- **指示符与标签页：** 用 `partPainter("dropdown", "arrow", p)` 或 `partPainter("cycle-button", "indicator", p)` 绘制指示符。`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `painter(Tabs.ArrowPainter.class, (ctx, left) -> ...)`。
 
 ### 绘制器
 
@@ -521,7 +521,7 @@ runtime.theme(theme);
 
 部件名与 GCSS 一致。节点遇到未知部件名会抛出 `IllegalArgumentException`，自定义部件要先声明再设置绘制器。主题可以提前为尚未挂载的控件注册绘制器，因此只检查标识符语法。
 
-主题按 `styleType()` 精确匹配，不按 Java 类匹配。按钮背景用 `surfacePainter("button", p)`，若设置了 `.styleType("save")`，则改用 `surfacePainter("save", p)`。用 `panelBackground(true)` 启用主题的 `surfacePainter("panel", p)`。
+表中三类主题绘制器按 `styleType()` 精确匹配，不按 Java 类匹配。按钮背景用 `surfacePainter("button", p)`，若设置了 `.styleType("save")`，则改用 `surfacePainter("save", p)`。用 `panelBackground(true)` 启用主题的 `surfacePainter("panel", p)`。
 
 表面绘制器会保留控件的焦点轮廓。若贴图本身已体现焦点，可用 `style(s -> s.focusOutlineColor(0))` 或 GCSS `focus-outline-color: transparent` 隐藏轮廓。绘制范围裁剪到节点的可见边界，仅在节点自身有 GCSS 外阴影或轮廓时扩大到刚好容纳它们。
 
@@ -529,7 +529,9 @@ runtime.theme(theme);
 
 使用回调传入的 `PaintContext`，它没有公开构造器。`ctx.part()` 返回当前 `StylePart` 或 `null`。**替换**时直接绘制；**叠加**时先调用 `ctx.paintDefault()`。它只将当前槽位委托给下一层一次，顺序为实例 → 主题 → 内置绘制，跳过未设置的层。`ctx.paintGcssBox()` 则直接绘制 GCSS 盒。
 
-控件的 `.painter(...)` 接管自身绘制，包括表面和虚拟部件，不接管子节点和覆盖层。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 在表面之后绘制内容。需要额外参数时，仍可使用树、滚动条、标签页的专用回调以及 `Dropdown.OptionPainter`。
+控件的 `.painter(...)` 接管自身绘制，包括表面和虚拟部件，不接管子节点和覆盖层。`Ui.custom(painter)` 和 `CustomNode.painter(...)` 在表面之后绘制内容。滚动条仍用 `scrollbarPainter(p)`。
+
+下拉选项、标签页和树的专用绘制器按接口类型注册，不按 `styleType()` 匹配。例如，用 `builder.painter(Dropdown.OptionPainter.class, p)` 注册选项绘制器，用 `theme.painter(Dropdown.OptionPainter.class)` 读取。其他可用的键有 `Tabs.TabPainter.class`、`Tabs.ArrowPainter.class`、`Tree.RowPainter.class`、`Tree.IndicatorPainter.class` 和 `Tree.LinePainter.class`。
 
 **逐段显示纹理而不拉伸**
 

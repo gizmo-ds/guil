@@ -145,7 +145,7 @@ Click the indicator to toggle a branch without selecting it, or the row to selec
 
 Space toggles the current row’s first visible, enabled `Checkbox` placed directly in a slot (prefix before suffix), without changing selection or expansion. If there is none, Space selects the row. These checkboxes share the tree’s Tab stop. After clicking one, use the arrow keys to navigate from its row. A second checkbox, nested controls and other interactive slots keep their own Tab stops.
 
-Rows expose role `treeitem`, `aria-selected` and, for branches, `aria-expanded`. Style `tree::part(row)`, `tree::part(indicator)` and `tree::part(label)` with GCSS. For custom painting, `UiTheme.treeRowPainter()` receives `(context, index, selected)` and `treeIndicatorPainter()` receives `(context, expanded)`. `UiMetrics.treeIndent()` defaults to 24 per level.
+Rows expose role `treeitem`, `aria-selected` and, for branches, `aria-expanded`. Style `tree::part(row)`, `tree::part(indicator)` and `tree::part(label)` with GCSS. Custom row painters receive `(context, index, selected)` and indicator painters receive `(context, expanded)`. Read them with `theme.painter(Tree.RowPainter.class)` and `theme.painter(Tree.IndicatorPainter.class)`, respectively. `UiMetrics.treeIndent()` defaults to 24 per level.
 
 Connector lines are off by default. Use `tree.showLines(true)` or bind a `ReadOnlyState<Boolean>` with `tree.showLines(state)`. Read the current setting with `tree.showLines()`. A vertical line runs below each expanded arrow to the center of its last child. Horizontal lines connect both branches and leaves.
 
@@ -153,7 +153,7 @@ Connector lines are off by default. Use `tree.showLines(true)` or bind a `ReadOn
 tree::part(line) { background-color: #8090a0; width: 2px; }
 ```
 
-`width` sets the thickness in both directions. `background-color` overrides `UiTheme.treeLineColor()` (by default, the text color at 20% opacity). For custom drawing, pass a `Tree.LinePainter` to `UiTheme.Builder.treeLinePainter(...)`. Its `paint(context, line)` receives a `Tree.Line` with `bounds()`, `color()`, `vertical()` and `index()` (the parent for a vertical line, the child for a horizontal line).
+`width` sets the thickness in both directions. `background-color` overrides `UiTheme.treeLineColor()` (by default, the text color at 20% opacity). For custom drawing, pass a `Tree.LinePainter` to `builder.painter(Tree.LinePainter.class, p)`. Its `paint(context, line)` receives a `Tree.Line` with `bounds()`, `color()`, `vertical()` and `index()` (the parent for a vertical line, the child for a horizontal line).
 
 #### Virtual scrolling
 
@@ -507,7 +507,7 @@ runtime.theme(theme);
 
 - **Scope & metrics:** Use `panel.theme(theme)` for a subtree and `panel.theme(null)` to inherit (menus, tooltips, and anchored overlays follow their source node). `UiMetrics` holds layout and hit-testing dimensions (`scrollbarThickness`, `dropdownMenuInset`, `dropdownArrow*`, `cycleIndicator*`, `tab*`); adding or removing a painter for an auto-sized indicator can change the space it reserves.
 - **Editors & bars:** `surfacePainter("input", p)` and `surfacePainter("textarea", p)` replace only the surface, preserving text, selection and caret. The theme’s `textFieldPainter` / `textAreaPainter` take over the entire editor. `inputTextColor` styles editor text and caret (`null` restores theme text color). `ProgressBar.fillColor()` and `NumberField.invalidBorderColor()` return explicit overrides (`null` = inherit/fallback, `0` = transparent).
-- **Indicators & tabs:** Use `partPainter("dropdown", "arrow", p)` or `partPainter("cycle-button", "indicator", p)` for the indicator. `IndicatorLayout.INLINE` centers it with the label; `END` pins it to the trailing edge. `dropdownHighlightedTextColor` styles the keyboard-highlighted option. Add tab icons via `new Tabs.Tab("Grid", page, iconPainter)` and customize overflow arrows with `tabArrowPainter((ctx, left) -> ...)`.
+- **Indicators & tabs:** Use `partPainter("dropdown", "arrow", p)` or `partPainter("cycle-button", "indicator", p)` for the indicator. `IndicatorLayout.INLINE` centers it with the label; `END` pins it to the trailing edge. `dropdownHighlightedTextColor` styles the keyboard-highlighted option. Add tab icons via `new Tabs.Tab("Grid", page, iconPainter)` and customize overflow arrows with `painter(Tabs.ArrowPainter.class, (ctx, left) -> ...)`.
 
 ### Painters
 
@@ -521,7 +521,7 @@ Choose a slot on `UiTheme.builder()` or override it on one node. `type` and `nam
 
 Use the same names as in GCSS. An unknown part on a node throws `IllegalArgumentException`; declare custom parts before registering their painters. A theme can target types not yet mounted, so it validates identifier syntax only.
 
-Theme keys match `styleType()` exactly, not the Java class. Use `surfacePainter("button", p)` for a button background, or `surfacePainter("save", p)` after `.styleType("save")`. `panelBackground(true)` opts into `surfacePainter("panel", p)`.
+The three slots above match `styleType()` exactly, not the Java class. Use `surfacePainter("button", p)` for a button background, or `surfacePainter("save", p)` after `.styleType("save")`. `panelBackground(true)` opts into `surfacePainter("panel", p)`.
 
 A surface painter keeps the control’s focus outline. If your artwork already shows focus, hide the outline with `style(s -> s.focusOutlineColor(0))` or GCSS `focus-outline-color: transparent`. Drawing is clipped to the node’s visible bounds, extended only to fit its own GCSS outer shadows and outline.
 
@@ -529,7 +529,9 @@ For `dropdown::part(trigger)`, register `partPainter("dropdown", "trigger", p)` 
 
 Use the `PaintContext` supplied to the callback; it has no public constructor. `ctx.part()` returns the current `StylePart` or `null`. **To replace** the current slot, draw without delegating. **To decorate**, call `ctx.paintDefault()` first. It delegates the current slot once to the next layer (instance → theme → built-in), skipping missing painters. `ctx.paintGcssBox()` draws the GCSS box directly instead.
 
-A control’s `.painter(...)` takes over its own drawing, including the surface and virtual parts, but not children or the overlay. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content after the surface. Keep the dedicated tree, scrollbar, tab and `Dropdown.OptionPainter` callbacks when you need their extra arguments.
+A control’s `.painter(...)` takes over its own drawing, including the surface and virtual parts, but not children or the overlay. `Ui.custom(painter)` and `CustomNode.painter(...)` supply content after the surface. Scrollbars still use `scrollbarPainter(p)`.
+
+For dropdown options, tabs and trees, register callbacks by interface rather than `styleType()`. For example, use `builder.painter(Dropdown.OptionPainter.class, p)` to register an option painter and `theme.painter(Dropdown.OptionPainter.class)` to read it. The other keys are `Tabs.TabPainter.class`, `Tabs.ArrowPainter.class`, `Tree.RowPainter.class`, `Tree.IndicatorPainter.class` and `Tree.LinePainter.class`.
 
 **Reveal a texture without stretching it**
 

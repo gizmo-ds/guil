@@ -296,7 +296,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
         @Override void paintSelf(PaintContext context) {
             if (context.visibleBounds().isEmpty()) return;
-            OptionPainter painter = context.theme().dropdownOptionPainter();
+            OptionPainter painter = context.theme().painter(OptionPainter.class);
             if (painter == null) paintOption(context);
             else context.paintClipped(paintClip(), null, ctx -> painter.paint(ctx, index, index == selectedIndex, highlighted()),
                 this::paintOption);

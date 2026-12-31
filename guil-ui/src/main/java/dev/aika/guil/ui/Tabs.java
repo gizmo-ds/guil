@@ -88,7 +88,7 @@ public final class Tabs extends FluentNode<Tabs> {
 
         @Override void paintSelf(PaintContext context) {
             if (context.visibleBounds().isEmpty()) return;
-            TabPainter painter = context.theme().tabPainter();
+            TabPainter painter = context.theme().painter(TabPainter.class);
             if (painter == null) {
                 super.paintSelf(context);
                 return;
@@ -465,7 +465,7 @@ public final class Tabs extends FluentNode<Tabs> {
 
     /** A theme's tab painter draws the whole tab, so the built-in indicator and outline are left out. */
     private boolean showsIndicator(UiTheme theme) {
-        return theme.tabPainter() == null || hasPartPainter(theme, "indicator");
+        return theme.painter(TabPainter.class) == null || hasPartPainter(theme, "indicator");
     }
 
     /** Left and right edge offsets from {@code target} at the current animation frame. */
@@ -610,7 +610,7 @@ public final class Tabs extends FluentNode<Tabs> {
             context.nanoTime(), theme, context.opacity(), false, partHandle("arrow"));
         int background = pressed ? theme.buttonPressedBackground()
             : hovered ? theme.buttonHoverBackground() : theme.controlBackground();
-        ArrowPainter painter = theme.tabArrowPainter();
+        ArrowPainter painter = theme.painter(ArrowPainter.class);
         ControlPart.paint(part, this, "arrow", arrowStyle, button, background, 0,
             painter == null ? null : ctx -> painter.paint(ctx, left), ctx -> paintChevron(ctx, left));
     }

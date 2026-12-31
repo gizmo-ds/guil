@@ -321,8 +321,8 @@ class PartPainterTest {
     @Test
     void aTabSkinStillAllowsIndicatorAndArrowOverrides() {
         List<String> calls = new ArrayList<>();
-        UiTheme theme = UiTheme.builder().tabPainter((ctx, index, active) -> ctx.paintDefault())
-            .tabArrowPainter((ctx, left) -> {
+        UiTheme theme = UiTheme.builder().painter(Tabs.TabPainter.class, (ctx, index, active) -> ctx.paintDefault())
+            .painter(Tabs.ArrowPainter.class, (ctx, left) -> {
                 calls.add(left ? "left" : "right");
                 ctx.paintDefault();
             }).build();
@@ -348,7 +348,7 @@ class PartPainterTest {
     void virtualizedOptionsCanDelegateThroughTheSpecializedThemeToButtonPainting() {
         List<String> calls = new ArrayList<>();
         Dropdown<String> dropdown = Ui.dropdown("One", "Two").virtualize(12).theme(UiTheme.builder().buttonBackground(TRACK)
-            .dropdownOptionPainter((ctx, index, selected, highlighted) -> {
+            .painter(Dropdown.OptionPainter.class, (ctx, index, selected, highlighted) -> {
                 calls.add("option " + index);
                 ctx.paintDefault();
             }).build()).partPainter("option", ctx -> {

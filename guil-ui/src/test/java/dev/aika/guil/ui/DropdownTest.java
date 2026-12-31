@@ -51,7 +51,7 @@ class DropdownTest {
         RecordingCanvas canvas = new RecordingCanvas();
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
                 () -> text -> new Size(text.length() * 8, 10), 240, 220)) {
-            runtime.theme(UiTheme.builder().dropdownOptionPainter((ctx, i, selected, highlighted) ->
+            runtime.theme(UiTheme.builder().painter(Dropdown.OptionPainter.class, (ctx, i, selected, highlighted) ->
                 painted.add(new Row(i, selected, highlighted))).build());
             assertTrue(runtime.focus(dropdown.button()));
             assertTrue(runtime.keyDown(UiKey.ENTER, 0));

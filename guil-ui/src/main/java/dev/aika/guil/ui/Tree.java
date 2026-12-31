@@ -681,7 +681,7 @@ public final class Tree extends FluentNode<Tree> {
         UiRect clip = context.visibleBounds();
         if (left >= right || top >= bottom || right <= clip.left() || bottom <= clip.top()
                 || left >= clip.right() || top >= clip.bottom()) return;
-        LinePainter painter = context.theme().treeLinePainter();
+        LinePainter painter = context.theme().painter(LinePainter.class);
         UiStyle style = context.node().partStyle("line");
         if (painter == null && style == UiStyle.DEFAULT && !context.node().hasPartPainter(context.theme(), "line")) {
             context.canvas().fillRect(left, top, right, bottom, color);
@@ -756,7 +756,7 @@ public final class Tree extends FluentNode<Tree> {
 
         @Override void paintSelf(PaintContext context) {
             Tree tree = (Tree) partOwner;
-            RowPainter painter = context.theme().treeRowPainter();
+            RowPainter painter = context.theme().painter(RowPainter.class);
             boolean focused = focused(tree);
             if (painter == null) paintRow(context, tree, focused);
             else tree.partContext(context, this, focused).paintClipped(paintClip(), null,
@@ -783,7 +783,7 @@ public final class Tree extends FluentNode<Tree> {
         @Override void paintSelf(PaintContext context) {
             Row row = (Row) parent;
             if (!row.branch()) return;
-            IndicatorPainter painter = context.theme().treeIndicatorPainter();
+            IndicatorPainter painter = context.theme().painter(IndicatorPainter.class);
             Tree tree = (Tree) partOwner;
             if (painter == null) context.paintClipped(paintClip(), null, null, this::paintIndicator);
             else tree.partContext(context, row, row.focused(tree)).paintClipped(paintClip(), null,

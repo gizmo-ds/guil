@@ -71,7 +71,7 @@ class VirtualTreeTest {
         var tree = tree(new Tree.Item("Root", new Tree.Item("Branch", new Tree.Item("Leaf"))),
             new Tree.Item("Leaf"));
         List<Integer> painted = new ArrayList<>();
-        tree.theme(UiTheme.builder().treeRowPainter((c, index, selected) -> painted.add(index)).build());
+        tree.theme(UiTheme.builder().painter(Tree.RowPainter.class, (c, index, selected) -> painted.add(index)).build());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
             tree.expanded(1, true);
             runtime.render(new Canvas());
@@ -99,9 +99,9 @@ class VirtualTreeTest {
             .selectedIndex(3);
         List<Integer> focused = new ArrayList<>();
         List<Boolean> indicators = new ArrayList<>();
-        tree.theme(UiTheme.builder().treeRowPainter((c, index, selected) -> {
+        tree.theme(UiTheme.builder().painter(Tree.RowPainter.class, (c, index, selected) -> {
             if (c.focusVisible()) focused.add(index);
-        }).treeIndicatorPainter((c, expanded) -> {
+        }).painter(Tree.IndicatorPainter.class, (c, expanded) -> {
             if (c.focused()) indicators.add(c.focusVisible());
         }).build());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
@@ -258,7 +258,7 @@ class VirtualTreeTest {
         items[0] = new Tree.Item("Same", new Tree.Item("Hidden"));
         var tree = tree(items).virtualize(20).style("width: 100%; height: 96px; gap: 6px");
         List<Integer> selectedRows = new ArrayList<>();
-        tree.theme(UiTheme.builder().treeRowPainter((c, index, selected) -> {
+        tree.theme(UiTheme.builder().painter(Tree.RowPainter.class, (c, index, selected) -> {
             if (selected) selectedRows.add(index);
         }).build());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
@@ -299,7 +299,7 @@ class VirtualTreeTest {
                 return action;
             });
             var tree = tree(items).onChange(changes::add);
-            tree.theme(UiTheme.builder().treeRowPainter((c, index, selected) -> {
+            tree.theme(UiTheme.builder().painter(Tree.RowPainter.class, (c, index, selected) -> {
                 if (selected) selectedRows.add(index);
             }).build());
             ref.set(tree);
@@ -338,7 +338,7 @@ class VirtualTreeTest {
         var tree = tree(new Tree.Item("Root", leaves)).expanded(0, true).showLines(true)
             .style("width: 100%; height: 96px; gap: 6px");
         tree.theme(UiTheme.builder().metrics(m -> m.treeIndent(20))
-            .treeLinePainter((c, line) -> lines.add(line)).build());
+            .painter(Tree.LinePainter.class, (c, line) -> lines.add(line)).build());
         try (var runtime = new UiRuntime(scope -> tree, HOST, 240, 96)) {
             var scroll = viewport(tree);
             scroll.scrollTo(0, scroll.maxScrollY());

@@ -33,13 +33,8 @@ public final class UiTheme {
     private final UiMetrics metrics;
     private final CustomPainter textFieldPainter;
     private final CustomPainter textAreaPainter;
-    private final Dropdown.OptionPainter dropdownOptionPainter;
-    private final Tabs.TabPainter tabPainter;
-    private final Tabs.ArrowPainter tabArrowPainter;
-    private final Tree.RowPainter treeRowPainter;
-    private final Tree.IndicatorPainter treeIndicatorPainter;
+    private final Map<Class<?>, Object> painters;
     private final Integer treeLineColor;
-    private final Tree.LinePainter treeLinePainter;
     private final ScrollbarPainter scrollbarPainter;
 
     private UiTheme(Builder b) {
@@ -69,13 +64,8 @@ public final class UiTheme {
         this.metrics = b.metrics;
         this.textFieldPainter = b.textFieldPainter;
         this.textAreaPainter = b.textAreaPainter;
-        this.dropdownOptionPainter = b.dropdownOptionPainter;
-        this.tabPainter = b.tabPainter;
-        this.tabArrowPainter = b.tabArrowPainter;
-        this.treeRowPainter = b.treeRowPainter;
-        this.treeIndicatorPainter = b.treeIndicatorPainter;
+        this.painters = Map.copyOf(b.painters);
         this.treeLineColor = b.treeLineColor;
-        this.treeLinePainter = b.treeLinePainter;
         this.scrollbarPainter = b.scrollbarPainter;
     }
 
@@ -134,23 +124,13 @@ public final class UiTheme {
     public CustomPainter textFieldPainter() { return textFieldPainter; }
     /** Optional full replacement for {@link TextArea} rendering, including editor content. */
     public CustomPainter textAreaPainter() { return textAreaPainter; }
-    /** Optional surface painter for {@link Dropdown} options. Defaults to button rendering. */
-    public Dropdown.OptionPainter dropdownOptionPainter() { return dropdownOptionPainter; }
-    /** Optional surface painter for {@link Tabs} labels. */
-    public Tabs.TabPainter tabPainter() { return tabPainter; }
-    /** Optional full painter for each overflow arrow button in {@link Tabs}. */
-    public Tabs.ArrowPainter tabArrowPainter() { return tabArrowPainter; }
-    /** Optional surface painter for {@link Tree} rows. */
-    public Tree.RowPainter treeRowPainter() { return treeRowPainter; }
-    /** Optional painter for the expansion indicator on each {@link Tree} branch. */
-    public Tree.IndicatorPainter treeIndicatorPainter() { return treeIndicatorPainter; }
-    /** Connector color for {@link Tree} rows. Defaults to {@link #textColor()} at 20% of its alpha. */
+    /** Returns the painter registered for this exact callback type, or null. */
+    public <T> T painter(Class<T> type) { return type.cast(painters.get(type)); }
+    /** Connector color for tree rows. Defaults to {@link #textColor()} at 20% of its alpha. */
     public int treeLineColor() {
         if (treeLineColor != null) return treeLineColor;
         return (int) Math.round((textColor >>> 24) * 0.2) << 24 | (textColor & 0xffffff);
     }
-    /** Optional painter for each {@link Tree} connector segment. */
-    public Tree.LinePainter treeLinePainter() { return treeLinePainter; }
     /** Optional painter for {@link ScrollView} and {@link TextArea} scrollbars. Null uses track and thumb colors. */
     public ScrollbarPainter scrollbarPainter() { return scrollbarPainter; }
 
@@ -179,13 +159,8 @@ public final class UiTheme {
         private UiMetrics metrics = UiMetrics.DEFAULT;
         private CustomPainter textFieldPainter;
         private CustomPainter textAreaPainter;
-        private Dropdown.OptionPainter dropdownOptionPainter;
-        private Tabs.TabPainter tabPainter;
-        private Tabs.ArrowPainter tabArrowPainter;
-        private Tree.RowPainter treeRowPainter;
-        private Tree.IndicatorPainter treeIndicatorPainter;
+        private final Map<Class<?>, Object> painters = new HashMap<>();
         private Integer treeLineColor;
-        private Tree.LinePainter treeLinePainter;
         private ScrollbarPainter scrollbarPainter;
 
         public Builder() { }
@@ -215,13 +190,8 @@ public final class UiTheme {
             this.metrics = t.metrics;
             this.textFieldPainter = t.textFieldPainter;
             this.textAreaPainter = t.textAreaPainter;
-            this.dropdownOptionPainter = t.dropdownOptionPainter;
-            this.tabPainter = t.tabPainter;
-            this.tabArrowPainter = t.tabArrowPainter;
-            this.treeRowPainter = t.treeRowPainter;
-            this.treeIndicatorPainter = t.treeIndicatorPainter;
+            painters.putAll(t.painters);
             this.treeLineColor = t.treeLineColor;
-            this.treeLinePainter = t.treeLinePainter;
             this.scrollbarPainter = t.scrollbarPainter;
         }
 
@@ -297,15 +267,15 @@ public final class UiTheme {
 
         public Builder textFieldPainter(CustomPainter painter) { this.textFieldPainter = painter; return this; }
         public Builder textAreaPainter(CustomPainter painter) { this.textAreaPainter = painter; return this; }
-        public Builder dropdownOptionPainter(Dropdown.OptionPainter painter) { this.dropdownOptionPainter = painter; return this; }
-        public Builder tabPainter(Tabs.TabPainter painter) { this.tabPainter = painter; return this; }
-        /** Pass {@code null} to restore the built-in chevrons and button backgrounds. */
-        public Builder tabArrowPainter(Tabs.ArrowPainter painter) { this.tabArrowPainter = painter; return this; }
-        public Builder treeRowPainter(Tree.RowPainter painter) { this.treeRowPainter = painter; return this; }
-        public Builder treeIndicatorPainter(Tree.IndicatorPainter painter) { this.treeIndicatorPainter = painter; return this; }
+        /** Registers a painter by callback type. Null restores the component's fallback. */
+        public <T> Builder painter(Class<T> type, T painter) {
+            Objects.requireNonNull(type, "type");
+            if (painter == null) painters.remove(type);
+            else painters.put(type, type.cast(painter));
+            return this;
+        }
         /** Pass null to follow the theme text color at 20% of its alpha. */
         public Builder treeLineColor(Integer argb) { this.treeLineColor = argb; return this; }
-        public Builder treeLinePainter(Tree.LinePainter painter) { this.treeLinePainter = painter; return this; }
         public Builder scrollbarPainter(ScrollbarPainter painter) { this.scrollbarPainter = painter; return this; }
 
         public UiTheme build() { return new UiTheme(this); }
