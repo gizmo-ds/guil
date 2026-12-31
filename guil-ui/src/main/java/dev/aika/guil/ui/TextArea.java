@@ -15,6 +15,8 @@ public final class TextArea extends TextEditor<TextArea> {
     @Override
     TextArea self() { return this; }
 
+    @Override String defaultStyleType() { return "textarea"; }
+
     private static final float WHEEL_STEP = 20.0f;
 
     private int scrollX;

@@ -5,6 +5,8 @@ public final class Checkbox extends ToggleControl<Checkbox> {
     @Override
     Checkbox self() { return this; }
 
+    @Override String defaultStyleType() { return "checkbox"; }
+
     private static final int BOX_SIZE = 12;
 
     private boolean indeterminate;

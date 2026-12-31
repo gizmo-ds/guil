@@ -36,6 +36,8 @@ public final class NumberField extends FluentNode<NumberField> {
     @Override
     NumberField self() { return this; }
 
+    @Override String defaultStyleType() { return "number"; }
+
     private final double min;
     private final double max;
     private final TextField field;

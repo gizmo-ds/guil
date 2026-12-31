@@ -21,6 +21,8 @@ public final class Collapsible extends FluentNode<Collapsible> {
     @Override
     Collapsible self() { return this; }
 
+    @Override String defaultStyleType() { return "collapsible"; }
+
     private record Parts(Button header, UiNode contentArea, IndicatorButton.Slot indicator) { }
 
     private final Button header;

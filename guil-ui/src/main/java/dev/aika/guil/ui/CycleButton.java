@@ -13,6 +13,8 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
     @Override
     CycleButton<T> self() { return this; }
 
+    @Override String defaultStyleType() { return "cycle-button"; }
+
     private final List<T> options;
     private final List<TextContent> labels;
     private final IndicatorButton button;
@@ -113,6 +115,8 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.cycleIndicatorWidth(); }
         @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.cycleIndicatorLayout(); }
     }
+
+    @Override void onStyleTypeChanged() { markDirty(); }
 
     @Override void partPainterChanged(String name) {
         if (name.equals("indicator")) markDirty();

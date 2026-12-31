@@ -7,6 +7,8 @@ public final class TextField extends TextEditor<TextField> {
     @Override
     TextField self() { return this; }
 
+    @Override String defaultStyleType() { return "input"; }
+
     private int scrollOffset;
     private TextEditing.Line cachedLine;
 

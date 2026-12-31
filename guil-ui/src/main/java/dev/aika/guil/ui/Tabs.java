@@ -34,6 +34,8 @@ public final class Tabs extends FluentNode<Tabs> {
     @Override
     Tabs self() { return this; }
 
+    @Override String defaultStyleType() { return "tabs"; }
+
     /** Paints one tab's surface beneath its label. Draw within the context's visible bounds. */
     @FunctionalInterface
     public interface TabPainter {

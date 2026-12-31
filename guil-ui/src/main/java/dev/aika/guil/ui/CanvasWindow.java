@@ -55,7 +55,7 @@ final class CanvasWindow<K> extends UiNode {
     }
 
     // Also refresh when the last candidate leaves, to restore windowed queries.
-    boolean needsStructuralRefresh() { return structural || readsChildren(); }
+    @Override boolean needsStructuralRefresh() { return structural || readsChildren(); }
 
     @Override void onAfterLayout() { runtime.afterGeometry(this); }
 

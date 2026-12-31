@@ -207,31 +207,15 @@ public class UiNode {
         return gcss;
     }
 
-    final String gcssType() {
-        if (styleType != null) return styleType;
-        if (this instanceof Button) return "button";
-        if (this instanceof TextField) return "input";
-        if (this instanceof TextArea) return "textarea";
-        if (this instanceof TextNode || this instanceof HostTextNode) return "text";
-        if (this instanceof Checkbox) return "checkbox";
-        if (this instanceof Switch) return "switch";
-        if (this instanceof Slider) return "slider";
-        if (this instanceof ScrollView) return "scroll";
-        if (this instanceof ProgressBar) return "progress";
-        if (this instanceof NumberField) return "number";
-        if (this instanceof Dropdown) return "dropdown";
-        if (this instanceof CycleButton) return "cycle-button";
-        if (this instanceof Tabs) return "tabs";
-        if (this instanceof Collapsible) return "collapsible";
-        if (this instanceof CustomNode) return "custom";
-        return "node";
-    }
+    String defaultStyleType() { return "node"; }
+    final String gcssType() { return styleType != null ? styleType : defaultStyleType(); }
+    boolean supportsPlaceholder() { return false; }
+    boolean needsStructuralRefresh() { return true; }
 
     final String gcssId() { return gcss == null ? null : gcss.id; }
     final Set<String> gcssClasses() { return gcss == null ? Set.of() : gcss.classes; }
-    final int gcssStates() {
+    int gcssStates() {
         int states = interactionStates | (isEnabled() && isInputEnabledInTree() ? GcssData.ENABLED : GcssData.DISABLED);
-        if (this instanceof TextEditor<?> editor && editor.placeholderShown()) states |= GcssData.PLACEHOLDER_SHOWN;
         if ((states & GcssData.DISABLED) != 0) states &= ~(GcssData.READ_WRITE | GcssData.VALID | GcssData.INVALID);
         if ((states & GcssData.READ_WRITE) == 0) states |= GcssData.READ_ONLY;
         return states;
@@ -384,7 +368,7 @@ public class UiNode {
         if (!Objects.equals(styleType, type)) {
             if (type != null) requireIdentifier(type);
             styleType = type;
-            if (runtime != null && (this instanceof Dropdown || this instanceof CycleButton)) markDirty();
+            if (runtime != null) onStyleTypeChanged();
             if (parent != null && parent.gcss != null) parent.gcss.childIndex = null;
             GcssStyleResolver.identityChanged(this);
         }
@@ -1197,7 +1181,6 @@ public class UiNode {
         validateBindingsOwner(owner);
         runtime = owner;
         if (gcss != null && gcss.usesViewport()) owner.viewportGcssNodes++;
-        if (this instanceof ToggleControl<?> toggle && toggle.checked()) interactionStates |= GcssData.CHECKED;
         GcssStyleResolver.link(this);
         GcssStyleResolver.mount(this);
         if (visuals != null) owner.addVisualNode(this);
@@ -1247,6 +1230,7 @@ public class UiNode {
     void applyMetrics(UiMetrics metrics) { }
     void onUnmount() { }
     void onInvalidateTextMetrics() { }
+    void onStyleTypeChanged() { }
     void onStyleChanged(UiStyle previous) { }
     void onComputedStyleChanged() { }
     boolean hasInlineContent() { return false; }
@@ -1347,7 +1331,7 @@ public class UiNode {
     void paintSelf(PaintContext context) {
         if (context.visibleBounds().isEmpty()) return;
         CustomPainter themed = context.theme().surfacePainter(styleType());
-        if (themed == null && panelBackground && !(this instanceof Button)) {
+        if (themed == null && panelBackground) {
             themed = context.theme().surfacePainter("panel");
         }
         if (surfacePainter == null && themed == null) paintDefaultSurface(context);

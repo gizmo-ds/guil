@@ -15,6 +15,8 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     @Override
     Dropdown<T> self() { return this; }
 
+    @Override String defaultStyleType() { return "dropdown"; }
+
     /** Paints one option's surface beneath its label. Draw within the context's visible bounds. */
     @FunctionalInterface
     public interface OptionPainter {
@@ -246,6 +248,8 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         @Override int indicatorWidth(UiMetrics metrics) { return metrics.dropdownArrowWidth(); }
         @Override IndicatorLayout indicatorLayout(UiMetrics metrics) { return metrics.dropdownArrowLayout(); }
     }
+
+    @Override void onStyleTypeChanged() { markDirty(); }
 
     @Override void partPainterChanged(String name) {
         if (name.equals("arrow")) markDirty();

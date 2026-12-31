@@ -12,6 +12,8 @@ public class Button extends FluentNode<Button> {
     @Override
     Button self() { return this; }
 
+    @Override String defaultStyleType() { return "button"; }
+
     private UiNode labelNode;
     private Runnable internalAction;
     private Runnable onClick;
@@ -83,6 +85,9 @@ public class Button extends FluentNode<Button> {
         this.painter = painter;
         return this;
     }
+
+    /** Buttons always keep their own surface. */
+    @Override public Button panelBackground(boolean enabled) { return super.panelBackground(false); }
 
     public Button disabled(boolean disabled) { setDisabled(disabled); return this; }
     public Button disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }

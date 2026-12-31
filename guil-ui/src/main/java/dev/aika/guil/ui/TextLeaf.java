@@ -15,6 +15,8 @@ abstract class TextLeaf<S extends TextLeaf<S>> extends FluentNode<S> {
 
     TextLeaf() { super(Node.leaf(), List.of(), false); }
 
+    @Override String defaultStyleType() { return "text"; }
+
     abstract void clearMeasurements();
 
     /** Returns the source run index at a layout-space point, or {@code -1} if no run is hit. */

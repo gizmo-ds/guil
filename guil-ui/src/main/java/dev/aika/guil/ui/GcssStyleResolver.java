@@ -139,7 +139,7 @@ final class GcssStyleResolver {
 
     private static boolean readsChildren(UiNode parent) {
         return parent != null && parent.gcss != null && parent.gcss.scope != null && parent.gcss.scope.siblings
-            && (!(parent instanceof CanvasWindow<?> window) || window.needsStructuralRefresh());
+            && parent.needsStructuralRefresh();
     }
 
     static void identityChanged(UiNode node) {
@@ -202,7 +202,7 @@ final class GcssStyleResolver {
         data.logical = false;
         data.rtl = node.isRtl();
         data.declarations = GcssCascade.match(node, null, data.rtl);
-        data.placeholder = node instanceof TextEditor<?> && data.scope != null && data.scope.placeholders
+        data.placeholder = data.scope != null && data.scope.placeholders && node.supportsPlaceholder()
             ? GcssCascade.match(node, "::placeholder", data.rtl) : Map.of();
     }
 

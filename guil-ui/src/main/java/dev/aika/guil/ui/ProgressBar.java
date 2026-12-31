@@ -10,6 +10,8 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
     @Override
     ProgressBar self() { return this; }
 
+    @Override String defaultStyleType() { return "progress"; }
+
     private static final Size INTRINSIC = new Size(80, 8);
     private final double min;
     private final double max;

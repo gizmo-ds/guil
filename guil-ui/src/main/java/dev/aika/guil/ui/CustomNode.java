@@ -8,6 +8,8 @@ public final class CustomNode extends CustomControl<CustomNode> {
     @Override
     CustomNode self() { return this; }
 
+    @Override String defaultStyleType() { return "custom"; }
+
     CustomNode() { this(null, null); }
 
     CustomNode(Measure measure, CustomPainter painter) {

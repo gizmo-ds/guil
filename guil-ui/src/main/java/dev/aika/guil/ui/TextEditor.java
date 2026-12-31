@@ -190,6 +190,12 @@ public abstract class TextEditor<S extends TextEditor<S>> extends FluentNode<S> 
         return self();
     }
 
+    @Override final boolean supportsPlaceholder() { return true; }
+
+    @Override final int gcssStates() {
+        return super.gcssStates() | (placeholderShown() ? GcssData.PLACEHOLDER_SHOWN : 0);
+    }
+
     final boolean placeholderShown() {
         return text.isEmpty() && (!(placeholder instanceof RichText rich) || !rich.isEmpty());
     }

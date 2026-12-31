@@ -14,6 +14,8 @@ public class ScrollView extends FluentNode<ScrollView> {
     @Override
     ScrollView self() { return this; }
 
+    @Override String defaultStyleType() { return "scroll"; }
+
     private static final float DEFAULT_SCROLL_STEP = 20.0f;
 
     private final Node contentLayout;

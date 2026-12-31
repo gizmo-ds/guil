@@ -12,6 +12,8 @@ public final class Slider extends FluentNode<Slider> {
     @Override
     Slider self() { return this; }
 
+    @Override String defaultStyleType() { return "slider"; }
+
     private static final int THUMB_WIDTH = 8;
     private static final Size INTRINSIC = new Size(80, 18);
 

@@ -23,6 +23,8 @@ public final class Switch extends ToggleControl<Switch> {
 
     @Override Switch self() { return this; }
 
+    @Override String defaultStyleType() { return "switch"; }
+
     @Override void onMount(UiRuntime owner) {
         if (checkedLabel != null || uncheckedLabel != null) onInvalidateTextMetrics();
     }
