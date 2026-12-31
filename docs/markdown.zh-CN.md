@@ -4,7 +4,7 @@
 
 [快速上手](#快速上手) · [语法](#语法) · [表格](#表格) · [主题](#主题) · [自定义渲染](#自定义渲染) · [长文档](#长文档)
 
-`guil-markdown` 将 Markdown 子集解析为不可变的 `MarkdownDocument`，并渲染为 GUIL 节点。在当前仓库中添加 `implementation(project(":guil-markdown"))` 即可使用。
+`guil-markdown` 将 Markdown 子集解析为不可变的 `MarkdownDocument`，并渲染为 GUIL 节点。按[安装说明](../README.zh-CN.md#安装)添加 `implementation("dev.aika.guil:guil-markdown:<version>")`，会传递引入同版本的 `guil-ui`。
 
 ## 快速上手
 

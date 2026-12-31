@@ -9,13 +9,13 @@ Zero-dependency UI and layout library for Java 17, built primarily for Minecraft
 | [`guil-layout`](guil-layout) | Flexbox, CSS Grid, and Block layout aligned with [Taffy](https://github.com/DioxusLabs/taffy) | [Layout](docs/layout.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
 | [`guil-ui`](guil-ui) | Host-independent UI runtime, reactive state, CSS styling, and controls | [UI runtime](docs/ui.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
 | [`guil-graph`](guil-graph) | Optional node editor with zoomable canvas and connection policies | [Node editor](docs/graph.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph) |
-| [`guil-markdown`](guil-markdown) | Optional Markdown parser and renderer | [Markdown](docs/markdown.md) | Unreleased |
+| [`guil-markdown`](guil-markdown) | Optional Markdown parser and renderer | [Markdown](docs/markdown.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-markdown%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-markdown&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-markdown) |
 
 Using GUIL in Minecraft? See the [Minecraft integration guide](docs/minecraft.md) (Fabric 1.20.1 adapter, inventory slots, and EMI/JEI/REI exclusions).
 
 ## Installation
 
-GUIL is in development. Use the version shown on the module's Maven badge for `<version>`. In `build.gradle.kts`, add the repository and the highest-level module you need; its dependencies are included automatically.
+Use the version shown on the module's Maven badge for `<version>`, and keep all GUIL modules on the same version. In `build.gradle.kts`, add the repository and the highest-level module you need; its dependencies are included automatically.
 
 ```kotlin
 repositories {
@@ -26,9 +26,11 @@ dependencies {
     implementation("dev.aika.guil:guil-layout:<version>")
     // implementation("dev.aika.guil:guil-ui:<version>")     // includes guil-layout
     // implementation("dev.aika.guil:guil-graph:<version>")  // includes guil-ui
-    // implementation(project(":guil-markdown"))             // unreleased; includes guil-ui
+    // implementation("dev.aika.guil:guil-markdown:<version>") // includes guil-ui
 }
 ```
+
+GUIL is still `0.x`, so minor releases can break source and binary compatibility. When upgrading from 0.4.0, read the breaking changes in the [0.5.0 changelog](CHANGELOG.md#050---2026-12-31) and recompile your mod.
 
 ## Quick start
 

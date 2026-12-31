@@ -9,13 +9,13 @@
 | [`guil-layout`](guil-layout) | Flexbox、CSS Grid 与 Block 布局引擎，行为对齐 [Taffy](https://github.com/DioxusLabs/taffy) | [布局](docs/layout.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-layout%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-layout&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-layout) |
 | [`guil-ui`](guil-ui) | 独立于宿主的 UI 运行时，提供响应式状态、CSS 样式与内置控件 | [UI 运行时](docs/ui.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-ui%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-ui&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-ui) |
 | [`guil-graph`](guil-graph) | 可选的节点编辑器，支持可缩放画布与自定义连接策略 | [节点编辑器](docs/graph.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-graph%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-graph&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-graph) |
-| [`guil-markdown`](guil-markdown) | 可选的 Markdown 解析与渲染模块 | [Markdown](docs/markdown.zh-CN.md) | 未发布 |
+| [`guil-markdown`](guil-markdown) | 可选的 Markdown 解析与渲染模块 | [Markdown](docs/markdown.zh-CN.md) | [![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.aika.dev%2Freleases%2Fdev%2Faika%2Fguil%2Fguil-markdown%2Fmaven-metadata.xml&strategy=releaseProperty&label=guil-markdown&color=blue)](https://maven.aika.dev/?repository=releases&path=dev%2Faika%2Fguil%2Fguil-markdown) |
 
 Minecraft 模组接入见 [Minecraft 接入指南](docs/minecraft.zh-CN.md)（Fabric 1.20.1 适配器、物品栏槽位绑定及 EMI/JEI/REI 避让）。
 
 ## 安装
 
-GUIL 目前处于开发阶段。`<version>` 填写上表中对应模块的 Maven 徽章版本号。在 `build.gradle.kts` 中添加仓库，只需引入所需的最高层模块，下层依赖会自动引入。
+`<version>` 填写上表中对应模块的 Maven 徽章版本号，各 GUIL 模块应使用同一版本。在 `build.gradle.kts` 中添加仓库，只需引入所需的最高层模块，下层依赖会自动引入。
 
 ```kotlin
 repositories {
@@ -26,9 +26,11 @@ dependencies {
     implementation("dev.aika.guil:guil-layout:<version>")
     // implementation("dev.aika.guil:guil-ui:<version>")     // 含 guil-layout
     // implementation("dev.aika.guil:guil-graph:<version>")  // 含 guil-ui
-    // implementation(project(":guil-markdown"))             // 未发布，含 guil-ui
+    // implementation("dev.aika.guil:guil-markdown:<version>") // 含 guil-ui
 }
 ```
+
+GUIL 仍处于 `0.x` 阶段，次版本更新可能破坏源码和二进制兼容性。从 0.4.0 升级前，请查看 [0.5.0 更新日志](CHANGELOG.zh-CN.md#050---2026-12-31)中的破坏性变更，并重新编译模组。
 
 ## 快速上手
 

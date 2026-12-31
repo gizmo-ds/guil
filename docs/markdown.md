@@ -4,7 +4,7 @@
 
 [Quick start](#quick-start) · [Syntax](#syntax) · [Tables](#tables) · [Themes](#themes) · [Custom renderers](#custom-renderers) · [Long documents](#long-documents)
 
-`guil-markdown` parses a Markdown subset into an immutable `MarkdownDocument` and renders it as GUIL nodes. In this checkout, add `implementation(project(":guil-markdown"))`.
+`guil-markdown` parses a Markdown subset into an immutable `MarkdownDocument` and renders it as GUIL nodes. Add `implementation("dev.aika.guil:guil-markdown:<version>")` as described in [Installation](../README.md#installation); it brings in the matching `guil-ui`.
 
 ## Quick start
 
