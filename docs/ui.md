@@ -306,6 +306,10 @@ Use `.partPainter("track", p)` to paint beneath the state text and `.partPainter
 
 The thumb moves instantly unless you supply a `Motion`. The initial value appears without animation. Later changes take effect immediately and the thumb slides from its current position. Render each frame while `isAnimating()` is true; `thumbBounds()` follows the animation. Use `thumbMotion(null)` to snap to the current state. The GCSS transition controls the track color separately.
 
+### Color controls
+
+For custom layouts, `Ui.colorSwatch(...)` displays a color over a transparency grid and `Ui.colorArea(...)` edits saturation and brightness. Drag or use the arrow keys (Shift for larger steps). The area keeps its hue through gray and its saturation through black. Hosts can override `PaintCanvas.fillGradientRect` to accelerate the two gradient passes.
+
 ### Segmented tabs
 
 `indicatorMotion` slides the tabs' selection indicator to each newly selected tab. It moves instantly by default. With GCSS, the indicator can become the filled surface of a segmented control:
@@ -418,6 +422,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `checkbox` | `label`, `indicator`, `mark` |
 | `switch` | `label` (optional), `track`, `thumb` |
 | `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
+| `color-area` | `cursor` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
 | `input` / `textarea` | `selection`, `caret` |

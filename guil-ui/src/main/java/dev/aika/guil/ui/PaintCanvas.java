@@ -9,6 +9,29 @@ public interface PaintCanvas {
 
     void fillRect(int left, int top, int right, int bottom, int argb);
 
+    /**
+     * Fills a rectangle with a premultiplied-alpha gradient from left to right when horizontal,
+     * or top to bottom otherwise. The first and last logical columns or rows use the endpoint
+     * colors; a single column or row uses the start color. Empty bounds draw nothing.
+     */
+    default void fillGradientRect(int left, int top, int right, int bottom,
+                                  int startColor, int endColor, boolean horizontal) {
+        if (left >= right || top >= bottom) return;
+        int first = horizontal ? left : top;
+        int limit = horizontal ? right : bottom;
+        if (startColor == endColor || limit == first + 1) {
+            if ((startColor >>> 24) != 0) fillRect(left, top, right, bottom, startColor);
+            return;
+        }
+        double span = (double) limit - first - 1;
+        for (int i = first; i < limit; i++) {
+            int color = BoxGradient.interpolate(startColor, endColor, ((double) i - first) / span);
+            if ((color >>> 24) == 0) continue;
+            if (horizontal) fillRect(i, top, i + 1, bottom, color);
+            else fillRect(left, i, right, i + 1, color);
+        }
+    }
+
     /** Fills a disk, equivalent to {@link #fillRing} with an inner radius of zero. */
     default void fillCircle(double cx, double cy, double radius, int argb) {
         fillRing(cx, cy, 0, radius, argb);

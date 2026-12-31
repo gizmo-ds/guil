@@ -136,6 +136,10 @@ record BoxGradient(double dx, double dy, boolean corner, List<Stop> stops) {
         int b = stops.get(index).ink.resolve(current);
         if (a == b) return a;
         double t = (offset - positions[index - 1]) / (positions[index] - positions[index - 1]);
+        return interpolate(a, b, t);
+    }
+
+    static int interpolate(int a, int b, double t) {
         double wa = (a >>> 24) * (1 - t);
         double wb = (b >>> 24) * t;
         double alpha = wa + wb;

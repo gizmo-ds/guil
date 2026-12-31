@@ -306,6 +306,10 @@ Element audio = scope -> {
 
 滑块默认瞬时切换。设置 `thumbMotion` 后，初始值直接显示；后续切换时状态立即生效，滑块从当前位置滑向目标。`isAnimating()` 为真时，宿主需逐帧调用 `render`，`thumbBounds()` 会随动画更新。调用 `thumbMotion(null)` 可立即停在目标位置。滑轨颜色过渡由 GCSS 单独控制。
 
+### 颜色控件
+
+自定义布局时，用 `Ui.colorSwatch(...)` 在透明棋盘格上显示颜色，用 `Ui.colorArea(...)` 编辑饱和度和明度。拖动或按方向键即可调整，按住 Shift 加大步长。色板在灰色时保留色相，在黑色时还会保留饱和度。宿主可以覆盖 `PaintCanvas.fillGradientRect` 加速两层渐变。
+
 ### 分段标签页
 
 `indicatorMotion` 让标签页的选中指示条滑向新标签，默认瞬时切换。配合 GCSS 可把指示条做成分段控件的选中块：
@@ -418,6 +422,7 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `checkbox` | `label`, `indicator`, `mark` |
 | `switch` | `label`（可选）、`track`、`thumb` |
 | `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
+| `color-area` | `cursor` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
 | `input` / `textarea` | `selection`, `caret` |

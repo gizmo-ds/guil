@@ -236,6 +236,12 @@ public final class Ui {
         return slider(min, max).value(value);
     }
 
+    public static ColorSwatch colorSwatch(int argb) { return new ColorSwatch().value(argb); }
+    public static ColorSwatch colorSwatch(ReadOnlyState<Integer> value) { return new ColorSwatch().value(value); }
+
+    public static ColorArea colorArea(int argb) { return new ColorArea().value(argb); }
+    public static ColorArea colorArea(State<Integer> value) { return new ColorArea().value(value); }
+
     /** Creates a percentage indicator with an input range of 0 to 1. */
     public static ProgressBar progressBar() { return progressBar(0, 1); }
 
