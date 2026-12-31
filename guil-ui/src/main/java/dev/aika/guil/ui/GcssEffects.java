@@ -10,8 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import static dev.aika.guil.ui.GcssTiming.number;
-
 /** Compilation of GCSS visual properties. All mutable timelines belong to mounted nodes. */
 final class GcssEffects {
     private static final List<String> TRANSITION = List.of("transition-property", "transition-duration",
@@ -93,7 +91,7 @@ final class GcssEffects {
                 GcssTiming curve = GcssTiming.parse(word);
                 if (curve != null && row[2] == null) i = 2;
                 else if (isTime(word)) i = row[1] == null ? 1 : 3;
-                else if (animation && row[4] == null && (word.equals("infinite") || GcssTiming.NUMBER.matcher(word).matches())) i = 4;
+                else if (animation && row[4] == null && (word.equals("infinite") || GcssParser.isNumber(word))) i = 4;
                 else if (animation && row[5] == null && DIRECTION.contains(word)) i = 5;
                 else if (animation && row[6] == null && FILL.contains(word)) i = 6;
                 else if (animation && row[7] == null && PLAY.contains(word)) i = 7;
@@ -108,7 +106,7 @@ final class GcssEffects {
 
     private static boolean isTime(String word) {
         if (!word.endsWith("s")) return false;
-        return GcssTiming.NUMBER.matcher(word.substring(0, word.length() - (word.endsWith("ms") ? 2 : 1))).matches();
+        return GcssParser.isNumber(word.substring(0, word.length() - (word.endsWith("ms") ? 2 : 1)));
     }
 
     private static Object decodeItem(String name, String item) {
@@ -122,7 +120,7 @@ final class GcssEffects {
             case "animation-duration", "transition-duration", "animation-delay", "transition-delay" -> {
                 if (isTime(word)) {
                     boolean ms = word.endsWith("ms");
-                    double nanos = number(word.substring(0, word.length() - (ms ? 2 : 1))) * (ms ? 1e6 : 1e9);
+                    double nanos = GcssParser.decimal(word.substring(0, word.length() - (ms ? 2 : 1))) * (ms ? 1e6 : 1e9);
                     if (Math.abs(nanos) <= Long.MAX_VALUE && (nanos >= 0 || name.endsWith("delay"))) return Math.round(nanos);
                 }
             }
@@ -132,7 +130,7 @@ final class GcssEffects {
             }
             case "animation-iteration-count" -> {
                 if (word.equals("infinite")) return Double.POSITIVE_INFINITY;
-                double count = number(item);
+                double count = GcssParser.decimal(item);
                 if (count >= 0) return count;
             }
             case "animation-direction" -> { if (DIRECTION.contains(word)) return word; }
@@ -143,7 +141,7 @@ final class GcssEffects {
     }
 
     private static double ratio(String value) {
-        return value.endsWith("%") ? number(value.substring(0, value.length() - 1)) / 100 : number(value);
+        return value.endsWith("%") ? GcssParser.decimal(value.substring(0, value.length() - 1)) / 100 : GcssParser.decimal(value);
     }
 
     private static Length length(String value) {

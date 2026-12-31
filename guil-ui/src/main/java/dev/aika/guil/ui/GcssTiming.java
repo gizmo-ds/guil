@@ -1,7 +1,6 @@
 package dev.aika.guil.ui;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /** GCSS progress functions, independent of the Java API's polynomial easings. */
 interface GcssTiming {
@@ -10,17 +9,8 @@ interface GcssTiming {
     GcssTiming IN = new Bezier(.42, 0, 1, 1);
     GcssTiming OUT = new Bezier(0, 0, .58, 1);
     GcssTiming IN_OUT = new Bezier(.42, 0, .58, 1);
-    Pattern NUMBER = Pattern.compile("[+-]?(?:[0-9]*\\.)?[0-9]+(?:[eE][+-]?[0-9]+)?");
 
     double apply(double progress);
-
-    static double number(String token) {
-        if (NUMBER.matcher(token).matches()) {
-            double value = Double.parseDouble(token);
-            if (Double.isFinite(value)) return value;
-        }
-        throw new IllegalArgumentException("Invalid GCSS number: " + token);
-    }
 
     static GcssTiming parse(String value) {
         String token = value.toLowerCase(Locale.ROOT);
@@ -36,8 +26,8 @@ interface GcssTiming {
                 if (token.startsWith("cubic-bezier(") && token.endsWith(")")) {
                     String[] parts = token.substring(13, token.length() - 1).split(",", -1);
                     if (parts.length != 4) throw new IllegalArgumentException("Expected four coordinates: " + value);
-                    yield new Bezier(number(parts[0].strip()), number(parts[1].strip()),
-                        number(parts[2].strip()), number(parts[3].strip()));
+                    yield new Bezier(GcssParser.decimal(parts[0].strip()), GcssParser.decimal(parts[1].strip()),
+                        GcssParser.decimal(parts[2].strip()), GcssParser.decimal(parts[3].strip()));
                 }
                 if (token.startsWith("steps(") && token.endsWith(")")) {
                     String[] parts = token.substring(6, token.length() - 1).split(",", -1);
