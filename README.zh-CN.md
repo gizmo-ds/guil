@@ -47,7 +47,7 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
-**控件不自带皮肤。** GUIL 负责布局、焦点和输入，不会自动加载样式表。下方计数器使用宿主绘制文字。要给按钮加背景并保留标签，可使用 [GCSS](docs/ui.zh-CN.md#gcss-样式)，或在主题上注册 [`surfacePainter("button", painter)`](docs/ui.zh-CN.md#绘制器)。[演示样式表](examples/shared/src/main/resources/guil-demo.css)仅供示例使用，不随 `guil-ui` 提供。
+**控件不自带皮肤。** GUIL 负责布局、焦点和输入，不会自动加载样式表。下方计数器使用宿主绘制文字。要给按钮加背景并保留标签，可使用 [GCSS](docs/ui.zh-CN.md#gcss-样式)，或在主题上注册 [`surfacePainter("button", painter)`](docs/ui.zh-CN.md#绘制器)。[演示样式表](examples/shared/src/main/resources/guil-demo.gcss)仅供示例使用，不随 `guil-ui` 提供。
 
 `host`（`UiHost`）负责文本测量，`canvas`（`PaintCanvas`）负责绘制，详见[接入宿主](docs/ui.zh-CN.md#接入宿主)。
 

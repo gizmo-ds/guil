@@ -31,7 +31,7 @@ public final class WebDemo {
         HTMLDocument document = HTMLDocument.current();
         HTMLCanvasElement canvas = (HTMLCanvasElement) document.getElementById("demo");
         HTMLSelectElement selector = (HTMLSelectElement) document.getElementById("example");
-        WebDemo demo = new WebDemo(canvas, GcssStyleSheet.parse(document.getElementById("guil-css").getTextContent()));
+        WebDemo demo = new WebDemo(canvas, GcssStyleSheet.parse(document.getElementById("guil-gcss").getTextContent()));
         demo.show(selector.getValue());
         selector.addEventListener("change", event -> demo.show(selector.getValue()));
         demo.renderFrame();

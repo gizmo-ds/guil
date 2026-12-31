@@ -10,7 +10,7 @@ GUIL supplies layout, hit targets, keyboard navigation and state, not a skin. `U
 
 Choose foreground and background colors together. Set spacing, sizes, borders and state feedback explicitly, including `:focus-visible`, disabled controls, selections and checked marks. If your host installs painters via `UiHost.theme()`, keep them for native controls or remove them where GCSS should draw the surface. `runtime.styleSheet(null)` removes the global sheet, not local sheets, Java styles or painters.
 
-The [example stylesheet](../examples/shared/src/main/resources/guil-demo.css) is application code. Copy it into your own resources if desired, load its text once, then call `runtime.styleSheet(GcssStyleSheet.parse(gcssText))`. You can instead style a single subtree as in [GCSS styles](#gcss-styles). No demo resource is required by the library.
+The [example stylesheet](../examples/shared/src/main/resources/guil-demo.gcss) is application code. Copy it into your own resources if desired, load its text once, then call `runtime.styleSheet(GcssStyleSheet.parse(gcssText))`. You can instead style a single subtree as in [GCSS styles](#gcss-styles). No demo resource is required by the library.
 
 ## Connect a host
 

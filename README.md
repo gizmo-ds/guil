@@ -47,7 +47,7 @@ row.computeLayout(800, 600); // second.layout().x() == 110
 
 ### UI
 
-**Controls are unstyled.** GUIL handles layout, focus and input, but does not load a skin. The counter below uses the host’s text rendering. To draw the button background without replacing its label, use [GCSS](docs/ui.md#gcss-styles) or register a [theme painter](docs/ui.md#painters) with `surfacePainter("button", painter)`. The [demo sheet](examples/shared/src/main/resources/guil-demo.css) belongs to the examples, not `guil-ui`.
+**Controls are unstyled.** GUIL handles layout, focus and input, but does not load a skin. The counter below uses the host’s text rendering. To draw the button background without replacing its label, use [GCSS](docs/ui.md#gcss-styles) or register a [theme painter](docs/ui.md#painters) with `surfacePainter("button", painter)`. The [demo sheet](examples/shared/src/main/resources/guil-demo.gcss) belongs to the examples, not `guil-ui`.
 
 Supply a `UiHost` (`host`) for text measurement and a `PaintCanvas` (`canvas`) for drawing — see [Connect a host](docs/ui.md#connect-a-host).
 

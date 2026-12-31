@@ -10,7 +10,7 @@ GUIL 提供布局、命中区域、键盘导航和状态管理，不自带皮肤
 
 请同时设置前景色和背景色，显式指定间距、尺寸、边框和状态反馈，尤其是 `:focus-visible`、禁用状态、选区与勾选标记。如果宿主通过 `UiHost.theme()` 安装了绘制器，可为原生控件保留它们；希望 GCSS 绘制表面时，请移除接管该表面的绘制器。`runtime.styleSheet(null)` 只移除全局样式表，不会移除局部样式表、Java 样式或绘制器。
 
-[示例样式表](../examples/shared/src/main/resources/guil-demo.css)属于应用代码。可将它复制到自己的资源目录，读取一次文本后调用 `runtime.styleSheet(GcssStyleSheet.parse(gcssText))`；也可按 [GCSS 样式](#gcss-样式)中的示例只设置一棵子树。库本身不依赖任何演示资源。
+[示例样式表](../examples/shared/src/main/resources/guil-demo.gcss)属于应用代码。可将它复制到自己的资源目录，读取一次文本后调用 `runtime.styleSheet(GcssStyleSheet.parse(gcssText))`；也可按 [GCSS 样式](#gcss-样式)中的示例只设置一棵子树。库本身不依赖任何演示资源。
 
 ## 接入宿主
 

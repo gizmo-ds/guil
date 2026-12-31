@@ -15,8 +15,8 @@ public final class DemoStyles {
     private DemoStyles() { }
 
     private static GcssStyleSheet load() {
-        try (var input = Objects.requireNonNull(DemoStyles.class.getResourceAsStream("/guil-demo.css"),
-                "Missing example resource: guil-demo.css")) {
+        try (var input = Objects.requireNonNull(DemoStyles.class.getResourceAsStream("/guil-demo.gcss"),
+                "Missing example resource: guil-demo.gcss")) {
             return new GcssParser().strict(true).parse(new String(input.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException(e);

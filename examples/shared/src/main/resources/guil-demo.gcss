@@ -125,7 +125,7 @@ tabs [role="tab"][aria-selected="true"] { background: var(--field); }
 
 .web { background: var(--field); }
 
-/* The preview uses the CSS foreground for both the disk and its ring. */
+/* The preview uses the GCSS foreground for both the disk and its ring. */
 .desktop { padding: 16px; gap: 12px; background: var(--page); }
 .desktop .controls { align-items: center; gap: 10px; }
 .desktop switch::part(track) {
