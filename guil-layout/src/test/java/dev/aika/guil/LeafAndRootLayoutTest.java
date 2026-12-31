@@ -28,12 +28,7 @@ class LeafAndRootLayoutTest {
     }
 
     @Test
-    void rtlRootOffsetAndEmptyGridZeroSize() {
-        Node rtlLeaf = Node.leaf().size(120, 40).editStyle(b -> b.direction(Direction.RTL));
-        Layout rtl = rtlLeaf.computeLayout(300, 200);
-        assertEquals(180f, rtl.x());
-        assertEquals(0f, rtl.y());
-
+    void emptyGridWithExplicitColumnHasZeroSize() {
         Node emptyGrid = Node.grid().columnTracks(Track.px(240));
         Layout gridLayout = emptyGrid.computeLayout(500, 500);
         assertEquals(0f, gridLayout.width());

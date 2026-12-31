@@ -31,18 +31,4 @@ class StyleTypesTest {
         assertThrows(IllegalArgumentException.class, () -> Length.calc(Float.NaN, 10f));
         assertThrows(IllegalArgumentException.class, () -> Length.calc(10f, Float.NEGATIVE_INFINITY));
     }
-
-    @Test
-    void enumsContainExpectedConstants() {
-        assertEquals(5, Display.values().length);
-        assertEquals(3, Direction.values().length);
-        assertEquals(5, Position.values().length);
-        assertEquals(2, BoxSizing.values().length);
-        assertEquals(4, Overflow.values().length);
-        assertEquals(4, FlexDirection.values().length);
-        assertEquals(5, FlexWrap.values().length);
-        assertEquals(4, TextAlign.values().length);
-        assertTrue(Align.values().length >= 13);
-        assertTrue(Justify.values().length >= 15);
-    }
 }

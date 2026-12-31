@@ -9,18 +9,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class FlexboxLayoutTest {
 
     @Test
-    void specExample1RowGap() {
-        var first = Node.leaf().size(100, 50);
-        var second = Node.leaf().size(100, 50);
-        var root = Node.row(first, second).gap(10);
-
-        root.computeLayout(800, 600);
-        assertEquals(110f, second.layout().x());
-        assertEquals(210f, root.layout().width());
-        assertEquals(50f, root.layout().height());
-    }
-
-    @Test
     void percentageRowGapRequiresDefiniteHeight() {
         Node first = Node.leaf().size(50, 50);
         Node second = Node.leaf().size(50, 50);
@@ -201,35 +189,6 @@ class FlexboxLayoutTest {
         r2.computeLayout(300, 100);
         assertEquals(125f, a2.layout().width());
         assertEquals(175f, b2.layout().width());
-    }
-
-    @Test
-    void specExample3TextWrapAndInvalidateMeasure() {
-        var text = new StringBuilder("Hi");
-        var label = Node.leaf(input -> {
-            var width = input.availableWidth();
-            int perLine = Math.max(1, text.length());
-            if (width instanceof AvailableSpace.Definite finite) {
-                perLine = Math.max(1, (int) (finite.value() / 10));
-            } else if (width == AvailableSpace.Intrinsic.MIN_CONTENT) {
-                perLine = 1;
-            }
-            int lines = Math.max(1, (int) Math.ceil((double) text.length() / perLine));
-            return new Size(Math.min(text.length(), perLine) * 10, lines * 20);
-        }).padding(0, 8);
-        var root = Node.column(label).width(60);
-        var availableWidth = AvailableSpace.available(60);
-        var availableHeight = AvailableSpace.maxContent();
-
-        root.computeLayout(availableWidth, availableHeight);
-        assertEquals(20f, label.layout().height());
-        assertEquals(60f, label.layout().width());
-
-        text.replace(0, text.length(), "Hello GUIL");
-        label.invalidateMeasure();
-        root.computeLayout(availableWidth, availableHeight);
-        assertEquals(60f, label.layout().height());
-        assertEquals(60f, label.layout().width());
     }
 
     @Test

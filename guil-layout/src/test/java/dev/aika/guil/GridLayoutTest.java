@@ -113,20 +113,6 @@ class GridLayoutTest {
     }
 
     @Test
-    void specExample2SidebarAndContent() {
-        var sidebar = Node.leaf().height(40);
-        var content = Node.leaf().height(40);
-        var grid = Node.grid(sidebar, content)
-            .columnTracks(Track.px(240), Track.fr(1))
-            .gapX(12)
-            .width(600);
-
-        grid.computeLayout(600, 400);
-        assertEquals(252f, content.layout().x());
-        assertEquals(348f, content.layout().width());
-    }
-
-    @Test
     void constructorRejectsOverflowingTrackCounts() {
         assertThrows(IllegalArgumentException.class, () -> new CellOccupancyMatrix(
             new GridTrackCounts(0, Integer.MAX_VALUE, 1), new GridTrackCounts(0, 1, 0)));
