@@ -113,7 +113,18 @@ public final class GcssParser {
 
     /** Decodes a length, a GCSS math expression, or a box sizing keyword. */
     public static Length parseLength(String value) {
-        return dimension(value.strip());
+        if (value == null) throw new IllegalArgumentException("Expected a GCSS length");
+        String token = value.strip().toLowerCase(Locale.ROOT);
+        return switch (token) {
+            case "min-content" -> Length.minContent();
+            case "max-content" -> Length.maxContent();
+            case "fit-content" -> Length.fitContent();
+            case "stretch" -> Length.stretch();
+            case "content" -> Length.content();
+            default -> token.startsWith("fit-content(") && token.endsWith(")")
+                ? Length.fitContent(length(token.substring(12, token.length() - 1)))
+                : length(token);
+        };
     }
 
     List<GcssDeclaration> readDeclarations(GcssSource source, boolean inRule) {
@@ -206,8 +217,8 @@ public final class GcssParser {
         entry("position", (s, v) -> s.position(keyword(Position.class, v))),
         entry("contain", (s, v) -> s.contain(contain(v))),
         entry("box-sizing", (s, v) -> s.boxSizing(keyword(BoxSizing.class, v))),
-        entry("width", (s, v) -> s.width(dimension(v))),
-        entry("height", (s, v) -> s.height(dimension(v))),
+        entry("width", (s, v) -> s.width(parseLength(v))),
+        entry("height", (s, v) -> s.height(parseLength(v))),
         entry("min-width", (s, v) -> s.minWidth(length(v))),
         entry("min-height", (s, v) -> s.minHeight(length(v))),
         entry("max-width", (s, v) -> s.maxWidth(length(v))),
@@ -248,7 +259,7 @@ public final class GcssParser {
             default -> keyword(FlexWrap.class, v);
         })),
         entry("flex-line-count", (s, v) -> s.flexLineCount(Integer.parseInt(v))),
-        entry("flex-basis", (s, v) -> s.flexBasis(dimension(v))),
+        entry("flex-basis", (s, v) -> s.flexBasis(parseLength(v))),
         entry("flex-grow", (s, v) -> s.flexGrow(number(v))),
         entry("flex-shrink", (s, v) -> s.flexShrink(number(v))),
         entry("align-items", (s, v) -> s.alignItems(align(v))),
@@ -317,20 +328,6 @@ public final class GcssParser {
     }
 
     private static Length length(String value) { return GcssUnits.length(value); }
-
-    private static Length dimension(String value) {
-        String unit = value.toLowerCase(Locale.ROOT);
-        return switch (unit) {
-            case "min-content" -> Length.minContent();
-            case "max-content" -> Length.maxContent();
-            case "fit-content" -> Length.fitContent();
-            case "stretch" -> Length.stretch();
-            case "content" -> Length.content();
-            default -> unit.startsWith("fit-content(") && unit.endsWith(")")
-                ? Length.fitContent(length(unit.substring(12, unit.length() - 1).strip()))
-                : length(value);
-        };
-    }
 
     private static Length[] lengths(String value, int max) {
         List<String> parts = splitValues(value);

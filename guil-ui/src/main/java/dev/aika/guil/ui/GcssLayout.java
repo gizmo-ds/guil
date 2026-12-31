@@ -162,32 +162,31 @@ final class GcssLayout {
                     case "auto-fill" -> GridTemplate.autoFill(group);
                     default -> GridTemplate.repeat(Integer.parseInt(count), group);
                 };
-            } else entries[i] = GridTemplate.track(track(token, true));
+            } else entries[i] = GridTemplate.track(track(token));
         }
         return GridTemplate.of(entries);
     }
 
-    private static Track track(String token, boolean allowMinmax) {
+    private static Track track(String token) {
+        if (token.startsWith("minmax(") && token.endsWith(")")) {
+            var args = new GcssSource(token.substring(7, token.length() - 1));
+            String min = args.readUntil(",");
+            if (!args.take(',')) throw new IllegalArgumentException("Expected minmax(min, max)");
+            String max = args.readUntil(",");
+            if (!args.atEnd()) throw new IllegalArgumentException("Expected minmax(min, max)");
+            return Track.minmax(trackSize(min), trackSize(max));
+        }
+        if (token.startsWith("fit-content(") && token.endsWith(")")) {
+            return Track.fitContent(GcssUnits.length(token.substring(12, token.length() - 1)));
+        }
+        return trackSize(token);
+    }
+
+    private static Track trackSize(String token) {
         if (token.endsWith("fr")) return Track.fr(GcssParser.number(token.substring(0, token.length() - 2)));
         if (token.equals("auto")) return Track.auto();
         if (token.equals("min-content")) return Track.minContent();
         if (token.equals("max-content")) return Track.maxContent();
-        if (token.startsWith("fit-content(") && token.endsWith(")")) {
-            return Track.fitContent(GcssUnits.length(token.substring(12, token.length() - 1).strip()));
-        }
-        if (allowMinmax && token.startsWith("minmax(") && token.endsWith(")")) {
-            int depth = 0;
-            for (int i = 7; i < token.length() - 1; i++) {
-                char c = token.charAt(i);
-                if (c == '(') depth++;
-                else if (c == ')') depth--;
-                else if (c == ',' && depth == 0) {
-                    return Track.minmax(track(token.substring(7, i).strip(), false),
-                        track(token.substring(i + 1, token.length() - 1).strip(), false));
-                }
-            }
-            throw new IllegalArgumentException("Expected minmax(min, max)");
-        }
         Length size = GcssUnits.length(token);
         if (size.isPercent()) return Track.percent(size.percent());
         if (size.isPx()) return Track.px(size.pixels());

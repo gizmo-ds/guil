@@ -98,7 +98,9 @@ class GcssLayoutTest {
                 GridTemplate.track(Track.minmax(Track.px(20), Track.fr(1)))))), grid.style().layoutStyle().rowTemplate());
         }
         for (String invalid : new String[]{"repeat(0, 1fr)", "repeat(2, repeat(3, 1px))", "minmax(1fr, 10px)",
-            "repeat(auto-fill, 1fr)", "1fr repeat(auto-fit, 2px)"}) {
+            "repeat(auto-fill, 1fr)", "1fr repeat(auto-fit, 2px)", "minmax(0, minmax(0, 1fr))",
+            "minmax(1px, 2px, 3px)", "minmax(1px)", "minmax(0, fit-content(5px))", "fit-content(-1%)",
+            "-1fr", "1e99fr", "1ffr", "1 fr", "0x1p0fr"}) {
             assertThrows(IllegalArgumentException.class, () -> new GcssParser().strict(true).parse(
                 "row { grid-template-columns: " + invalid + " }"));
         }
@@ -117,6 +119,19 @@ class GcssLayoutTest {
         for (String invalid : new String[]{"calc(2px * 3px)", "calc(20% / 0)", "min(2, 3px)",
             "clamp(1px, 2px)", "calc(5px+2px)", "min(10px,)"}) {
             assertThrows(IllegalArgumentException.class, () -> GcssParser.parseLength(invalid));
+        }
+    }
+
+    @Test
+    void lengthParsingValidatesNumbersAndBoundsExpressionSize() {
+        assertEquals(Length.px(-15), GcssParser.parseLength(" -1.5E1PX "));
+        assertEquals(GridTemplate.of(GridTemplate.track(Track.fr(0.5f))), GcssLayout.tracks("5E-1Fr"));
+        assertEquals(Length.px(1), GcssParser.parseLength("calc(".repeat(32) + "1px" + ")".repeat(32)));
+        assertEquals(Length.px(255), GcssParser.parseLength("calc(" + "1px + ".repeat(254) + "1px)"));
+        for (String value : new String[]{null, "", "12", "1fr", "1e99px", "10 px", "(10px)", "fit-content(auto)",
+            "fit-content(-1px)", "calc(2)", "calc(".repeat(33) + "1px" + ")".repeat(33),
+            "calc(" + "1px + ".repeat(255) + "1px)"}) {
+            assertThrows(IllegalArgumentException.class, () -> GcssParser.parseLength(value), value);
         }
     }
 
@@ -141,6 +156,19 @@ class GcssLayoutTest {
             assertEquals(Length.px(15), resized.paddingBottom());
             root.style("font-size: 30px");
             assertEquals(Length.px(80), child.style().layoutStyle().width());
+        }
+    }
+
+    @Test
+    void nestedLengthsAndTracksUseCurrentMetrics() {
+        try (var scope = GcssUnits.enter(new GcssUnits.Context(20, 12, 7, 400, 200, false))) {
+            String limit = "FIT-content(calc(max(1em, 1rem + 2ch) + min(10vw, 15vh) + 25%))";
+            Length expected = Length.calc(56, 25);
+            assertEquals(Length.fitContent(expected), GcssParser.parseLength(limit));
+            String track = "minmax(clamp(1em, 10vmin + 1ch, 10vmax), calc(50% - 1rem))";
+            assertEquals(GridTemplate.of(GridTemplate.track(Track.minmax(Track.px(27), Track.calc(Length.calc(-12, 50)))),
+                GridTemplate.track(Track.fitContent(expected))), GcssLayout.tracks(track + " " + limit));
+            assertThrows(IllegalArgumentException.class, () -> GcssUnits.length(limit));
         }
     }
 

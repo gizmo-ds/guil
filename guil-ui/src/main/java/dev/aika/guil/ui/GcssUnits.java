@@ -45,7 +45,7 @@ final class GcssUnits {
     }
 
     static Length length(String value) {
-        String token = value.toLowerCase(Locale.ROOT);
+        String token = value.strip().toLowerCase(Locale.ROOT);
         if (token.equals("auto")) return Length.AUTO;
         Matcher matcher = DIMENSION.matcher(token);
         if (matcher.matches()) {
