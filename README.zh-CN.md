@@ -80,20 +80,20 @@ runtime.render(canvas);
 
 ### Java 布局引擎耗时对比
 
-Grid 示例中，GUIL 的首次布局耗时比 taffy-java 少 **61.5%**，单叶重排少 **83.2%**。Flexbox 组中，GUIL 和 Yoga 的首次布局耗时接近，Yoga 的单叶重排快约 6 µs。
+在 Grid 和 Flexbox 两组示例中，GUIL 的首次布局耗时比 taffy-java 分别少 **34.1%** 和 **34.9%**，单叶重排耗时均少约 **15%**。Flexbox 组中，Yoga 的单叶重排比 GUIL 快约 4 µs。
 
-[GUIL `c5d1a96`](https://github.com/gizmo-ds/guil/tree/c5d1a967d9325eca56354a878960adec0ef13c02/guil-layout) · [vfyjxf/taffy-java `b594b52`](https://github.com/vfyjxf/taffy-java/tree/b594b52da83f60ca2b48db4d8b30e6889107c903) · [AppliedEnergistics/yoga `6e419a3`](https://github.com/AppliedEnergistics/yoga/tree/6e419a3e407469e02fadbda6eb1ccce88b626318)
+[GUIL `703e71b`](https://github.com/gizmo-ds/guil/tree/703e71bee98c66fe8ce487caf801323b47a8d01c/guil-layout) · [vfyjxf/taffy-java `b27a968`](https://github.com/vfyjxf/taffy-java/tree/b27a968e014f65a7d6277f04aba5c2857cdc6a7d) · [AppliedEnergistics/yoga `6e419a3`](https://github.com/AppliedEnergistics/yoga/tree/6e419a3e407469e02fadbda6eb1ccce88b626318)
 
 | 布局 | 耗时（越低越好） | GUIL | taffy-java | Yoga |
 | --- | --- | ---: | ---: | ---: |
-| Grid | 首次布局 (µs/op) | 256.20 | 665.23 | — |
-| Grid | 单叶重排 (µs/op) | 82.14 | 488.96 | — |
-| Grid | 无变更调用 (ns/op) | 8.32 | 8,442.70 | — |
-| Grid | 建树 (µs/op) | 16.46 | 22.26 | — |
-| Flexbox | 首次布局 (µs/op) | 268.09 | 534.87 | 267.16 |
-| Flexbox | 单叶重排 (µs/op) | 36.22 | 92.66 | 30.50 |
-| Flexbox | 无变更调用 (ns/op) | 8.09 | 9,230.74 | 56.71 |
-| Flexbox | 建树 (µs/op) | 15.22 | 24.83 | 30.25 |
+| Grid | 首次布局 (µs/op) | 241.37 | 366.27 | — |
+| Grid | 单叶重排 (µs/op) | 77.02 | 90.35 | — |
+| Grid | 无变更调用 (ns/op) | 8.14 | 10.17 | — |
+| Grid | 建树 (µs/op) | 17.76 | 18.93 | — |
+| Flexbox | 首次布局 (µs/op) | 250.58 | 384.98 | 260.37 |
+| Flexbox | 单叶重排 (µs/op) | 33.15 | 38.98 | 29.05 |
+| Flexbox | 无变更调用 (ns/op) | 8.81 | 10.46 | 54.30 |
+| Flexbox | 建树 (µs/op) | 14.94 | 20.02 | 32.31 |
 
 两组都有 24 张卡片。Grid 组有 133 个节点（1280 × 720），Flexbox 组有 141 个节点（1280 × 960）。Yoga 不支持 Grid。每组核对了 129 次布局，各引擎的节点位置和尺寸在像素取整后完全一致。
 

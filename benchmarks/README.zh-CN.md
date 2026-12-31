@@ -8,7 +8,7 @@
 bash benchmarks/run.sh
 ```
 
-脚本将当前检出的 `guil-layout` 源码与 [taffy-java](https://github.com/vfyjxf/taffy-java/tree/b594b52da83f60ca2b48db4d8b30e6889107c903)、[Yoga](https://github.com/AppliedEnergistics/yoga/tree/6e419a3e407469e02fadbda6eb1ccce88b626318) 一起编译。[downloads.lock](downloads.lock) 固定了上游源码包和 Maven 依赖的下载地址与 SHA-256。下载文件缓存在 `benchmarks/build/downloads/`。对照测试独立于 Gradle 构建。
+脚本将当前检出的 `guil-layout` 源码与 [taffy-java](https://github.com/vfyjxf/taffy-java/tree/b27a968e014f65a7d6277f04aba5c2857cdc6a7d)、[Yoga](https://github.com/AppliedEnergistics/yoga/tree/6e419a3e407469e02fadbda6eb1ccce88b626318) 一起编译。[downloads.lock](downloads.lock) 固定了上游源码包和 Maven 依赖的下载地址与 SHA-256。下载文件缓存在 `benchmarks/build/downloads/`。对照测试独立于 Gradle 构建。
 
 只验证布局时运行 `bash benchmarks/run.sh --verify-only`。完整测试结束后，可用 `python3 benchmarks/report.py benchmarks/build/results.json` 重新生成结果表。
 
@@ -31,6 +31,6 @@ bash benchmarks/run.sh
 
 ## 测试环境
 
-AMD Ryzen 7 5700X、Fedora Linux 45 x86-64、内核 `7.3.8-300.fc45.x86_64`、Temurin `17.0.21.1+2`、G1 GC。本次运行使用 `taskset -c 2,4,5,6 bash benchmarks/run.sh`。在其他机器上可省略 `taskset` 或调整 CPU 编号。
+AMD Ryzen 7 5700X、Fedora Linux 45 x86-64、内核 `7.3.11-300.fc45.x86_64`、Temurin `17.0.21.1+2`、G1 GC。本次运行使用 `taskset -c 2,4,5,6 bash benchmarks/run.sh`。在其他机器上可省略 `taskset` 或调整 CPU 编号。
 
 JMH 1.37 为每项测试启动 2 个 JVM，每个 JVM 使用 1 个工作线程和固定的 512 MiB 堆，预热 5 × 600 ms，测量 6 × 500 ms。[汇总脚本](report.py) 从原始 JSON 中读取 12 次迭代的平均耗时，取其中位数。`cached` 用 ns/op，其余场景用 µs/op。
