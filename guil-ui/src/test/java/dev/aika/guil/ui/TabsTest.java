@@ -394,8 +394,8 @@ class TabsTest {
         UiNode shared = fixed(10, 10);
         assertThrows(IllegalArgumentException.class,
             () -> new Tabs(new Tabs.Tab("a", shared), new Tabs.Tab("b", shared)));
-
-        Tabs tabs = new Tabs(new Tabs.Tab("a", fixed(10, 10)));
+        // A rejected page list must leave the caller's node available for reuse.
+        Tabs tabs = new Tabs(new Tabs.Tab("a", shared));
         assertThrows(IndexOutOfBoundsException.class, () -> tabs.selectedIndex(1));
         assertThrows(IndexOutOfBoundsException.class, () -> tabs.selectedIndex(-1));
     }

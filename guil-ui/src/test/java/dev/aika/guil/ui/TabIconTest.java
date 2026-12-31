@@ -46,6 +46,23 @@ class TabIconTest {
     }
 
     @Test
+    void relabelingKeepsTheOriginalIconAndPageAfterTheCallerReusesItsTabArray() {
+        List<PaintContext> icons = new ArrayList<>();
+        UiNode page = Ui.text("Page");
+        Tabs.Tab[] pages = {new Tabs.Tab("One", Ui.text("First")), new Tabs.Tab("Two", page, icons::add)};
+        Tabs tabs = Ui.tabs(pages).theme(THEME);
+        pages[1] = new Tabs.Tab("Other", Ui.text("Replacement"));
+        tabs.label(1, "New").selectedIndex(1);
+        try (UiRuntime runtime = new UiRuntime(scope -> tabs, HOST, 180, 90)) {
+            runtime.render(new Canvas());
+            assertEquals(1, icons.size());
+            assertFalse(page.bounds().isEmpty());
+            assertEquals(1, tabs.selectedIndex());
+            assertEquals("New", ((TextNode) tabs.children().get(0).children().get(1).children().get(1)).text());
+        }
+    }
+
+    @Test
     void tabPartsOverrideMetricsAndIndicatorMovesWithoutPaintingOtherTabs() {
         List<PaintContext> icons = new ArrayList<>();
         UiNode page = Ui.text("Page");
