@@ -950,7 +950,7 @@ public class UiNode {
             throw new IllegalArgumentException("Popup coordinates must be finite");
         }
         UiRect viewport = owner.viewport();
-        UiOverlay popup = owner.showModal(Ui.column(), (int) Math.floor(hostX - viewport.left()),
+        UiOverlay popup = owner.showModal(container(false), (int) Math.floor(hostX - viewport.left()),
             (int) Math.floor(hostY - viewport.top()));
         try {
             popup.clampToViewport = true;

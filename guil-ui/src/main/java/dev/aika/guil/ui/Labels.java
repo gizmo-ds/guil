@@ -14,8 +14,8 @@ final class Labels {
 
     static UiNode create(TextContent label, boolean wrap, TextHorizontalAlign align) {
         Objects.requireNonNull(label, "label must not be null");
-        return label instanceof HostText host ? Ui.hostText(host).wrap(wrap).align(align)
-            : Ui.richText((RichText) label).wrap(wrap).align(align);
+        return label instanceof HostText host ? new HostTextNode(host).wrap(wrap).align(align)
+            : new TextNode((RichText) label, wrap).align(align);
     }
 
     static <T> Function<T, RichText> plain(Function<? super T, String> formatter) {
@@ -33,11 +33,11 @@ final class Labels {
         UiNode next;
         if (current instanceof TextNode text) {
             if (label instanceof RichText rich) return text.richText(rich);
-            next = Ui.hostText((HostText) label).align(text.align()).wrap(text.wrap()).scale(text.scale());
+            next = new HostTextNode((HostText) label).align(text.align()).wrap(text.wrap()).scale(text.scale());
         } else {
             HostTextNode text = (HostTextNode) current;
             if (label instanceof HostText host) return text.text(host);
-            next = Ui.richText((RichText) label).align(text.align()).wrap(text.wrap()).scale(text.scale());
+            next = new TextNode((RichText) label, text.wrap()).align(text.align()).scale(text.scale());
         }
         next.style(current.baseStyle());
         if (current.partOwner != null) next.partOf(current.partOwner, current.partName);

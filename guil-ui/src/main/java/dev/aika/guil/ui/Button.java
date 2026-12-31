@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /** A focusable, primary-pointer and keyboard-activatable button control. */
-public sealed class Button extends FluentNode<Button> permits IndicatorButton, Dropdown.Option {
+public class Button extends FluentNode<Button> {
     @Override
     Button self() { return this; }
 
@@ -48,7 +48,7 @@ public sealed class Button extends FluentNode<Button> permits IndicatorButton, D
     }
 
     /**
-     * Replaces the click listener. On a {@link Dropdown} or {@link CycleButton} trigger,
+     * Replaces the click listener. On a menu or cycling trigger,
      * the listener runs after the menu opens or the selection advances.
      */
     @Override

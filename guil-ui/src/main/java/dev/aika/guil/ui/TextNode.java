@@ -433,6 +433,21 @@ public final class TextNode extends TextLeaf<TextNode> {
         return preparedRtlOffsets[line] = rtlOffsets(preparedLines.get(line), preparedSpanWidths[line], preparedLineWidths[line]);
     }
 
+    // TeaVM has no java.text.Bidi. Use one writing direction per hard line,
+    // keeping digits and Latin text in logical left-to-right order.
+    static boolean writesRtl(String text, int start, int end) {
+        for (int i = start; i < end;) {
+            int cp = text.codePointAt(i);
+            if (Character.isLetter(cp)) {
+                return (cp >= 0x590 && cp <= 0x8ff) || (cp >= 0xfb1d && cp <= 0xfdff)
+                    || (cp >= 0xfe70 && cp <= 0xfefc) || (cp >= 0x10800 && cp <= 0x10fff)
+                    || (cp >= 0x1e800 && cp <= 0x1eeff);
+            }
+            i += Character.charCount(cp);
+        }
+        return false;
+    }
+
     // Keep each span intact for host shaping. Place spans from the right, then lay out adjacent
     // Latin/number spans (including intervening punctuation) as one left-to-right run.
     static int[] rtlOffsets(List<TextSpan> spans, int[] widths, int right) {
@@ -443,7 +458,7 @@ public final class TextNode extends TextLeaf<TextNode> {
                 right -= widths[i];
                 offsets[i] = right;
                 String text = spans.get(i).text();
-                if (!TextEditing.writesRtl(text, 0, text.length())) {
+                if (!writesRtl(text, 0, text.length())) {
                     if (hasLetterOrDigit(text)) {
                         if (firstLtr < 0) firstLtr = i;
                         lastLtr = i;

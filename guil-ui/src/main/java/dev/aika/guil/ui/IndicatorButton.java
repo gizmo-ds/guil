@@ -8,7 +8,7 @@ import dev.aika.guil.Node;
 import java.util.List;
 
 /** A shrinkable label followed by an optional indicator in the button's interaction state. */
-public abstract sealed class IndicatorButton extends Button permits Dropdown.Trigger, CycleButton.Trigger {
+public abstract class IndicatorButton extends Button {
     private final String ltrGlyph;
     private final String rtlGlyph;
     private final Slot slot;

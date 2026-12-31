@@ -18,22 +18,8 @@ final class TextEditing {
     private TextEditing() {
     }
 
-    // TeaVM has no java.text.Bidi. Use one writing direction per hard line,
-    // keeping digits and Latin text in logical left-to-right order.
-    static boolean writesRtl(String text, int start, int end) {
-        for (int i = start; i < end; i = nextBoundary(text, i)) {
-            int cp = text.codePointAt(i);
-            if (Character.isLetter(cp)) {
-                return (cp >= 0x590 && cp <= 0x8ff) || (cp >= 0xfb1d && cp <= 0xfdff)
-                    || (cp >= 0xfe70 && cp <= 0xfefc) || (cp >= 0x10800 && cp <= 0x10fff)
-                    || (cp >= 0x1e800 && cp <= 0x1eeff);
-            }
-        }
-        return false;
-    }
-
     static UiKey logicalArrow(UiKey key, String text, int start, int end) {
-        if (!writesRtl(text, start, end)) return key;
+        if (!TextNode.writesRtl(text, start, end)) return key;
         return key == UiKey.LEFT ? UiKey.RIGHT : UiKey.LEFT;
     }
 
@@ -192,7 +178,7 @@ final class TextEditing {
                 return rtl ? width() - x : x;
             }
             int prefix = Math.round(prefixWidth(index - start));
-            return rtl && !writesRtl(text, 0, text.length()) ? width() - prefix : prefix;
+            return rtl && !TextNode.writesRtl(text, 0, text.length()) ? width() - prefix : prefix;
         }
 
         private float prefixWidth(int end) {
@@ -209,7 +195,7 @@ final class TextEditing {
                 int index = layout.indexAt((float) ((rtl ? width() - distance : distance) / scale));
                 return start + floorBoundary(text, Math.max(0, Math.min(text.length(), index)));
             }
-            if (rtl && !writesRtl(text, 0, text.length())) distance = width() - distance;
+            if (rtl && !TextNode.writesRtl(text, 0, text.length())) distance = width() - distance;
             int best = 0;
             double nearest = Math.abs(distance);
             for (int index = 0; index < text.length();) {

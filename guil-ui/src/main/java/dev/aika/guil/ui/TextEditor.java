@@ -10,9 +10,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/** Shared state, configuration, and editing primitives for {@link TextField} and {@link TextArea}. */
-public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentNode<S>
-        permits TextField, TextArea {
+/** Shared state, configuration, and editing primitives for single- and multiline editors. */
+public abstract class TextEditor<S extends TextEditor<S>> extends FluentNode<S> {
     static final long CARET_BLINK_NANOS = 500_000_000L;
 
     // Store only the changed range, not a copy of the entire document per keystroke.
