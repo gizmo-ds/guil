@@ -9,6 +9,7 @@ import dev.aika.guil.ui.Easing;
 import dev.aika.guil.ui.Element;
 import dev.aika.guil.ui.Keyframes;
 import dev.aika.guil.ui.Motion;
+import dev.aika.guil.ui.MotionPreference;
 import dev.aika.guil.ui.Presence;
 import dev.aika.guil.ui.State;
 import dev.aika.guil.ui.Transition;
@@ -19,6 +20,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.time.Duration;
+import java.util.List;
 
 final class AnimationDemoScreen extends DemoScreen {
     private static final int TEXT = 0xFFFFFFFF;
@@ -70,6 +72,8 @@ final class AnimationDemoScreen extends DemoScreen {
 
             return Ui.column(
                 Ui.text("Animation").style(style -> style.textColor(TEXT)),
+                Ui.cycleButton(List.of(MotionPreference.values()), mode -> "Motion: " + mode)
+                    .onChange(mode -> runtime().motionPreference(mode)),
                 bar,
                 Ui.text(hp, value -> String.valueOf(Math.round(clampHp(value))))
                     .style(style -> style.textColor(TEXT))

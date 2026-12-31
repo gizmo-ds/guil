@@ -79,7 +79,7 @@ public final class GcssStyleSheet {
         ruleCount = readRules(parser, source, null, 0, 0);
     }
 
-    private int readRules(GcssParser parser, GcssSource source, Predicate<UiRect> condition, int depth, int order) {
+    private int readRules(GcssParser parser, GcssSource source, Predicate<UiRuntime> condition, int depth, int order) {
         while (true) {
             var mark = source.mark();
             try {
@@ -102,8 +102,7 @@ public final class GcssStyleSheet {
                     switch (header.substring(0, end).toLowerCase(Locale.ROOT)) {
                         case "@media" -> {
                             if (depth >= 64) throw source.error("Too many nested media queries");
-                            Predicate<UiRect> query = mediaQuery(argument);
-                            viewport = true;
+                            Predicate<UiRuntime> query = mediaQuery(argument);
                             order = readRules(parser, source, condition == null ? query : condition.and(query), depth + 1, order);
                         }
                         case "@keyframes" -> {
@@ -145,34 +144,48 @@ public final class GcssStyleSheet {
     private static final Pattern FEATURE = Pattern.compile(
         "\\(\\s*(?:(min|max)-)?(width|height)\\s*:\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)(px)?\\s*\\)");
 
-    private static Predicate<UiRect> mediaQuery(String argument) {
-        Predicate<UiRect> alternatives = null;
+    private static final Pattern MOTION = Pattern.compile(
+        "\\(\\s*prefers-reduced-motion\\s*:\\s*(reduce|no-preference)\\s*\\)");
+
+    private Predicate<UiRuntime> mediaQuery(String argument) {
+        Predicate<UiRuntime> alternatives = null;
         for (String branch : argument.toLowerCase(Locale.ROOT).split(",", -1)) {
-            Predicate<UiRect> query = null;
+            Predicate<UiRuntime> query = null;
             String[] terms = branch.strip().split("\\band\\b", -1);
             for (int i = 0; i < terms.length; i++) {
                 String term = terms[i].strip();
                 if (i == 0 && (term.equals("screen") || term.equals("all"))) {
-                    query = rect -> true;
+                    query = runtime -> true;
                     continue;
                 }
-                var feature = FEATURE.matcher(term);
-                if (!feature.matches()) throw new IllegalArgumentException("Invalid media feature: " + term);
-                double value = Double.parseDouble(feature.group(3));
-                if (!Double.isFinite(value) || value != 0 && feature.group(4) == null) {
-                    throw new IllegalArgumentException("Expected a pixel length in " + term);
-                }
-                boolean width = feature.group(2).equals("width");
-                boolean min = "min".equals(feature.group(1)), max = "max".equals(feature.group(1));
-                Predicate<UiRect> test = rect -> {
-                    int size = width ? rect.width() : rect.height();
-                    return min ? size >= value : max ? size <= value : size == value;
-                };
+                Predicate<UiRuntime> test = mediaFeature(term);
                 query = query == null ? test : query.and(test);
             }
             alternatives = alternatives == null ? query : alternatives.or(query);
         }
         return alternatives;
+    }
+
+    private Predicate<UiRuntime> mediaFeature(String term) {
+        var motion = MOTION.matcher(term);
+        if (motion.matches()) {
+            boolean reduce = motion.group(1).equals("reduce");
+            return runtime -> (runtime.motionPreference() != MotionPreference.FULL) == reduce;
+        }
+        var feature = FEATURE.matcher(term);
+        if (!feature.matches()) throw new IllegalArgumentException("Invalid media feature: " + term);
+        double value = Double.parseDouble(feature.group(3));
+        if (!Double.isFinite(value) || value != 0 && feature.group(4) == null) {
+            throw new IllegalArgumentException("Expected a pixel length in " + term);
+        }
+        viewport = true;
+        boolean width = feature.group(2).equals("width");
+        boolean min = "min".equals(feature.group(1)), max = "max".equals(feature.group(1));
+        return runtime -> {
+            UiRect rect = runtime.viewport();
+            int size = width ? rect.width() : rect.height();
+            return min ? size >= value : max ? size <= value : size == value;
+        };
     }
 
     GcssEffects.Frames keyframes(String name, UiNode node) {
@@ -185,8 +198,8 @@ public final class GcssStyleSheet {
         return null;
     }
 
-    static boolean applies(Predicate<UiRect> condition, UiNode node) {
-        return condition == null || node.runtime != null && condition.test(node.runtime.viewport());
+    static boolean applies(Predicate<UiRuntime> condition, UiNode node) {
+        return condition == null || node.runtime != null && condition.test(node.runtime);
     }
 
     boolean siblings() { return stateIndex.structural(); }
@@ -232,6 +245,6 @@ public final class GcssStyleSheet {
         }
     }
 
-    private record Keyframes(Predicate<UiRect> condition, GcssEffects.Frames frames) { }
-    private record Rule(GcssSelector selector, List<GcssDeclaration> declarations, int order, Predicate<UiRect> condition) { }
+    private record Keyframes(Predicate<UiRuntime> condition, GcssEffects.Frames frames) { }
+    private record Rule(GcssSelector selector, List<GcssDeclaration> declarations, int order, Predicate<UiRuntime> condition) { }
 }

@@ -14,6 +14,33 @@ class RuntimeHostApiTest {
     private static final UiHost HOST = () -> text -> new Size(text.length() * 6, 8);
 
     @Test
+    void motionFollowsTheHostUnlessOverriddenEvenWhenTheValuesInitiallyMatch() {
+        var preference = new AtomicReference<>(MotionPreference.REDUCED);
+        UiHost host = new UiHost() {
+            @Override public TextMeasurer textMeasurer() { return HOST.textMeasurer(); }
+            @Override public MotionPreference motionPreference() { return preference.get(); }
+        };
+        UiNode child = Ui.text("child");
+        assertEquals(MotionPreference.FULL, child.motionPreference());
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(child), host, 100, 100);
+             UiOverlay overlay = runtime.showOverlay(Ui.column(), 0, 0)) {
+            assertEquals(MotionPreference.REDUCED, child.motionPreference());
+            runtime.motionPreference(MotionPreference.REDUCED);
+            preference.set(MotionPreference.OFF);
+            runtime.invalidateMotionPreference();
+            assertEquals(MotionPreference.REDUCED, runtime.motionPreference());
+            runtime.motionPreference(null);
+            assertEquals(MotionPreference.OFF, child.motionPreference());
+            assertEquals(MotionPreference.OFF, overlay.root().motionPreference());
+            preference.set(MotionPreference.FULL);
+            runtime.invalidateMotionPreference();
+            assertEquals(MotionPreference.FULL, child.motionPreference());
+            runtime.motionPreference(MotionPreference.OFF);
+        }
+        assertEquals(MotionPreference.FULL, child.motionPreference());
+    }
+
+    @Test
     void mountedTracksRuntimeOwnershipRegardlessOfVisibilityOrInputEligibility() {
         Button disabled = Ui.button("disabled").disabled(true);
         UiNode hidden = Ui.text("hidden");

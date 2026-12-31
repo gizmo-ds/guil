@@ -31,6 +31,8 @@ public final class UiRuntime implements AutoCloseable {
     private Set<MotionTrack> partMotions;
     private final List<UiNode> geometryUpdates = new ArrayList<>();
     private Direction defaultDirection;
+    private MotionPreference motionPreference;
+    private boolean motionOverridden;
     private UiTheme theme;
     GcssStyleSheet styleSheet;
     UiNode rebinding;
@@ -81,6 +83,7 @@ public final class UiRuntime implements AutoCloseable {
         viewport = viewportRect(x, y, width, height);
         this.host = host;
         defaultDirection = readDefaultDirection();
+        motionPreference = readMotionPreference();
         textMeasurer = Objects.requireNonNull(host.textMeasurer(), "UiHost.textMeasurer() must not return null");
         theme = Objects.requireNonNull(host.theme(), "UiHost.theme() must not return null");
         scope = new RuntimeScope(this);
@@ -514,6 +517,46 @@ public final class UiRuntime implements AutoCloseable {
         if (closed || focused == null) return false;
         if (phase == PHASE_IDLE) ensureGeometryReady();
         return focused != null && canFocus(focused) && focused.capturesTextInput();
+    }
+
+    private MotionPreference readMotionPreference() {
+        return Objects.requireNonNull(host.motionPreference(), "UiHost.motionPreference() must not return null");
+    }
+
+    /** Effective motion preference for the whole tree, including overlays. */
+    public MotionPreference motionPreference() { checkThread(); return motionPreference; }
+
+    /** Overrides the host preference without remounting. Pass {@code null} to follow the host again. */
+    public void motionPreference(MotionPreference preference) {
+        checkOverlayMutation();
+        MotionPreference next = preference == null ? readMotionPreference() : preference;
+        motionOverridden = preference != null;
+        if (next == motionPreference) return;
+        motionPreference = next;
+        long now = nanoTime();
+        if (next != MotionPreference.FULL) {
+            scope.finishAnimations();
+            if (partMotions != null) {
+                for (MotionTrack track : partMotions) track.finish();
+                partMotions.clear();
+            }
+            // Finishing an exit can detach this layer and other scoped overlays.
+            for (UiOverlay overlay : List.copyOf(overlays)) {
+                if (!overlay.closed && overlay.animation != null) overlay.animation.retarget(now);
+            }
+        }
+        refreshAllGcss();
+        for (UiNode node : visualNodes) {
+            node.visuals.motionPreferenceChanged(next, now);
+            publishVisual(node);
+        }
+        invalidateHover();
+    }
+
+    /** Re-reads the host preference unless this runtime has an explicit override. */
+    public void invalidateMotionPreference() {
+        checkOverlayMutation();
+        if (!motionOverridden) motionPreference(null);
     }
 
     private Direction readDefaultDirection() {

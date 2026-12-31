@@ -91,6 +91,24 @@ final class MotionTrack {
         finishAt(newValue);
     }
 
+    /** Stops sampling without changing the current value or the saved target. */
+    void stop() {
+        velocity = 0.0;
+        active = false;
+        motion = null;
+        keyframes = null;
+    }
+
+    /** Replaces the destination without exposing it to a subsequent retarget. */
+    void deferTarget(double newTarget) {
+        requireFinite(newTarget, "target");
+        stop();
+        target = newTarget;
+    }
+
+    /** Jumps to the saved destination, including the last frame of a sequence. */
+    void finish() { finishAt(target); }
+
     /** Plays {@code newKeyframes} from the value sampled at {@code now}. */
     void play(Keyframes newKeyframes, long now) {
         Objects.requireNonNull(newKeyframes, "keyframes");
@@ -234,11 +252,8 @@ final class MotionTrack {
     }
 
     private void finishAt(double finalValue) {
+        stop();
         value = finalValue;
-        velocity = 0.0;
-        active = false;
-        motion = null;
-        keyframes = null;
         target = finalValue;
         startValue = finalValue;
         startVelocity = 0.0;

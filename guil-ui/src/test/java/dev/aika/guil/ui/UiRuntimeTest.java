@@ -293,11 +293,8 @@ class UiRuntimeTest {
         };
         UiNode target = Ui.row().style(s -> s.size(20, 20).backgroundColor(0xff112233))
             .styleSheet(GcssStyleSheet.parse("""
-                @keyframes slide {
-                    from { opacity: 0; transform: translateX(0px); }
-                    to { opacity: 1; transform: translateX(40px); }
-                }
-                row { animation: slide 100ms linear forwards; cursor: grab; }
+                row { opacity: 0; transition: opacity 100ms linear, transform 100ms linear; cursor: grab; }
+                row.on { opacity: 1; transform: translateX(40px); }
                 """));
         RecordingCanvas simple = new RecordingCanvas();
         List<Double> alphas = new ArrayList<>();
@@ -309,6 +306,7 @@ class UiRuntimeTest {
             runtime.render(simple);
             assertTrue(simple.fills.isEmpty());
             assertSame(target, runtime.hitTest(1, 1));
+            target.addClass("on");
             now[0] = 50_000_000L;
             runtime.render(transformed);
             assertEquals(List.of(0.5), alphas);

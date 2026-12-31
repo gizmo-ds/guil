@@ -95,14 +95,23 @@ public final class AnimatedOverlay {
             } else {
                 runtime.setOverlayExiting(overlay, false);
             }
-            track.retarget(Visual.EMPTY, transition(enter), now);
         } else {
-            Presence.Step exit = presence.exit();
             runtime.setOverlayExiting(overlay, true);
-            track.retarget(exit == null ? Visual.EMPTY : exit.visual(), transition(exit), now);
         }
-        advance(now);
+        if (overlay != null) retarget(now);
         return this;
+    }
+
+    void retarget(long now) {
+        Presence.Step step = overlay.exiting ? presence.exit() : presence.enter();
+        Visual target = overlay.exiting && step != null ? step.visual() : Visual.EMPTY;
+        MotionPreference preference = runtime.motionPreference();
+        if (overlay.exiting && preference == MotionPreference.REDUCED) {
+            // Fade in place, rather than jumping to the exit transform before fading.
+            target = new Visual(null, null, null, target.opacity(), null);
+        }
+        track.retarget(target, transition(step).forPreference(preference), now);
+        advance(now);
     }
 
     /** Moves this modal in viewport-relative logical coordinates and clears any anchor. */

@@ -42,6 +42,222 @@ class AnimationRuntimeTest {
     }
 
     @Test
+    void reducingMotionFinishesGeometryAndSpringsButKeepsPaintTweensOnTheirClock() {
+        UiNode node = Ui.column().style(s -> s.size(20, 20))
+            .visual(v -> v.backgroundColor(0xff000000))
+            .transition(Transition.all(TWEEN));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(node), host, 100, 100)) {
+            runtime.render(canvas);
+            node.visual(v -> v.translateX(40).scale(2).opacity(0.2).backgroundColor(0xffffffff));
+            runtime.render(canvas);
+            host.millis(50);
+            runtime.render(canvas);
+            assertEquals(20, node.visuals.displayed.x());
+            runtime.motionPreference(MotionPreference.REDUCED);
+            assertEquals(40, node.visuals.displayed.x());
+            assertEquals(2, node.visuals.displayed.zoom());
+            assertSame(node, runtime.hitTest(55, 10));
+            assertEquals(0.6, node.visuals.displayed.alpha(), 1e-6);
+            assertEquals(0xff808080, node.visuals.displayed.backgroundColor());
+            host.millis(75);
+            runtime.render(canvas);
+            assertEquals(0.4, node.visuals.displayed.alpha(), 1e-6);
+            runtime.motionPreference(MotionPreference.OFF);
+            assertEquals(0.2, node.visuals.displayed.alpha());
+            assertEquals(0xffffffff, node.visuals.displayed.backgroundColor());
+            runtime.motionPreference(MotionPreference.REDUCED);
+            node.transition(Transition.all(Motion.spring(Duration.ofMillis(300), 0.2)));
+            node.visual(v -> v.opacity(1).scale(1));
+            runtime.render(canvas);
+            assertEquals(1, node.visuals.displayed.alpha());
+            assertEquals(1, node.visuals.displayed.zoom());
+        }
+    }
+
+    @Test
+    void reducedModalFadesInPlaceAndOffReleasesAnExitingLayerImmediately() {
+        UiNode panel = Ui.column().style(s -> s.size(20, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(), host, 100, 100)) {
+            AnimatedOverlay modal = runtime.animatedModal(() -> panel, 0, 0, Presence.builder()
+                .enter(TWEEN, v -> v.opacity(0).translateY(20))
+                .exit(TWEEN, v -> v.opacity(0).scale(0.5).translateY(20)).build());
+            modal.open(true);
+            host.millis(50);
+            runtime.render(canvas);
+            assertEquals(10, panel.visuals.displayed.y());
+            runtime.motionPreference(MotionPreference.REDUCED);
+            assertEquals(0, panel.visuals.displayed.y());
+            assertEquals(0.5, panel.visuals.displayed.alpha());
+            host.millis(100);
+            modal.open(false);
+            host.millis(150);
+            runtime.render(canvas);
+            assertEquals(0.5, panel.visuals.displayed.alpha());
+            assertEquals(0, panel.visuals.displayed.y());
+            assertEquals(1, panel.visuals.displayed.zoom());
+            runtime.motionPreference(MotionPreference.OFF);
+            assertFalse(runtime.isMounted(panel));
+            modal.open(true);
+            assertTrue(runtime.isMounted(panel));
+            modal.open(false);
+            assertFalse(runtime.isMounted(panel));
+        }
+    }
+
+    @Test
+    void switchStopsAtTheCheckedPositionAndDoesNotStartAnotherSlideWhileReduced() {
+        Switch toggle = Ui.toggleSwitch().thumbMotion(TWEEN);
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(toggle), host, 100, 40)) {
+            UiRect off = toggle.thumbBounds();
+            toggle.checked(true);
+            assertTrue(toggle.isAnimating());
+            runtime.motionPreference(MotionPreference.REDUCED);
+            assertFalse(toggle.isAnimating());
+            assertEquals(toggle.trackBounds().right() - 2, toggle.thumbBounds().right());
+            toggle.checked(false);
+            assertFalse(toggle.isAnimating());
+            assertEquals(off, toggle.thumbBounds());
+        }
+    }
+
+    @Test
+    void onlyOffKeepsTheFocusedCaretVisibleDuringTheBlinkGap() {
+        TextField field = Ui.textField();
+        field.styleSheet(GcssStyleSheet.parse("::part(caret) { background-color: #fedcba; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(field), host, 100, 40)) {
+            runtime.focus(field);
+            runtime.render(canvas);
+            assertTrue(canvas.colors.contains(0xfffedcba));
+            canvas.colors.clear();
+            host.millis(550);
+            runtime.motionPreference(MotionPreference.REDUCED);
+            runtime.render(canvas);
+            assertFalse(canvas.colors.contains(0xfffedcba));
+            runtime.motionPreference(MotionPreference.OFF);
+            runtime.render(canvas);
+            assertTrue(canvas.colors.contains(0xfffedcba));
+        }
+    }
+
+    @Test
+    void downgradeFinishesRunningTracksInOneRenderBatchEvenIfFullReturnsBeforePaint() {
+        var animations = new ArrayList<AnimatedDouble>();
+        var totals = new ArrayList<Double>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            AnimatedDouble tween = scope.animated(0, TWEEN);
+            AnimatedDouble sequence = scope.animated(0, TWEEN);
+            animations.add(tween);
+            animations.add(sequence);
+            return Ui.column().bind(scope.derived(tween, sequence, Double::sum), totals::add);
+        }, host, 100, 100)) {
+            AnimatedDouble tween = animations.get(0);
+            AnimatedDouble sequence = animations.get(1);
+            tween.animateTo(10);
+            sequence.play(Keyframes.of(Keyframes.at(Duration.ZERO, 2), Keyframes.at(Duration.ofMillis(100), 20)));
+            assertEquals(2.0, sequence.get());
+            host.millis(50);
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 2.0, 16.0), totals);
+
+            runtime.motionPreference(MotionPreference.REDUCED);
+            runtime.motionPreference(MotionPreference.FULL);
+            assertEquals(5.0, tween.get());
+            assertEquals(11.0, sequence.get());
+            assertTrue(tween.isAnimating());
+            assertTrue(sequence.isAnimating());
+            runtime.render(canvas);
+            assertEquals(10.0, tween.get());
+            assertEquals(20.0, sequence.get());
+            assertFalse(tween.isAnimating());
+            assertFalse(sequence.isAnimating());
+            assertEquals(List.of(0.0, 2.0, 16.0, 30.0), totals);
+        }
+    }
+
+    @Test
+    void skippedMotionPublishesOnlyTheLastRequestAndSnapStillCancelsImmediately() {
+        var animated = new AtomicReference<AnimatedDouble>();
+        var bound = new ArrayList<Double>();
+        var frames = Keyframes.of(Keyframes.at(Duration.ZERO, 3), Keyframes.at(Duration.ofSeconds(1), 7));
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            animated.set(scope.animated(0, TWEEN));
+            return Ui.column().bind(animated.get(), bound::add);
+        }, host, 100, 100)) {
+            AnimatedDouble value = animated.get();
+            runtime.motionPreference(MotionPreference.REDUCED);
+            value.animateTo(1);
+            value.play(frames);
+            assertThrows(IllegalArgumentException.class, () -> value.animateTo(Double.NaN));
+            assertThrows(NullPointerException.class, () -> value.play(null));
+            assertTrue(value.isAnimating());
+            assertEquals(0.0, value.get());
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 7.0), bound);
+            assertFalse(value.isAnimating());
+
+            runtime.motionPreference(MotionPreference.OFF);
+            value.play(frames);
+            value.animateTo(9);
+            assertEquals(7.0, value.get());
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 7.0, 9.0), bound);
+            value.animateTo(12);
+            value.snapTo(4);
+            assertEquals(4.0, value.get());
+            assertFalse(value.isAnimating());
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 7.0, 9.0, 4.0), bound);
+        }
+    }
+
+    @Test
+    void observerReversalsAfterSwitchingOffWaitForSeparateRenders() {
+        var animated = new AtomicReference<AnimatedDouble>();
+        var bound = new ArrayList<Double>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            AnimatedDouble value = scope.animated(0, TWEEN);
+            animated.set(value);
+            return Ui.column().bind(value, next -> {
+                bound.add(next);
+                if (bound.size() > 1 && bound.size() < 6) value.animateTo(-next);
+            });
+        }, host, 100, 100)) {
+            AnimatedDouble value = animated.get();
+            value.animateTo(10);
+            runtime.motionPreference(MotionPreference.OFF);
+            assertEquals(List.of(0.0), bound);
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 10.0), bound);
+            assertTrue(value.isAnimating());
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 10.0, -10.0), bound);
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 10.0, -10.0, 10.0), bound);
+            assertTrue(value.isAnimating());
+        }
+        assertFalse(animated.get().isAnimating());
+    }
+
+    @Test
+    void newFullMotionReplacesPendingTargetFromLastPublishedValue() {
+        var animated = new AtomicReference<AnimatedDouble>();
+        var bound = new ArrayList<Double>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            animated.set(scope.animated(0, TWEEN));
+            return Ui.column().bind(animated.get(), bound::add);
+        }, host, 100, 100)) {
+            AnimatedDouble value = animated.get();
+            runtime.motionPreference(MotionPreference.OFF);
+            value.animateTo(100);
+            runtime.motionPreference(MotionPreference.FULL);
+            value.animateTo(10);
+            host.millis(50);
+            runtime.render(canvas);
+            assertEquals(List.of(0.0, 5.0), bound);
+        }
+    }
+
+    @Test
     void boundSwitchStartsAtRestAndReversesFromItsRenderedPosition() {
         var checked = new AtomicReference<State<Boolean>>();
         Switch toggle = Ui.toggleSwitch().thumbMotion(TWEEN);

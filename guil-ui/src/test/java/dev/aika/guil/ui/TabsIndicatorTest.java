@@ -73,6 +73,24 @@ class TabsIndicatorTest {
     }
 
     @Test
+    void reducingMotionFinishesTheSlideWithoutForgettingTheConfiguredMotion() {
+        Tabs tabs = tabs("One", "Two").indicatorMotion(TWEEN);
+        try (UiRuntime runtime = mount(tabs, 300, RED)) {
+            tabs.selectedIndex(1);
+            frame(runtime, 50);
+            assertTrue(tabs.isAnimating());
+            runtime.motionPreference(MotionPreference.REDUCED);
+            assertFalse(tabs.isAnimating());
+            assertEquals(tab(tabs, 1).left(), tabs.indicatorBounds().left());
+            tabs.selectedIndex(0);
+            assertFalse(tabs.isAnimating());
+            runtime.motionPreference(null);
+            tabs.selectedIndex(1);
+            assertTrue(tabs.isAnimating());
+        }
+    }
+
+    @Test
     void movesImmediatelyByDefaultAndWhenMotionIsCleared() {
         Tabs tabs = tabs("One", "Two", "Three");
         try (UiRuntime runtime = mount(tabs, 300, RED)) {

@@ -429,7 +429,8 @@ public final class Tabs extends FluentNode<Tabs> {
     /** Starts from the indicator's rendered position, before {@link #selection} changes. */
     private void moveIndicator() {
         // State bindings first run during mount, before there is a position to move from.
-        if (indicatorMotion == null || !laidOut || runtime.isRebinding(this) || headers[selection].bounds.isEmpty()) {
+        if (indicatorMotion == null || !laidOut || motionPreference() != MotionPreference.FULL
+                || runtime.isRebinding(this) || headers[selection].bounds.isEmpty()) {
             stopIndicator();
             return;
         }

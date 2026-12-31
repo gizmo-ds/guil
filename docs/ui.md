@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · English | [简体中文](ui.zh-CN.md) · [Layout](layout.md) · [Minecraft](minecraft.md)
 
-[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [Controls](#controls) · [GCSS](#gcss-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
+[Unstyled controls](#unstyled-controls) · [Host](#connect-a-host) · [Lists & scrolling](#lists-and-scrolling) · [Trees](#trees) · [Split panes](#split-panes) · [Infinite canvas](#infinite-canvas) · [Responsive](#responsive-layout) · [Labels](#styled-labels) · [Controls](#controls) · [GCSS](#gcss-styles) · [Themes](#apply-a-theme) · [RTL](#right-to-left-layout) · [Modals](#modals-and-overlays) · [Input](#input-and-cursors) · [Mounting](#mount-a-subtree) · [Motion](#motion-preferences) · [Transforms](#scale-origin) · [Painting](#wrap-subtree-painting)
 
 ## Unstyled controls
 
@@ -642,6 +642,28 @@ extra.add(remove);
 - Call `mount` on a mounted container outside measurement and painting. Removing a subtree or closing the runtime disposes bindings, stops animations, and runs `scope.onDispose`.
 - Use `parent.replaceChildren(...)` to replace children while keeping retained ones mounted, and `runtime.isMounted(node)` to check ownership.
 - Create subtree-scoped animations with `scope.animated(initialValue, motion)`, then call `animateTo(target)` or `snapTo(target)` (all animation types live in `dev.aika.guil.ui`).
+
+## Motion preferences
+
+`UiHost.motionPreference()` defaults to `MotionPreference.FULL`. When the host setting changes, call `runtime.invalidateMotionPreference()`. You can also override it for one runtime, including its overlays, without remounting:
+
+```java
+runtime.motionPreference(MotionPreference.REDUCED);
+// Later, follow the current host setting again.
+runtime.motionPreference(null);
+```
+
+- `FULL` plays configured animations. `REDUCED` keeps finite opacity and background color tweens, including modal fades. Transforms and control indicators jump to their targets; springs and repeating GCSS animations stop.
+- `OFF` also skips fades and keeps the focused caret steady. Static transforms and tooltip delays still apply.
+- In both modes, `AnimatedDouble.animateTo` and `play` publish only the target or final keyframe on the next `render`. Call `snapTo` for an immediate change. For custom painting and loops, check `runtime.motionPreference()` or `node.motionPreference()` before scheduling more motion.
+
+GCSS matches `@media (prefers-reduced-motion: reduce)` in both `REDUCED` and `OFF`, and `no-preference` in `FULL`. Media rules can supply alternatives but cannot re-enable skipped motion:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+}
+```
 
 ## Scale origin
 

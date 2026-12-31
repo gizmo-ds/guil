@@ -29,8 +29,8 @@ final class GcssStateIndex {
         }
     }
 
-    private record Entry(Candidate candidate, int impact, Predicate<UiRect> condition) { }
-    private record Structure(Candidate candidate, Predicate<UiRect> condition) {
+    private record Entry(Candidate candidate, int impact, Predicate<UiRuntime> condition) { }
+    private record Structure(Candidate candidate, Predicate<UiRuntime> condition) {
         boolean matches(UiNode node, UiNode root) {
             return candidate.matches(node, root) && GcssStyleSheet.applies(condition, node);
         }
@@ -40,12 +40,12 @@ final class GcssStateIndex {
         return index.computeIfAbsent(key, ignored -> new ArrayList<>(1));
     }
 
-    void add(GcssSelector selector, Predicate<UiRect> condition) {
+    void add(GcssSelector selector, Predicate<UiRuntime> condition) {
         if (selector.states() == 0 && !selector.siblings()) return;
         index(selector.subject(), selector.part() == null ? LOCAL : LOCAL | OWNER, null, condition);
     }
 
-    private void index(GcssSelector.Compound part, int impact, Candidate enclosing, Predicate<UiRect> condition) {
+    private void index(GcssSelector.Compound part, int impact, Candidate enclosing, Predicate<UiRuntime> condition) {
         while (part != null) {
             Candidate candidate = null;
             if (part.required() != 0) {

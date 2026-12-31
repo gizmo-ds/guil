@@ -29,6 +29,14 @@ final class NodeVisuals {
         }
     }
 
+    void motionPreferenceChanged(MotionPreference preference, long now) {
+        if (gcss != null) gcss.sample(now);
+        if (track != null && track.active()) {
+            track.retarget(lastTarget, lastTransition.forPreference(preference), now);
+            sampled = track.value();
+        }
+    }
+
     void resolve(UiNode node, UiTheme theme, boolean hovered, boolean pressed, boolean focused, long now) {
         if (gcss != null) gcss.sample(now);
         Visual target = target(node, theme, hovered, pressed, focused);
@@ -39,7 +47,7 @@ final class NodeVisuals {
         } else {
             if (track == null) track = new VisualMotion(lastTarget == null
                 ? target(node, theme, false, false, false) : sampled);
-            track.retarget(target, transition, now);
+            track.retarget(target, transition.forPreference(node.motionPreference()), now);
             sampled = track.value();
         }
         lastTarget = target;

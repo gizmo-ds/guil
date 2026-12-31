@@ -501,6 +501,7 @@ public abstract sealed class TextEditor<S extends TextEditor<S>> extends FluentN
 
     final boolean caretBlinkVisible(PaintContext context) {
         if (!context.focused() || context.disabled()) return false;
+        if (motionPreference() == MotionPreference.OFF) return true;
         long elapsed = context.nanoTime() - lastEditNanos;
         return elapsed < 0 || (elapsed / CARET_BLINK_NANOS) % 2 == 0;
     }

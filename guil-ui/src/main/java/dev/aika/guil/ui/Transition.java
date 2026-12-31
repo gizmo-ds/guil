@@ -53,6 +53,15 @@ public final class Transition {
         return motions.get(Objects.requireNonNull(property, "property"));
     }
 
+    Transition forPreference(MotionPreference preference) {
+        if (preference == MotionPreference.FULL || this == NONE) return this;
+        if (preference == MotionPreference.OFF) return NONE;
+        EnumMap<Property, Motion> reduced = new EnumMap<>(motions);
+        reduced.entrySet().removeIf(entry -> entry.getValue().isSpring()
+            || (entry.getKey() != Property.OPACITY && entry.getKey() != Property.BACKGROUND_COLOR));
+        return reduced.isEmpty() ? NONE : new Transition(reduced);
+    }
+
     @Override
     public boolean equals(Object other) {
         return this == other || (other instanceof Transition that && motions.equals(that.motions));

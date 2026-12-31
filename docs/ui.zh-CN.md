@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](ui.md) | 简体中文 · [布局](layout.zh-CN.md) · [Minecraft](minecraft.zh-CN.md)
 
-[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [无限画布](#无限画布) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [控件](#控件) · [GCSS](#gcss-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [挂载与动画](#动态挂载子树) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
+[无预设样式](#无预设样式的控件) · [接入宿主](#接入宿主) · [列表与滚动](#列表与滚动) · [树形控件](#树形控件) · [分割面板](#分割面板) · [无限画布](#无限画布) · [响应式布局](#响应式布局) · [富文本标签](#富文本标签) · [控件](#控件) · [GCSS](#gcss-样式) · [主题](#应用主题) · [RTL](#从右向左布局) · [弹窗](#弹窗与浮层) · [输入与指针](#输入与指针) · [动态挂载](#动态挂载子树) · [动效偏好](#动效偏好) · [缩放原点](#缩放原点) · [子树渲染](#子树渲染)
 
 ## 无预设样式的控件
 
@@ -642,6 +642,28 @@ extra.add(remove);
 - 在测量和绘制之外对已挂载容器调用 `mount`。移除子树或关闭运行时会自动释放绑定、停止动画并触发 `scope.onDispose`。
 - `parent.replaceChildren(...)` 替换子节点列表并保持保留项挂载；`runtime.isMounted(node)` 检查节点归属。
 - `scope.animated(initialValue, motion)` 创建随子树释放的动画，用 `animateTo(target)` 或 `snapTo(target)` 驱动（动画类型均位于 `dev.aika.guil.ui`）。
+
+## 动效偏好
+
+`UiHost.motionPreference()` 默认为 `MotionPreference.FULL`。宿主设置变化时，调用 `runtime.invalidateMotionPreference()`。也可以只为一个运行时及其浮层指定偏好，无需重新挂载：
+
+```java
+runtime.motionPreference(MotionPreference.REDUCED);
+// 稍后恢复跟随宿主的当前设置。
+runtime.motionPreference(null);
+```
+
+- `FULL` 按原配置播放动画。`REDUCED` 保留有限的透明度和背景色补间，包括弹窗淡入淡出；变换和控件指示器直接到位，停用弹簧动画和重复播放的 GCSS 动画。
+- `OFF` 连淡入淡出也跳过，聚焦时光标常亮。静态变换和工具提示延迟仍然生效。
+- 后两档下，`AnimatedDouble.animateTo` 和 `play` 只在下一次 `render` 发布目标值或末帧值。需要立即更新时用 `snapTo`。自绘动效或循环播放时，先读 `runtime.motionPreference()` 或 `node.motionPreference()`，再决定是否继续驱动动画。
+
+GCSS 的 `@media (prefers-reduced-motion: reduce)` 匹配 `REDUCED` 和 `OFF`，`no-preference` 匹配 `FULL`。媒体查询可以提供替代样式，但不能重新开启被禁用的动效：
+
+```css
+@media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+}
+```
 
 ## 缩放原点
 

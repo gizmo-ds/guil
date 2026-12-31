@@ -13,7 +13,6 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -362,6 +361,46 @@ class GcssStyleSheetTest {
     }
 
     @Test
+    void sharedMotionQueriesMatchEachRuntimeIncludingOpacityAndStateDependencies() {
+        var parser = new GcssParser().strict(true);
+        var sheet = GcssStyleSheet.combine(parser.parse("""
+            row { opacity: 1; }
+            @media (prefers-reduced-motion: no-preference) { row { color: blue; } }
+            """), parser.parse("""
+            @media screen and (min-width: 120px) and (prefers-reduced-motion: reduce) {
+                @media (height: 80px), (height: 100px) {
+                    row { color: red; }
+                    row:hover { background-color: red; }
+                    row { opacity: .5; }
+                }
+            }
+            """));
+        UiNode a = Ui.row().styleSheet(sheet), b = Ui.row().styleSheet(sheet);
+        try (var first = mount(a); var second = mount(b)) {
+            first.motionPreference(MotionPreference.REDUCED);
+            assertEquals(0xffff0000, a.style().textColor());
+            assertEquals(0xff0000ff, b.style().textColor());
+            assertEquals(.5, a.style().property("opacity", Double.class));
+            assertEquals(1.0, b.style().property("opacity", Double.class));
+            assertEquals(0, sheet.stateImpact(b, b, GcssData.HOVER));
+            a.gcssState(GcssData.HOVER, true);
+            assertEquals(0xffff0000, a.style().backgroundColor());
+            first.resize(119, 80);
+            assertNull(a.style().textColor());
+            assertNull(a.style().backgroundColor());
+            assertEquals(1.0, a.style().property("opacity", Double.class));
+            second.motionPreference(MotionPreference.OFF);
+            assertEquals(0xffff0000, b.style().textColor());
+            first.motionPreference(MotionPreference.FULL);
+            assertEquals(0xff0000ff, a.style().textColor());
+            assertEquals(1.0, a.style().property("opacity", Double.class));
+            assertEquals(.5, b.style().property("opacity", Double.class));
+        }
+        assertThrows(IllegalArgumentException.class,
+            () -> parser.parse("@media (prefers-reduced-motion: off) { row { color: blue; } }"));
+    }
+
+    @Test
     void globalViewportRulesUpdateMainTreeAndOverlay() {
         UiNode main = Ui.row();
         UiNode popup = Ui.row();
@@ -376,23 +415,21 @@ class GcssStyleSheetTest {
     }
 
     @Test
-    void mediaKeyframesOverrideEarlierDefinitionsOnlyInMatchingViewports() {
+    void mediaTransitionsOverrideEarlierDurationsOnlyInMatchingViewports() {
         GcssStyleSheet sheet = new GcssParser().strict(true).parse("""
-            @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+            row { transition: opacity 1s linear; }
             @media (max-width: 100px) {
-                @keyframes fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+                row { transition-duration: 200ms; }
             }
             """);
         UiNode target = Ui.row().styleSheet(sheet);
         try (UiRuntime runtime = mount(target)) {
-            var original = sheet.keyframes("fade", target);
-            assertNotNull(original);
+            assertEquals(List.of(1_000_000_000L), target.style().property("transition-duration", List.class));
             runtime.resize(100, 80);
-            var small = sheet.keyframes("fade", target);
-            assertNotNull(small);
-            assertNotSame(original, small);
+            assertEquals(List.of(200_000_000L), target.style().property("transition-duration", List.class));
+            assertEquals(List.of("opacity"), target.style().property("transition-property", List.class));
             runtime.resize(101, 80);
-            assertSame(original, sheet.keyframes("fade", target));
+            assertEquals(List.of(1_000_000_000L), target.style().property("transition-duration", List.class));
         }
     }
 

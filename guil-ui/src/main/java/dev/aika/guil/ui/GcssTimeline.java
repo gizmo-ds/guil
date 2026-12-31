@@ -21,6 +21,11 @@ final class GcssTimeline {
             this.initial = initial;
         }
 
+        boolean allowed(MotionPreference motion) {
+            return motion == MotionPreference.FULL
+                || motion == MotionPreference.REDUCED && (this == OPACITY || this == BACKGROUND);
+        }
+
         Object read(UiStyle style) {
             Object value = this == BACKGROUND ? style.backgroundColor() : style.property(name, Object.class);
             return value == null ? initial : value;
@@ -67,7 +72,8 @@ final class GcssTimeline {
         style = after;
         sampledBounds = null;
         List<?> names = after.property("animation-name", List.class);
-        if (names == null) {
+        MotionPreference motion = node.motionPreference();
+        if (names == null || motion == MotionPreference.OFF) {
             animations = List.of();
             return;
         }
@@ -90,7 +96,8 @@ final class GcssTimeline {
                         break;
                     }
                 }
-                next.add(new Animation(name, frames, i, now, old));
+                Animation animation = new Animation(name, frames, i, now, old, motion);
+                if (!animation.tracks.isEmpty()) next.add(animation);
             }
         }
         java.util.Collections.reverse(next);
@@ -98,10 +105,12 @@ final class GcssTimeline {
     }
 
     private void updateTransitions(UiStyle before, UiStyle after, long now) {
+        MotionPreference motion = node.motionPreference();
         List<?> properties = after.property("transition-property", List.class);
         for (Channel channel : CHANNELS) {
             int index = 0;
-            if (properties != null) {
+            if (!channel.allowed(motion)) index = -1;
+            else if (properties != null) {
                 index = properties.size() - 1;
                 for (; index >= 0; index--) {
                     Object name = properties.get(index);
@@ -204,7 +213,7 @@ final class GcssTimeline {
         private final GcssTiming timing;
         private final EnumMap<Channel, List<Key>> tracks = new EnumMap<>(Channel.class);
 
-        Animation(String name, GcssEffects.Frames frames, int index, long now, Animation previous) {
+        Animation(String name, GcssEffects.Frames frames, int index, long now, Animation previous, MotionPreference motion) {
             this.name = name;
             duration = item(style, "animation-duration", index, Long.class, 0L);
             delay = item(style, "animation-delay", index, Long.class, 0L);
@@ -219,10 +228,11 @@ final class GcssTimeline {
             paused = item(style, "animation-play-state", index, String.class, "running").equals("paused");
             pausedAt = now;
             start = previous == null ? now : previous.start + (previous.paused ? now - previous.pausedAt : 0);
-            for (GcssEffects.Stop stop : frames.stops()) compile(stop);
+            if (motion == MotionPreference.REDUCED && iterations > 1) return;
+            for (GcssEffects.Stop stop : frames.stops()) compile(stop, motion);
         }
 
-        private void compile(GcssEffects.Stop stop) {
+        private void compile(GcssEffects.Stop stop, MotionPreference motion) {
             GcssTiming curve = timing;
             var declared = new EnumMap<Channel, Object>(Channel.class);
             for (GcssDeclaration declaration : stop.declarations()) {
@@ -233,7 +243,7 @@ final class GcssTimeline {
                     curve = item(patch, "animation-timing-function", 0, GcssTiming.class, timing);
                 }
                 for (Channel channel : CHANNELS) {
-                    if (patch.declares(channel.name)) declared.put(channel, channel.read(patch));
+                    if (channel.allowed(motion) && patch.declares(channel.name)) declared.put(channel, channel.read(patch));
                 }
             }
             for (var entry : declared.entrySet()) {

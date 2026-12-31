@@ -145,6 +145,11 @@ public class UiNode {
 
     public boolean isRtl() { return direction() == Direction.RTL; }
 
+    /** The owning runtime's motion preference, or {@link MotionPreference#FULL} while detached. */
+    public MotionPreference motionPreference() {
+        return runtime == null ? MotionPreference.FULL : runtime.motionPreference();
+    }
+
     /** Last computed unclipped layout bounds, before visual transforms. */
     public UiRect bounds() { return bounds; }
 

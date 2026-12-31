@@ -79,7 +79,7 @@ public final class Switch extends ToggleControl<Switch> {
     @Override void onCheckedChanged() {
         // The first state binding is applied during mount, before layout.
         if (!laidOut) return;
-        if (thumbMotion == null || runtime.isRebinding(this)) {
+        if (thumbMotion == null || motionPreference() != MotionPreference.FULL || runtime.isRebinding(this)) {
             stopMotion();
         } else {
             if (position == null) position = new MotionTrack(checked() ? 0 : 1);

@@ -123,6 +123,11 @@ final class RuntimeScope implements UiScope {
         return overlay;
     }
 
+    // Keep stopped tracks in the frame queue; publishing here could re-enter their observers.
+    void finishAnimations() {
+        for (AnimatedState state : playing) state.track.stop();
+    }
+
     void advanceAnimations(long now) {
         int count = playing.size();
         if (count == 0) return;
@@ -136,7 +141,9 @@ final class RuntimeScope implements UiScope {
         try {
             for (int i = 0; i < count; i++) {
                 AnimatedState state = animationSnapshot[i];
-                state.track.advance(now);
+                if (!playing.contains(state)) continue;
+                if (state.track.active()) state.track.advance(now);
+                else state.track.finish();
                 state.publish();
             }
         } catch (RuntimeException | Error ex) {
@@ -288,8 +295,17 @@ final class RuntimeScope implements UiScope {
         @Override
         public void animateTo(double target) {
             checkMutation();
+            if (runtime.motionPreference() != MotionPreference.FULL) {
+                defer(target);
+                return;
+            }
             track.retarget(target, motion, runtime.nanoTime());
             publish();
+        }
+
+        private void defer(double target) {
+            track.deferTarget(target);
+            playing.add(this);
         }
 
         @Override
@@ -302,14 +318,20 @@ final class RuntimeScope implements UiScope {
         @Override
         public void play(Keyframes keyframes) {
             checkMutation();
-            track.play(Objects.requireNonNull(keyframes, "keyframes must not be null"), runtime.nanoTime());
+            Objects.requireNonNull(keyframes, "keyframes must not be null");
+            if (runtime.motionPreference() != MotionPreference.FULL) {
+                var frames = keyframes.frames();
+                defer(frames.get(frames.size() - 1).value());
+                return;
+            }
+            track.play(keyframes, runtime.nanoTime());
             publish();
         }
 
         @Override
         public boolean isAnimating() {
             runtime.checkThread();
-            return !disposed && track.active();
+            return playing.contains(this);
         }
 
         private void checkMutation() {

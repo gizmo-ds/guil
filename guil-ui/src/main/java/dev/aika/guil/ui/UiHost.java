@@ -17,6 +17,9 @@ public interface UiHost {
     /** Default for an inheriting root. Return LTR or RTL and call {@link UiRuntime#invalidateDirection()} on change. */
     default Direction defaultDirection() { return Direction.LTR; }
 
+    /** Default motion policy. Call {@link UiRuntime#invalidateMotionPreference()} when it changes. */
+    default MotionPreference motionPreference() { return MotionPreference.FULL; }
+
     /** Return false to let Tab leave the UI at either end of the focus order. Modals always wrap. */
     default boolean wrapTabFocus() { return true; }
 
