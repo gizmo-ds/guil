@@ -12,7 +12,6 @@ import java.util.regex.Pattern;
 
 /** GCSS text values shared by retained labels, native text and editable controls. */
 final class GcssTypography {
-    private static final List<String> FONT = List.of("font-style", "font-weight", "font-size", "line-height", "font-family");
     private static final List<String> DECORATION = List.of("text-decoration-line", "text-decoration-style",
         "text-decoration-color", "text-decoration-thickness");
     private static final String[] PROPERTIES = {"font-style", "font-weight", "font-size", "line-height", "font-family",
@@ -34,7 +33,7 @@ final class GcssTypography {
 
     static boolean supports(String name) {
         return switch (name) {
-            case "font", "font-style", "font-weight", "font-size", "line-height", "font-family", "letter-spacing",
+            case "font-style", "font-weight", "font-size", "line-height", "font-family", "letter-spacing",
                  "text-decoration", "text-decoration-line", "text-decoration-style", "text-decoration-color",
                  "text-decoration-thickness", "white-space", "text-transform", "text-shadow", "overflow-wrap",
                  "text-overflow", "text-align" -> true;
@@ -43,18 +42,13 @@ final class GcssTypography {
     }
 
     static List<String> longhands(String name) {
-        return switch (name) {
-            case "font" -> FONT;
-            case "text-decoration" -> DECORATION;
-            default -> null;
-        };
+        return name.equals("text-decoration") ? DECORATION : null;
     }
 
     static void decode(String name, String value, UiStyle.Builder builder) {
         String lower = value.toLowerCase(Locale.ROOT);
         switch (name) {
-            case "font" -> font(value, builder);
-            case "font-size" -> builder.property(name, size(lower));
+            case "font-size" -> builder.property(name, nonnegative(length(lower, true)));
             case "font-weight" -> builder.property(name, weight(lower));
             case "font-style" -> builder.property(name, keyword(lower, "normal", "italic", "oblique"));
             case "font-family" -> builder.property(name, family(value));
@@ -70,13 +64,8 @@ final class GcssTypography {
             case "text-decoration-thickness" -> builder.property(name, thickness(lower));
             case "text-shadow" -> builder.textShadow(false).property(name, shadows(lower));
             case "text-align" -> {
-                switch (lower) {
-                    case "-webkit-left" -> builder.textAlign(TextAlign.LEGACY_LEFT);
-                    case "-webkit-center" -> builder.textAlign(TextAlign.LEGACY_CENTER);
-                    case "-webkit-right" -> builder.textAlign(TextAlign.LEGACY_RIGHT);
-                    case "auto" -> builder.textAlign(TextAlign.AUTO);
-                    default -> builder.property(name, TextHorizontalAlign.valueOf(lower.toUpperCase(Locale.ROOT)));
-                }
+                if (lower.equals("auto")) builder.textAlign(TextAlign.AUTO);
+                else builder.property(name, TextHorizontalAlign.valueOf(lower.toUpperCase(Locale.ROOT)));
             }
             default -> throw invalid(value);
         }
@@ -102,22 +91,6 @@ final class GcssTypography {
     private static float nonnegative(float n) {
         if (!Float.isFinite(n) || n < 0) throw invalid(Float.toString(n));
         return n;
-    }
-
-    private static float size(String value) {
-        return switch (value) {
-            case "xx-small" -> 9f;
-            case "x-small" -> 10f;
-            case "small" -> 13f;
-            case "medium" -> 16f;
-            case "large" -> 18f;
-            case "x-large" -> 24f;
-            case "xx-large" -> 32f;
-            case "xxx-large" -> 48f;
-            case "larger" -> GcssUnits.em() * 1.2f;
-            case "smaller" -> GcssUnits.em() / 1.2f;
-            default -> nonnegative(length(value, true));
-        };
     }
 
     private static int weight(String value) {
@@ -163,37 +136,6 @@ final class GcssTypography {
         if (value.equals("normal")) return new LineHeight(1, true);
         if (NUMBER.matcher(value).matches()) return new LineHeight(nonnegative(Float.parseFloat(value)), true);
         return new LineHeight(nonnegative(length(value, true)), false);
-    }
-
-    private static void font(String value, UiStyle.Builder builder) {
-        GcssSource source = new GcssSource(value);
-        String style = null;
-        Integer weight = null;
-        for (int i = 0; i < 3; i++) {
-            source.skipTrivia();
-            String token = source.readUntil(" /\t\r\n\f").toLowerCase(Locale.ROOT);
-            if (token.equals("normal")) continue;
-            if (token.equals("italic") || token.equals("oblique")) {
-                if (style != null) throw invalid(value);
-                style = token;
-            } else if (token.equals("bold") || token.equals("bolder") || token.equals("lighter") || NUMBER.matcher(token).matches() && !token.equals("0")) {
-                if (weight != null) throw invalid(value);
-                weight = weight(token);
-            } else {
-                float size = size(token);
-                source.skipTrivia();
-                String height = "normal";
-                if (source.take('/')) {
-                    source.skipTrivia();
-                    height = source.readUntil(" \t\r\n\f").toLowerCase(Locale.ROOT);
-                }
-                builder.property("font-size", size).property("font-style", style == null ? "normal" : style)
-                    .property("font-weight", weight == null ? 400 : weight).property("line-height", lineHeight(height))
-                    .property("font-family", family(source.readUntil("")));
-                return;
-            }
-        }
-        throw invalid(value);
     }
 
     private static float thickness(String value) {

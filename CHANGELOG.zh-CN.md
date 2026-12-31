@@ -17,6 +17,9 @@
 
 - GCSS 不再支持 `~` 兄弟组合符。
 - GCSS 不再支持 `:*-of-type` 系列伪类。
+- GCSS 不再支持 `font` 简写。
+- GCSS `font-size` 改用长度或百分比，不再接受字号关键字。
+- GCSS `text-align` 不再接受 `-webkit-left`、`-webkit-center` 和 `-webkit-right`。
 
 ## [0.5.0] - 2026-12-31
 

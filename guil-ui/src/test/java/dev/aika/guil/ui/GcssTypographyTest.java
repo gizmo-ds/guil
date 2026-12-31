@@ -20,9 +20,10 @@ class GcssTypographyTest {
     };
 
     @Test
-    void inheritedFontShorthandAndOverridesUpdateBothPaintAndLayout() {
+    void inheritedFontPropertiesAndOverridesUpdateBothPaintAndLayout() {
         TextNode node = Ui.text("ab").style("font-weight: 500");
-        UiNode row = Ui.row(node).style(s -> s.alignItems(Align.START)).style("font: italic bold 20px/1.5 Wide");
+        UiNode row = Ui.row(node).style(s -> s.alignItems(Align.START)).style(
+            "font-style: italic; font-weight: bold; font-size: 20px; line-height: 1.5; font-family: Wide");
         try (var runtime = new UiRuntime(scope -> row, HOST, 120, 60)) {
             Canvas canvas = new Canvas();
             runtime.render(canvas);
@@ -33,7 +34,7 @@ class GcssTypographyTest {
             assertEquals(500, draw.span.fontWeight());
             assertTrue(draw.span.italic());
             assertEquals(2, draw.scale);
-            row.style("font: 10px/120% 'Small Font', sans-serif");
+            row.style("font-size: 10px; line-height: 120%; font-family: 'Small Font', sans-serif");
             canvas.draws.clear();
             runtime.render(canvas);
             assertEquals(8, node.bounds().width());
@@ -209,7 +210,8 @@ class GcssTypographyTest {
             }
         }
         Native content = new Native();
-        HostTextNode node = Ui.hostText(content).wrap(true).style("font:20px Wide; white-space:nowrap; text-align:right");
+        HostTextNode node = Ui.hostText(content).wrap(true)
+            .style("font-size:20px; font-family:Wide; white-space:nowrap; text-align:right");
         try (var runtime = new UiRuntime(scope -> Ui.row(node).style(s -> s.alignItems(Align.START)), HOST, 100, 40)) {
             runtime.render(new Canvas());
             assertEquals(12, node.bounds().width());

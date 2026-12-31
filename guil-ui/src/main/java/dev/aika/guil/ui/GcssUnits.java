@@ -39,7 +39,7 @@ final class GcssUnits {
     }
 
     static boolean contextual(String name, String value) {
-        return GcssLayout.logical(name) || name.equals("font") || name.equals("font-size")
+        return GcssLayout.logical(name) || name.equals("font-size")
             || value.indexOf('%') >= 0 && (name.equals("line-height") || name.equals("text-decoration") || name.equals("text-decoration-thickness"))
             || RELATIVE.matcher(value).find();
     }

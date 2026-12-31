@@ -94,15 +94,34 @@ class GcssParserTest {
 
     @Test
     void shorthandsAndLonghandsKeepTheirOwnPriorities() {
-        var style = inline("border-left-width: 1px !important; border-width: 2px 3px 4px; border-right-width: 5px;"
-            + "aspect-ratio: 16 / 9; scrollbar-width: 6px; text-align: -webkit-center").layoutStyle();
+        var computed = inline("border-left-width: 1px !important; border-width: 2px 3px 4px; border-right-width: 5px;"
+            + "aspect-ratio: 16 / 9; scrollbar-width: 6px; text-align: center; text-align: -webkit-right !important");
+        var style = computed.layoutStyle();
         assertEquals(Length.px(1), style.borderLeft());
         assertEquals(Length.px(2), style.borderTop());
         assertEquals(Length.px(4), style.borderBottom());
         assertEquals(Length.px(5), style.borderRight());
         assertEquals(16f / 9, style.aspectRatio().orElseThrow());
         assertEquals(6, style.scrollbarWidth());
-        assertEquals(TextAlign.LEGACY_CENTER, style.textAlign());
+        assertEquals(TextAlign.AUTO, style.textAlign());
+        assertEquals(TextHorizontalAlign.CENTER, computed.property("text-align", TextHorizontalAlign.class));
+    }
+
+    @Test
+    void removedTextSyntaxIsDiagnosedAndSkippedOrRejectedInStrictMode() {
+        var diagnostics = new ArrayList<GcssDiagnostic>();
+        var parser = new GcssParser().onDiagnostic(diagnostics::add);
+        var strict = new GcssParser().strict(true);
+        for (String declaration : List.of("font: italic bold 20px/1.5 Wide", "font: inherit",
+            "font-size: xx-small", "font-size: x-small", "font-size: small", "font-size: medium", "font-size: large",
+            "font-size: x-large", "font-size: xx-large", "font-size: xxx-large", "font-size: larger", "font-size: smaller",
+            "text-align: -webkit-left", "text-align: -webkit-center", "text-align: -webkit-right")) {
+            diagnostics.clear();
+            var kept = parser.parseDeclarations("font-size: 12px; " + declaration + " !important; color: red");
+            assertEquals(List.of("font-size", "color"), kept.stream().map(GcssDeclaration::name).toList(), declaration);
+            assertEquals(1, diagnostics.size(), declaration);
+            assertThrows(IllegalArgumentException.class, () -> strict.parseDeclarations(declaration), declaration);
+        }
     }
 
     @Test
