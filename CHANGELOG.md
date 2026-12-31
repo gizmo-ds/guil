@@ -11,6 +11,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 ### Changed
 
 - **Breaking:** GUIL’s stylesheet language is now [GCSS](docs/ui.md#gcss-styles), and the corresponding API names have changed.
+- **Breaking:** The `i` flag in GCSS attribute selectors now ignores case only for ASCII letters.
 
 ## [0.5.0] - 2026-12-31
 

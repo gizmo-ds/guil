@@ -203,7 +203,7 @@ class GcssInteractionTest {
         StyleProbe title = probe("leaf", "title");
         UiNode card = Ui.column(title).registerParts("thumb").style(s -> s.size(80, 10))
             .styleSheet(GcssStyleSheet.parse("""
-                .title:is(:root[data-role=card i]:hover > .title) { color: red; }
+                .title:is(:root[data-role=card]:hover > .title) { color: red; }
                 :root[data-role]:not(:hover)::part(thumb) { background-color: blue; }
                 """));
         UiNode root = Ui.column(card).style(s -> s.size(80, 60))
@@ -217,6 +217,8 @@ class GcssInteractionTest {
             assertEquals(before, title.computations);
             assertNull(card.partStyle("thumb").backgroundColor());
             card.attribute("data-role", "CARD");
+            assertNull(title.style().textColor());
+            card.attribute("data-role", "card");
             assertEquals(0xffff0000, title.style().textColor());
             assertNull(card.partStyle("thumb").backgroundColor());
             runtime.mouseMove(5, 55);

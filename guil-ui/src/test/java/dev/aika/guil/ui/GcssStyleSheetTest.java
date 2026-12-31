@@ -169,18 +169,60 @@ class GcssStyleSheetTest {
     }
 
     @Test
-    void matchesAttributeOperatorsAndReactsToRemoval() {
-        UiNode target = Ui.row().attribute("tokens", "alpha beta gamma").attribute("lang", "en-US");
-        UiNode root = Ui.column(target).styleSheet(GcssStyleSheet.parse("""
-            [tokens][tokens^='alpha'][tokens$=gamma][tokens*="a b"][tokens~=beta][lang|=en][lang='EN-us' i] {
-                background-color: #123456;
+    void attributeOperatorsTrackChangesAcrossAdjacentSiblings() {
+        UiNode item = Ui.row().attribute("id-tag", "mod:iron_sword").attribute("tags", "a\tRare  b");
+        UiNode label = Ui.row();
+        UiNode root = Ui.column(item, label).styleSheet(new GcssParser().strict(true).parse("""
+            [id-tag^="mod:"][id-tag$=_sword][id-tag*=iron][tags~=Rare] + row { background: blue; }
+            [id-tag^="MOD:" i][id-tag$=SWORD I][id-tag*=IrOn i][tags~=rare i] + row { color: red; }
+            [tags~=Ra], [tags~="Rare  b"], [id-tag$=longer_than_the_tag i] { color: blue; }
+            """));
+        try (UiRuntime runtime = mount(root)) {
+            assertNull(item.style().textColor());
+            assertEquals(0xff0000ff, label.style().backgroundColor());
+            assertEquals(0xffff0000, label.style().textColor());
+            item.attribute("tags", "rare");
+            assertNull(label.style().backgroundColor());
+            assertEquals(0xffff0000, label.style().textColor());
+            item.attribute("id-tag", null);
+            assertNull(label.style().textColor());
+        }
+    }
+
+    @Test
+    void attributeFlagsFoldOnlyAsciiAndDashMatchesRequireABoundary() {
+        UiNode target = Ui.row().attribute("lang", "zh-CN").attribute("title", "\u00C4BC");
+        try (UiRuntime runtime = mount(Ui.column(target))) {
+            var parser = new GcssParser().strict(true);
+            for (String selector : List.of("[lang|=zh]", "[lang|=ZH-CN i]", "[lang|=ZH I]",
+                    "[title='\u00C4bc' i]", "[title='\u00C4BC' s]", "[title='\u00C4BC' S]")) {
+                runtime.styleSheet(parser.parse(selector + " { color: red; }"));
+                assertEquals(0xffff0000, target.style().textColor(), selector);
             }
-            [tokens~=bet], [tokens*=""], [lang|=e] { color: #ff0000; }
+            for (String selector : List.of("[lang|=z]", "[lang|=ZH s]", "[title='\u00E4bc' i]", "[title='\u00C4bc' S]",
+                    "[title^='']", "[title$='']", "[title*='' i]", "[title~='']")) {
+                runtime.styleSheet(parser.parse(selector + " { color: red; }"));
+                assertNull(target.style().textColor(), selector);
+            }
+        }
+    }
+
+    @Test
+    void matchesPresentAndExactAttributesAndReactsToRemoval() {
+        UiNode target = Ui.row().attribute("tokens", "alpha + beta ~ gamma").attribute("lang", "en-US").attribute("flag", "");
+        UiNode root = Ui.column(target).styleSheet(new GcssParser().strict(true).parse("""
+            [flag][tokens = 'alpha + beta ~ gamma'][lang=en-US] { background-color: #123456; }
+            [tokens=alpha], [lang="EN-us"] { color: red; }
+            [flag=""] { border-color: blue; }
             """));
         try (UiRuntime runtime = mount(root)) {
             assertEquals(0xff123456, target.style().backgroundColor());
             assertNull(target.style().textColor());
-            target.attribute("lang", null);
+            assertEquals(0xff0000ff, target.style().borderColor());
+            target.attribute("flag", "yes");
+            assertNull(target.style().borderColor());
+            assertEquals(0xff123456, target.style().backgroundColor());
+            target.attribute("flag", null);
             assertNull(target.style().backgroundColor());
         }
     }
@@ -472,6 +514,22 @@ class GcssStyleSheetTest {
     void universalRuleMatchesNodesWithoutClassesOrIds() {
         GcssStyleSheet sheet = GcssStyleSheet.parse("* { color: #111111; } button { color: #222222; }");
         assertEquals(0xff111111, computedStyle(Ui.row(), sheet).textColor());
+    }
+
+    @Test
+    void removedSelectorsRejectInStrictModeAndSkipTheWholeRuleByDefault() {
+        for (String selector : List.of(
+                "[role^ =a]", "[role!=a]", "[role~=]", "[role i]", "[role=a x]", "[role='a' i s]")) {
+            String gcss = "@media screen {\nrow, " + selector + " { color: red; }\nrow { background: blue; } }";
+            assertThrows(IllegalArgumentException.class, () -> new GcssParser().strict(true).parse(gcss), selector);
+            var diagnostics = new java.util.ArrayList<GcssDiagnostic>();
+            var sheet = new GcssParser().onDiagnostic(diagnostics::add).parse(gcss);
+            assertEquals(1, diagnostics.size(), selector);
+            assertEquals(2, diagnostics.get(0).line(), selector);
+            UiStyle style = computedStyle(Ui.row(), sheet);
+            assertNull(style.textColor(), selector);
+            assertEquals(0xff0000ff, style.backgroundColor(), selector);
+        }
     }
 
     @Test

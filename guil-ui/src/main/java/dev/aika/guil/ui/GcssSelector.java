@@ -130,21 +130,22 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
             String actual = node.attribute(name);
             if (actual == null) return false;
             if (operator == 0) return true;
-            int size = value.length();
-            if (size == 0 && operator != '=' && operator != '|') return false;
+            int size = value.length(), length = actual.length();
+            if (size > length || size == 0 && operator != '=' && operator != '|') return false;
             return switch (operator) {
-                case '=' -> actual.length() == size && at(actual, 0);
+                case '=' -> insensitive ? length == size && at(actual, 0) : actual.equals(value);
                 case '^' -> at(actual, 0);
-                case '$' -> at(actual, actual.length() - size);
-                case '|' -> at(actual, 0) && (actual.length() == size || actual.charAt(size) == '-');
+                case '$' -> insensitive ? at(actual, length - size) : actual.endsWith(value);
+                case '|' -> (length == size || actual.charAt(size) == '-') && at(actual, 0);
                 case '*' -> {
-                    for (int i = 0; i <= actual.length() - size; i++) if (at(actual, i)) yield true;
+                    if (!insensitive) yield actual.contains(value);
+                    for (int i = 0; i <= length - size; i++) if (at(actual, i)) yield true;
                     yield false;
                 }
                 case '~' -> {
                     int start = 0;
-                    for (int i = 0; i <= actual.length(); i++) {
-                        if (i == actual.length() || Character.isWhitespace(actual.charAt(i))) {
+                    for (int i = 0; i <= length; i++) {
+                        if (i == length || Character.isWhitespace(actual.charAt(i))) {
                             if (i - start == size && at(actual, start)) yield true;
                             start = i + 1;
                         }
@@ -156,7 +157,16 @@ record GcssSelector(Compound subject, int ids, int classes, int types, int state
         }
 
         private boolean at(String actual, int index) {
-            return actual.regionMatches(insensitive, index, value, 0, value.length());
+            if (!insensitive) return actual.startsWith(value, index);
+            // The CSS 'i' flag folds ASCII letters only, unlike regionMatches(true, ...).
+            for (int i = 0; i < value.length(); i++) {
+                if (fold(actual.charAt(index + i)) != fold(value.charAt(i))) return false;
+            }
+            return true;
+        }
+
+        private static int fold(char c) {
+            return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
         }
     }
 
