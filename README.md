@@ -30,7 +30,7 @@ dependencies {
 }
 ```
 
-GUIL is still `0.x`, so minor releases can break source and binary compatibility. When upgrading from 0.4.0, read the breaking changes in the [0.5.0 changelog](CHANGELOG.md#050---2026-12-31) and recompile your mod.
+GUIL is still `0.x`, so minor releases can break source and binary compatibility.
 
 ## Quick start
 
