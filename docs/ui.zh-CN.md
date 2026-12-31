@@ -454,7 +454,7 @@ GCSS 只实现部分 Web CSS 语法，也有自己的属性（如 `focus-outline
 - **布局：** Flex、Grid 和 Block 使用 [GUIL 布局引擎](layout.zh-CN.md)。可用 `flex: 1 1 0%`、`flex-flow: row wrap`、`place-items: center`、`repeat(2, minmax(0px, 1fr))`，以及水平 LTR/RTL 布局下的逻辑尺寸与边距（如 `inline-size`、`padding-inline-start`）。长度可按属性使用 `px`、`%`、`em`、`rem`、`ch`、`vw`、`vh`、`vmin`、`vmax`、`calc()`、`min()`、`max()` 和 `clamp()`。`@media` 按逻辑像素判断视口宽高，支持 `min-` 和 `max-`；按容器尺寸切换布局请用[响应式构建器](#响应式布局)。
 - **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。GCSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。文本节点支持 `font`、`line-height`、`letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow`、`text-transform`、`text-decoration`、`text-align` 和 `text-shadow`。实际字体和字形绘制取决于宿主。
 - **交互：** `visibility: hidden` 保留布局空间；`pointer-events: none` 允许指针事件穿透。`cursor` 向宿主请求指针形状，`z-index` 控制兄弟节点的绘制和命中顺序，在 `tabs::part(indicator)` 上设为负值可让指示条画在标签下方。
-- **动画：** `transition` 和 `@keyframes` / `animation` 可为 `opacity`、`background-color`、`translate`、等比 `scale` 及受支持的 `transform` 组合制作动画，不支持任意布局属性或旋转。例如：
+- **动效：** `transition` 和 `@keyframes` 支持 `opacity`、`background-color`、`translate`、等比 `scale` 及受支持的 `transform` 组合，不支持布局属性或旋转。阶跃函数可用 `steps(4, start)` 或 `steps(4, end)`（默认）。`jump-start` 和 `jump-end` 是对应的别名。`jump-both` 在起点和终点都跳变，`jump-none` 只在区间内部跳变，且步数至少为 2。用 `animation` 或其子属性播放关键帧。例如，让忙碌的按钮反复淡入淡出：
 
 ```css
 @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }

@@ -149,6 +149,54 @@ class GcssEffectsTest {
     }
 
     @Test
+    void stepsSupportAllJumpPositionsAndRejectInvalidCounts() {
+        for (String value : List.of("steps(4, start)", "steps(4, jump-start)")) {
+            assertEquals(.5, GcssTiming.parse(value).apply(.25));
+        }
+        for (String value : List.of("steps(4)", "steps(4, end)", "steps(4, jump-end)")) {
+            assertEquals(.25, GcssTiming.parse(value).apply(.25));
+        }
+        assertEquals(.5, GcssTiming.parse("steps(1, jump-both)").apply(0));
+        assertEquals(1, GcssTiming.parse("steps(2, jump-none)").apply(1));
+        var strict = new GcssParser().strict(true);
+        var diagnostics = new ArrayList<GcssDiagnostic>();
+        var parser = new GcssParser().onDiagnostic(diagnostics::add);
+        for (String declaration : List.of("transition: opacity 1s steps(0, jump-both)",
+                "transition-timing-function: steps(1, jump-none)")) {
+            assertThrows(IllegalArgumentException.class, () -> strict.parseDeclarations(declaration), declaration);
+            var remaining = parser.parseDeclarations(declaration + "; opacity: .5");
+            assertEquals(1, remaining.size());
+            assertEquals("opacity", remaining.get(0).name());
+        }
+        assertEquals(2, diagnostics.size());
+    }
+
+    @Test
+    void stepsJumpAtBothEndpointsOrOnlyInsideTheInterval() {
+        try (var runtime = mount("""
+            @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+            #tile { animation: fade 1s steps(4, jump-both) forwards;
+                    transition: transform 1s steps(4, jump-none); }
+            #tile.move { transform: translateX(30px); }
+            """)) {
+            render(runtime, 0);
+            tile.addClass("move");
+            render(runtime, 249);
+            assertEquals(.2, canvas.alpha, 1e-8);
+            assertEquals(0, canvas.x);
+            render(runtime, 250);
+            assertEquals(.4, canvas.alpha, 1e-8);
+            assertEquals(10, canvas.x);
+            render(runtime, 999);
+            assertEquals(.8, canvas.alpha, 1e-8);
+            assertEquals(30, canvas.x);
+            render(runtime, 1000);
+            assertEquals(1, canvas.alpha);
+            assertEquals(30, canvas.x);
+        }
+    }
+
+    @Test
     void keyframesUseIndependentPropertyStopsVariablesAndFractionalPlayback() {
         try (var runtime = mount("""
             @keyframes move {
