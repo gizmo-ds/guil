@@ -1286,6 +1286,8 @@ public class UiNode {
 
     boolean interceptsPointer(double x, double y) { return false; }
     boolean isScrollable() { return false; }
+    // Ancestors that can move their content reveal the target from the inside out.
+    boolean revealDescendant(UiNode target, UiNode boundary) { return true; }
     int childOriginOffsetX() { return 0; }
     int childOriginOffsetY() { return 0; }
 

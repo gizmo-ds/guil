@@ -414,7 +414,7 @@ public final class UiRuntime implements AutoCloseable {
     }
 
     // A null boundary means a focus request through all ancestors, including the outermost view.
-    boolean reveal(UiNode node, ScrollView boundary) {
+    boolean reveal(UiNode node, UiNode boundary) {
         checkUserMutation();
         // Virtual row builders run before the current geometry pass has committed its window.
         if (phase == PHASE_GEOMETRY_UPDATE || !isMounted(node)) return false;
@@ -431,12 +431,8 @@ public final class UiRuntime implements AutoCloseable {
             if (!current.isEffectivelyVisible()) return false;
         }
         for (UiNode parent = node.parent; parent != null; parent = parent.parent) {
-            if (!(parent instanceof ScrollView view)) continue;
-            if (!view.revealChild(node, boundary)) return false;
-            ensureGeometryReady();
-            // Geometry callbacks may recycle a virtual row or close an anchored layer.
-            if (node.runtime != this || !isSameOrDescendant(node, view)) return false;
-            if (view == boundary) return view.containsVisiblePart(node);
+            if (!parent.revealDescendant(node, boundary)) return false;
+            if (parent == boundary) return true;
         }
         return boundary == null && !node.visibleBounds().isEmpty();
     }
@@ -1710,7 +1706,7 @@ public final class UiRuntime implements AutoCloseable {
             && !node.visibleBounds().isEmpty();
     }
 
-    private static boolean isSameOrDescendant(UiNode candidate, UiNode ancestor) {
+    static boolean isSameOrDescendant(UiNode candidate, UiNode ancestor) {
         for (UiNode cur = candidate; cur != null; cur = cur.parent) {
             if (cur == ancestor) return true;
         }

@@ -171,13 +171,19 @@ public class ScrollView extends FluentNode<ScrollView> {
         return rect;
     }
 
-    boolean containsVisiblePart(UiNode descendant) {
-        return !clipChildrenTo(childBounds(descendant, descendant.bounds)).isEmpty();
+    @Override
+    boolean revealDescendant(UiNode target, UiNode boundary) {
+        UiRuntime owner = runtime;
+        if (!revealChild(target, target.bounds, boundary)) return false;
+        owner.ensureGeometryReady();
+        // Geometry callbacks may recycle a virtual row or close an anchored layer.
+        if (target.runtime != owner || !UiRuntime.isSameOrDescendant(target, this)) return false;
+        return this != boundary || !clipChildrenTo(childBounds(target, target.bounds)).isEmpty();
     }
 
     // Follow fixed clips down from the requested boundary. Each outer scroller can expose
     // its whole scroll range, even when the inner view is currently entirely off screen.
-    private static UiRect reachableClip(UiNode node, ScrollView boundary) {
+    private static UiRect reachableClip(UiNode node, UiNode boundary) {
         if (node == boundary) return node.bounds;
         UiNode parent = node.parent;
         if (parent == null) return node.localGeometry.localClip(node.runtime.viewport());
@@ -191,11 +197,11 @@ public class ScrollView extends FluentNode<ScrollView> {
         return node.localGeometry.localClip(clip);
     }
 
-    boolean revealChild(UiNode descendant, ScrollView boundary) {
+    boolean revealChild(UiNode descendant, UiNode boundary) {
         return revealChild(descendant, descendant.bounds, boundary);
     }
 
-    boolean revealChild(UiNode descendant, UiRect rect, ScrollView boundary) {
+    boolean revealChild(UiNode descendant, UiRect rect, UiNode boundary) {
         UiRect target = childBounds(descendant, rect);
         UiRect window = clipChildrenTo(reachableClip(this, boundary));
         if (target.isEmpty() || window.isEmpty()) return false;
