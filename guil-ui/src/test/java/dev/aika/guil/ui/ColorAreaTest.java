@@ -64,6 +64,23 @@ class ColorAreaTest {
     }
 
     @Test
+    void cancelledDragDoesNotLeakACommitIntoAnHsvOnlyGesture() {
+        List<Integer> commits = new ArrayList<>();
+        ColorArea area = Ui.colorArea(0xffffffff).onCommit(commits::add).style(s -> s.size(101, 51));
+        try (UiRuntime runtime = new UiRuntime(scope -> area, () -> text -> Size.ZERO, 101, 51)) {
+            assertTrue(runtime.mouseDown(0, 50, 0));
+            runtime.cancelPointerCapture();
+            assertEquals(0xff000000, area.value());
+            assertTrue(runtime.mouseDown(50, 50, 0));
+            assertTrue(runtime.mouseDrag(100, 50, 0, 50, 0));
+            assertTrue(runtime.mouseUp(100, 50, 0));
+            assertEquals(1, area.saturation());
+            assertEquals(0xff000000, area.value());
+            assertTrue(commits.isEmpty());
+        }
+    }
+
+    @Test
     void keyboardUpdatesExactHsvEvenAtBlackAndBindsOnlyArgbChanges() {
         AtomicReference<State<Integer>> state = new AtomicReference<>();
         List<Integer> changes = new ArrayList<>();

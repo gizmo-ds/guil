@@ -26,9 +26,7 @@ public final class Slider extends FluentNode<Slider> {
     private DoubleConsumer onCommit;
     private CustomPainter painter;
     private CustomPainter scale;
-    private double pressX;
-    private boolean pointerGestureActive;
-    private boolean pointerGestureChanged;
+    private final DragGesture drag = new DragGesture();
 
     Slider(double min, double max) {
         super(Node.leaf(input -> INTRINSIC).height(INTRINSIC.height()), List.of(), false);
@@ -119,12 +117,6 @@ public final class Slider extends FluentNode<Slider> {
     public Slider disabled(ReadOnlyState<Boolean> state) { bindDisabled(state); return this; }
     public boolean disabled() { return disabled; }
 
-    @Override
-    void onMouseCancel(int button) {
-        pointerGestureActive = false;
-        pointerGestureChanged = false;
-    }
-
     /** A continuous scale replaces the progress fill, not the thumb or its hit testing. */
     Slider scale(CustomPainter painter) {
         checkMutation();
@@ -143,7 +135,7 @@ public final class Slider extends FluentNode<Slider> {
         if (Double.doubleToLongBits(next) == Double.doubleToLongBits(value)) return false;
         value = next;
         if (runtime != null) runtime.invalidateHover();
-        if (pointerGestureActive) pointerGestureChanged = true;
+        drag.markChanged();
         if (boundState != null) boundState.set(next);
         if (onChange != null) onChange.accept(next);
         return true;
@@ -164,40 +156,30 @@ public final class Slider extends FluentNode<Slider> {
     }
 
     @Override boolean activatesPart(StylePart part) {
-        return part.name().equals("thumb") ? pointerGestureActive : super.activatesPart(part);
+        return part.name().equals("thumb") ? drag.active() : super.activatesPart(part);
     }
 
     @Override boolean isFocusableNode() { return true; }
 
-    @Override
-    boolean onMouseDown(double x, double y, int button) {
-        if (button != 0 || disabled) return false;
-        pressX = x;
-        return true;
+    @Override boolean onMouseDown(double x, double y, int button) {
+        return !disabled && drag.press(button, x, y);
     }
 
-    @Override
-    void onMouseCapture(int button) {
-        if (button != 0) return;
-        pointerGestureActive = true;
-        pointerGestureChanged = false;
-        updateFromPointer(pressX);
+    @Override void onMouseCapture(int button) {
+        if (drag.capture(button)) updateFromPointer(drag.x);
     }
 
-    @Override
-    boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
-        if (button != 0 || disabled) return false;
+    @Override boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
+        if (button != 0 || disabled || !drag.active()) return false;
         updateFromPointer(x);
         return true;
     }
 
-    @Override
-    boolean onMouseUp(double x, double y, int button, boolean inside) {
+    @Override void onMouseCancel(int button) { drag.finish(); }
+
+    @Override boolean onMouseUp(double x, double y, int button, boolean inside) {
         if (button != 0) return false;
-        boolean commit = pointerGestureActive && pointerGestureChanged;
-        pointerGestureActive = false;
-        pointerGestureChanged = false;
-        if (commit && onCommit != null) onCommit.accept(value);
+        if (drag.finish() && onCommit != null) onCommit.accept(value);
         return true;
     }
 

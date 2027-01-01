@@ -22,10 +22,7 @@ public final class ColorArea extends FluentNode<ColorArea> {
     private IntConsumer onChange;
     private IntConsumer onCommit;
     private Runnable onHsvChange;
-    private double pressX;
-    private double pressY;
-    private boolean pointerGestureActive;
-    private boolean pointerGestureChanged;
+    private final DragGesture drag = new DragGesture();
 
     ColorArea() {
         super(Node.leaf(input -> INTRINSIC).height(INTRINSIC.height()), List.of(), false);
@@ -103,7 +100,7 @@ public final class ColorArea extends FluentNode<ColorArea> {
         hsv(hue, s, v);
         int next = value;
         if (next != previous) {
-            if (!keyboard) pointerGestureChanged = true;
+            if (!keyboard) drag.markChanged();
             if (boundState != null) boundState.set(next);
         }
         if (onHsvChange != null) onHsvChange.run();
@@ -124,43 +121,27 @@ public final class ColorArea extends FluentNode<ColorArea> {
 
     @Override boolean isFocusableNode() { return true; }
     @Override CursorShape defaultCursor(double x, double y) { return CursorShape.POINTER; }
-    @Override boolean activatesPart(StylePart part) { return pointerGestureActive; }
+    @Override boolean activatesPart(StylePart part) { return drag.active(); }
 
-    @Override
-    boolean onMouseDown(double x, double y, int button) {
-        if (button != 0 || disabled) return false;
-        pressX = x;
-        pressY = y;
-        return true;
+    @Override boolean onMouseDown(double x, double y, int button) {
+        return !disabled && drag.press(button, x, y);
     }
 
-    @Override
-    void onMouseCapture(int button) {
-        if (button != 0) return;
-        pointerGestureActive = true;
-        pointerGestureChanged = false;
-        updateFromPointer(pressX, pressY);
+    @Override void onMouseCapture(int button) {
+        if (drag.capture(button)) updateFromPointer(drag.x, drag.y);
     }
 
-    @Override
-    boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
-        if (button != 0 || disabled || !pointerGestureActive) return false;
+    @Override boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
+        if (button != 0 || disabled || !drag.active()) return false;
         updateFromPointer(x, y);
         return true;
     }
 
-    @Override
-    void onMouseCancel(int button) {
-        pointerGestureActive = false;
-        pointerGestureChanged = false;
-    }
+    @Override void onMouseCancel(int button) { drag.finish(); }
 
-    @Override
-    boolean onMouseUp(double x, double y, int button, boolean inside) {
+    @Override boolean onMouseUp(double x, double y, int button, boolean inside) {
         if (button != 0) return false;
-        boolean commit = pointerGestureActive && pointerGestureChanged;
-        onMouseCancel(button);
-        if (commit && onCommit != null) onCommit.accept(value);
+        if (drag.finish() && onCommit != null) onCommit.accept(value);
         return true;
     }
 
