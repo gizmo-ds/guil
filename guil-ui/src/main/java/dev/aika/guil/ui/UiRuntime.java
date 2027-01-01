@@ -385,6 +385,7 @@ public final class UiRuntime implements AutoCloseable {
             if (previous != null) {
                 if (wasVisible) previous.gcssState(GcssData.FOCUS_VISIBLE, false);
                 previous.gcssState(GcssData.FOCUS, false);
+                if (previous instanceof RangeSlider range) range.focusThumb(false, false);
             }
             focusPath.set(next);
             if (next != null) next.gcssState(GcssData.FOCUS, true);
@@ -392,6 +393,7 @@ public final class UiRuntime implements AutoCloseable {
         if (next != null && (previous != next || wasVisible != visible)) {
             next.gcssState(GcssData.FOCUS_VISIBLE, visible);
         }
+        if (next instanceof RangeSlider range) range.focusThumb(true, visible);
     }
 
     /**
@@ -1546,12 +1548,19 @@ public final class UiRuntime implements AutoCloseable {
         UiNode current = navigationTarget(focused);
         if (current instanceof Radio<?> radio) current = stops.get(radio.selection());
         int index = focusables.indexOf(current);
+        // Both handles are Tab stops, but share one layout node and one pointer capture.
+        if (index >= 0 && current instanceof RangeSlider range && range.tabWithin(backwards)) {
+            setFocus(current, true);
+            return true;
+        }
         int next = index + (backwards ? -1 : 1);
         if (index < 0 || next < 0 || next == focusables.size()) {
             if (index >= 0 && modal == null && !host.wrapTabFocus()) return false;
             next = backwards ? focusables.size() - 1 : 0;
         }
-        setFocus(focusables.get(next), true);
+        UiNode target = focusables.get(next);
+        if (target instanceof RangeSlider range) range.enterFromTab(backwards);
+        setFocus(target, true);
         return true;
     }
 

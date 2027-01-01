@@ -72,6 +72,8 @@ runtime.render(canvas);
 
 For a single choice, use [radio buttons](docs/ui.md#radio-buttons) to show all options or a [dropdown](docs/ui.md#custom-dropdown-options) to save space. [Virtualize long menus](docs/ui.md#virtualized-dropdowns) to mount only the rows near the viewport.
 
+Use `Ui.slider(...)` for one value or a [range slider](docs/ui.md#range-sliders) for an interval. Pair it with two number fields to enter exact bounds.
+
 ## Run the examples
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`, then choose **GUIL Example** on the title screen.

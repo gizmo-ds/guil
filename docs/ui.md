@@ -304,6 +304,56 @@ Use `Ui.checkbox()` or `Ui.checkbox(checkedState)` for a standalone indicator, f
 
 Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes, with `[aria-selected="true"]` on the selected item and `[data-highlighted]` on the keyboard-highlighted dropdown option. Use `[aria-expanded="true"]` to match open dropdowns, color fields and collapsible sections.
 
+### Range sliders
+
+Use `Ui.rangeSlider(min, max)` to select an interval. Read its endpoints with `.lower()` and `.upper()`, which default to `min` and `max` respectively.
+
+```java
+var range = Ui.rangeSlider(0, 100).values(20, 70).step(1)
+    .onChange((lo, hi) -> preview(lo, hi))
+    .onCommit((lo, hi) -> save(lo, hi));
+```
+
+Use `.values(lower, upper)` to set both endpoints together. Both values must be finite, with `lower <= upper`. The slider clamps them to its range and snaps them to the configured step without firing `onChange` or `onCommit`.
+
+To put two number fields side by side below the slider, bind the endpoints to two distinct `State<Double>` instances. Share each state with its corresponding field:
+
+```java
+Element limits = scope -> {
+    var lower = scope.state(20.0);
+    var upper = scope.state(70.0);
+    return Ui.column(
+        Ui.rangeSlider(0, 100, lower, upper).step(1),
+        Ui.row(
+            Ui.numberField(0, 100, lower).step(1).style(s -> s.grow(1).flexBasis(0)),
+            Ui.numberField(0, 100, upper).step(1).style(s -> s.grow(1).flexBasis(0))
+        ).style(s -> s.gap(12))
+    ).style(s -> s.fillWidth().gap(10));
+};
+```
+
+For a bound slider, the two states supply the initial values. After mounting, `.values(80, 95)` updates both states together. If you write to the states directly, use `runtime.batch(...)` so the old upper bound does not constrain the new lower bound.
+
+- Clicking the track moves the nearest thumb. The endpoints can meet but cannot cross. When the thumbs overlap, drag toward smaller values to move the lower thumb or toward larger values to move the upper thumb.
+- An edit past the other endpoint clamps the edited value to that endpoint and writes it back to its state. The number field keeps the draft editable so you can finish typing, for example entering 85 when the lower value is 20. Press Enter to show the corrected value.
+- Tab focuses the lower thumb first, then the upper thumb. With the default `.step(0)`, dragging is continuous and arrow keys move by 5% of the full range. A positive step applies to both dragging and arrow keys. Left and Right reverse in RTL. Home and End move to the smallest and largest values allowed for that thumb.
+- `onChange` fires only when user input on the slider actually changes a value. `onCommit` fires on release after a change or immediately when a key changes a value. Cancelling a drag keeps live changes without committing them.
+
+This GCSS highlights the selected interval in green on a thin dark gray track. Each round white thumb can have its own `:hover`, `:active` and `:focus-visible` styles:
+
+```css
+range-slider::part(track) { height: 4px; background: #333; }
+range-slider::part(fill) { height: 4px; background: #359984; }
+range-slider::part(lower-thumb), range-slider::part(upper-thumb) {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+}
+range-slider::part(lower-thumb):focus-visible,
+range-slider::part(upper-thumb):focus-visible { border: 2px solid #359984; }
+```
+
 ### Radio buttons
 
 Radio buttons that share the same `State<T>` instance form a group, even across separate containers. Give each option a distinct, non-null value. Use `scope.<String>state(null)` to start with no selection.
@@ -502,6 +552,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `checkbox` | `label`, `indicator`, `mark` |
 | `radio` | `label`, `indicator`, `mark` |
 | `switch` | `label` (optional), `track`, `thumb` |
+| `range-slider` | `track`, `fill`, `lower-thumb`, `upper-thumb` |
 | `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
 | `color-area` | `cursor` |
 | `color-picker` | `area`, `hue`, `alpha`, `summary`, `current`, `original`, `hex`, `presets`, `preset` |
@@ -645,7 +696,7 @@ For dropdown options, tabs and trees, register callbacks by interface rather tha
 
 `ctx.bounds()` is the current part’s rectangle; `ctx.visibleBounds()` is its visible portion. Hidden or zero-sized parts are skipped. Ordinary virtual parts are hard-clipped only to the node’s visible area. Wrap a painter in `CustomPainter.clipped(...)` to clip strictly to the visible part.
 
-For `progress::part(fill)` and `slider::part(fill)`, the part covers only the filled segment. Lay out the texture across `ProgressBar.trackBounds()` or `Slider.trackBounds()` so the pattern stays fixed as the value changes. Here the theme replaces the fill with stripes and draws a beveled frame above the bar. The instance delegates to the theme, then adds a spark at the leading edge, outside the texture’s strict clip:
+On progress bars, sliders and [range sliders](#range-sliders), `::part(fill)` covers only the filled segment. Lay out the texture across the control’s `trackBounds()` so the pattern stays fixed as values change. A range slider fills the interval between the thumb centers by default. Use `lowerThumbBounds()` and `upperThumbBounds()` to locate the two thumbs. Here the theme replaces the fill with stripes and draws a beveled frame above the bar. The instance delegates to the theme, then adds a spark at the leading edge, outside the texture’s strict clip:
 
 ```java
 var striped = UiTheme.builder()

@@ -49,6 +49,7 @@ public final class NumberField extends FluentNode<NumberField> {
     private State<Double> boundState;
     private DoubleConsumer onChange;
     private boolean valid = true;
+    private boolean publishingDraft, stepping;
     private Integer invalidBorderColor;
 
     NumberField(double min, double max) {
@@ -227,7 +228,9 @@ public final class NumberField extends FluentNode<NumberField> {
     private boolean adjust(double direction) {
         if (disabled || readOnly()) return false;
         double previous = value;
-        field.replaceFromUser(formatValue(steppedValue(direction)));
+        stepping = true;
+        try { field.replaceFromUser(formatValue(steppedValue(direction))); }
+        finally { stepping = false; }
         return value != previous;
     }
 
@@ -256,7 +259,17 @@ public final class NumberField extends FluentNode<NumberField> {
         }
         field.restoreDraft = null;
         setValid(true);
-        commitValue(clamp(parsed));
+        publishingDraft = !stepping;
+        try { commitValue(clamp(parsed)); }
+        finally { publishingDraft = false; }
+    }
+
+    // A bound endpoint may narrow the valid range while we publish a keystroke. Keep the
+    // user's text editable until it becomes valid or Enter restores the constrained value.
+    void constrainDraft(State<Double> state, double constrained) {
+        if (!publishingDraft || boundState != state || value == constrained) return;
+        value = clamp(constrained);
+        setValid(false);
     }
 
     private void commitValue(double next) {

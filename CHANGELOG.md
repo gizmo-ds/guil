@@ -10,6 +10,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Added
 
+- [Range sliders](docs/ui.md#range-sliders) (`Ui.rangeSlider(...)`) let you drag each endpoint independently and keep both values in sync with number fields.
 - [Radio buttons](docs/ui.md#radio-buttons) (`Ui.radio(...)`) share a selection state and support arrow-key navigation within the group.
 - [Custom dropdown options](docs/ui.md#custom-dropdown-options) (`optionContent(...)`) let you lay out each menu row independently of the trigger label, including in virtualized menus.
 - [Color controls](docs/ui.md#color-controls) (`Ui.colorPicker(...)`, `Ui.colorField(...)`, `Ui.colorSwatch(...)` and `Ui.colorArea(...)`) support HSV editing, alpha, HEX input, presets and popup preview/cancel/commit flows.

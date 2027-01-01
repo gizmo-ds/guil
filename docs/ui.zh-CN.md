@@ -304,6 +304,56 @@ Ui.textField(price).prefix("￥").suffix("/公斤").clearable(true);
 
 切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可匹配已展开的下拉框、颜色输入框和折叠区。
 
+### 区间滑块
+
+用 `Ui.rangeSlider(min, max)` 选择一个区间。`.lower()` 和 `.upper()` 分别读取下限和上限，默认值为 `min` 和 `max`。
+
+```java
+var range = Ui.rangeSlider(0, 100).values(20, 70).step(1)
+    .onChange((lo, hi) -> preview(lo, hi))
+    .onCommit((lo, hi) -> save(lo, hi));
+```
+
+用 `.values(lower, upper)` 同时设置两端。两个值必须是有限数，且下限不能大于上限。滑块会将它们限制在取值范围内，并按设定的步长对齐，不会触发 `onChange` 或 `onCommit`。
+
+要在滑块下方并排放置两个数字框，将两个端点分别绑定到不同的 `State<Double>`，让每个数字框与对应的端点共享状态：
+
+```java
+Element limits = scope -> {
+    var lower = scope.state(20.0);
+    var upper = scope.state(70.0);
+    return Ui.column(
+        Ui.rangeSlider(0, 100, lower, upper).step(1),
+        Ui.row(
+            Ui.numberField(0, 100, lower).step(1).style(s -> s.grow(1).flexBasis(0)),
+            Ui.numberField(0, 100, upper).step(1).style(s -> s.grow(1).flexBasis(0))
+        ).style(s -> s.gap(12))
+    ).style(s -> s.fillWidth().gap(10));
+};
+```
+
+绑定时，用两个状态的初值设置起始区间。挂载后，调用 `.values(80, 95)` 会一次更新两个状态。直接修改状态时，用 `runtime.batch(...)` 同时更新两端，避免新下限被旧上限截断。
+
+- 点击轨道会移动最近的滑块柄。两端可以相等，但不能交叉。重叠时，向较小值拖动可移开下限柄，向较大值拖动可移开上限柄。
+- 输入超出另一端的值时，滑块会把正在修改的端点限制在另一端，并写回对应状态。数字框保留输入中的草稿，方便继续键入（例如下限为 20 时输入上限 85）。按 Enter 显示校正后的值。
+- 按 Tab 先聚焦下限，再聚焦上限。默认 `.step(0)` 允许连续拖动，方向键每次调整整个取值跨度的 5%。设置正步长后，拖动和按键都按该步长调整。RTL 布局下左右键方向反转。Home 和 End 分别移到该端点允许的最小值和最大值。
+- 只有用户操作滑块使值实际改变时才触发 `onChange`。拖动有变化时，松开指针触发 `onCommit`；按键改变值时立即提交。取消拖动会保留实时变化，但不提交。
+
+用 GCSS 将轨道设为深灰色细线，用绿色标出选中区间。两个白色圆柄可以分别设置 `:hover`、`:active` 和 `:focus-visible` 等状态样式：
+
+```css
+range-slider::part(track) { height: 4px; background: #333; }
+range-slider::part(fill) { height: 4px; background: #359984; }
+range-slider::part(lower-thumb), range-slider::part(upper-thumb) {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+}
+range-slider::part(lower-thumb):focus-visible,
+range-slider::part(upper-thumb):focus-visible { border: 2px solid #359984; }
+```
+
 ### 单选框
 
 共用同一个 `State<T>` 实例的单选框属于同一组，即使它们位于不同的容器中。每项使用互不相同的非空值。如需初始不选中任何项，可用 `scope.<String>state(null)`。
@@ -502,6 +552,7 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `checkbox` | `label`, `indicator`, `mark` |
 | `radio` | `label`, `indicator`, `mark` |
 | `switch` | `label`（可选）、`track`、`thumb` |
+| `range-slider` | `track`, `fill`, `lower-thumb`, `upper-thumb` |
 | `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
 | `color-area` | `cursor` |
 | `color-picker` | `area`, `hue`, `alpha`, `summary`, `current`, `original`, `hex`, `presets`, `preset` |
@@ -645,7 +696,7 @@ runtime.theme(theme);
 
 `ctx.bounds()` 是当前部件的矩形，`ctx.visibleBounds()` 是其中可见的部分。隐藏或尺寸为零的部件会跳过绘制。普通虚拟部件只受节点可见范围的硬裁剪。若要严格限制在部件可见区域内，用 `CustomPainter.clipped(...)` 包装绘制器。
 
-`progress::part(fill)` 和 `slider::part(fill)` 的部件范围仅为已填充段。以 `ProgressBar.trackBounds()` 或 `Slider.trackBounds()` 的完整轨道为参照绘制纹理，进度变化时图案就不会伸缩。下例用主题将填充替换为条纹，在覆盖层绘制浮雕框。实例先委托主题绘制，再在填充前沿叠加火星，不受纹理的严格裁剪限制：
+进度条、单值滑块和[区间滑块](#区间滑块)的 `::part(fill)` 只覆盖填充段。以控件的 `trackBounds()` 为参照绘制纹理，数值变化时图案就不会伸缩。区间滑块默认填充两个柄中心之间的区域，可用 `lowerThumbBounds()` 和 `upperThumbBounds()` 获取两个柄的位置。下例用主题将填充替换为条纹，在覆盖层绘制浮雕框。实例先委托主题绘制，再在填充前沿叠加火星，不受纹理的严格裁剪限制：
 
 ```java
 var striped = UiTheme.builder()

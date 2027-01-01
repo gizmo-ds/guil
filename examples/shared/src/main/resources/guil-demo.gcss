@@ -89,6 +89,21 @@ slider::part(fill), progress::part(fill) { background: var(--accent); }
 slider::part(thumb) { background: var(--hover); }
 slider:active::part(thumb) { background: var(--pressed); }
 slider:disabled::part(thumb) { background: var(--disabled); }
+
+range-slider { min-width: 80px; }
+range-slider::part(track) { height: 4px; background: var(--field); }
+range-slider::part(fill) { height: 4px; background: var(--accent); }
+range-slider::part(lower-thumb), range-slider::part(upper-thumb) {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+}
+range-slider::part(lower-thumb):active, range-slider::part(upper-thumb):active { background: var(--accent); }
+range-slider::part(lower-thumb):focus-visible,
+range-slider::part(upper-thumb):focus-visible { border: 2px solid var(--focus); }
+range-slider:disabled::part(fill) { background: var(--muted); }
+range-slider:disabled::part(lower-thumb), range-slider:disabled::part(upper-thumb) { background: var(--disabled); }
 scrollbar::part(track) { background: #1a202944; }
 scrollbar::part(thumb) { background: #6a7a8eaa; }
 split::part(divider) { background: var(--line); focus-outline-color: var(--focus); }

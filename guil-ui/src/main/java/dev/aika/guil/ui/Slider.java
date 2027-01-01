@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.DoubleConsumer;
 
-/** A focusable range slider supporting pointer press, drag, and keyboard adjustment. */
+/** A focusable single-value slider supporting pointer press, drag, and keyboard adjustment. */
 public final class Slider extends FluentNode<Slider> {
     @Override
     Slider self() { return this; }

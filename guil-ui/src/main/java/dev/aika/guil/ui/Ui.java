@@ -249,6 +249,16 @@ public final class Ui {
         return slider(min, max).value(value);
     }
 
+    /** Two independently adjustable endpoints, initially spanning the whole range. */
+    public static RangeSlider rangeSlider(double min, double max) {
+        return new RangeSlider(min, max, null, null);
+    }
+
+    /** Binds the endpoints to two distinct states, for example a pair of number fields. */
+    public static RangeSlider rangeSlider(double min, double max, State<Double> lower, State<Double> upper) {
+        return new RangeSlider(min, max, Objects.requireNonNull(lower, "lower"), Objects.requireNonNull(upper, "upper"));
+    }
+
     public static ColorSwatch colorSwatch(int argb) { return new ColorSwatch().value(argb); }
     public static ColorSwatch colorSwatch(ReadOnlyState<Integer> value) { return new ColorSwatch().value(value); }
 
