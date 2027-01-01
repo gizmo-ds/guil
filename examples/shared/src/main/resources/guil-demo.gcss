@@ -96,7 +96,6 @@ input, textarea {
     padding: 3px 5px;
     background: var(--field);
     border: 1px solid var(--line);
-    cursor: text;
 }
 input { min-width: 80px; height: 20px; }
 textarea { min-width: 160px; height: 60px; }
@@ -107,6 +106,22 @@ input::part(caret), textarea::part(caret) { background-color: var(--text); }
 number { width: 120px; height: 20px; gap: 2px; align-items: center; }
 number::part(increment), number::part(decrement) { width: 18px; height: 20px; padding: 0; }
 number::part(input) { min-width: 0; }
+
+/* Each separator belongs to the following control, even when its neighbor has focus. */
+.group { gap: 0; align-items: stretch; }
+.group > * { border: 1px solid var(--line); border-radius: 0; }
+.group > button { focus-outline-color: transparent; }
+.group > input { height: auto; min-height: 20px; }
+.group > .addon { padding: 4px 8px; background: var(--surface); color: var(--muted); }
+.group:not(.vertical) > :not(:last-child) { border-right-width: 0; }
+.group.vertical > :not(:last-child) { border-bottom-width: 0; }
+.group > :focus-within { border-color: var(--focus); }
+.group:not(.vertical) > :focus-within + * { border-left-color: var(--focus); }
+.group.vertical > :focus-within + * { border-top-color: var(--focus); }
+.group:not(.vertical).round-start > :first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+.group:not(.vertical).round-end > :last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.group.vertical.round-start > :first-child { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+.group.vertical.round-end > :last-child { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
 
 dropdown::part(arrow), cycle-button::part(indicator), collapsible::part(indicator) { color: var(--text); }
 dropdown::part(menu) { background: var(--field); }

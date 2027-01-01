@@ -5,11 +5,13 @@ import dev.aika.guil.ui.Button;
 import dev.aika.guil.ui.Checkbox;
 import dev.aika.guil.ui.ColorField;
 import dev.aika.guil.ui.ColorPicker;
+import dev.aika.guil.ui.CursorShape;
 import dev.aika.guil.ui.CustomInputHandler;
 import dev.aika.guil.ui.CustomNode;
 import dev.aika.guil.ui.KeyModifiers;
 import dev.aika.guil.ui.Slider;
 import dev.aika.guil.ui.Switch;
+import dev.aika.guil.ui.TextField;
 import dev.aika.guil.ui.TextNode;
 import dev.aika.guil.ui.Tree;
 import dev.aika.guil.ui.Ui;
@@ -107,6 +109,77 @@ class DemoPanelTest {
                         KeyModifiers.ALT | KeyModifiers.META, false), handler.up);
                     assertEquals(key.expected() == UiKey.UNKNOWN, release.isConsumed());
                 }
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void groupsShareOneSeparatorAndCarryFocusAcrossIt() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var field = Ui.textField();
+            var end = Ui.button("Restore");
+            var top = Ui.button("Increment");
+            var bottom = Ui.button("Reset");
+            var panel = new DemoPanel(scope -> Ui.column(
+                Ui.row(Ui.text("Message").addClass("addon"), field, end).addClass("group", "round-end"),
+                Ui.column(top, bottom).addClass("group", "vertical", "round-start")
+            ));
+            try {
+                panel.setSize(320, 160);
+                paint(panel, 1);
+                assertEquals(field.bounds().right(), end.bounds().left());
+                assertEquals(field.bounds().height(), end.bounds().height());
+                assertEquals(top.bounds().bottom(), bottom.bounds().top());
+                assertTrue(panel.runtime.focus(field));
+                var image = paint(panel, 1);
+                int x = end.bounds().left(), y = end.bounds().top() + 5;
+                assertEquals(0xffffd166, image.getRGB(x, y));
+                assertEquals(0xff242b35, image.getRGB(x - 1, y));
+                assertTrue(panel.runtime.focus(top));
+                image = paint(panel, 1);
+                assertEquals(0xff526072, image.getRGB(x, y));
+                int seam = bottom.bounds().top();
+                assertEquals(0xffffd166, image.getRGB(bottom.bounds().left() + 5, seam));
+                assertNotEquals(0xffffd166, image.getRGB(bottom.bounds().left() + 5, seam - 1));
+                assertNotEquals(0xff526072, image.getRGB(end.bounds().right() - 1, end.bounds().top()));
+                assertNotEquals(0xffffd166, image.getRGB(top.bounds().left(), top.bounds().top()));
+            } finally {
+                panel.close();
+            }
+        });
+    }
+
+    @Test
+    void clearGlyphAndPointerDisappearTogetherInTheLiveDemo() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new DemoPanel();
+            try {
+                panel.setSize(800, 500);
+                var before = paint(panel, 1);
+                var runtime = panel.runtime;
+                var field = find(runtime.root(), TextField.class);
+                var box = field.bounds();
+                int middle = (box.top() + box.bottom()) / 2;
+                int x = box.right() - 1;
+                while (x >= box.left() && runtime.cursorAt(x, middle) != CursorShape.POINTER) x--;
+                assertTrue(x >= box.left(), "Expected a clickable clear button");
+                int right = x + 1;
+                while (x >= box.left() && runtime.cursorAt(x, middle) == CursorShape.POINTER) x--;
+                int center = (x + right) / 2;
+                runtime.mouseDown(center, middle, 0);
+                runtime.mouseUp(center, middle, 0);
+                var after = paint(panel, 1);
+                assertEquals("", field.text());
+                assertEquals(CursorShape.TEXT, runtime.cursorAt(center, middle));
+                int changed = 0;
+                for (int y = box.top() + 1; y < box.bottom() - 1; y++) {
+                    for (int i = x + 1; i < right; i++) {
+                        if (before.getRGB(i, y) != after.getRGB(i, y)) changed++;
+                    }
+                }
+                assertTrue(changed > 0, "Expected visible clear strokes to disappear");
             } finally {
                 panel.close();
             }

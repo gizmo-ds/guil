@@ -81,13 +81,23 @@ final class DemoPanel extends JPanel implements PaintCanvas {
         return scope -> {
             State<Integer> count = scope.state(0);
             var light = scope.state(false);
+            String greeting = "Hello שלום 123 world";
+            var message = scope.state(greeting);
             return Ui.column(
                 Ui.row(
-                    Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
+                    Ui.column(
+                        Ui.button("Increment").onClick(() -> count.set(count.get() + 1)),
+                        Ui.button("Reset").onClick(() -> count.set(0))
+                    ).addClass("group", "vertical", "round-start"),
                     Ui.text(count, value -> "Count: " + value),
                     lightMode.checked(light)
                 ).addClass("controls"),
-                Ui.textField(scope.state("Hello שלום 123 world")).placeholder("Type here to test text input"),
+                Ui.row(
+                    Ui.text("Message").addClass("addon"),
+                    Ui.textField(message).placeholder("Type here to test text input")
+                        .prefix("“").suffix("”").clearable(true).style(s -> s.grow(1)),
+                    Ui.button("Restore").onClick(() -> message.set(greeting))
+                ).addClass("group", "round-end"),
                 Ui.row(
                     Ui.custom(CustomPainter.clipped(context -> paintShape(context, 48 + count.get() * 8.0)))
                         .addClass("preview"),

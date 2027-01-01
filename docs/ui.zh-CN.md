@@ -274,7 +274,7 @@ Ui.textField(price).prefix("￥").suffix("/公斤").clearable(true);
 
 `clearable(true)` 在正文和后缀之间预留清除按钮的位置。只有输入框可编辑且内容非空时按钮才显示，空格也算内容。点击清除会保留焦点，更新绑定值并触发 `onChange`，可用 Ctrl+Z 撤销。
 
-只需图标时，用 `partPainter("prefix", painter)` 绘制，并用 `input::part(prefix) { width: 14px; height: 14px; }` 指定尺寸。
+只需图标时，用 `partPainter("prefix", painter)` 绘制，并用 `input::part(prefix) { width: 14px; height: 14px; }` 指定尺寸。需要独立按钮或带分隔线的附加文字时，将它们与输入框放在同一个 `Ui.row(...)` 中，参见[示例样式](../examples/shared/src/main/resources/guil-demo.gcss)中的 `.group`。
 
 ### 表单状态
 

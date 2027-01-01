@@ -274,7 +274,7 @@ Ui.textField(price).prefix("$").suffix("/kg").clearable(true);
 
 `clearable(true)` reserves space between the value and suffix. The clear button appears only when the field is editable and nonempty, including whitespace. Clearing keeps focus, updates the bound value and fires `onChange`. Press Ctrl+Z to undo it.
 
-For an icon alone, use `partPainter("prefix", painter)` with `input::part(prefix) { width: 14px; height: 14px; }`.
+For an icon alone, use `partPainter("prefix", painter)` with `input::part(prefix) { width: 14px; height: 14px; }`. For independent buttons or labels with dividers, place them next to the field in a `Ui.row(...)` instead. See `.group` in the [example stylesheet](../examples/shared/src/main/resources/guil-demo.gcss).
 
 ### Form states
 
