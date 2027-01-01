@@ -24,7 +24,7 @@ public final class ColorField extends ColorEditor<ColorField> {
     private int[] presets = {};
     private String acceptLabel = "OK";
     private String cancelLabel = "Cancel";
-    private UiOverlay popup;
+    private final PopupController popup;
 
     ColorField() {
         this(new ColorSwatch(), TextNode.plain("", false));
@@ -39,8 +39,7 @@ public final class ColorField extends ColorEditor<ColorField> {
         this.button = button.partOf(this, "trigger");
         this.swatch = swatch.partOf(this, "swatch");
         this.label = label.partOf(this, "label");
-        button.internalAction(this::open);
-        attribute("aria-expanded", "false");
+        popup = new PopupController(this, button, this::open, this::restorePreview);
         declareChildPart("popup");
         declareChildPart("accept");
         declareChildPart("cancel");
@@ -48,7 +47,7 @@ public final class ColorField extends ColorEditor<ColorField> {
     }
 
     public Button button() { return button; }
-    public boolean isOpen() { return popup != null; }
+    public boolean isOpen() { return popup.isOpen(); }
     public int value() { return value; }
 
     /** A replacement from outside supersedes an outstanding draft. */
@@ -56,7 +55,7 @@ public final class ColorField extends ColorEditor<ColorField> {
         checkMutation();
         if (argb != value) {
             value = argb;
-            cancel();
+            popup.close();
             display(value);
         }
         return this;
@@ -72,7 +71,7 @@ public final class ColorField extends ColorEditor<ColorField> {
     public ColorField alpha(boolean enabled) {
         checkMutation();
         if (alpha != enabled) {
-            cancel();
+            popup.close();
             alpha = enabled;
             display(value);
         }
@@ -111,9 +110,7 @@ public final class ColorField extends ColorEditor<ColorField> {
     }
 
     public ColorField disabled(boolean disabled) {
-        setDisabled(disabled);
-        button.disabled(disabled);
-        if (disabled) cancel();
+        popup.disabled(disabled);
         return this;
     }
 
@@ -126,17 +123,17 @@ public final class ColorField extends ColorEditor<ColorField> {
 
     @Override public ColorField visible(boolean visible) {
         super.visible(visible);
-        if (!visible) cancel();
+        if (!visible) popup.close();
         return this;
     }
 
     @Override public ColorField inputEnabled(boolean enabled) {
         super.inputEnabled(enabled);
-        if (!enabled) cancel();
+        if (!enabled) popup.close();
         return this;
     }
 
-    @Override void onUnmount() { cancel(); }
+    @Override void onUnmount() { popup.close(); }
 
     private void display(int argb) {
         swatch.value(argb);
@@ -144,7 +141,6 @@ public final class ColorField extends ColorEditor<ColorField> {
     }
 
     private void open() {
-        if (isOpen() || runtime == null || disabled() || button.visibleBounds().isEmpty()) return;
         boolean keyboard = runtime.focusVisible();
         ColorPicker picker = new ColorPicker().value(value).alpha(alpha).original(value).presets(presets)
             .onChange(color -> {
@@ -155,22 +151,16 @@ public final class ColorField extends ColorEditor<ColorField> {
         Button accept = new Button(acceptLabel).partOf(this, "accept").defaultStyle(s -> s.grow(1));
         Button cancel = new Button(cancelLabel).partOf(this, "cancel").defaultStyle(s -> s.grow(1));
         accept.internalAction(() -> accept(picker));
-        cancel.internalAction(this::cancel);
+        cancel.internalAction(popup::close);
         UiNode panel = UiNode.container(false,
             new ScrollView(false, true, picker).defaultStyle(s -> s.minHeight(0)),
             UiNode.container(true, cancel, accept).defaultStyle(s -> s.gap(4).flexShrink(0))
         ).partOf(this, "popup").defaultStyle(s -> s.gap(4).width(208)
             .maxWidth(Length.percent(100)).maxHeight(Length.percent(100)));
-        popup = runtime.showModal(panel, 0, 0).dismissOnBackdropClick(true).onClose(this::closed);
-        try {
-            popup.anchorTo(button);
-            attribute("open", "");
-            attribute("aria-expanded", "true");
-            if (!picker.focusEditor(keyboard)) runtime.focus(cancel, keyboard);
-        } catch (RuntimeException | Error failure) {
-            cancel();
-            throw failure;
-        }
+        UiOverlay layer = popup.show(panel);
+        if (layer == null) return;
+        layer.anchorTo(button);
+        if (!picker.focusEditor(keyboard)) runtime.focus(cancel, keyboard);
     }
 
     private void accept(ColorPicker picker) {
@@ -184,12 +174,7 @@ public final class ColorField extends ColorEditor<ColorField> {
         if (onCommit != null) onCommit.accept(color);
     }
 
-    private void cancel() { if (popup != null) popup.close(); }
-
-    private void closed() {
-        popup = null;
-        attribute("open", null);
-        attribute("aria-expanded", "false");
+    private void restorePreview() {
         if (swatch.value() != value) {
             display(value);
             if (onPreview != null) onPreview.accept(value);

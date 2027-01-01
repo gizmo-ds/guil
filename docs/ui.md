@@ -302,7 +302,7 @@ Use `Ui.checkbox()` or `Ui.checkbox(checkedState)` for a standalone indicator, f
 
 `checkbox.indeterminate(true)` displays a dash independently of `checked`. Both `:checked` and `:indeterminate` can match. User activation clears the mixed state, updates its bound `State<Boolean>` and toggles the checked value.
 
-Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes, with `[aria-selected="true"]` on the selected item and `[data-highlighted]` on the keyboard-highlighted dropdown option. Use `[aria-expanded="true"]` on dropdowns and collapsible sections to select open controls.
+Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes, with `[aria-selected="true"]` on the selected item and `[data-highlighted]` on the keyboard-highlighted dropdown option. Use `[aria-expanded="true"]` to match open dropdowns, color fields and collapsible sections.
 
 ### Switches
 

@@ -302,7 +302,7 @@ Ui.textField(price).prefix("￥").suffix("/公斤").clearable(true);
 
 `checkbox.indeterminate(true)` 显示横线，且不改变 `checked`。`:checked` 和 `:indeterminate` 可以同时匹配。用户激活复选框时会清除混合状态，更新绑定的 `State<Boolean>`，并切换选中状态。
 
-切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可选中已展开的下拉框与折叠区。
+切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可匹配已展开的下拉框、颜色输入框和折叠区。
 
 ### 开关
 

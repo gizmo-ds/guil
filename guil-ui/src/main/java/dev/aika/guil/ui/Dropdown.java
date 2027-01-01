@@ -35,7 +35,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     private State<Integer> boundState;
     private Consumer<T> onChange;
     private Menu menu;
-    private UiOverlay popup;
+    private final PopupController popup;
 
     Dropdown(List<T> options, Function<? super T, ? extends TextContent> label) {
         this(List.copyOf(options), label, new Trigger());
@@ -48,11 +48,10 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         formatter = Objects.requireNonNull(label, "label must not be null");
         labels = new TextContent[options.size()];
         this.button = button;
-        attribute("aria-expanded", "false");
+        popup = new PopupController(this, button, this::openMenu, () -> menu = null);
         button.attachParts(this, "arrow");
         declareChildPart("menu");
         declareChildPart("option");
-        button.internalAction(this::openMenu);
         selectedIndex(0);
     }
 
@@ -61,7 +60,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
     public int selectedIndex() { return selectedIndex; }
     public T selected() { return options.get(selectedIndex); }
-    public boolean isOpen() { return popup != null; }
+    public boolean isOpen() { return popup.isOpen(); }
 
     /**
      * Sets the menu content factory while closed. Return a fresh, detached node for each mounted
@@ -159,9 +158,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     }
 
     public Dropdown<T> disabled(boolean disabled) {
-        setDisabled(disabled);
-        button.disabled(disabled);
-        if (disabled) close();
+        popup.disabled(disabled);
         return this;
     }
     public Dropdown<T> disabled(ReadOnlyState<Boolean> state) {
@@ -170,16 +167,16 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     }
     public boolean disabled() { return button.disabled(); }
 
-    @Override public Dropdown<T> visible(boolean visible) { super.visible(visible); if (!visible) close(); return this; }
+    @Override public Dropdown<T> visible(boolean visible) { super.visible(visible); if (!visible) popup.close(); return this; }
 
     @Override
     public Dropdown<T> inputEnabled(boolean enabled) {
         super.inputEnabled(enabled);
-        if (!enabled) close();
+        if (!enabled) popup.close();
         return this;
     }
 
-    @Override void onUnmount() { close(); }
+    @Override void onUnmount() { popup.close(); }
 
     @Override
     void onAfterLayout() {
@@ -189,7 +186,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     @Override
     void onGeometryReady() {
         if (!isOpen()) return;
-        if (button.visibleBounds().isEmpty() || !button.isInputEnabledInTree()) close();
+        if (button.visibleBounds().isEmpty() || !button.isInputEnabledInTree()) popup.close();
         else positionMenu();
     }
 
@@ -201,24 +198,13 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     }
 
     private void openMenu() {
-        if (isOpen() || runtime == null || disabled() || button.visibleBounds().isEmpty()) return;
-        menu = createMenu();
-        popup = runtime.showModal(menu, 0, 0).dismissOnBackdropClick(true).onClose(() -> {
-            popup = null;
-            menu = null;
-            attribute("open", null);
-            attribute("aria-expanded", "false");
-        });
-        popup.themeOwner = button;
-        try {
-            attribute("open", "");
-            attribute("aria-expanded", "true");
-            menu.highlight(selectedIndex);
-            runtime.focus(menu);
-        } catch (RuntimeException | Error failure) {
-            close();
-            throw failure;
-        }
+        Menu next = createMenu();
+        UiOverlay layer = popup.show(next);
+        if (layer == null) return;
+        menu = next;
+        layer.themeOwner = button;
+        next.highlight(selectedIndex);
+        runtime.focus(next);
     }
 
     private void positionMenu() {
@@ -240,14 +226,12 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     }
 
     private void choose(int index) {
-        close();
+        popup.close();
         if (index == selectedIndex || disabled() || !button.isInputEnabledInTree()) return;
         selectedIndex(index);
         if (boundState != null) boundState.set(index);
         if (onChange != null) onChange.accept(options.get(index));
     }
-
-    private void close() { if (popup != null) popup.close(); }
 
     static final class Trigger extends IndicatorButton {
         Trigger() { super("▾"); }
