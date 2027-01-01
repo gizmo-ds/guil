@@ -151,6 +151,105 @@ class DropdownTest {
     }
 
     @Test
+    void customOptionContentLeavesLabelsOnTheTriggerAndClicksOnTheRow() {
+        var dropdown = Ui.dropdown(List.of("A", "B"), value -> "Pick " + value).style(s -> s.width(120));
+        var left = new AtomicReference<UiNode>();
+        var right = new AtomicReference<Button>();
+        dropdown.optionContent(value -> {
+            var name = Ui.text("Row " + value);
+            var action = Ui.button("More").onClick(() -> fail("Nested button handled the click"));
+            if (value.equals("B")) {
+                left.set(name);
+                right.set(action);
+            }
+            return Ui.row(name, Ui.spacer(), action).style(s -> s.fillWidth());
+        });
+        var canvas = new RecordingCanvas();
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(text.length() * 5, 10), 200, 140)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            assertThrows(IllegalStateException.class, () -> dropdown.optionContent(value -> Ui.text(value)));
+            dropdown.label(1, "Second");
+            runtime.render(canvas, -1, -1);
+            assertEquals("Pick A", canvas.labels.get(0));
+            assertTrue(canvas.labels.contains("Row B"));
+            assertFalse(canvas.labels.contains("Second"));
+            UiRect target = right.get().visibleBounds();
+            assertFalse(target.isEmpty());
+            assertTrue(left.get().visibleBounds().right() < target.left());
+            assertEquals(menu.contentBounds().right(), target.right());
+            assertFalse(runtime.focus(right.get()));
+            runtime.keyDown(UiKey.TAB, 0);
+            assertSame(menu, runtime.focused());
+            int x = target.left() + 1;
+            int y = target.top() + 1;
+            assertTrue(runtime.mouseDown(x, y, 0));
+            assertSame(menu, runtime.focused());
+            assertTrue(runtime.mouseUp(x, y, 0));
+            assertEquals("B", dropdown.selected());
+            assertFalse(dropdown.isOpen());
+            canvas.labels.clear();
+            runtime.render(canvas, -1, -1);
+            assertEquals("Second", canvas.labels.get(0));
+        }
+    }
+
+    @Test
+    void customOptionsSizeMenuToWidestContentWithoutTakingDisabledStyles() {
+        var dropdown = Ui.dropdown("A", "B").style(s -> s.width(40))
+            .optionContent(value -> Ui.row(
+                Ui.text(value).style(s -> s.grow(1).minWidth(0)),
+                Ui.text(value.equals("A") ? "Work" : "Personal").addClass("category")
+            ).style(s -> s.grow(1).minWidth(0).gap(8)));
+        dropdown.styleSheet(GcssStyleSheet.parse(".category:disabled { display: none; }"));
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(text.length() * 5, 10), 200, 140)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            UiNode menu = runtime.focused();
+            assertEquals(5 + 8 + 40, menu.bounds().width());
+            for (UiNode option : menu.children()) {
+                UiNode category = option.children().get(0).children().get(1);
+                assertEquals(menu.bounds().right(), category.visibleBounds().right());
+            }
+        }
+    }
+
+    @Test
+    void virtualOptionContentBuildsOnlyMountedWindowsAndCanChangeBetweenOpens() {
+        List<Integer> built = new ArrayList<>();
+        var dropdown = Ui.dropdown(IntStream.range(0, 1000).boxed().toList(), Object::toString)
+            .virtualize(16).overscan(0).style(s -> s.width(100));
+        dropdown.optionContent(i -> {
+            built.add(i);
+            return Ui.text("Row " + i);
+        });
+        try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(text.length() * 5, 10), 240, 220)) {
+            assertTrue(built.isEmpty());
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertEquals(IntStream.range(0, 8).boxed().toList(), built);
+            built.clear();
+            assertTrue(runtime.keyDown(UiKey.END, 0));
+            runtime.layout();
+            assertEquals(IntStream.range(992, 1000).boxed().toList(), built);
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            assertEquals(999, dropdown.selected());
+            assertSame(dropdown.button(), runtime.focused());
+
+            dropdown.optionContent(i -> Ui.text("New " + i));
+            assertTrue(runtime.keyDown(UiKey.ENTER, 0));
+            var canvas = new RecordingCanvas();
+            runtime.render(canvas, -1, -1);
+            assertEquals("999", canvas.labels.get(0));
+            assertTrue(canvas.labels.contains("New 999"));
+        }
+    }
+
+    @Test
     void ordinaryDropdownDefersUnselectedLabelsAndCachesByIndexAcrossOpens() {
         List<String> formatted = new ArrayList<>();
         var dropdown = Ui.dropdown(List.of("A", "B", "B"), value -> {

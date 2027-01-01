@@ -218,7 +218,7 @@ public class UiNode {
     final String gcssId() { return gcss == null ? null : gcss.id; }
     final Set<String> gcssClasses() { return gcss == null ? Set.of() : gcss.classes; }
     int gcssStates() {
-        int states = interactionStates | (isEnabled() && isInputEnabledInTree() ? GcssData.ENABLED : GcssData.DISABLED);
+        int states = interactionStates | (isEnabled() && isInputEnabledInTree(true) ? GcssData.ENABLED : GcssData.DISABLED);
         if ((states & GcssData.DISABLED) != 0) states &= ~(GcssData.READ_WRITE | GcssData.VALID | GcssData.INVALID);
         if ((states & GcssData.READ_WRITE) == 0) states |= GcssData.READ_ONLY;
         return states;
@@ -1249,12 +1249,18 @@ public class UiNode {
     // the visibility override already determine display, including scroll viewports.
     boolean isEffectivelyVisible() { return visible && style.layoutStyle().display() != Display.NONE; }
 
-    boolean isInputEnabledInTree() {
-        for (UiNode node = this; node != null; node = node.parent) {
-            if (!node.inputEnabled) return false;
+    boolean isInputEnabledInTree() { return isInputEnabledInTree(false); }
+
+    private boolean isInputEnabledInTree(boolean forStyle) {
+        if (!inputEnabled) return false;
+        for (UiNode node = parent; node != null; node = node.parent) {
+            if (!node.inputEnabled || (!forStyle && !node.allowsChildInput())) return false;
         }
         return true;
     }
+
+    // A composite can own all input without styling its display content as disabled.
+    boolean allowsChildInput() { return true; }
     boolean isFocusableNode() { return false; }
     // A composite can share its Tab stop and navigation keys with a directly focused child.
     UiNode navigationTargetFor(UiNode child) { return child; }

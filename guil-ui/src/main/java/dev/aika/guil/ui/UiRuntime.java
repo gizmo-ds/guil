@@ -1491,7 +1491,7 @@ public final class UiRuntime implements AutoCloseable {
         if (!node.isEffectivelyVisible() || (forInput && !node.inputEnabled())) return null;
         boolean eligible = !forInput || acceptsPointer(node);
         if (forInput && eligible && interceptsHit(node, x, y)) return node;
-        if (node.childClip.contains(x, y)) {
+        if ((!forInput || node.allowsChildInput()) && node.childClip.contains(x, y)) {
             List<UiNode> children = orderedChildren(node);
             for (int i = children.size() - 1; i >= 0; i--) {
                 UiNode childHit = findDeepest(children.get(i), x, y, forInput);
@@ -1524,6 +1524,7 @@ public final class UiRuntime implements AutoCloseable {
     private void collectFocusables(UiNode node, List<UiNode> result) {
         if (!node.isEffectivelyVisible() || !node.inputEnabled()) return;
         if (isFocusable(node) && navigationTarget(node) == node) result.add(node);
+        if (!node.allowsChildInput()) return;
         for (UiNode child : node.children) collectFocusables(child, result);
     }
 

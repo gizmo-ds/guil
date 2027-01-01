@@ -99,17 +99,33 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **滚动定位：** `scrollView.scrollIntoView(node)` 滚动单个视图；`runtime.focusAndReveal(node[, showFocusRing])` 由内向外滚动所有外层视图并聚焦目标（仅在聚焦成功时返回 `true`，不会切换隐藏标签页或创建未挂载的虚拟行）。
 - **横向滚动视图：** 对 `Ui.scrollHorizontal(child)`，`.verticalWheelAsHorizontal(false)` 可将垂直滚轮交给外层视图，`.reserveHorizontalScrollbar(true)` 仅在横向滚动条可见时于内容下方预留轨道空间。隐藏滚动条调用 `view.showScrollbar(false)`。
 
+### 自定义下拉选项
+
+用 `optionContent` 单独设置展开后的选项布局。下面的例子让标题占满剩余宽度，把分类推到行末。
+
+```java
+record FileEntry(String name, String category) {}
+var files = List.of(new FileEntry("Groceries", "Personal"), new FileEntry("Meeting notes", "Work"));
+var picker = Ui.dropdown(files, FileEntry::name)
+    .optionContent(file -> Ui.row(
+        Ui.text(file.name()).style(s -> s.grow(1).minWidth(0)),
+        Ui.text(file.category()).addClass("category").style(s -> s.flexShrink(0))
+    ).style(s -> s.grow(1).minWidth(0).alignItems(Align.CENTER).gap(8)));
+```
+
+在菜单关闭时设置内容工厂。每次调用都要返回一个新的、未挂载的节点，包括重新打开菜单或虚拟行滚出后再滚回时。点击行内任意位置即可选中该项。键盘交互由菜单处理，行内子节点只负责展示，不会获取焦点。触发按钮仍使用原标签，调用 `label(index, text)` 更新标签不会替换自定义内容。
+
 ### 虚拟化下拉菜单
 
-默认情况下，打开下拉菜单时会挂载全部选项并测量内容。若各行高度不同，或菜单需要按最宽的标签自动调整宽度，请保留默认模式。选项较多时，可在打开菜单前设置固定行高：
+默认情况下，打开下拉菜单时会挂载全部选项并测量内容。若各行高度不同，或菜单需要按最宽的一行（包括自定义内容）自动调整宽度，请保留默认模式。选项较多时，可在打开菜单前设置固定行高：
 
 ```java
 var cities = Ui.dropdown(cityNames, name -> name).virtualize(20);
 ```
 
-行高必须为正数，单位为像素，包含选项的内边距和边框，菜单的 `gap` 另计。虚拟化菜单默认与触发按钮等宽，最多显示八行。除可见选项外，视口上下方默认各额外挂载一行（如有）。设置 `overscan(0)` 可只挂载可见选项，增大数值可预加载更多行。标签过大时可能被裁剪，可增大行高或加宽菜单。用 `dropdown::part(menu) { width: 240px; height: 120px; }` 可指定菜单宽高。
+行高必须为正数，单位为像素，包含选项的内边距和边框，菜单的 `gap` 另计。虚拟化菜单默认与触发按钮等宽，最多显示八行。除可见选项外，视口上下方默认各额外挂载一行（如有）。设置 `overscan(0)` 可只挂载可见选项，增大数值可预加载更多行。内容过大时可能被裁剪，可增大行高或加宽菜单。用 `dropdown::part(menu) { width: 240px; height: 120px; }` 可指定菜单宽高。
 
-两种模式都会保存选项列表的快照，并按索引缓存标签。每个索引仅在首次需要标签时调用一次格式化函数：构造时就需要触发按钮的初始标签，其他标签可能直到切换选项、打开或滚动菜单时才会格式化。用 `dropdown.label(index, text)` 可更新已缓存的标签。
+两种模式都会保存选项列表的快照，并按索引缓存标签。每个索引仅在首次需要标签时调用一次格式化函数：构造时就需要触发按钮的初始标签，其他标签可能直到切换选项、打开或滚动菜单时才会格式化。用 `dropdown.label(index, text)` 可更新已缓存的标签。[`optionContent` 工厂](#自定义下拉选项)则在每次挂载选项时调用，即使同一索引之前已显示过。
 
 ### 树形控件
 

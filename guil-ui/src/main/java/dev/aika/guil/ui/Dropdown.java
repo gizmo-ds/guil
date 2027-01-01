@@ -27,6 +27,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     private final List<T> options;
     private final Function<? super T, ? extends TextContent> formatter;
     private final TextContent[] labels;
+    private Function<? super T, ? extends UiNode> optionContent;
     private FixedRows rows;
     private int overscan = FixedRows.DEFAULT_OVERSCAN;
     private final IndicatorButton button;
@@ -61,6 +62,17 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
     public int selectedIndex() { return selectedIndex; }
     public T selected() { return options.get(selectedIndex); }
     public boolean isOpen() { return popup != null; }
+
+    /**
+     * Sets the menu content factory while closed. Return a fresh, detached node for each mounted
+     * option. The row handles all input and the trigger keeps its original label.
+     */
+    public Dropdown<T> optionContent(Function<? super T, ? extends UiNode> factory) {
+        checkMutation();
+        if (isOpen()) throw new IllegalStateException("Choose the option content before opening the menu");
+        optionContent = Objects.requireNonNull(factory, "factory must not be null");
+        return this;
+    }
 
     /**
      * Mounts only the visible rows plus overscan. Call while the menu is closed.
@@ -107,7 +119,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         checkMutation();
         labels[index] = Objects.requireNonNull(label, "label must not be null");
         if (index == selectedIndex) button.label(label);
-        Button option = isOpen() ? menu.optionAt(index) : null;
+        Button option = isOpen() && optionContent == null ? menu.optionAt(index) : null;
         if (option != null) option.label(label);
         return this;
     }
@@ -254,7 +266,13 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         private final int index;
 
         Option(int index) {
-            super(Dropdown.this.labelAt(index));
+            this(index, optionContent == null ? Labels.create(Dropdown.this.labelAt(index))
+                : optionContent.apply(options.get(index)));
+        }
+
+        private Option(int index, UiNode content) {
+            super(optionContent == null ? new Node[]{content.layout} : validateDetachedChildren(new UiNode[]{content}),
+                List.of(content), optionContent == null ? content : null, false);
             this.index = index;
             managedFocus();
             partOf(Dropdown.this, "option");
@@ -267,6 +285,8 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
             });
             onClick(() -> choose(index));
         }
+
+        @Override boolean allowsChildInput() { return optionContent == null; }
 
         @Override void syncLayoutStyle() {
             super.syncLayoutStyle();
@@ -321,6 +341,12 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
             super(false, true, items);
             partOf(Dropdown.this, "menu");
             if (rows == null) defaultStyle(s -> s.width(Length.maxContent()));
+        }
+
+        @Override void syncLayoutStyle() {
+            super.syncLayoutStyle();
+            // Stretch after the menu's intrinsic width has been clamped to the trigger width.
+            if (rows == null && optionContent != null) childContainerLayout().width(Length.auto());
         }
 
         Button optionAt(int index) {

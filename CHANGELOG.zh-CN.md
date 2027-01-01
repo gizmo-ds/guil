@@ -10,6 +10,7 @@
 
 ### 新增
 
+- 下拉菜单支持通过 [`optionContent(...)` 自定义选项布局](docs/ui.zh-CN.md#自定义下拉选项)，不影响触发按钮的标签，也可用于虚拟化菜单。
 - 新增[颜色控件](docs/ui.zh-CN.md#颜色控件)（`Ui.colorPicker(...)`、`Ui.colorField(...)`、`Ui.colorSwatch(...)` 和 `Ui.colorArea(...)`），支持 HSV 选色、透明度、HEX 输入、预设色以及弹窗预览、取消和提交。
 - `TextField` 支持固定[前缀、后缀](docs/ui.zh-CN.md#单行输入框装饰)（`prefix(...)`、`suffix(...)`）和可撤销的清除按钮（`clearable(true)`）。
 - `TextArea` 中设置 `border-radius` 的纯色跨行选区现在会连成连续轮廓，同时圆滑外拐角与内拐角。

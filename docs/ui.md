@@ -99,17 +99,33 @@ Ui.variableVirtualList(messages, 32, Message::id, m -> Ui.multilineText(m.text()
 - **Reveal a control:** Call `scrollView.scrollIntoView(node)` to scroll one view, or `runtime.focusAndReveal(node[, showFocusRing])` to scroll all enclosing views and focus the target (returns `true` only if focus succeeds; does not switch hidden tabs or create unmounted virtual rows).
 - **Horizontal scroll views:** On `Ui.scrollHorizontal(child)`, `.verticalWheelAsHorizontal(false)` lets an outer scroll view handle vertical wheel input, and `.reserveHorizontalScrollbar(true)` reserves track space below the content only while the bar is visible. Hide bars with `view.showScrollbar(false)`.
 
+### Custom dropdown options
+
+Use `optionContent` to lay out the open menu independently of the trigger. Here the title grows to push the category to the far edge.
+
+```java
+record FileEntry(String name, String category) {}
+var files = List.of(new FileEntry("Groceries", "Personal"), new FileEntry("Meeting notes", "Work"));
+var picker = Ui.dropdown(files, FileEntry::name)
+    .optionContent(file -> Ui.row(
+        Ui.text(file.name()).style(s -> s.grow(1).minWidth(0)),
+        Ui.text(file.category()).addClass("category").style(s -> s.flexShrink(0))
+    ).style(s -> s.grow(1).minWidth(0).alignItems(Align.CENTER).gap(8)));
+```
+
+Set the factory while the menu is closed. Return a fresh, detached node for each call, including when the menu reopens or a virtual row scrolls back into view. Click anywhere in the row to select it. The menu handles keyboard input; the row’s children are display-only and cannot take focus. The trigger still uses the original label. `label(index, text)` updates that label without replacing custom content.
+
 ### Virtualized dropdowns
 
-By default, opening a dropdown mounts every option and measures its content. Keep this mode for variable row heights or menus that need to fit the widest label. For long lists, set a fixed row height before opening the menu:
+By default, opening a dropdown mounts every option and measures its content. Keep this mode for variable row heights or menus that need to fit the widest row, including custom content. For long lists, set a fixed row height before opening the menu:
 
 ```java
 var cities = Ui.dropdown(cityNames, name -> name).virtualize(20);
 ```
 
-The height must be positive, in pixels, including option padding and borders. The menu `gap` is separate. By default the virtual menu matches the trigger width and shows up to eight rows. It mounts visible options plus one extra on each side where available. Set `overscan(0)` to mount only visible options, or increase the count to preload more rows. Oversized labels can be clipped; increase the row height or set a wider menu. Use `dropdown::part(menu) { width: 240px; height: 120px; }` to override the menu dimensions.
+The height must be positive, in pixels, including option padding and borders. The menu `gap` is separate. By default the virtual menu matches the trigger width and shows up to eight rows. It mounts visible options plus one extra on each side where available. Set `overscan(0)` to mount only visible options, or increase the count to preload more rows. Oversized content can be clipped; increase the row height or set a wider menu. Use `dropdown::part(menu) { width: 240px; height: 120px; }` to override the menu dimensions.
 
-Both modes snapshot the option list and cache labels by index. The formatter runs once per index on first use: the initial trigger label is needed at construction, but other labels may not be formatted until selection, opening or scrolling. Use `dropdown.label(index, text)` to update a cached label.
+Both modes snapshot the option list and cache labels by index. The formatter runs once per index on first use: the initial trigger label is needed at construction, but other labels may not be formatted until selection, opening or scrolling. Use `dropdown.label(index, text)` to update a cached label. The [`optionContent` factory](#custom-dropdown-options) runs on each mount, not just the first time an index appears.
 
 ### Trees
 
