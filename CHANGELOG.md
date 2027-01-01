@@ -25,6 +25,8 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Fixed
 
+- Sliders now position the thumb and respond to dragging and arrow keys correctly even when the range exceeds `Double.MAX_VALUE`.
+- Sliders now snap to the correct value even when the number of steps exceeds `Long.MAX_VALUE`.
 - `TextArea` now highlights selected line breaks with a space-width marker so selected empty lines stay visible.
 - Custom painters now preserve transforms and opacity when drawing nested virtual parts inside transformed controls.
 - Translucent control outlines no longer darken at the corners.

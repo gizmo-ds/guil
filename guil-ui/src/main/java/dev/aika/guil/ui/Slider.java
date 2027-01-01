@@ -69,7 +69,7 @@ public final class Slider extends FluentNode<Slider> {
         UiStyle thumb = partStyle("thumb");
         int width = ControlPart.size(thumb, true, track.width(), THUMB_WIDTH);
         int height = ControlPart.size(thumb, false, content.height(), content.height() - 2);
-        double ratio = max > min ? (value - min) / (max - min) : 0.0;
+        double ratio = RangeMath.normalize(value, min, max);
         int offset = (int) Math.round(ratio * (track.width() - width));
         int left = isRtl() ? track.right() - width - offset : track.left() + offset;
         int top = content.top() + (content.height() - height) / 2;
@@ -78,7 +78,7 @@ public final class Slider extends FluentNode<Slider> {
 
     public Slider value(double value) {
         checkMutation();
-        this.value = clampAndSnap(value);
+        this.value = RangeMath.snap(value, min, max, step);
         if (runtime != null) runtime.invalidateHover();
         return this;
     }
@@ -96,7 +96,7 @@ public final class Slider extends FluentNode<Slider> {
             throw new IllegalArgumentException("step must be non-negative and finite");
         }
         this.step = step;
-        this.value = clampAndSnap(this.value);
+        this.value = RangeMath.snap(value, min, max, step);
         return this;
     }
 
@@ -138,17 +138,8 @@ public final class Slider extends FluentNode<Slider> {
         return this;
     }
 
-    private double clampAndSnap(double raw) {
-        if (!Double.isFinite(raw)) return min;
-        double clamped = Math.max(min, Math.min(max, raw));
-        if (step > 0.0) {
-            clamped = Math.max(min, Math.min(max, min + Math.round((clamped - min) / step) * step));
-        }
-        return clamped;
-    }
-
     private boolean updateFromUser(double nextRaw) {
-        double next = clampAndSnap(nextRaw);
+        double next = RangeMath.snap(nextRaw, min, max, step);
         if (Double.doubleToLongBits(next) == Double.doubleToLongBits(value)) return false;
         value = next;
         if (runtime != null) runtime.invalidateHover();
@@ -164,8 +155,8 @@ public final class Slider extends FluentNode<Slider> {
         int usable = track.width() - width;
         if (usable == 0) return;
         double offset = isRtl() ? track.right() - x : x - track.left();
-        double t = Math.max(0.0, Math.min(1.0, (offset - width / 2.0) / usable));
-        updateFromUser(min + t * (max - min));
+        double t = (offset - width / 2.0) / usable;
+        updateFromUser(RangeMath.interpolate(min, max, t));
     }
 
     @Override CursorShape defaultCursor(double x, double y) {
@@ -213,15 +204,8 @@ public final class Slider extends FluentNode<Slider> {
     @Override
     boolean onKeyDown(UiKey key, int modifiers) {
         if (disabled) return false;
-        double delta = step > 0.0 ? step : (max - min) * 0.05;
-        double next;
-        if (key == UiKey.LEFT) next = isRtl() ? value + delta : value - delta;
-        else if (key == UiKey.RIGHT) next = isRtl() ? value - delta : value + delta;
-        else if (key == UiKey.DOWN) next = value - delta;
-        else if (key == UiKey.UP) next = value + delta;
-        else if (key == UiKey.HOME) next = min;
-        else if (key == UiKey.END) next = max;
-        else return false;
+        double next = RangeMath.keyValue(key, isRtl(), value, min, max, step);
+        if (Double.isNaN(next)) return false;
         if (updateFromUser(next)) {
             if (runtime != null) runtime.feedback(UiHost.Feedback.SLIDER_STEP, this);
             if (onCommit != null) onCommit.accept(value);

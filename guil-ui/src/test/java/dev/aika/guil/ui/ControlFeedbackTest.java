@@ -30,6 +30,41 @@ class ControlFeedbackTest {
     }
 
     @Test
+    void sliderMapsExtremeFiniteRangesInBothDirectionsAndStopsAtTheEnds() {
+        double limit = Double.MAX_VALUE;
+        List<Double> commits = new ArrayList<>();
+        Slider slider = Ui.slider(-limit, limit).value(0).onCommit(commits::add).style(s -> s.size(108, 20));
+        try (UiRuntime runtime = new UiRuntime(scope -> slider, () -> text -> Size.ZERO, 108, 20)) {
+            assertEquals(50, slider.thumbBounds().left());
+            assertTrue(runtime.mouseDown(4, 10, 0));
+            assertEquals(-limit, slider.value());
+            assertTrue(runtime.mouseDrag(54, 10, 0, 50, 0));
+            assertEquals(0, slider.value());
+            assertTrue(runtime.mouseDrag(104, 10, 0, 50, 0));
+            assertTrue(runtime.mouseUp(104, 10, 0));
+            assertEquals(limit, slider.value());
+            assertEquals(100, slider.thumbBounds().left());
+            assertTrue(runtime.keyDown(UiKey.RIGHT));
+            assertEquals(List.of(limit), commits);
+            assertTrue(runtime.keyDown(UiKey.LEFT));
+            assertEquals(.9, slider.value() / limit, 1e-15);
+            assertEquals(95, slider.thumbBounds().left());
+            assertEquals(2, commits.size());
+        }
+    }
+
+    @Test
+    void sliderSnapsWithoutOverflowingTheStepCountOrDistanceFromMinimum() {
+        double limit = Double.MAX_VALUE;
+        Slider slider = Ui.slider(-limit, limit).step(limit);
+        assertEquals(0, slider.value(1).value());
+        assertEquals(limit, slider.value(limit * .75).value());
+        assertEquals(0, slider.step(1).value(0).value());
+        assertEquals(1, Ui.slider(0, 1).step(1e-25).value(1).value());
+        assertEquals(-limit, slider.value(Double.POSITIVE_INFINITY).value());
+    }
+
+    @Test
     void sliderCancellationKeepsLiveChangesButOnlyFiniteReleasesCommit() {
         List<Double> commits = new ArrayList<>();
         List<Boolean> hover = new ArrayList<>();
