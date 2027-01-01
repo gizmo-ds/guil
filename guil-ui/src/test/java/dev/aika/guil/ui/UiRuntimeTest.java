@@ -605,6 +605,31 @@ class UiRuntimeTest {
     }
 
     @Test
+    void translucentOutlinesCoverEachVisibleEdgePixelExactlyOnce() {
+        for (int w = 1; w <= 5; w++) {
+            for (int h = 1; h <= 5; h++) {
+                UiRect bounds = new UiRect(0, 0, w, h);
+                for (UiRect clip : List.of(bounds, bounds.intersect(new UiRect(1, 1, 4, 4)))) {
+                    RecordingCanvas canvas = new RecordingCanvas();
+                    UiNode.drawOutline(canvas, bounds, clip, 0x80123456);
+                    int[][] hits = new int[h][w];
+                    for (Clip fill : canvas.fills) {
+                        for (int y = fill.top(); y < fill.bottom(); y++) {
+                            for (int x = fill.left(); x < fill.right(); x++) hits[y][x]++;
+                        }
+                    }
+                    for (int y = 0; y < h; y++) {
+                        for (int x = 0; x < w; x++) {
+                            boolean edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
+                            assertEquals(edge && clip.contains(x, y) ? 1 : 0, hits[y][x]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void aClippedFocusOutlineDoesNotDrawAFakeEdge() {
         Button button = Ui.button("focus").style(style -> style.size(60, 20).focusOutlineColor(0xff12abcd));
         try (UiRuntime runtime = new UiRuntime(scope -> Ui.column(button).style(style -> style.size(30, 20).clip()),

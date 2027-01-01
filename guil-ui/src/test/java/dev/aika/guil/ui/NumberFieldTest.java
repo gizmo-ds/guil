@@ -423,7 +423,7 @@ class NumberFieldTest {
             UiRect composite = field.bounds();
             assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.right(), editor.top() + 1),
                 invalid), "invalid text is outlined with the configured color");
-            assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top(), editor.left() + 1, editor.bottom()),
+            assertTrue(canvas.hasFill(new UiRect(editor.left(), editor.top() + 1, editor.left() + 1, editor.bottom() - 1),
                 invalid));
             assertFalse(canvas.hasFill(new UiRect(composite.left(), composite.top(), composite.right(), composite.top() + 1),
                 invalid), "the outline follows the editor, not the whole composite");

@@ -1396,7 +1396,16 @@ public class UiNode {
     }
 
     static void drawOutline(PaintCanvas canvas, UiRect rect, UiRect visible, int color) {
-        drawBorderEdges(canvas, rect, visible, 1, 1, 1, 1, color);
+        if (rect.isEmpty()) return;
+        int left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
+        if (rect.width() <= 2 || rect.height() <= 2) {
+            fillClipped(canvas, visible, left, top, right, bottom, color);
+            return;
+        }
+        fillClipped(canvas, visible, left, top, right, top + 1, color);
+        fillClipped(canvas, visible, left, bottom - 1, right, bottom, color);
+        fillClipped(canvas, visible, left, top + 1, left + 1, bottom - 1, color);
+        fillClipped(canvas, visible, right - 1, top + 1, right, bottom - 1, color);
     }
 
     static void fillClipped(PaintCanvas canvas, UiRect clip, int left, int top, int right, int bottom, int color) {
@@ -1405,14 +1414,6 @@ public class UiNode {
         right = Math.min(right, clip.right());
         bottom = Math.min(bottom, clip.bottom());
         if (left < right && top < bottom) canvas.fillRect(left, top, right, bottom, color);
-    }
-
-    private static void drawBorderEdges(PaintCanvas canvas, UiRect rect, UiRect visible, int t, int r, int b, int l, int color) {
-        if (rect.isEmpty()) return;
-        if (t > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.right(), rect.top() + t, color);
-        if (b > 0) fillClipped(canvas, visible, rect.left(), rect.bottom() - b, rect.right(), rect.bottom(), color);
-        if (l > 0) fillClipped(canvas, visible, rect.left(), rect.top(), rect.left() + l, rect.bottom(), color);
-        if (r > 0) fillClipped(canvas, visible, rect.right() - r, rect.top(), rect.right(), rect.bottom(), color);
     }
 
     private final class VisualBinding<T> implements Consumer<T> {
