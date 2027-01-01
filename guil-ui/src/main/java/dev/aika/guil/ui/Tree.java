@@ -499,8 +499,8 @@ public final class Tree extends FluentNode<Tree> {
 
     /** The layout tree holds just the current slice; the scroll range represents the entire visible index. */
     private final class Viewport extends ScrollView {
-        private int first;
         private float pitch;
+        private int paddingTop, first;
         private boolean invalid = true;
 
         Viewport() {
@@ -515,43 +515,41 @@ public final class Tree extends FluentNode<Tree> {
 
         @Override void syncLayoutStyle() {
             super.syncLayoutStyle();
-            FixedRows.configureContent(childContainerLayout(), Math.max(0, pitch - fixed.height()));
+            fixed.configureWindow(this, pitch);
         }
 
         @Override int measuredContentHeight(Layout content) {
             pitch = fixed.pitch(Tree.this.style.layoutStyle().gapY(), content);
+            paddingTop = Math.round(content.padding().top());
             return fixed.contentHeight(model.visibleCount(), pitch, content);
         }
 
         @Override int childOriginOffsetY() {
-            return super.childOriginOffsetY() + Math.round(first * pitch);
+            return super.childOriginOffsetY() + FixedRows.offset(first, pitch);
         }
 
         @Override void onAfterLayout() { runtime.afterGeometry(this); }
 
         @Override void onGeometryReady() {
             if (runtime == null) return;
-            int count = model.visibleCount();
             fixed.syncGap(this, pitch);
-            int start = 0, end = 0;
-            if (!visibleBounds.isEmpty() && count > 0) {
-                long origin = (long) bounds.top() + super.childOriginOffsetY() + paddingTop();
-                start = fixed.first(count, pitch, visibleBounds.top() - origin, overscan);
-                end = fixed.end(count, pitch, visibleBounds.bottom() - origin, overscan);
-            }
-            if (!invalid && start == first && end - start == children.size()) return;
+            long origin = rowOrigin();
+            int count = visibleBounds.isEmpty() ? 0 : model.visibleCount();
+            int nextFirst = fixed.first(count, pitch, visibleBounds.top() - origin, overscan);
+            int end = fixed.end(count, pitch, visibleBounds.bottom() - origin, overscan);
+            if (!invalid && nextFirst == first && end - nextFirst == children.size()) return;
             invalid = false;
-            first = start;
-            List<Row> window = new ArrayList<>(end - start);
-            int index = start < end ? model.at(start) : -1;
-            for (int rank = start; rank < end; rank++) {
+            first = nextFirst;
+            List<Row> mounted = new ArrayList<>(end - first);
+            int index = first < end ? model.at(first) : -1;
+            for (int rank = first; rank < end; rank++) {
                 Row row = rows[index];
                 if (row == null) row = rows[index] = createRow(index);
-                window.add(row);
+                mounted.add(row);
                 index = model.next(index);
             }
             List<UiNode> old = children();
-            replaceChildrenInternal(window);
+            replaceChildrenInternal(mounted);
             for (UiNode node : old) {
                 if (node.parent == this) continue;
                 Row row = (Row) node;
@@ -563,13 +561,13 @@ public final class Tree extends FluentNode<Tree> {
             }
         }
 
-        private int paddingTop() { return Math.round(childContainerLayout().layout().padding().top()); }
+        private long rowOrigin() { return (long) bounds.top() + super.childOriginOffsetY() + paddingTop; }
 
         void revealRank(int rank) {
             // The row may not mount until every enclosing scroll view has revealed its slice.
             for (UiNode p = this; p != null; p = p.parent) {
                 if (!(p instanceof ScrollView scroll)) continue;
-                int top = bounds.top() + super.childOriginOffsetY() + paddingTop() + Math.round(rank * pitch);
+                int top = (int) (rowOrigin() + FixedRows.offset(rank, pitch));
                 UiRect row = new UiRect(bounds.left(), top, bounds.right(), top + fixed.height());
                 if (scroll != this) row = clipChildrenTo(row);
                 if (!scroll.revealChild(this, row, null)) return;

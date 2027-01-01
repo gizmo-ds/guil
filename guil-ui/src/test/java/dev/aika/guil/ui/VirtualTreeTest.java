@@ -230,6 +230,42 @@ class VirtualTreeTest {
     }
 
     @Test
+    void ancestorClipAndInnerScrollShareHalfOpenRowBoundaries() {
+        var items = new Tree.Item[10];
+        Arrays.fill(items, new Tree.Item("Leaf"));
+        var marker = Ui.checkbox();
+        items[2] = new Tree.Item("Third").prefix(marker);
+        var tree = tree(items).style("width: 100%; height: 96px; gap: 2.5%");
+        var view = tree.viewport().style("padding-top: 4px");
+        var outer = Ui.scroll(tree, Ui.spacer(96)).style(s -> s.size(240, 60));
+        try (var runtime = new UiRuntime(scope -> outer, HOST, 240, 60)) {
+            // 24px rows + 6px gaps. The two scroll offsets expose exactly [60, 120).
+            view.scrollTo(0, 34);
+            outer.scrollTo(0, 30);
+            runtime.layout();
+            assertEquals(2, view.children().size());
+            assertEquals(0, view.children().get(0).bounds().top());
+            assertEquals(30, view.children().get(1).bounds().top());
+            assertFalse(marker.visibleBounds().isEmpty());
+
+            outer.scrollBy(0, 1);
+            runtime.layout();
+            assertEquals(3, view.children().size());
+            assertEquals(1, view.children().get(2).visibleBounds().height());
+
+            tree.overscan(2);
+            outer.scrollTo(0, 96);
+            runtime.layout();
+            assertTrue(view.children().isEmpty());
+            assertNull(marker.parent);
+            outer.scrollTo(0, 30);
+            runtime.layout();
+            assertEquals(6, view.children().size());
+            assertFalse(marker.visibleBounds().isEmpty());
+        }
+    }
+
+    @Test
     void remountedRowsUseCurrentMetricsHeightAndGap() {
         var items = new Tree.Item[40];
         Arrays.fill(items, new Tree.Item("Leaf"));

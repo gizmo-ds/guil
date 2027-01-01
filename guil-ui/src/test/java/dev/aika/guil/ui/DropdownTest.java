@@ -39,6 +39,29 @@ class DropdownTest {
     }
 
     @Test
+    void virtualHighlightUsesPaddedWindowEdgesWithoutOverscan() {
+        var dropdown = Ui.dropdown(IntStream.range(0, 10).boxed().toList(), Object::toString)
+            .virtualize(16).overscan(0).style(s -> s.width(80));
+        dropdown.styleSheet(GcssStyleSheet.parse("dropdown::part(menu) { height: 44px; padding: 4px; gap: 4px; }"));
+        try (var runtime = new UiRuntime(scope -> Ui.column(dropdown),
+                () -> text -> new Size(10, 10), 240, 220)) {
+            assertTrue(runtime.focus(dropdown.button()));
+            assertTrue(runtime.keyDown(UiKey.ENTER));
+            var menu = (ScrollView) runtime.focused();
+            assertEquals(2, menu.children().size());
+            assertEquals(menu.bounds().top() + 4, menu.children().get(0).bounds().top());
+
+            assertTrue(runtime.keyDown(UiKey.END));
+            runtime.layout();
+            assertEquals(3, menu.children().size());
+            assertEquals(4, menu.children().get(0).visibleBounds().height());
+            assertEquals(menu.bounds().bottom(), menu.children().get(2).bounds().bottom());
+            assertTrue(runtime.keyDown(UiKey.ENTER));
+            assertEquals(9, dropdown.selected());
+        }
+    }
+
+    @Test
     void largeVirtualMenuFormatsOnlyVisitedWindowsAndPaintsAbsoluteIndices() {
         var formatted = new HashSet<Integer>();
         var dropdown = Ui.dropdown(IntStream.range(0, 100_000).boxed().toList(), i -> {

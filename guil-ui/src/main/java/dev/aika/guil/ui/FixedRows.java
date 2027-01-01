@@ -12,11 +12,16 @@ import dev.aika.guil.Node;
 import dev.aika.guil.Position;
 
 /** Fixed-height row geometry shared by virtual viewports. */
-record FixedRows(int height) {
+final class FixedRows {
     static final int DEFAULT_OVERSCAN = 1;
-    FixedRows {
+    private final int height;
+
+    FixedRows(int height) {
         if (height <= 0) throw new IllegalArgumentException("rowHeight must be positive");
+        this.height = height;
     }
+
+    int height() { return height; }
 
     void configureRow(Node layout) {
         layout.style(layout.style().toBuilder().boxSizing(BoxSizing.BORDER_BOX).position(Position.STATIC)
@@ -29,6 +34,12 @@ record FixedRows(int height) {
             .display(Display.FLEX).flexDirection(FlexDirection.COLUMN).flexWrap(FlexWrap.NO_WRAP)
             .gap(gap).alignItems(Align.START).alignContent(Justify.START).justifyContent(Justify.START).build());
     }
+
+    void configureWindow(ScrollView viewport, float pitch) {
+        configureContent(viewport.childContainerLayout(), Math.max(0, pitch - height));
+    }
+
+    static int offset(int index, float pitch) { return Math.round(index * pitch); }
 
     // Percentage gaps resolve against the content width, not the height of the mounted slice.
     void syncGap(ScrollView viewport, float pitch) {

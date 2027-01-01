@@ -417,18 +417,18 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
         @Override void syncLayoutStyle() {
             super.syncLayoutStyle();
-            FixedRows.configureContent(childContainerLayout(), Math.max(0, pitch - rowHeight()));
+            rows.configureWindow(this, pitch);
         }
 
         @Override int measuredContentHeight(Layout content) {
+            int height = innerViewportHeight();
             float step = rows.pitch(style.layoutStyle().gapY(), content);
             int top = Math.round(content.padding().top());
-            int height = innerViewportHeight();
             if (pitch != step || paddingTop != top || viewportHeight != height) {
                 pitch = step;
                 paddingTop = top;
                 viewportHeight = height;
-                scrollStep(step);
+                scrollStep(pitch);
                 revealHighlight = highlighted >= 0;
             }
             return rows.contentHeight(options.size(), pitch, content);
@@ -440,7 +440,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
         }
 
         @Override int childOriginOffsetY() {
-            return super.childOriginOffsetY() + Math.round(first * pitch);
+            return super.childOriginOffsetY() + FixedRows.offset(first, pitch);
         }
 
         @Override void onAfterLayout() { runtime.afterGeometry(this); }
@@ -456,17 +456,17 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
                 if (top < scrollY() || rowHeight() > height) scrollTo(0, top);
                 else if (top + rowHeight() > scrollY() + height) scrollTo(0, top + rowHeight() - height);
             }
-            int start = Math.round(scrollY()) - paddingTop;
-            int next = rows.first(options.size(), pitch, start, overscan);
-            int end = rows.end(options.size(), pitch, (long) start + height, overscan);
-            if (next == first && end - next == children.size()) return;
-            List<Button> window = new ArrayList<>(end - next);
-            for (int index = next; index < end; index++) {
+            long start = (long) Math.round(scrollY()) - paddingTop;
+            int nextFirst = rows.first(options.size(), pitch, start, overscan);
+            int end = rows.end(options.size(), pitch, start + height, overscan);
+            if (nextFirst == first && end - nextFirst == children.size()) return;
+            List<Button> mounted = new ArrayList<>(end - nextFirst);
+            for (int index = nextFirst; index < end; index++) {
                 Button option = optionAt(index);
-                window.add(option != null ? option : new Option(index));
+                mounted.add(option != null ? option : new Option(index));
             }
-            first = next;
-            replaceChildrenInternal(window);
+            first = nextFirst;
+            replaceChildrenInternal(mounted);
         }
     }
 }
