@@ -21,7 +21,7 @@ final class VirtualList<T, K> extends ScrollView {
     private final BiConsumer<T, UiNode> updater;
     private final UiNode topSpacer = spacer();
     private final UiNode bottomSpacer = spacer();
-    private Map<K, Object[]> retained = new HashMap<>();
+    private Map<K, VirtualRow<T>> retained = new HashMap<>();
     private List<T> itemValues = List.of();
     private List<K> itemKeys = List.of();
     private int first = -1;
@@ -61,37 +61,18 @@ final class VirtualList<T, K> extends ScrollView {
             }
         }
         rows.extent(size, rowPitch());
-        Map<K, Object[]> kept = new HashMap<>();
-        if (!retained.isEmpty()) {
-            for (int i = 0; i < size; i++) {
-                K itemKey = nextKeys.get(i);
-                Object[] row = retained.get(itemKey);
-                if (row != null) kept.put(itemKey, row);
-            }
-        }
-        retained = kept;
+        retained.keySet().retainAll(seen);
         itemValues = nextValues;
         itemKeys = nextKeys;
         first = end = -1;
         markDirty();
-        if (!kept.isEmpty()) {
-            Throwable failure = null;
-            for (int i = 0; i < size; i++) {
-                Object[] row = kept.get(nextKeys.get(i));
-                if (row == null) continue;
-                T item = nextValues.get(i);
-                if (!Objects.equals(row[0], item)) {
-                    try {
-                        updater.accept(item, ((UiNode) row[1]).children.get(0));
-                        row[0] = item;
-                    } catch (RuntimeException | Error ex) {
-                        if (failure == null) failure = ex;
-                        else if (failure != ex) failure.addSuppressed(ex);
-                    }
-                }
-            }
-            UiRuntime.rethrow(failure);
+        if (retained.isEmpty()) return;
+        Throwable failure = null;
+        for (int i = 0; i < size; i++) {
+            var row = retained.get(nextKeys.get(i));
+            if (row != null) failure = row.update(nextValues.get(i), updater, failure);
         }
+        UiRuntime.rethrow(failure);
     }
 
     @Override
@@ -126,7 +107,7 @@ final class VirtualList<T, K> extends ScrollView {
         if (nextFirst == first && nextEnd == end && Float.floatToIntBits(pitch) == Float.floatToIntBits(mountedPitch)) return;
 
         List<UiNode> mounted = new ArrayList<>(Math.max(2, nextEnd - nextFirst + 2));
-        Map<K, Object[]> nextRetained = new HashMap<>();
+        Map<K, VirtualRow<T>> nextRetained = new HashMap<>();
         float gap = Math.max(0f, pitch - rows.height());
         topSpacer.style(spacerStyle(hasVisibleArea ? nextFirst * pitch : 0f));
         mounted.add(topSpacer);
@@ -134,24 +115,21 @@ final class VirtualList<T, K> extends ScrollView {
             T item = itemValues.get(index);
             K itemKey = itemKeys.get(index);
             float rowMargin = index < total - 1 ? gap : 0f;
-            Object[] existing = retained.get(itemKey);
-            UiNode wrapper;
-            if (existing == null) {
-                UiNode node = Objects.requireNonNull(builder.apply(item), "item builder returned null");
-                wrapper = UiNode.container(false, node).style(UiStyle.builder()
+            var row = retained.get(itemKey);
+            if (row == null) {
+                row = new VirtualRow<>(item, builder.apply(item));
+                row.wrapper.style(UiStyle.builder()
                     .height(rows.height()).fillWidth().flexShrink(0)
                     .margin(0, 0, rowMargin, 0).build());
-                existing = new Object[]{item, wrapper};
             } else {
-                if (Objects.equals(existing[0], item)) existing[0] = item;
-                wrapper = (UiNode) existing[1];
+                UiNode wrapper = row.wrapper;
                 Length desiredMargin = Length.px(rowMargin);
                 if (!wrapper.style.layoutStyle().marginBottom().equals(desiredMargin)) {
                     wrapper.style(wrapper.baseStyle().toBuilder().margin(Length.ZERO, Length.ZERO, desiredMargin, Length.ZERO).build());
                 }
             }
-            nextRetained.put(itemKey, existing);
-            mounted.add(wrapper);
+            nextRetained.put(itemKey, row);
+            mounted.add(row.wrapper);
         }
         float bottomHeight = (float) rows.extent(hasVisibleArea ? total - nextEnd : total, pitch);
         bottomSpacer.style(spacerStyle(bottomHeight));

@@ -33,23 +33,13 @@ public final class VariableVirtualList<T, K> extends ScrollView {
         }
     }
 
-    private static final class Row<T> {
-        T value;
-        final UiNode wrapper;
-
-        Row(T value, UiNode child) {
-            this.value = value;
-            wrapper = UiNode.container(false, child);
-        }
-    }
-
     private final ToIntFunction<T> estimate;
     private final Function<T, K> key;
     private final Function<T, UiNode> builder;
     private final BiConsumer<T, UiNode> updater;
     private final UiNode top = UiNode.container(false);
     private final UiNode bottom = UiNode.container(false);
-    private Map<K, Row<T>> retained = new HashMap<>();
+    private Map<K, VirtualRow<T>> retained = new HashMap<>();
     private List<Item<T, K>> items = List.of();
     private Map<K, Integer> positions = Map.of();
     private HeightIndex heights = new HeightIndex(items, item -> item.height);
@@ -159,15 +149,8 @@ public final class VariableVirtualList<T, K> extends ScrollView {
         if (retained.isEmpty()) return;
         Throwable failure = null;
         for (var item : updates) {
-            Row<T> row = retained.get(item.key);
-            if (row == null || Objects.equals(row.value, item.value)) continue;
-            try {
-                updater.accept(item.value, row.wrapper.children.get(0));
-                row.value = item.value;
-            } catch (RuntimeException | Error ex) {
-                if (failure == null) failure = ex;
-                else if (failure != ex) failure.addSuppressed(ex);
-            }
+            var row = retained.get(item.key);
+            if (row != null) failure = row.update(item.value, updater, failure);
         }
         UiRuntime.rethrow(failure);
     }
@@ -272,14 +255,14 @@ public final class VariableVirtualList<T, K> extends ScrollView {
         if (first == start && end == stop && mountedGap == gap && !spacersDirty) return;
 
         var mounted = new ArrayList<UiNode>(stop - start + 2);
-        var rows = new HashMap<K, Row<T>>();
+        var rows = new HashMap<K, VirtualRow<T>>();
         top.style(spacer((float) heights.offset(start, gap)));
         mounted.add(top);
         for (int i = start; i < stop; i++) {
             var item = items.get(i);
-            Row<T> row = retained.get(item.key);
+            VirtualRow<T> row = retained.get(item.key);
             if (row == null) {
-                row = new Row<>(item.value, Objects.requireNonNull(builder.apply(item.value), "item builder returned null"));
+                row = new VirtualRow<>(item.value, builder.apply(item.value));
                 measuringWindow = true;
             }
             if (first == -1 || mountedGap != gap || row.wrapper.parent == null) {

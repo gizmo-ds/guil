@@ -151,6 +151,28 @@ class VariableVirtualListTest {
     }
 
     @Test
+    void failedUpdatesAreAggregatedWithoutBlockingOtherRetainedRows() {
+        AtomicReference<State<List<Message>>> state = new AtomicReference<>();
+        try (UiRuntime runtime = new UiRuntime(scope -> {
+            state.set(scope.state(List.of(new Message(1, "one"), new Message(2, "two"), new Message(3, "old"))));
+            return Ui.variableVirtualList(state.get(), 10, Message::id, item -> Ui.text(item.body()), (item, node) -> {
+                if (item.id() < 3) throw new IllegalStateException(item.body());
+                ((TextNode) node).text(item.body());
+            }).style(s -> s.size(80, 40));
+        }, HOST, 80, 40)) {
+            ScrollView list = (ScrollView) runtime.root();
+            TextNode row = text(list, "old");
+            var failure = assertThrows(IllegalStateException.class, () -> state.get().set(List.of(
+                new Message(1, "bad1"), new Message(2, "bad2"), new Message(3, "new"))));
+            assertEquals("bad1", failure.getMessage());
+            assertEquals(1, failure.getSuppressed().length);
+            assertEquals("bad2", failure.getSuppressed()[0].getMessage());
+            runtime.layout();
+            assertSame(row, text(list, "new"));
+        }
+    }
+
+    @Test
     void streamingIntoTheLastKeyRemeasuresTheRetainedRowAndFollowsItsBottom() {
         Message first = new Message(1, "first");
         AtomicReference<State<List<Message>>> state = new AtomicReference<>();
