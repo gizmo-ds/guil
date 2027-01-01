@@ -91,6 +91,8 @@ record BoxGradient(double dx, double dy, boolean corner, List<Stop> stops) {
 
     void paint(PaintCanvas canvas, BoxShape shape, UiRect clip, int current) {
         UiRect bounds = shape.bounds();
+        clip = bounds.intersect(clip);
+        if (clip.isEmpty()) return;
         double x = dx;
         double y = dy;
         if (corner) {
@@ -99,45 +101,13 @@ record BoxGradient(double dx, double dy, boolean corner, List<Stop> stops) {
             y *= bounds.width() / diagonal;
         }
         double size = Math.abs(x) * bounds.width() + Math.abs(y) * bounds.height();
-        double[] positions = positions(size);
         double start = (size + x * (1 - bounds.width()) + y * (1 - bounds.height())) * .5;
-        if (y == 0 && !shape.rounded()) {
-            for (int col = clip.left(); col < clip.right(); col++) {
-                int color = sample(start + (col - bounds.left()) * x, positions, current);
-                if ((color >>> 24) != 0) canvas.fillRect(col, clip.top(), col + 1, clip.bottom(), color);
-            }
-            return;
-        }
-        for (int row = clip.top(); row < clip.bottom(); row++) {
-            int left = Math.max(clip.left(), shape.left(row));
-            int right = Math.min(clip.right(), shape.right(row));
-            if (left >= right) continue;
-            double offset = start + (row - bounds.top()) * y;
-            int color = sample(offset + (left - bounds.left()) * x, positions, current);
-            if (x != 0) {
-                for (int col = left + 1; col < right; col++) {
-                    int next = sample(offset + (col - bounds.left()) * x, positions, current);
-                    if (color == next) continue;
-                    if ((color >>> 24) != 0) canvas.fillRect(left, row, col, row + 1, color);
-                    left = col;
-                    color = next;
-                }
-            }
-            if ((color >>> 24) != 0) canvas.fillRect(left, row, right, row + 1, color);
-        }
+        var gradient = new LinearGradient(this, shape, x, y, start, positions(size), current);
+        if (shape.rounded() && shape.uniformRadius() == 0) gradient.paint(canvas, clip);
+        else canvas.fillLinearGradient(clip, gradient);
     }
 
-    private int sample(double offset, double[] positions, int current) {
-        int index = 0;
-        while (index < positions.length && positions[index] <= offset) index++;
-        if (index == 0) return stops.get(0).ink.resolve(current);
-        int a = stops.get(index - 1).ink.resolve(current);
-        if (index == positions.length) return a;
-        int b = stops.get(index).ink.resolve(current);
-        if (a == b) return a;
-        double t = (offset - positions[index - 1]) / (positions[index] - positions[index - 1]);
-        return interpolate(a, b, t);
-    }
+    int color(int index, int current) { return stops.get(index).ink.resolve(current); }
 
     static int interpolate(int a, int b, double t) {
         double wa = (a >>> 24) * (1 - t);

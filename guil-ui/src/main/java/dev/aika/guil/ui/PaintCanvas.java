@@ -32,6 +32,17 @@ public interface PaintCanvas {
         }
     }
 
+    /**
+     * Paints one GCSS {@code linear-gradient} layer inside its local bounds and corner radius.
+     * The local {@code clip} restricts drawing without changing the gradient's coordinates.
+     * Hosts may accelerate supported layers and call the default implementation for the rest.
+     * Unequal or elliptical corners use the software rasterizer directly. This hook is independent
+     * of {@link #fillGradientRect}, whose endpoint colors are sampled at the first and last pixels.
+     */
+    default void fillLinearGradient(UiRect clip, LinearGradient gradient) {
+        gradient.paint(this, gradient.bounds().intersect(clip));
+    }
+
     /** Fills a disk, equivalent to {@link #fillRing} with an inner radius of zero. */
     default void fillCircle(double cx, double cy, double radius, int argb) {
         fillRing(cx, cy, 0, radius, argb);

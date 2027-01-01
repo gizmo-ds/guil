@@ -628,7 +628,11 @@ node.surfacePainter(ctx -> {
 });
 ```
 
-`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to GCSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corners, gradients and shadows still use `fillRect`. For a soft glow around a node, use GCSS `box-shadow` instead.
+`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to GCSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corners and shadows still use `fillRect`. For a soft glow around a node, use GCSS `box-shadow` instead.
+
+Override `PaintCanvas.fillLinearGradient(clip, gradient)` to accelerate GCSS `linear-gradient()` layers on rectangles and boxes with one circular corner radius. `gradient.bounds()` is the full local box; draw only inside `clip` without restarting the gradient. `start()` gives the distance at the top-left pixel center. Moving one logical pixel right or down adds `dx()` or `dy()`. Each `position(i)` is a distance in logical pixels and `color(i)` is straight ARGB with `currentColor` resolved. Interpolate with premultiplied alpha; at equal positions the last stop wins.
+
+Call `PaintCanvas.super.fillLinearGradient(clip, gradient)` for unsupported layers. Unequal or elliptical corners and software opacity use the rectangle fallback. The color picker's two-color gradients use `fillGradientRect` independently.
 
 ## Right-to-left layout
 

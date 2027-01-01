@@ -179,6 +179,61 @@ class GcssBoxTest {
     }
 
     @Test
+    void hostReceivesUnclippedCornerGradientAndResolvedStops() {
+        UiNode box = Ui.row().style("""
+            color: #0f0; background: linear-gradient(to top right, red 0% 2px, currentColor 2px, blue, red);
+            """);
+        UiRect bounds = new UiRect(2, 3, 10, 9);
+        box.surfacePainter(ctx -> GcssBox.paint(ctx, box.style(), bounds, new UiRect(4, 5, 12, 10), null));
+        try (UiRuntime runtime = mount(box, 12, 10)) {
+            assertGradient(runtime, (clip, gradient) -> {
+                assertEquals(bounds, gradient.bounds());
+                assertEquals(new UiRect(4, 5, 10, 9), clip);
+                assertEquals(0, gradient.radius());
+                assertEquals(.6, gradient.dx(), 1e-8);
+                assertEquals(-.8, gradient.dy(), 1e-8);
+                assertEquals(4.7, gradient.start(), 1e-8);
+                int[] colors = {RED, RED, GREEN, BLUE, RED};
+                double[] positions = {0, 2, 2, 5.8, 9.6};
+                assertEquals(colors.length, gradient.stopCount());
+                for (int i = 0; i < colors.length; i++) {
+                    assertEquals(colors[i], gradient.color(i));
+                    assertEquals(positions[i], gradient.position(i), 1e-8);
+                }
+            });
+        }
+    }
+
+    @Test
+    void hostReceivesAngledGradientOnlyForUniformCircularCorners() {
+        String background = "background: linear-gradient(30deg, red, blue); border-radius: ";
+        UiNode box = Ui.row().style(background + "3px").visual(v -> v.translateX(2));
+        try (UiRuntime runtime = mount(box, 12, 8)) {
+            assertGradient(runtime, (clip, gradient) -> {
+                assertEquals(new UiRect(0, 0, 10, 8), clip);
+                assertEquals(new UiRect(0, 0, 12, 8), gradient.bounds());
+                assertEquals(3, gradient.radius());
+                assertEquals(.5, gradient.dx(), 1e-8);
+                assertEquals(-Math.sqrt(3) / 2, gradient.dy(), 1e-8);
+            });
+            for (String radius : List.of("4px 2px", "4px / 3px")) {
+                box.style(background + radius);
+                Canvas canvas = renderFallback(runtime);
+                assertEquals(0, canvas.pixel(0, 0));
+                assertEquals(255, canvas.pixel(6, 4) >>> 24);
+            }
+        }
+    }
+
+    @Test
+    void simulatedOpacityFallsBackAndTintsAfterGradientInterpolation() {
+        UiNode box = Ui.row().style("opacity: .5; background: linear-gradient(to right, #0f0, transparent)");
+        try (UiRuntime runtime = mount(box, 10, 6)) {
+            assertEquals(0x0700ff00, renderFallback(runtime).pixel(9, 2));
+        }
+    }
+
+    @Test
     void shadowsAndOutlineOverflowTheBoxButNotItsAncestorAndDoNotAffectLayout() {
         UiNode box = Ui.row().style(s -> s.size(10, 8)).style("""
             outline: currentColor solid 1px; outline-offset: 1px; color: #0f0;
@@ -254,7 +309,33 @@ class GcssBoxTest {
 
     private record Fill(UiRect rect, int color) { }
 
-    private static final class Canvas implements PaintCanvas {
+    private static void assertGradient(UiRuntime runtime, java.util.function.BiConsumer<UiRect, LinearGradient> check) {
+        var host = new Canvas() {
+            int calls;
+            @Override public boolean supportsTransforms() { return true; }
+            @Override public void fillLinearGradient(UiRect clip, LinearGradient gradient) {
+                calls++;
+                check.accept(clip, gradient);
+            }
+            @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
+                fail("Unexpected CPU gradient expansion");
+            }
+        };
+        runtime.render(host, 0, 0);
+        assertEquals(1, host.calls);
+    }
+
+    private static Canvas renderFallback(UiRuntime runtime) {
+        Canvas canvas = new Canvas() {
+            @Override public void fillLinearGradient(UiRect clip, LinearGradient gradient) {
+                fail("Expected CPU gradient fallback");
+            }
+        };
+        runtime.render(canvas, 0, 0);
+        return canvas;
+    }
+
+    private static class Canvas implements PaintCanvas {
         private final List<Fill> fills = new ArrayList<>();
         private final ArrayDeque<UiRect> clips = new ArrayDeque<>();
 

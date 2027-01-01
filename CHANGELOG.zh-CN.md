@@ -13,6 +13,7 @@
 - `Tabs` 新增 `tabCount()`、`header(index)` 和 `selectedHeader()`，可获取标签数量、指定标签和当前选中标签的标题节点。
 - `tabs::part(page)` 可设置每个标签页内容包装节点的样式。
 - `Tree.viewport()` 可获取虚拟化树的内置滚动视图。
+- 宿主可加速绘制矩形和四角半径相同的圆角矩形上的 GCSS `linear-gradient()` 背景。
 
 ### 变更
 

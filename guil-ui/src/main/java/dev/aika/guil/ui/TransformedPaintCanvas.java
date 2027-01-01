@@ -41,6 +41,12 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
+    public void fillLinearGradient(UiRect clip, LinearGradient gradient) {
+        if (opacity == 1.0) backend.fillLinearGradient(clip, gradient);
+        else PaintCanvas.super.fillLinearGradient(clip, gradient);
+    }
+
+    @Override
     public void fillCircle(double cx, double cy, double radius, int argb) {
         backend.fillCircle(cx, cy, radius, color(argb));
     }
