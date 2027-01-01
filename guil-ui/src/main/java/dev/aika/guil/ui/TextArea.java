@@ -476,22 +476,28 @@ public final class TextArea extends TextEditor<TextArea> {
                 int lastLine = clamp((inner.bottom() - 1 - content.top() + scrollY) / lineHeight,
                     firstLine, starts.length - 1);
                 visibleRows.keySet().removeIf(i -> i < firstLine || i > lastLine);
+                if (selectionStart != selectionEnd) {
+                    boolean showBreak = !hasPartPainter(context.theme(), "selection");
+                    int space = 0;
+                    for (int line = firstLine; line <= lastLine && starts[line] < selectionEnd; line++) {
+                        int end = lineEnd(starts, line);
+                        int from = Math.max(selectionStart, starts[line]), to = Math.min(selectionEnd, end);
+                        boolean newline = showBreak && selectionStart <= end && selectionEnd > end;
+                        if (from >= to && !newline) continue;
+                        TextEditing.Line row = row(starts, line, measurer, rtl);
+                        visibleRows.put(line, row);
+                        if (newline && space == 0) space = row.spaceWidth();
+                        int top = content.top() + line * lineHeight - scrollY;
+                        row.paintSelection(context, content, inner, scrollX - row.alignment(content.width()),
+                            top, top + lineHeight, from, to, newline ? space : 0);
+                    }
+                }
                 for (int line = firstLine; line <= lastLine; line++) {
                     int lineTop = content.top() + line * lineHeight - scrollY;
-                    int start = starts[line], end = lineEnd(starts, line);
                     TextEditing.Line row = row(starts, line, measurer, rtl);
                     visibleRows.put(line, row);
                     if (line == cursorLine) cursorRow = row;
-                    int scroll = scrollX - row.alignment(content.width());
-                    if (selectionStart != selectionEnd) {
-                        int selectedStart = Math.max(selectionStart, start);
-                        int selectedEnd = Math.min(selectionEnd, end);
-                        if (selectedStart < selectedEnd) {
-                            row.paintSelection(context, content, inner, scroll, lineTop, lineTop + lineHeight,
-                                selectedStart, selectedEnd);
-                        }
-                    }
-                    paintLine(context, row, content, scroll, lineTop);
+                    paintLine(context, row, content, scrollX - row.alignment(content.width()), lineTop);
                 }
             }
             if (cursorRow == null) {

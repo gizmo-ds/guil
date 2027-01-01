@@ -15,6 +15,13 @@ final class TextEditing {
         }
     }
 
+    static int selectionColor(PaintContext context) {
+        int color = context.theme().accentColor();
+        if ((color >>> 24) != 0) return color;
+        int foreground = context.textColor();
+        return (foreground & 0xffffff) | ((foreground >>> 24) / 3 << 24);
+    }
+
     private TextEditing() {
     }
 
@@ -81,24 +88,71 @@ final class TextEditing {
 
         void paintSelection(PaintContext context, UiRect content, UiRect clip, int scroll, int top, int bottom,
                             int from, int to) {
-            UiNode owner = context.node();
-            UiStyle part = owner.partStyle("selection");
-            int color = context.theme().accentColor();
-            if ((color >>> 24) == 0) {
-                int foreground = context.textColor();
-                color = (foreground & 0xffffff) | ((foreground >>> 24) / 3 << 24);
-            }
-            if (visual()) {
-                int origin = left(content, scroll);
-                for (TextSelectionRange range : ranges(from, to)) {
-                    highlight(context, owner, "selection", part, clip, origin + Math.round(range.left() * scale), top,
-                        origin + Math.round(range.right() * scale), bottom, color);
+            paintSelection(context, content, clip, scroll, top, bottom, from, to, 0);
+        }
+
+        int spaceWidth() {
+            return Math.max(1, Math.round(GcssTypography.measure(measurer, style, span.withText(" "), scale).width() * scale));
+        }
+
+        private boolean endsRtl(int endX) {
+            if (text.isEmpty() || width() == 0) return rtl;
+            if (endX == 0 || endX == width()) return endX == 0;
+            // A trailing bidi run can end inside the line. Skip zero-advance marks.
+            if (layout != null) {
+                float end = layout.caretX(text.length());
+                for (int i = text.length(); i > 0;) {
+                    i = previousBoundary(text, i);
+                    float x = layout.caretX(i);
+                    if (x != end) return x > end;
                 }
-            } else {
+            }
+            return rtl;
+        }
+
+        void paintSelection(PaintContext context, UiRect content, UiRect clip, int scroll, int top, int bottom,
+                            int from, int to, int space) {
+            int origin = left(content, scroll);
+            int extraLeft = 0, extraRight = 0;
+            if (space > 0) {
+                int end = screenX(content, rtl, offset(to), scroll);
+                extraLeft = endsRtl(end - origin) ? end - space : end;
+                extraRight = extraLeft + space;
+            }
+            if (!visual()) {
                 int x1 = screenX(content, rtl, offset(from), scroll);
                 int x2 = screenX(content, rtl, offset(to), scroll);
-                highlight(context, owner, "selection", part, clip, Math.min(x1, x2), top, Math.max(x1, x2), bottom, color);
+                int left = Math.min(x1, x2), right = Math.max(x1, x2);
+                if (space > 0) {
+                    left = Math.min(left, extraLeft);
+                    right = Math.max(right, extraRight);
+                }
+                interval(context, clip, left, top, right, bottom);
+                return;
             }
+            for (TextSelectionRange range : ranges(from, to)) {
+                int left = origin + Math.round(range.left() * scale);
+                int right = origin + Math.round(range.right() * scale);
+                // Fold the break into touching ranges before applying translucent fills.
+                if (space > 0 && extraRight < left) {
+                    interval(context, clip, extraLeft, top, extraRight, bottom);
+                    space = 0;
+                }
+                if (space > 0 && right >= extraLeft) {
+                    extraLeft = Math.min(extraLeft, left);
+                    extraRight = Math.max(extraRight, right);
+                } else {
+                    interval(context, clip, left, top, right, bottom);
+                }
+            }
+            if (space > 0) interval(context, clip, extraLeft, top, extraRight, bottom);
+        }
+
+        private static void interval(PaintContext context, UiRect clip,
+                                     int left, int top, int right, int bottom) {
+            UiNode owner = context.node();
+            highlight(context, owner, "selection", owner.partStyle("selection"), clip, left, top, right, bottom,
+                selectionColor(context));
         }
 
         int width() { return Math.round(naturalWidth * scale); }

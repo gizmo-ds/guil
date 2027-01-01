@@ -481,6 +481,8 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
 | `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content`, `page` |
 
+`TextArea` 中选中的换行符占一个空格宽，空行也能看见选区。自定义绘制器只接收文字区间。
+
 `TextArea` 默认在文字溢出的方向启用滚动条，用户可点击轨道或拖动滑块。调用 `textArea.showScrollbar(false)` 可关闭两个方向的滚动条。自定义整个编辑器的绘制器会替换内置滚动条，而使用 `surfacePainter` 会保留滚动条。
 
 `ScrollView` 和 `TextArea` 都可用 `scrollbar` 分别匹配两个方向的滚动条，部件状态相互独立。`scrollbarTrack(true)` 和 `scrollbarThumb(true)` 返回垂直滚动条的部件，传入 `false` 获取水平滚动条的部件。默认主题下滚动条为透明色，可设置轨道和滑块的背景色让滚动条可见：
