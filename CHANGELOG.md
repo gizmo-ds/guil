@@ -10,32 +10,34 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 
 ### Added
 
+- [Color controls](docs/ui.md#color-controls) (`Ui.colorPicker(...)`, `Ui.colorField(...)`, `Ui.colorSwatch(...)` and `Ui.colorArea(...)`) support HSV editing, alpha, HEX input, presets and popup preview/cancel/commit flows.
+- `TextField` supports fixed [prefixes, suffixes](docs/ui.md#single-line-input-decorations) (`prefix(...)`, `suffix(...)`) and an undoable clear action (`clearable(true)`).
+- Multiline solid selections in `TextArea` join across lines and round both outer and inner corners when `textarea::part(selection)` sets `border-radius`.
+- Runtime motion preferences (`MotionPreference`, `UiHost.motionPreference()`, `UiRuntime.motionPreference(...)`) let hosts and applications reduce or disable GCSS, Java, overlay and control animations without remounting.
 - `Tabs` exposes the tab count and individual or selected headers through `tabCount()`, `header(index)` and `selectedHeader()`.
 - `tabs::part(page)` styles the wrapper around each tab’s content.
 - `Tree.viewport()` provides access to the built-in scroll view of a virtualized tree.
 - GCSS supports `grid-template-areas` and `grid-area` for placing items in named grid areas.
-- Hosts can accelerate GCSS `linear-gradient()` backgrounds on rectangles and boxes with uniform circular corners.
-- Hosts can accelerate outer and inset GCSS `box-shadow` layers on rectangles and boxes with uniform circular corners.
-- Hosts can accelerate checkerboard backgrounds on color swatches and the color picker's alpha track.
+- Hosts can accelerate GCSS `linear-gradient()` backgrounds and outer/inset `box-shadow` layers on rectangles and uniform circular-corner boxes via `PaintCanvas.fillLinearGradient(...)` and `fillBoxShadow(...)`.
+- Hosts can accelerate color area gradients and checkerboard transparency backgrounds via `PaintCanvas.fillGradientRect(...)` and `fillCheckerboard(...)`.
 
-### Changed
+### Fixed
 
-- **Breaking:** GUIL’s stylesheet language is now [GCSS](docs/ui.md#gcss-styles), and the corresponding API names have changed.
-- **Breaking:** The `i` flag in GCSS attribute selectors now ignores case only for ASCII letters.
+- `TextArea` now highlights selected line breaks with a space-width marker so selected empty lines stay visible.
+- Custom painters now preserve transforms and opacity when drawing nested virtual parts inside transformed controls.
+- Translucent control outlines no longer darken at the corners.
 
-### Removed
+### Breaking changes
 
+- GUIL’s stylesheet language is now [GCSS](docs/ui.md#gcss-styles): `Css*` types were renamed to `Gcss*`, and `PaintContext.paintCssBox(...)` was renamed to `paintGcssBox(...)`.
+- `UiTheme` and its builder replaced `dropdownOptionPainter`, `tabPainter`, `tabArrowPainter`, `treeRowPainter`, `treeIndicatorPainter` and `treeLinePainter` with `painter(Class<T>)` and `painter(Class<T>, T)`.
+- The `i` flag in GCSS attribute selectors now ignores case only for ASCII letters.
 - GCSS no longer supports the `~` sibling combinator.
 - GCSS no longer supports the `:*-of-type` pseudo-classes.
 - GCSS no longer supports the `font` shorthand.
 - GCSS `font-size` now takes lengths or percentages instead of size keywords.
 - GCSS `text-align` no longer accepts `-webkit-left`, `-webkit-center` or `-webkit-right`.
 - GCSS `text-shadow` now accepts only `none` or one shadow without a blur radius.
-
-### Fixed
-
-- Custom painters now preserve transforms and opacity when drawing nested virtual parts inside transformed controls.
-- Translucent control outlines no longer darken at the corners.
 
 ## [0.5.0] - 2026-12-31
 
@@ -56,7 +58,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `Tabs.indicatorMotion(...)` slides the selection indicator to the newly selected tab.
 - A negative `z-index` on `tabs::part(indicator)` paints the indicator beneath the tabs, for example to build [segmented tabs](docs/ui.md#segmented-tabs).
 - `Ui.checkbox()` and `Ui.checkbox(checkedState)` create a checkbox without reserving space for a label.
-- The [CSS subset](docs/ui.md#css-subset) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
+- The [CSS subset](docs/ui.md#gcss-styles) adds attribute, sibling and structural selectors, `::part`, logical and viewport lengths, `@media`, box and text styling, transitions and keyframes. Use `CssParser.onDiagnostic(...)` for source locations.
 - Attach a `CssStyleSheet` to one node or the whole UI with `styleSheet(...)`, and target nodes with `id(...)`, `styleType(...)`, `addClass(...)` and `bindClass(...)`.
 - Compose sheets with `CssStyleSheet.combine(...)`, switch theme and sheet together via `UiRuntime.applyTheme(...)`, batch inline variables with `UiNode.variables(...)`, inspect provenance via `ComputedStyle`, and register typed `CssProperty<T>` extensions.
 - Inspect global and local stylesheets with `runtime.styleSheet()` and `node.styleSheet()`.

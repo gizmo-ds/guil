@@ -10,32 +10,34 @@
 
 ### 新增
 
+- 新增[颜色控件](docs/ui.zh-CN.md#颜色控件)（`Ui.colorPicker(...)`、`Ui.colorField(...)`、`Ui.colorSwatch(...)` 和 `Ui.colorArea(...)`），支持 HSV 选色、透明度、HEX 输入、预设色以及弹窗预览、取消和提交。
+- `TextField` 支持固定[前缀、后缀](docs/ui.zh-CN.md#单行输入框装饰)（`prefix(...)`、`suffix(...)`）和可撤销的清除按钮（`clearable(true)`）。
+- `TextArea` 中设置 `border-radius` 的纯色跨行选区现在会连成连续轮廓，同时圆滑外拐角与内拐角。
+- 新增运行时动态偏好（`MotionPreference`、`UiHost.motionPreference()`、`UiRuntime.motionPreference(...)`），宿主和应用可在不重建界面的情况下减弱或关闭 GCSS、Java、弹层和控件动画。
 - `Tabs` 新增 `tabCount()`、`header(index)` 和 `selectedHeader()`，可获取标签数量、指定标签和当前选中标签的标题节点。
 - `tabs::part(page)` 可设置每个标签页内容包装节点的样式。
 - `Tree.viewport()` 可获取虚拟化树的内置滚动视图。
 - GCSS 支持用 `grid-template-areas` 定义命名网格区域，并用 `grid-area` 放置子节点。
-- 宿主可加速绘制矩形和四角半径相同的圆角矩形上的 GCSS `linear-gradient()` 背景。
-- 宿主可加速绘制矩形和四角半径相同的圆角矩形上的 GCSS `box-shadow` 外阴影与内阴影。
-- 宿主可加速绘制色板和颜色选择器透明度滑轨的棋盘格背景。
+- 宿主可通过 `PaintCanvas.fillLinearGradient(...)` 和 `fillBoxShadow(...)` 加速绘制矩形和四角半径相同的圆角矩形上的 GCSS `linear-gradient()` 背景及内外 `box-shadow`。
+- 宿主可通过 `PaintCanvas.fillGradientRect(...)` 和 `fillCheckerboard(...)` 加速绘制颜色选区渐变以及色板和透明度滑轨的棋盘格背景。
 
-### 变更
+### 修复
 
-- **破坏性变更：** GUIL 样式语言更名为 [GCSS](docs/ui.zh-CN.md#gcss-样式)，相关 API 也随之更名。
-- **破坏性变更：** GCSS 属性选择器的 `i` 标记现在只忽略 ASCII 字母的大小写。
+- `TextArea` 选中换行符时会以一个空格宽度高亮显示，选中的空行不再看不见。
+- 自定义绘制器在带变换的控件中嵌套绘制虚拟部件时，内层部件的变换和透明度现在能正确生效。
+- 控件的半透明轮廓不再因重复绘制而出现深色边角。
 
-### 移除
+### 破坏性变更
 
+- GUIL 样式语言更名为 [GCSS](docs/ui.zh-CN.md#gcss-样式)：`Css*` 类型更名为 `Gcss*`，`PaintContext.paintCssBox(...)` 更名为 `paintGcssBox(...)`。
+- `UiTheme` 及其构建器移除了 `dropdownOptionPainter`、`tabPainter`、`tabArrowPainter`、`treeRowPainter`、`treeIndicatorPainter` 和 `treeLinePainter`，改用 `painter(Class<T>)` 和 `painter(Class<T>, T)`。
+- GCSS 属性选择器的 `i` 标记现在只忽略 ASCII 字母的大小写。
 - GCSS 不再支持 `~` 兄弟组合符。
 - GCSS 不再支持 `:*-of-type` 系列伪类。
 - GCSS 不再支持 `font` 简写。
 - GCSS `font-size` 改用长度或百分比，不再接受字号关键字。
 - GCSS `text-align` 不再接受 `-webkit-left`、`-webkit-center` 和 `-webkit-right`。
 - GCSS `text-shadow` 仅支持 `none` 或单层无模糊半径的阴影。
-
-### 修复
-
-- 自定义绘制器在带变换的控件中嵌套绘制虚拟部件时，内层部件的变换和透明度现在能正确生效。
-- 控件的半透明轮廓不再因重复绘制而出现深色边角。
 
 ## [0.5.0] - 2026-12-31
 
@@ -56,7 +58,7 @@
 - 标签页的选中指示条可用 `Tabs.indicatorMotion(...)` 滑向新标签。
 - 为 `tabs::part(indicator)` 设置负的 `z-index` 可将指示条画在标签下方，用于制作[分段标签页](docs/ui.zh-CN.md#分段标签页)。
 - `Ui.checkbox()` 和 `Ui.checkbox(checkedState)` 可创建无标签复选框，不再为标签预留空间。
-- [CSS 支持范围](docs/ui.zh-CN.md#css-支持范围)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
+- [CSS 支持范围](docs/ui.zh-CN.md#gcss-样式)新增属性、兄弟与结构选择器、`::part`、逻辑尺寸和视口单位、`@media`、盒模型与文字样式、过渡和关键帧。可用 `CssParser.onDiagnostic(...)` 获取错误位置。
 - 可用 `styleSheet(...)` 将 `CssStyleSheet` 挂到单个节点或整个界面，并用 `id(...)`、`styleType(...)`、`addClass(...)` 和 `bindClass(...)` 指定选择器匹配的节点。
 - 支持用 `CssStyleSheet.combine(...)` 组合样式表、`UiRuntime.applyTheme(...)` 同步切换主题与全局样式表、`UiNode.variables(...)` 批量修改内联变量、`ComputedStyle` 查询计算来源，以及注册类型化的 `CssProperty<T>` 扩展属性。
 - 可用 `runtime.styleSheet()` 和 `node.styleSheet()` 分别读取全局和局部样式表。
