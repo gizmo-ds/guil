@@ -481,7 +481,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `tree` | `row`, `indicator`, `prefix`, `label`, `suffix`, `line` |
 | `tabs` | `list`, `tab`, `icon`, `label`, `indicator`, `arrow`, `content`, `page` |
 
-In `TextArea`, a selected line break takes one space of highlight, even on an empty line. Custom painters receive character ranges only.
+Use `textarea::part(selection) { background-color: #ad5ad787; border-radius: 4px; }` to join solid highlights across lines, rounding both inside and outside corners. A selected line break takes one space of highlight, even on an empty line. Gradients, borders, shadows, effects and custom part painters retain per-range rendering. Custom painters receive character ranges only.
 
 `TextArea` enables scrollbars by default on each axis where text overflows. Users can click the track or drag the thumb. Call `textArea.showScrollbar(false)` to turn off both bars. A custom painter for the entire editor replaces the built-in scrollbars, while a `surfacePainter` keeps them.
 

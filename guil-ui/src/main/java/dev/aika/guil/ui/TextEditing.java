@@ -88,7 +88,7 @@ final class TextEditing {
 
         void paintSelection(PaintContext context, UiRect content, UiRect clip, int scroll, int top, int bottom,
                             int from, int to) {
-            paintSelection(context, content, clip, scroll, top, bottom, from, to, 0);
+            paintSelection(context, content, clip, scroll, top, bottom, from, to, null, 0);
         }
 
         int spaceWidth() {
@@ -111,7 +111,7 @@ final class TextEditing {
         }
 
         void paintSelection(PaintContext context, UiRect content, UiRect clip, int scroll, int top, int bottom,
-                            int from, int to, int space) {
+                            int from, int to, SelectionPainter selection, int space) {
             int origin = left(content, scroll);
             int extraLeft = 0, extraRight = 0;
             if (space > 0) {
@@ -127,7 +127,7 @@ final class TextEditing {
                     left = Math.min(left, extraLeft);
                     right = Math.max(right, extraRight);
                 }
-                interval(context, clip, left, top, right, bottom);
+                interval(context, clip, selection, left, top, right, bottom);
                 return;
             }
             for (TextSelectionRange range : ranges(from, to)) {
@@ -135,21 +135,25 @@ final class TextEditing {
                 int right = origin + Math.round(range.right() * scale);
                 // Fold the break into touching ranges before applying translucent fills.
                 if (space > 0 && extraRight < left) {
-                    interval(context, clip, extraLeft, top, extraRight, bottom);
+                    interval(context, clip, selection, extraLeft, top, extraRight, bottom);
                     space = 0;
                 }
                 if (space > 0 && right >= extraLeft) {
                     extraLeft = Math.min(extraLeft, left);
                     extraRight = Math.max(extraRight, right);
                 } else {
-                    interval(context, clip, left, top, right, bottom);
+                    interval(context, clip, selection, left, top, right, bottom);
                 }
             }
-            if (space > 0) interval(context, clip, extraLeft, top, extraRight, bottom);
+            if (space > 0) interval(context, clip, selection, extraLeft, top, extraRight, bottom);
         }
 
-        private static void interval(PaintContext context, UiRect clip,
+        private static void interval(PaintContext context, UiRect clip, SelectionPainter selection,
                                      int left, int top, int right, int bottom) {
+            if (selection != null) {
+                selection.add(left, top, right, bottom);
+                return;
+            }
             UiNode owner = context.node();
             highlight(context, owner, "selection", owner.partStyle("selection"), clip, left, top, right, bottom,
                 selectionColor(context));

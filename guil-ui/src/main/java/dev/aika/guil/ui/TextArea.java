@@ -475,11 +475,14 @@ public final class TextArea extends TextEditor<TextArea> {
                 int firstLine = clamp((inner.top() - content.top() + scrollY) / lineHeight, 0, starts.length - 1);
                 int lastLine = clamp((inner.bottom() - 1 - content.top() + scrollY) / lineHeight,
                     firstLine, starts.length - 1);
-                visibleRows.keySet().removeIf(i -> i < firstLine || i > lastLine);
+                SelectionPainter selection = selectionStart == selectionEnd ? null : SelectionPainter.create(context, inner);
+                int first = selection == null ? firstLine : Math.max(0, firstLine - 1);
+                int last = selection == null ? lastLine : Math.min(starts.length - 1, lastLine + 1);
+                visibleRows.keySet().removeIf(i -> i < first || i > last);
                 if (selectionStart != selectionEnd) {
-                    boolean showBreak = !hasPartPainter(context.theme(), "selection");
+                    boolean showBreak = selection != null || !hasPartPainter(context.theme(), "selection");
                     int space = 0;
-                    for (int line = firstLine; line <= lastLine && starts[line] < selectionEnd; line++) {
+                    for (int line = first; line <= last && starts[line] < selectionEnd; line++) {
                         int end = lineEnd(starts, line);
                         int from = Math.max(selectionStart, starts[line]), to = Math.min(selectionEnd, end);
                         boolean newline = showBreak && selectionStart <= end && selectionEnd > end;
@@ -489,8 +492,9 @@ public final class TextArea extends TextEditor<TextArea> {
                         if (newline && space == 0) space = row.spaceWidth();
                         int top = content.top() + line * lineHeight - scrollY;
                         row.paintSelection(context, content, inner, scrollX - row.alignment(content.width()),
-                            top, top + lineHeight, from, to, newline ? space : 0);
+                            top, top + lineHeight, from, to, selection, newline ? space : 0);
                     }
+                    if (selection != null) selection.paint();
                 }
                 for (int line = firstLine; line <= lastLine; line++) {
                     int lineTop = content.top() + line * lineHeight - scrollY;

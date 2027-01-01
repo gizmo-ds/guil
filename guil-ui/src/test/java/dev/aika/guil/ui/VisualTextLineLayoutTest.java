@@ -265,6 +265,7 @@ class VisualTextLineLayoutTest {
     private static final class Highlights implements PaintCanvas {
         final List<TextSelectionRange> ranges = new ArrayList<>();
         final int origin;
+        int minY;
         final int accent;
 
         Highlights(Editor editor) {
@@ -273,7 +274,7 @@ class VisualTextLineLayoutTest {
         }
 
         @Override public void fillRect(int left, int top, int right, int bottom, int argb) {
-            if (argb == accent && right - left > 1) {
+            if (top >= minY && argb == accent && right - left > 1) {
                 ranges.add(new TextSelectionRange(left - origin, right - origin));
             }
         }
@@ -316,6 +317,24 @@ class VisualTextLineLayoutTest {
                 assertEquals("Aא", editor.runtime.clipboardText());
                 assertEquals("בB", editor.node instanceof TextArea area ? area.text() : ((TextField) editor.node).text());
             }
+        }
+    }
+
+    @Test void roundedSelectionPreservesGapsBetweenVisualRunsAcrossLines() {
+        try (Editor editor = new Editor(true, "abc\n" + MIXED, Direction.LTR)) {
+            editor.node.styleSheet(GcssStyleSheet.parse("textarea::part(selection) { border-radius: 4px; }"));
+            editor.click(0);
+            editor.runtime.keyDown(UiKey.DOWN, KeyModifiers.SHIFT);
+            editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+            editor.runtime.keyDown(UiKey.RIGHT, KeyModifiers.SHIFT);
+            Highlights canvas = new Highlights(editor);
+            canvas.minY = editor.node.contentBounds().top() + 10;
+            editor.runtime.render(canvas);
+            assertTrue(canvas.ranges.contains(new TextSelectionRange(0, 10)));
+            assertTrue(canvas.ranges.contains(new TextSelectionRange(20, 30)));
+            assertTrue(canvas.ranges.stream().noneMatch(r -> r.left() < 15 && r.right() > 15));
+            editor.runtime.keyDown(UiKey.C, KeyModifiers.CONTROL);
+            assertEquals("abc\nAא", editor.runtime.clipboardText());
         }
     }
 
