@@ -30,6 +30,17 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
+    public void fillGradientRect(int left, int top, int right, int bottom,
+                                 int startColor, int endColor, boolean horizontal) {
+        if (opacity == 1.0) {
+            backend.fillGradientRect(left, top, right, bottom, startColor, endColor, horizontal);
+        } else {
+            // Apply opacity after interpolation: rounding the endpoint alphas first changes the gradient.
+            PaintCanvas.super.fillGradientRect(left, top, right, bottom, startColor, endColor, horizontal);
+        }
+    }
+
+    @Override
     public void fillCircle(double cx, double cy, double radius, int argb) {
         backend.fillCircle(cx, cy, radius, color(argb));
     }

@@ -14,6 +14,17 @@ class RuntimeHostApiTest {
     private static final UiHost HOST = () -> text -> new Size(text.length() * 6, 8);
 
     @Test
+    void transformedCanvasOverridesDrawingPrimitives() throws NoSuchMethodException {
+        for (var method : PaintCanvas.class.getDeclaredMethods()) {
+            String name = method.getName();
+            if (!name.startsWith("fill") && !name.startsWith("stroke") && !name.startsWith("draw")) continue;
+            // The short text overloads already dispatch to their shadow-aware counterparts.
+            if ((name.equals("drawText") || name.equals("drawSpan")) && method.getParameterCount() == 4) continue;
+            TransformedPaintCanvas.class.getDeclaredMethod(name, method.getParameterTypes());
+        }
+    }
+
+    @Test
     void motionFollowsTheHostUnlessOverriddenEvenWhenTheValuesInitiallyMatch() {
         var preference = new AtomicReference<>(MotionPreference.REDUCED);
         UiHost host = new UiHost() {

@@ -129,6 +129,30 @@ class ColorAreaTest {
     }
 
     @Test
+    void transformedGradientsUseTheHostUnlessOpacityMustBeAppliedAfterInterpolation() {
+        List<Gradient> gradients = new ArrayList<>();
+        Canvas host = new Canvas() {
+            @Override public void fillGradientRect(int l, int t, int r, int b, int from, int to, boolean horizontal) {
+                gradients.add(new Gradient(new UiRect(l, t, r, b), from, to, horizontal));
+            }
+        };
+        var geometry = new VisualGeometry(10, 20, 2);
+        var transformed = new TransformedPaintCanvas(host, geometry);
+        transformed.fillGradientRect(1, 2, 4, 8, 0xffffffff, 0xff0000ff, true);
+        transformed.fillGradientRect(1, 2, 4, 8, 0, 0xff000000, false);
+        UiRect bounds = new UiRect(1, 2, 4, 8);
+        assertEquals(List.of(new Gradient(bounds, 0xffffffff, 0xff0000ff, true),
+            new Gradient(bounds, 0, 0xff000000, false)), gradients);
+        assertTrue(host.fills.isEmpty());
+
+        var tinted = new TransformedPaintCanvas(host, VisualGeometry.IDENTITY, .5);
+        tinted.fillGradientRect(0, 0, 1, 72, 0, 0xff000000, false);
+        assertEquals(2, gradients.size());
+        // Row 3: round(round(255 * 3 / 71) * .5) = 6, but rounding the endpoint first gives 5.
+        assertEquals(new Fill(new UiRect(0, 3, 1, 4), 0x06000000), host.fills.get(2));
+    }
+
+    @Test
     void swatchBindsWithoutFocusAndTilesOnlyItsContentBehindTranslucentColor() {
         AtomicReference<State<Integer>> state = new AtomicReference<>();
         ColorSwatch swatch = new ColorSwatch().style(s -> s.size(15, 11).padding(1));
