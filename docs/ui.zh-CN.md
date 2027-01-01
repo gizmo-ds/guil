@@ -628,7 +628,11 @@ node.surfacePainter(ctx -> {
 });
 ```
 
-`PaintCanvas` 默认用 `fillRect` 绘制以上图形，宿主可覆写这些方法以启用抗锯齿或 GPU 绘制。四角为相同的圆形圆角时，GCSS 纯色背景以及颜色、宽度一致的实线边框和轮廓也会使用覆写后的圆角矩形方法。其他圆角和阴影仍用 `fillRect` 绘制。若要在节点周围绘制柔和的光晕，请使用 GCSS `box-shadow`。
+`PaintCanvas` 默认用 `fillRect` 绘制以上图形，宿主可覆写这些方法以启用抗锯齿或 GPU 绘制。四角为相同的圆形圆角时，GCSS 纯色背景以及颜色、宽度一致的实线边框和轮廓也会使用覆写后的圆角矩形方法。其他圆角仍用 `fillRect` 绘制。
+
+宿主可覆写 `PaintCanvas.fillBoxShadow(clip, shadow)`，逐层加速 GCSS `box-shadow`。只在局部裁剪范围 `clip` 内绘制。外阴影必须挖空 `shadow.bounds()` 和 `shadow.radius()` 确定的原始圆角矩形，即使背景半透明也不能透出阴影。`shadow.inset()` 为真时，矩形已扣除边框，只在其内部绘制。偏移量只移动阴影，不移动遮罩。正的 `spread()` 会扩大外阴影或缩小内阴影的空心区域。
+
+宿主不支持的阴影层可调用 `PaintCanvas.super.fillBoxShadow(clip, shadow)`。不等圆角、椭圆角、非对称边框形成的复杂内轮廓以及需要软件模拟透明度的情况仍由 CPU 绘制。
 
 宿主可覆写 `PaintCanvas.fillLinearGradient(clip, gradient)`，加速矩形或四角半径相同的圆角矩形上的 GCSS `linear-gradient()` 背景层。`gradient.bounds()` 是裁剪前的完整局部矩形，只在 `clip` 内绘制，不能从裁剪处重新计算渐变。`start()` 是左上角像素中心的采样距离，向右或向下移动一个逻辑像素分别增加 `dx()` 或 `dy()`。`position(i)` 以逻辑像素为单位，`color(i)` 返回已解析 `currentColor` 的非预乘 ARGB。插值时使用预乘 Alpha，同一位置以最后一个色标为准。
 

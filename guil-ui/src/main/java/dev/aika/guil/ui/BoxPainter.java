@@ -305,31 +305,39 @@ final class BoxPainter {
         span(canvas, left, right, y, pen.shade(leading, band, width));
     }
 
-    /** Approximate blur by a bounded number of non-overlapping smoothstep contours; never rasterize an offscreen bitmap. */
     private static void shadows(PaintCanvas canvas, BoxShape box, UiRect clip, Shadows shadows, boolean inset, int current) {
+        if (inset) clip = box.bounds().intersect(clip);
         if (box.bounds().isEmpty() || clip.isEmpty()) return;
+        boolean simple = !box.rounded() || box.uniformRadius() != 0;
         for (int i = shadows.layers().size() - 1; i >= 0; i--) {
             Shadow shadow = shadows.layers().get(i);
             if (shadow.inset() != inset || (!inset && shadow.x() == 0 && shadow.y() == 0 && shadow.blur() == 0 && shadow.spread() <= 0)) continue;
             int color = shadow.color().resolve(current);
             if ((color >>> 24) == 0) continue;
-            BoxShape shifted = box.translate(shadow.x(), shadow.y());
-            int spread = inset ? -shadow.spread() : shadow.spread();
-            int blur = shadow.blur();
-            int count = Math.min(24, blur) * 2;
-            BoxShape previous = shifted.expand(spread - blur);
-            if (!inset) shadowBand(canvas, previous, box, null, clip, color, false);
-            for (int step = 1; step <= count; step++) {
-                int expand = (int) Math.round(spread - (double) blur + 2.0 * blur * step / count);
-                BoxShape next = shifted.expand(expand);
-                double t = (step - .5) / count;
-                double alpha = t * t * (3 - 2 * t);
-                int opacity = (int) Math.round((color >>> 24) * (inset ? alpha : 1 - alpha));
-                if (opacity != 0) shadowBand(canvas, next, previous, box, clip, (color & 0xffffff) | opacity << 24, inset);
-                previous = next;
-            }
-            if (inset) shadowBand(canvas, box, previous, null, clip, color, true);
+            if (simple) canvas.fillBoxShadow(clip, new BoxShadow(box, shadow, color));
+            else shadow(canvas, box, clip, shadow, color);
         }
+    }
+
+    /** Approximate blur by a bounded number of non-overlapping smoothstep contours; never rasterize an offscreen bitmap. */
+    static void shadow(PaintCanvas canvas, BoxShape box, UiRect clip, Shadow shadow, int color) {
+        boolean inset = shadow.inset();
+        BoxShape shifted = box.translate(shadow.x(), shadow.y());
+        int spread = inset ? -shadow.spread() : shadow.spread();
+        int blur = shadow.blur();
+        int count = Math.min(24, blur) * 2;
+        BoxShape previous = shifted.expand(spread - blur);
+        if (!inset) shadowBand(canvas, previous, box, null, clip, color, false);
+        for (int step = 1; step <= count; step++) {
+            int expand = (int) Math.round(spread - (double) blur + 2.0 * blur * step / count);
+            BoxShape next = shifted.expand(expand);
+            double t = (step - .5) / count;
+            double alpha = t * t * (3 - 2 * t);
+            int opacity = (int) Math.round((color >>> 24) * (inset ? alpha : 1 - alpha));
+            if (opacity != 0) shadowBand(canvas, next, previous, box, clip, (color & 0xffffff) | opacity << 24, inset);
+            previous = next;
+        }
+        if (inset) shadowBand(canvas, box, previous, null, clip, color, true);
     }
 
     private static void shadowBand(PaintCanvas canvas, BoxShape outer, BoxShape hole, BoxShape mask,

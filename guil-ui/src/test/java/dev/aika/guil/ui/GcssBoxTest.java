@@ -234,6 +234,49 @@ class GcssBoxTest {
     }
 
     @Test
+    void transformedHostReceivesShadowLayersInPaintOrderWithoutRectExpansion() {
+        record Layer(UiRect clip, UiRect bounds, double radius, int x, int y, int blur, int spread, int color, boolean inset) { }
+        var layers = new ArrayList<Layer>();
+        Canvas host = new Canvas() {
+            @Override public boolean supportsTransforms() { return true; }
+            @Override public void fillBoxShadow(UiRect clip, BoxShadow shadow) {
+                layers.add(new Layer(clip, shadow.bounds(), shadow.radius(), shadow.offsetX(), shadow.offsetY(),
+                    shadow.blur(), shadow.spread(), shadow.color(), shadow.inset()));
+            }
+        };
+        UiNode box = Ui.row().style(s -> s.size(16, 12).border(2)).visual(v -> v.translateX(2)).style("""
+            color: #0f0; border-radius: 5px;
+            box-shadow: -2px 1px 3px -1px currentColor, 3px 0 #ff000080, inset 1px -2px 4px 2px blue;
+            """);
+        try (UiRuntime runtime = mount(Ui.column(box).style(s -> s.padding(4)), 24, 20)) {
+            runtime.render(host, 0, 0);
+            UiRect clip = new UiRect(-2, 0, 22, 20);
+            UiRect outer = new UiRect(4, 4, 20, 16);
+            UiRect inner = new UiRect(6, 6, 18, 14);
+            assertEquals(List.of(
+                new Layer(clip, outer, 5, 3, 0, 0, 0, 0x80ff0000, false),
+                new Layer(clip, outer, 5, -2, 1, 3, -1, GREEN, false),
+                new Layer(inner, inner, 3, 1, -2, 4, 2, BLUE, true)), layers);
+            assertTrue(host.fills.isEmpty());
+        }
+    }
+
+    @Test
+    void complexContoursAndSimulatedOpacityKeepShadowsOnCpu() {
+        UiNode box = Ui.row().style(s -> s.size(16, 12));
+        try (UiRuntime runtime = mount(Ui.column(box).style(s -> s.padding(4)), 24, 20)) {
+            for (String radius : List.of("5px / 3px", "5px 2px")) {
+                box.style("box-shadow: 3px 0 red; border-radius: " + radius);
+                assertEquals(RED, renderFallback(runtime).pixel(21, 10));
+            }
+            box.style("border-radius: 5px; border-left-width: 2px; box-shadow: inset 3px 0 blue");
+            assertEquals(BLUE, renderFallback(runtime).pixel(6, 10));
+            box.style("border-radius: 0; box-shadow: 3px 0 red; opacity: .5");
+            assertEquals(0x80ff0000, renderFallback(runtime).pixel(21, 10));
+        }
+    }
+
+    @Test
     void shadowsAndOutlineOverflowTheBoxButNotItsAncestorAndDoNotAffectLayout() {
         UiNode box = Ui.row().style(s -> s.size(10, 8)).style("""
             outline: currentColor solid 1px; outline-offset: 1px; color: #0f0;
@@ -250,9 +293,11 @@ class GcssBoxTest {
             assertEquals(RED, canvas.pixel(15, 8));
             assertEquals(GREEN, canvas.pixel(16, 8));
             assertEquals(RED, canvas.pixel(18, 8));
-            box.style("box-shadow: 0 0 4px 1px currentColor; color: #f00");
+            box.style("box-shadow: 0 0 4px 1px currentColor; color: #f00; background: #0000ff80");
             canvas = render(runtime);
-            assertEquals(0, canvas.pixel(10, 8));
+            assertEquals(0x800000ff, canvas.pixel(10, 8));
+            assertTrue(canvas.fills.stream().filter(f -> (f.color & 0xffffff) == 0xff0000)
+                .allMatch(f -> f.rect.intersect(box.bounds()).isEmpty()));
             assertTrue((canvas.pixel(15, 8) >>> 24) > (canvas.pixel(18, 8) >>> 24));
             assertEquals(0xff0000, canvas.pixel(18, 8) & 0xffffff);
             assertTrue(canvas.fills.stream().allMatch(f -> root.bounds().contains(f.rect)));
@@ -329,6 +374,9 @@ class GcssBoxTest {
         Canvas canvas = new Canvas() {
             @Override public void fillLinearGradient(UiRect clip, LinearGradient gradient) {
                 fail("Expected CPU gradient fallback");
+            }
+            @Override public void fillBoxShadow(UiRect clip, BoxShadow shadow) {
+                fail("Expected CPU shadow fallback");
             }
         };
         runtime.render(canvas, 0, 0);

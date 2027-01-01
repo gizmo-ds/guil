@@ -628,7 +628,11 @@ node.surfacePainter(ctx -> {
 });
 ```
 
-`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to GCSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corners and shadows still use `fillRect`. For a soft glow around a node, use GCSS `box-shadow` instead.
+`PaintCanvas` draws all these shapes with `fillRect` by default. Hosts can override them for antialiasing or GPU rendering. The rounded rectangle overrides also apply to GCSS solid backgrounds, and to solid borders and outlines with one color and width, when all four corners share one circular radius. Other corner shapes still use `fillRect`.
+
+Override `PaintCanvas.fillBoxShadow(clip, shadow)` to accelerate individual GCSS `box-shadow` layers. Draw only inside the local `clip`. For outer shadows, leave the original rounded box (`shadow.bounds()` and `shadow.radius()`) clear even under translucent backgrounds. For `shadow.inset()`, the box already excludes the border; draw only inside it. Offsets move the shadow, not the mask. A positive `spread()` enlarges an outer shadow or shrinks the inset hole.
+
+Call `PaintCanvas.super.fillBoxShadow(clip, shadow)` for unsupported layers. GUIL keeps unequal or elliptical corners, complex inner contours from asymmetric borders and software opacity on the CPU.
 
 Override `PaintCanvas.fillLinearGradient(clip, gradient)` to accelerate GCSS `linear-gradient()` layers on rectangles and boxes with one circular corner radius. `gradient.bounds()` is the full local box; draw only inside `clip` without restarting the gradient. `start()` gives the distance at the top-left pixel center. Moving one logical pixel right or down adds `dx()` or `dy()`. Each `position(i)` is a distance in logical pixels and `color(i)` is straight ARGB with `currentColor` resolved. Interpolate with premultiplied alpha; at equal positions the last stop wins.
 

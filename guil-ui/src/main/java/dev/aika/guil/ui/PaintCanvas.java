@@ -43,6 +43,17 @@ public interface PaintCanvas {
         gradient.paint(this, gradient.bounds().intersect(clip));
     }
 
+    /**
+     * Paints one GCSS {@code box-shadow} layer within the local {@code clip}. An outer shadow
+     * can extend beyond {@link BoxShadow#bounds()} but must leave the unshifted rounded box
+     * clear even under a translucent background. An inset shadow stays inside the inner box.
+     * Unequal or elliptical corners use the software rasterizer directly. Hosts may call
+     * the default implementation for any layer they cannot accelerate.
+     */
+    default void fillBoxShadow(UiRect clip, BoxShadow shadow) {
+        shadow.paint(this, clip);
+    }
+
     /** Fills a disk, equivalent to {@link #fillRing} with an inner radius of zero. */
     default void fillCircle(double cx, double cy, double radius, int argb) {
         fillRing(cx, cy, 0, radius, argb);

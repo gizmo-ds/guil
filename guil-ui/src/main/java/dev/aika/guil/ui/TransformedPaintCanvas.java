@@ -47,6 +47,12 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
+    public void fillBoxShadow(UiRect clip, BoxShadow shadow) {
+        if (opacity == 1.0) backend.fillBoxShadow(clip, shadow);
+        else PaintCanvas.super.fillBoxShadow(clip, shadow);
+    }
+
+    @Override
     public void fillCircle(double cx, double cy, double radius, int argb) {
         backend.fillCircle(cx, cy, radius, color(argb));
     }
