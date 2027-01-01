@@ -12,8 +12,8 @@ public final class Switch extends ToggleControl<Switch> {
     private Motion thumbMotion;
     private MotionTrack position;
     private boolean laidOut;
-    private SwitchLabel checkedLabel;
-    private SwitchLabel uncheckedLabel;
+    private SingleLineLabel checkedLabel;
+    private SingleLineLabel uncheckedLabel;
 
     Switch(UiNode label) {
         super(TRACK_WIDTH, TRACK_HEIGHT, label);
@@ -36,8 +36,8 @@ public final class Switch extends ToggleControl<Switch> {
             // Size for both states so toggling doesn't move neighbouring controls.
             UiStyle track = partStyle("track");
             UiStyle text = track == UiStyle.DEFAULT ? style : track;
-            if (checkedLabel != null) checkedLabel.measure(runtime.textMeasurer(), text);
-            if (uncheckedLabel != null) uncheckedLabel.measure(runtime.textMeasurer(), text);
+            if (checkedLabel != null) checkedLabel.measureTrack(runtime.textMeasurer(), text);
+            if (uncheckedLabel != null) uncheckedLabel.measureTrack(runtime.textMeasurer(), text);
             int labelWidth = Math.max(checkedLabel == null ? 0 : checkedLabel.width(),
                 uncheckedLabel == null ? 0 : uncheckedLabel.width());
             int labelHeight = Math.max(checkedLabel == null ? 0 : checkedLabel.height(),
@@ -118,9 +118,9 @@ public final class Switch extends ToggleControl<Switch> {
     private Switch trackLabel(boolean on, TextContent content) {
         checkMutation();
         Objects.requireNonNull(content, "label must not be null");
-        SwitchLabel current = on ? checkedLabel : uncheckedLabel;
+        SingleLineLabel current = on ? checkedLabel : uncheckedLabel;
         if (current != null && current.content.equals(content)) return this;
-        SwitchLabel next = content instanceof RichText rich && rich.isEmpty() ? null : new SwitchLabel(content);
+        SingleLineLabel next = content instanceof RichText rich && rich.isEmpty() ? null : new SingleLineLabel(content);
         if (on) checkedLabel = next;
         else uncheckedLabel = next;
         if (runtime != null) onInvalidateTextMetrics();
@@ -163,7 +163,7 @@ public final class Switch extends ToggleControl<Switch> {
         int background = checked() ? theme.accentColor() : theme.controlBackground();
         ControlPart.paint(context, this, "track", rail, track, background);
 
-        SwitchLabel label = checked() ? checkedLabel : uncheckedLabel;
+        SingleLineLabel label = checked() ? checkedLabel : uncheckedLabel;
         UiStyle thumb = partStyle("thumb");
         int color = context.disabled() ? theme.buttonDisabledBackground()
             : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
@@ -173,7 +173,7 @@ public final class Switch extends ToggleControl<Switch> {
         ControlPart.paint(context, this, "thumb", thumb, knob, color);
     }
 
-    private void paintLabel(PaintContext context, UiStyle rail, SwitchLabel label, UiRect track, UiRect knob) {
+    private void paintLabel(PaintContext context, UiStyle rail, SingleLineLabel label, UiRect track, UiRect knob) {
         // Keep the text stationary, revealing it as the thumb moves away.
         boolean left = checked() != isRtl();
         int start = track.left() + INSET + (left ? 0 : knob.width());
@@ -184,6 +184,6 @@ public final class Switch extends ToggleControl<Switch> {
             else start = Math.max(start, knob.right());
         }
         UiRect clip = context.visibleBounds().intersect(new UiRect(start, track.top(), end, track.bottom()));
-        if (!clip.isEmpty()) label.paint(context, rail == UiStyle.DEFAULT ? style : rail, area, clip);
+        if (!clip.isEmpty()) label.paintCentered(context, rail == UiStyle.DEFAULT ? style : rail, area, clip);
     }
 }

@@ -27,7 +27,7 @@ public abstract class TextEditor<S extends TextEditor<S>> extends FluentNode<S> 
     private Predicate<String> validator;
     private boolean valid = true;
     private TextContent placeholder = RichText.EMPTY;
-    private Label placeholderLabel;
+    private SingleLineLabel placeholderLabel;
     private float naturalHeight;
     private float fontScale;
     private int lineHeight;
@@ -206,87 +206,19 @@ public abstract class TextEditor<S extends TextEditor<S>> extends FluentNode<S> 
         layout.invalidateMeasure();
     }
 
-    private Label placeholderLabel() {
-        if (placeholderLabel == null) placeholderLabel = new Label(placeholder, style, fontScale);
+    final SingleLineLabel editorLabel(TextContent content, UiStyle style, float scale) {
+        return new SingleLineLabel(content, runtime.textMeasurer(), style, scale, naturalHeight);
+    }
+
+    private SingleLineLabel placeholderLabel() {
+        if (placeholderLabel == null) placeholderLabel = editorLabel(placeholder, style, fontScale);
         return placeholderLabel;
     }
 
     final void paintPlaceholder(PaintContext context, UiRect content, int y) {
         if (!placeholderShown()) return;
         int color = style.placeholderColor() != null ? style.placeholderColor() : context.theme().placeholderColor();
-        placeholderLabel().paint(context, style, content, y + lineInset, color);
-    }
-
-    // Unwrapped, non-editable text shared by placeholders and virtual input parts.
-    final class Label {
-        private final TextContent value;
-        private final float scale;
-        private TextSpan[] spans;
-        private int[] widths, rtlOffsets;
-        private int width;
-        final float measuredWidth, measuredHeight;
-
-        Label(TextContent value, UiStyle style, float scale) {
-            this.value = value;
-            this.scale = scale;
-            if (value instanceof HostText host) {
-                Size size = validateSize(host.measure(Float.POSITIVE_INFINITY, false, style), "HostText.measure");
-                measuredWidth = size.width() * scale;
-                measuredHeight = size.height() * scale;
-                return;
-            }
-            TextMeasurer measurer = runtime.textMeasurer();
-            List<TextSpan> source = ((RichText) value).spans();
-            spans = new TextSpan[source.size()];
-            widths = new int[source.size()];
-            boolean wordStart = true;
-            for (int i = 0; i < spans.length; i++) {
-                TextSpan span = source.get(i);
-                String text = span.text();
-                String transformed = GcssTypography.transform(style, text, wordStart);
-                if (!text.isEmpty()) wordStart = !Character.isLetterOrDigit(text.codePointBefore(text.length()));
-                spans[i] = GcssTypography.span(style, span.withText(transformed));
-                widths[i] = Math.round(GcssTypography.measure(measurer, style, spans[i], scale).width());
-                width += widths[i];
-            }
-            measuredWidth = width * scale;
-            measuredHeight = naturalHeight * scale;
-        }
-
-        void paint(PaintContext context, UiStyle style, UiRect content, int y, int color) {
-            if (scale == 0) return;
-            TextHorizontalAlign align = GcssTypography.align(style, TextHorizontalAlign.START);
-            boolean rtl = isRtl();
-            PaintCanvas canvas = context.canvas();
-            PaintCanvas backend = scale == 1 ? null : TextScale.requireTransforms(canvas);
-            int available = Math.round(content.width() / scale);
-            if (backend != null) backend.pushTransform(TextScale.translate(content.left(), scale), TextScale.translate(y, scale), scale, 1);
-            try {
-                if (value instanceof HostText host) {
-                    VisualGeometry local = scale == 1 ? VisualGeometry.IDENTITY
-                        : new VisualGeometry(TextScale.translate(content.left(), scale), TextScale.translate(y, scale), scale);
-                    PaintCanvas target = backend == null ? canvas : new TransformedPaintCanvas(backend, geometry.append(local));
-                    PaintContext label = new PaintContext(target, TextEditor.this, local.localClip(context.bounds()),
-                        local.localClip(context.visibleBounds()), context.hovered(), context.focused(), context.pressed(),
-                        context.disabled(), local.localX(context.mouseX()), local.localY(context.mouseY()), color,
-                        context.textShadow(), context.nanoTime(), context.theme(), context.opacity(), context.focusVisible(), context.part());
-                    UiRect box = new UiRect(content.left(), y, content.left() + available, y + Math.round((content.bottom() - y) / scale));
-                    host.paint(label, box, false, align.physical(rtl));
-                    return;
-                }
-                if (rtl && rtlOffsets == null) rtlOffsets = TextNode.rtlOffsets(((RichText) value).spans(), widths, width);
-                int left = content.left() + align.offset(available - width, rtl);
-                int x = left;
-                for (int i = 0; i < spans.length; i++) {
-                    if (rtl) x = left + rtlOffsets[i];
-                    GcssTypography.draw(canvas, style, spans[i], x, y, widths[i], Math.round(naturalHeight),
-                        color, context.textShadow(), scale, runtime.textMeasurer());
-                    x += widths[i];
-                }
-            } finally {
-                if (backend != null) backend.popTransform();
-            }
-        }
+        placeholderLabel().paintEditor(context, style, content, y + lineInset, color);
     }
 
     public S maxLength(int maxLength) {

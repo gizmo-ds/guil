@@ -222,6 +222,79 @@ class GcssTypographyTest {
     }
 
     @Test
+    void scaledNativeLabelsKeepEditorPartsAndCenterTheRoundedTrackBoxBeforeClipping() {
+        class Native implements HostText {
+            PaintContext paint;
+            UiRect box;
+            TextHorizontalAlign alignment;
+            @Override public Size measure(float maxWidth, boolean wrap) {
+                assertEquals(Float.POSITIVE_INFINITY, maxWidth);
+                assertFalse(wrap);
+                return new Size(10.4f, 7.4f);
+            }
+            @Override public void paint(PaintContext context, UiRect bounds, boolean wrap, TextHorizontalAlign align) {
+                assertFalse(wrap);
+                paint = context;
+                box = bounds;
+                alignment = align;
+            }
+        }
+        Native prefix = new Native(), hint = new Native(), track = new Native();
+        TextField field = Ui.textField().prefix(prefix).placeholder(hint).style("width:100px; height:28px; direction:rtl");
+        Switch toggle = Ui.toggleSwitch().uncheckedLabel(track);
+        UiNode root = Ui.column(field, toggle).styleSheet(GcssStyleSheet.parse("""
+            input, input::part(prefix), switch::part(track) { font-size:20px }
+            switch::part(track) { width:39px; height:24px; text-align:right }
+            """));
+        try (var runtime = new UiRuntime(scope -> root, HOST, 120, 64)) {
+            runtime.render(new Canvas());
+            assertSame(field.partHandle("prefix"), prefix.paint.part());
+            assertEquals(TextHorizontalAlign.END, prefix.alignment);
+            assertEquals(new UiRect(79, 6, 90, 14), prefix.box);
+            assertEquals(prefix.box, prefix.paint.visibleBounds());
+            assertNull(hint.paint.part());
+            assertEquals(TextHorizontalAlign.END, hint.alignment);
+            assertEquals(new UiRect(0, 4, 40, 16), hint.box);
+            assertEquals(50, hint.paint.bounds().width());
+
+            UiRect rail = toggle.trackBounds();
+            assertNull(track.paint.part());
+            assertEquals(TextHorizontalAlign.CENTER, track.alignment);
+            assertEquals(new UiRect(20, 5, 30, 12).translate(rail.left(), rail.top()), track.box);
+            assertEquals(track.box, track.paint.bounds());
+            assertEquals(new UiRect(21, 5, 29, 12).translate(rail.left(), rail.top()), track.paint.visibleBounds());
+        }
+    }
+
+    @Test
+    void rtlLabelsRemeasureStyledRunsButOnlyTheTrackUsesTheTallestSpan() {
+        UiHost host = () -> text -> new Size(text.length() * 4, text.equals("Ag") ? 10 : 17);
+        RichText runs = RichText.of(TextSpan.of("ab"), TextSpan.colored("c", 0xff123456), TextSpan.of("א"));
+        TextField field = Ui.textField().prefix(runs).placeholder("x").style("width:80px; height:30px; direction:rtl");
+        Switch toggle = Ui.toggleSwitch().uncheckedLabel(runs).style("direction:rtl");
+        UiNode root = Ui.column(field, toggle);
+        try (var runtime = new UiRuntime(scope -> root, host, 100, 64)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(21, toggle.trackBounds().height());
+            assertEquals(68, canvas.draws.get(0).x);
+            int width = toggle.trackBounds().width();
+            root.styleSheet(GcssStyleSheet.parse("""
+                input::part(prefix), switch::part(track) { letter-spacing:2px; text-transform:capitalize }
+                """));
+            canvas.draws.clear();
+            runtime.render(canvas);
+            assertEquals(List.of("A", "b", "c", "א", "x", "A", "b", "c", "א"), canvas.texts());
+            // The LTR run stays in reading order to the right of the Hebrew span.
+            assertEquals(List.of(62, 68, 74, 56, 52), canvas.draws.subList(0, 5).stream().map(Draw::x).toList());
+            assertEquals(10, canvas.draws.get(0).y);
+            assertEquals(width + 8, toggle.trackBounds().width());
+            assertEquals(toggle.trackBounds().top() + 2, canvas.draws.get(5).y);
+            assertEquals(18, canvas.draws.get(7).x - canvas.draws.get(8).x);
+        }
+    }
+
+    @Test
     void rejectedTextDeclarationsLeaveWinningFontShadowAndSolidLinesIntact() {
         TextNode node = Ui.text("x").style("""
             font-weight: bold; font: italic 12px Wide; font-size: -2px;

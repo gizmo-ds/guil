@@ -103,7 +103,7 @@ public final class TextField extends TextEditor<TextField> {
         final StylePart part;
         final CustomPainter glyph = CustomPainter.clipped(this::paintGlyph);
         TextContent value;
-        Label label;
+        SingleLineLabel label;
         boolean themed;
         UiRect box = UiRect.EMPTY;
 
@@ -131,9 +131,9 @@ public final class TextField extends TextEditor<TextField> {
             if (value != null) {
                 if (label == null) {
                     UiStyle style = textStyle();
-                    label = new Label(value, style, GcssTypography.scale(style, runtime.textMeasurer()));
+                    label = editorLabel(value, style, GcssTypography.scale(style, runtime.textMeasurer()));
                 }
-                natural = Math.round(horizontal ? label.measuredWidth : label.measuredHeight);
+                natural = horizontal ? label.width() : label.height();
             }
             return ControlPart.resolveSize(part.style(), horizontal, basis, natural);
         }
@@ -156,8 +156,8 @@ public final class TextField extends TextEditor<TextField> {
                 context.canvas().strokePolyline(new double[]{x - r, y - r, x + r, y + r}, 2, 1, context.textColor());
                 context.canvas().strokePolyline(new double[]{x - r, y + r, x + r, y - r}, 2, 1, context.textColor());
             } else if (label != null) {
-                int y = box.top() + Math.max(0, (box.height() - Math.round(label.measuredHeight)) / 2);
-                label.paint(context, textStyle(), box, y, context.textColor());
+                int y = box.top() + Math.max(0, (box.height() - label.height()) / 2);
+                label.paintEditor(context, textStyle(), box, y, context.textColor());
             }
         }
     }
