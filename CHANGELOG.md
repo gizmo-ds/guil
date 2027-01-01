@@ -13,6 +13,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `Tabs` exposes the tab count and individual or selected headers through `tabCount()`, `header(index)` and `selectedHeader()`.
 - `tabs::part(page)` styles the wrapper around each tab’s content.
 - `Tree.viewport()` provides access to the built-in scroll view of a virtualized tree.
+- GCSS supports `grid-template-areas` and `grid-area` for placing items in named grid areas.
 - Hosts can accelerate GCSS `linear-gradient()` backgrounds on rectangles and boxes with uniform circular corners.
 - Hosts can accelerate outer and inset GCSS `box-shadow` layers on rectangles and boxes with uniform circular corners.
 - Hosts can accelerate checkerboard backgrounds on color swatches and the color picker's alpha track.

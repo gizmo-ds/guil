@@ -278,6 +278,7 @@ public final class GcssParser {
         }),
         entry("grid-template-columns", (s, v) -> s.layout(l -> l.columnTemplate(GcssLayout.tracks(v)))),
         entry("grid-template-rows", (s, v) -> s.layout(l -> l.rowTemplate(GcssLayout.tracks(v)))),
+        entry("grid-template-areas", (s, v) -> s.layout(l -> GcssLayout.areas(v, l))),
         entry("focus-outline-color", (s, v) -> s.focusOutlineColor(parseColor(v))),
         entry("color", (s, v) -> s.textColor(parseColor(v))),
         entry("clip", (s, v) -> s.clip(bool(v)))

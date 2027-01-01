@@ -107,6 +107,74 @@ class GcssLayoutTest {
     }
 
     @Test
+    void namedGridAreasSpanTracksAndReflowAcrossMediaChanges() {
+        UiNode main = Ui.row().style("grid-area: Main");
+        UiNode small = Ui.row().style("grid-area: main");
+        UiNode free = Ui.row();
+        UiNode grid = Ui.row(main, small, free).id("grid").styleSheet(GcssStyleSheet.parse("""
+            #grid { display: grid; place-items: stretch; grid-template-columns: 30px 40px 50px;
+                    grid-template-rows: 10px 20px 30px;
+                    grid-template-areas: ". . ." ". Main Main" "main Main Main"; }
+            @media (max-width: 120px) {
+                #grid { grid-template-areas: "Main Main ." "Main Main ." ". . main"; }
+            }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> grid, HOST, 160, 60)) {
+            assertEquals(new UiRect(30, 10, 120, 60), main.bounds());
+            assertEquals(new UiRect(0, 30, 30, 60), small.bounds());
+            assertEquals(new UiRect(0, 0, 30, 10), free.bounds());
+            runtime.resize(120, 60);
+            runtime.layout();
+            assertEquals(new UiRect(0, 0, 70, 30), main.bounds());
+            assertEquals(new UiRect(70, 30, 120, 60), small.bounds());
+            assertEquals(new UiRect(70, 0, 120, 10), free.bounds());
+            runtime.resize(160, 60);
+            runtime.layout();
+            assertEquals(new UiRect(30, 10, 120, 60), main.bounds());
+            assertEquals(new UiRect(0, 0, 30, 10), free.bounds());
+        }
+    }
+
+    @Test
+    void gridAreaAndTemplateResetIndependently() {
+        UiNode item = Ui.row().id("item");
+        UiNode grid = Ui.row(item).id("grid").styleSheet(GcssStyleSheet.parse("""
+            #grid { display: grid; grid-template-columns: 30px 40px; grid-template-areas: ". end"; }
+            #item { grid-area: end; }
+            """));
+        try (UiRuntime runtime = new UiRuntime(scope -> grid, HOST, 70, 40)) {
+            assertEquals(30, item.bounds().left());
+            item.style("grid-area: auto");
+            runtime.layout();
+            assertEquals(0, item.bounds().left());
+            item.style("grid-area: end");
+            runtime.layout();
+            assertEquals(30, item.bounds().left());
+            grid.style("grid-template-areas: none");
+            runtime.layout();
+            var cleared = grid.style().layoutStyle();
+            assertTrue(cleared.gridAreas().isEmpty());
+            assertEquals(0, cleared.gridTemplateAreaRowCount());
+            assertEquals(0, cleared.gridTemplateAreaColumnCount());
+            // Removing the template leaves the item's named placement in the implicit grid.
+            assertEquals(70, item.bounds().left());
+            item.style("grid-area: auto");
+            runtime.layout();
+            assertEquals(0, item.bounds().left());
+        }
+    }
+
+    @Test
+    void invalidAreaTemplatesAndNumericGridAreaShorthandAreRejected() {
+        for (String invalid : new String[]{"grid-template-areas: \"a a\" \"a .\"",
+            "grid-template-areas: 'a . a'", "grid-template-areas: 'a' '.' 'a'", "grid-template-areas: ' '",
+            "grid-template-areas: a b", "grid-template-areas: 'a b' 'c'", "grid-area: 1 / 2 / 3 / 4"}) {
+            assertThrows(IllegalArgumentException.class, () -> new GcssParser().strict(true).parse(
+                "row { " + invalid + " }"), invalid);
+        }
+    }
+
+    @Test
     void mixedMathResolvesAgainstContainingBlockNotViewport() {
         Length length = GcssParser.parseLength("calc(clamp(10px, 50% - 5px, 60px) * 2 + 1px)");
         assertEquals(21, length.resolve(20));

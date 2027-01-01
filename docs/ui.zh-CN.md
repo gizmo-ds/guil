@@ -379,7 +379,7 @@ Element chapters = scope -> Ui.column(
 | 匹配目标 | 选择器匹配 DOM 元素。 | 匹配已挂载的 `UiNode`。`button` 是控件的样式类型，`slider::part(thumb)` 指向滑块公开的部件，不需要 Shadow DOM。 |
 | 作用域与默认外观 | `:root` 通常是 `<html>`，浏览器为表单控件提供默认样式。 | `:root` 匹配样式表的作用域根节点。局部样式表只作用于对应子树，GUIL 不自带控件皮肤。 |
 | 选择器与状态 | 可用 `+`、`~`、`:first-child`、`:empty` 和 `:has()`。 | 支持后代和直接子节点 `>`，属性只支持存在和区分大小写的精确匹配。支持 `:first-child`、`:last-child`、`:nth-child()` 和 `:empty`，不支持 `+`、`~` 或 `:has()`。 |
-| 布局与尺寸 | 浏览器按网页布局规则和 CSS 像素排版。 | `px` 是宿主逻辑像素。`guil-layout` 负责 Flex、Grid 和 Block 布局，不解析样式表；例如可用 `grid-template-columns` 定义轨道，但不能用 `grid-area` 放置节点。 |
+| 布局与尺寸 | 浏览器按网页布局规则和 CSS 像素排版。 | `px` 是宿主逻辑像素。`guil-layout` 负责 Flex、Grid 和 Block 布局，不解析样式表；可用 `grid-template-areas` 定义区域，用 `grid-area` 按名称放置节点。 |
 | 层叠与绘制 | 浏览器合并样式并加载 `@import`、`url()` 等资源。 | 不支持 `@import` 和 `url()`。用 `GcssStyleSheet.combine(...)` 合并样式表，贴图交给宿主绘制。Java 样式优先于普通规则，样式表中的 `!important` 可覆盖 Java 样式。 |
 | 动效 | 支持 `transition` 和 `@keyframes` 动画。 | `transition` 和 `@keyframes` 只用于[支持的视觉属性](#gcss-支持范围)，不能改变宽高。 |
 
@@ -503,6 +503,7 @@ GCSS 只实现部分 Web CSS 语法，也有自己的属性（如 `focus-outline
 - **属性：** `node.attribute("data-kind", "save")` 可匹配 `[data-kind]`（存在）或 `[data-kind="save"]`（精确匹配），传入 `null` 移除属性。`^=`、`$=` 和 `*=` 分别匹配前缀、后缀和子串，`[tags~=rare]` 匹配空白分隔的完整单词，`[lang|=zh]` 匹配 `zh` 或以 `zh-` 开头的值。属性值默认区分大小写（`s`），`[data-kind=SAVE i]` 只忽略 ASCII 字母的大小写。
 - **结构：** `:empty` 匹配没有子节点的节点。`:first-child`、`:last-child` 和 `:only-child` 分别匹配首个、末个和唯一的子节点。`:nth-child()` 从头计数，`:nth-last-child()` 从尾计数，均从 1 开始，支持整数、`odd`、`even` 和 `An+B` 公式。例如 `:nth-last-child(-n + 2)` 匹配最后两个子节点。
 - **布局：** Flex、Grid 和 Block 使用 [GUIL 布局引擎](layout.zh-CN.md)。可用 `flex: 1 1 0%`、`flex-flow: row wrap`、`place-items: center`、`repeat(2, minmax(0px, 1fr))`，以及水平 LTR/RTL 布局下的逻辑尺寸与边距（如 `inline-size`、`padding-inline-start`）。长度可按属性使用 `px`、`%`、`em`、`rem`、`ch`、`vw`、`vh`、`vmin`、`vmax`、`calc()`、`min()`、`max()` 和 `clamp()`。`@media` 按逻辑像素判断视口宽高，支持 `min-` 和 `max-`；按容器尺寸切换布局请用[响应式构建器](#响应式布局)。
+- **命名网格区域：** 每个带引号的字符串代表一行，各行格数须相同。`.` 表示空格，同名格子必须组成矩形，名称区分大小写。可在 `@media` 中重新声明模板。`grid-template-areas: none` 清除模板；要让子项恢复自动放置，另设 `grid-area: auto`。
 - **绘制：** 支持命名颜色、`transparent`、十六进制、`rgb()` 和 `hsl()`。GCSS 透明度在末尾，`#33669980` 对应 Java 的 `0x80336699`。可用 `background` 设置纯色或 `linear-gradient(...)`，并设置各边边框、`border-radius`、`outline` 和 `box-shadow`。实际字体和字形绘制取决于宿主。
 - **文本：** 分别设置 `font-family`、`font-style`、`font-weight`、`font-size` 和 `line-height`，不使用 `font` 简写。用长度或百分比替代字号关键字，例如将 `medium` 改为 `16px`、`larger` 改为 `1.2em`。文本对齐可用 `text-align: start`、`end`、`left`、`right` 或 `center`。旧式块布局对齐请用 Java 的 `TextAlign.LEGACY_*`，不使用 `-webkit-*` 值。用 `letter-spacing`、`white-space`、`overflow-wrap`、`text-overflow` 和 `text-transform` 控制字距、换行和显示。
 - **文字效果：** 用 `text-decoration: none` 关闭装饰，或组合使用 `underline`、`overline` 和 `line-through`。`text-decoration-style` 支持 `solid`（默认）、`double`、`dotted`、`dashed` 和 `wavy`。可分别设置 `text-decoration-line`、`text-decoration-color` 和 `text-decoration-thickness`，或简写为 `text-decoration: underline wavy 1px #fc0`。用 `text-shadow: none` 关闭阴影，或指定一组偏移量和可选颜色，例如 `text-shadow: 1px 1px #0008`。模糊半径即使为零也要省略。
@@ -512,6 +513,22 @@ GCSS 只实现部分 Web CSS 语法，也有自己的属性（如 `focus-outline
 ```css
 @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
 button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
+```
+
+例如，窄视口下将侧栏移到正文下方：
+
+```css
+.page {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    grid-template-areas: "title title" "sidebar content";
+}
+.title { grid-area: title; }
+.sidebar { grid-area: sidebar; }
+.content { grid-area: content; }
+@media (max-width: 480px) {
+    .page { grid-template-columns: 1fr; grid-template-areas: "title" "content" "sidebar"; }
+}
 ```
 
 要让一个控件的状态影响其他控件，在共同的父节点上调用 `bindClass("expanded", expanded)`，再用 `.expanded .details` 选中目标。虚拟列表中的位置只按已挂载的行计算。若要按完整列表中的位置设置样式，请根据数据设置类名。例如，创建、移动或复用行时调用 `row.toggleClass("first", index == 0)`。

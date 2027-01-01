@@ -1,10 +1,14 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.GridArea;
+import dev.aika.guil.GridPlacement;
 import dev.aika.guil.GridTemplate;
+import dev.aika.guil.LayoutStyle;
 import dev.aika.guil.Length;
 import dev.aika.guil.Track;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +24,7 @@ final class GcssLayout {
     static {
         SHORTHANDS.put("flex", List.of("flex-grow", "flex-shrink", "flex-basis"));
         SHORTHANDS.put("flex-flow", List.of("flex-direction", "flex-wrap"));
+        SHORTHANDS.put("grid-area", List.of("grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end"));
         for (String suffix : List.of("items", "self", "content")) {
             SHORTHANDS.put("place-" + suffix, List.of("align-" + suffix, "justify-" + suffix));
         }
@@ -58,6 +63,18 @@ final class GcssLayout {
         List<String> keys = longhands(name);
         if (keys == null) {
             assign(name, value, builder);
+            return;
+        }
+        if (name.equals("grid-area")) {
+            if (value.equalsIgnoreCase("auto")) {
+                GridPlacement auto = GridPlacement.auto();
+                builder.layout(l -> l.gridRow(auto, auto).gridColumn(auto, auto));
+            } else {
+                if (!GcssSelector.isIdentifier(value) || value.equalsIgnoreCase("span") || value.equalsIgnoreCase("default")) {
+                    throw new IllegalArgumentException("Expected an area name or auto");
+                }
+                builder.layout(l -> l.gridArea(value));
+            }
             return;
         }
         List<String> parts = GcssParser.splitValues(value.toLowerCase(Locale.ROOT));
@@ -119,6 +136,44 @@ final class GcssLayout {
         float shrink = first < end ? GcssParser.number(parts.get(first)) : 1;
         if (grow < 0 || shrink < 0) throw new IllegalArgumentException("Negative flex factor");
         builder.flexGrow(grow).flexShrink(shrink).flexBasis(basis);
+    }
+
+    static void areas(String value, LayoutStyle.Builder layout) {
+        if (value.equalsIgnoreCase("none")) {
+            layout.gridAreas().gridTemplateAreaSize(0, 0);
+            return;
+        }
+        Map<String, GridArea> areas = new LinkedHashMap<>();
+        int rows = 0, columns = 0;
+        for (int i = 0; i < value.length();) {
+            char quote = value.charAt(i++);
+            if (Character.isWhitespace(quote)) continue;
+            if (quote != '"' && quote != '\'') throw new IllegalArgumentException("Expected a quoted grid row");
+            int end = value.indexOf(quote, i);
+            if (end < 0) throw new IllegalArgumentException("Unclosed grid row");
+            String row = value.substring(i, end).replaceAll("\\.+", " . ").strip();
+            i = end + 1;
+            if (row.isEmpty()) throw new IllegalArgumentException("Empty grid row");
+            String[] cells = row.split("\\s+");
+            if (rows != 0 && cells.length != columns) throw new IllegalArgumentException("Unequal grid row widths");
+            rows++;
+            columns = cells.length;
+            for (int col = 0; col < columns;) {
+                int start = col + 1;
+                String name = cells[col++];
+                if (name.equals(".")) continue;
+                if (!GcssSelector.isIdentifier(name)) throw new IllegalArgumentException("Invalid grid area: " + name);
+                while (col < columns && cells[col].equals(name)) col++;
+                // Each row of a rectangle must repeat the same span on the very next row.
+                GridArea previous = areas.get(name);
+                if (previous != null && (previous.rowEnd() != rows || previous.columnStart() != start || previous.columnEnd() != col + 1)) {
+                    throw new IllegalArgumentException("Non-rectangular grid area: " + name);
+                }
+                areas.put(name, new GridArea(name, previous == null ? rows : previous.rowStart(), rows + 1, start, col + 1));
+            }
+        }
+        if (rows == 0) throw new IllegalArgumentException("Expected grid rows or none");
+        layout.gridAreas(areas.values().toArray(GridArea[]::new)).gridTemplateAreaSize(rows, columns);
     }
 
     static GridTemplate tracks(String value) {

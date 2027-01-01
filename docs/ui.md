@@ -379,7 +379,7 @@ Element chapters = scope -> Ui.column(
 | Targets | Selectors match DOM elements. | Selectors match mounted `UiNode` instances. `button` is a control’s style type. `slider::part(thumb)` targets an exposed slider part without a shadow DOM. |
 | Scope and defaults | `:root` is typically `<html>` and browsers supply default form styles. | `:root` is the sheet’s scope root. A local sheet applies only to its subtree. GUIL supplies no default skin. |
 | Selectors and state | Supports `+`, `~`, `:first-child`, `:empty` and `:has()`. | Use descendants and direct children (`>`). Attribute tests support presence and case-sensitive equality only. Supports `:first-child`, `:last-child`, `:nth-child()` and `:empty`, but not `+`, `~` or `:has()`. |
-| Layout and units | Browsers lay out documents in CSS pixels. | `px` means a host logical pixel. `guil-layout` handles Flex, Grid and Block, not stylesheet parsing. For example, define tracks with `grid-template-columns`, but do not use `grid-area` to place nodes. |
+| Layout and units | Browsers lay out documents in CSS pixels. | `px` means a host logical pixel. `guil-layout` handles Flex, Grid and Block, not stylesheet parsing. Use `grid-template-areas` and `grid-area` to place items by name. |
 | Cascade and painting | Browsers combine styles and fetch resources via `@import` and `url()`. | No `@import` or `url()`. Use `GcssStyleSheet.combine(...)` for sheets and host painters for textures. Java styles override normal rules; `!important` in a sheet can override Java styles. |
 | Motion | Supports transitions and `@keyframes` animations. | `transition` and `@keyframes` animate [selected visual properties](#supported-gcss-syntax), not width or height. |
 
@@ -503,6 +503,7 @@ GCSS implements selected Web CSS features and adds properties such as `focus-out
 - **Attributes:** Set `node.attribute("data-kind", "save")` to match `[data-kind]` (presence) or `[data-kind="save"]` (equality). Pass `null` to remove the attribute. Use `^=`, `$=` and `*=` for a prefix, suffix or substring. `[tags~=rare]` matches a whole whitespace-separated word; `[lang|=zh]` matches `zh` or a value starting with `zh-`. Values are case-sensitive by default (`s`); `[data-kind=SAVE i]` ignores case for ASCII letters only.
 - **Structure:** `:empty` matches nodes without children. Use `:first-child`, `:last-child` or `:only-child` for the first, last or sole child. `:nth-child()` counts from the start and `:nth-last-child()` from the end, both starting at 1. Both accept integers, `odd`, `even` and `An+B` formulas. For example, `:nth-last-child(-n + 2)` matches the last two children.
 - **Layout:** Flex, Grid and Block use [GUIL layout](layout.md). Examples include `flex: 1 1 0%`, `flex-flow: row wrap`, `place-items: center`, `repeat(2, minmax(0px, 1fr))` and logical sizes and edges such as `inline-size` and `padding-inline-start` in horizontal LTR/RTL layout. Lengths include `px`, `%`, `em`, `rem`, `ch`, `vw`, `vh`, `vmin`, `vmax`, `calc()`, `min()`, `max()` and `clamp()` where the property allows them. `@media` checks viewport width/height in logical pixels, including `min-` and `max-`; use [responsive builders](#responsive-layout) to branch on a container instead.
+- **Named grid areas:** Each quoted row must have the same number of cells. Use `.` for an empty cell. Names are case-sensitive and each area must form a rectangle. Redefine the template in `@media` to move items. `grid-template-areas: none` clears the template; set `grid-area: auto` separately to restore automatic item placement.
 - **Paint:** Use named colors, `transparent`, hex, `rgb()` or `hsl()`. Hex alpha comes last: `#33669980` in GCSS is `0x80336699` in Java. Use `background` with a color or `linear-gradient(...)`, per-side borders, `border-radius`, `outline` and `box-shadow` for surfaces. The host supplies fonts and draws glyphs.
 - **Text:** Set `font-family`, `font-style`, `font-weight`, `font-size` and `line-height` separately instead of using `font`. Replace size keywords with lengths or percentages, e.g. `16px` for `medium` and `1.2em` for `larger`. Use `text-align: start`, `end`, `left`, `right` or `center` for text. For legacy block alignment use Java `TextAlign.LEGACY_*`, not `-webkit-*` values. `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow` and `text-transform` control spacing, wrapping and display.
 - **Text effects:** Use `text-decoration: none` or combine `underline`, `overline` and `line-through`. `text-decoration-style` accepts `solid` (default), `double`, `dotted`, `dashed` and `wavy`. Set `text-decoration-line`, `text-decoration-color` and `text-decoration-thickness` separately or use `text-decoration: underline wavy 1px #fc0`. Set `text-shadow: none` or supply one offset pair and an optional color, e.g. `text-shadow: 1px 1px #0008`. Omit the blur radius, even when zero.
@@ -512,6 +513,22 @@ GCSS implements selected Web CSS features and adds properties such as `focus-out
 ```css
 @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
 button[data-busy] { animation: pulse 600ms ease-in-out infinite alternate; }
+```
+
+For example, move the sidebar below the content on narrow viewports:
+
+```css
+.page {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    grid-template-areas: "title title" "sidebar content";
+}
+.title { grid-area: title; }
+.sidebar { grid-area: sidebar; }
+.content { grid-area: content; }
+@media (max-width: 480px) {
+    .page { grid-template-columns: 1fr; grid-template-areas: "title" "content" "sidebar"; }
+}
 ```
 
 To style one control in response to another, call `bindClass("expanded", expanded)` on their common parent and target `.expanded .details`. In virtual lists, positions reflect the mounted rows. For a stable position in the full list, set classes from the data. For example, call `row.toggleClass("first", index == 0)` when creating, moving or reusing a row.
