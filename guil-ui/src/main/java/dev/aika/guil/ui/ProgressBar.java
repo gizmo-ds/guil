@@ -37,15 +37,13 @@ public final class ProgressBar extends FluentNode<ProgressBar> {
 
     /** Returns the filled fraction in {@code [0, 1]}. */
     public double progress() {
-        double range = max - min;
-        return Double.isFinite(range) ? (value - min) / range
-            : (value / 2 - min / 2) / (max / 2 - min / 2);
+        return RangeMath.normalize(value, min, max);
     }
 
     /** Clamps values to the configured range. NaN resets the bar to its minimum. */
     public ProgressBar value(double value) {
         checkMutation();
-        double next = Double.isNaN(value) ? min : Math.max(min, Math.min(max, value));
+        double next = Double.isNaN(value) ? min : RangeMath.clamp(value, min, max);
         if (this.value != next && runtime != null) runtime.invalidateHover();
         this.value = next;
         return this;
