@@ -9,16 +9,21 @@ final class ControlPart {
 
     static int size(UiStyle part, boolean horizontal, int available, int natural) {
         if (available <= 0) return 0;
-        if (part == UiStyle.DEFAULT) return Math.max(0, Math.min(available, natural));
-        var layout = part.layoutStyle();
-        if (layout.display() == Display.NONE) return 0;
-        int size = pixels(horizontal ? layout.width() : layout.height(), available, natural);
-        int min = pixels(horizontal ? layout.minWidth() : layout.minHeight(), available, 0);
-        int max = pixels(horizontal ? layout.maxWidth() : layout.maxHeight(), available, available);
-        return Math.min(available, Math.max(min, Math.min(max, size)));
+        return Math.min(available, resolveSize(part, horizontal, available, natural));
     }
 
-    private static int pixels(Length length, int basis, int natural) {
+    // Percentages have no basis during intrinsic measurement.
+    static int resolveSize(UiStyle part, boolean horizontal, float basis, int natural) {
+        if (part == UiStyle.DEFAULT) return Math.max(0, natural);
+        var layout = part.layoutStyle();
+        if (layout.display() == Display.NONE) return 0;
+        int size = pixels(horizontal ? layout.width() : layout.height(), basis, natural);
+        int min = pixels(horizontal ? layout.minWidth() : layout.minHeight(), basis, 0);
+        int max = pixels(horizontal ? layout.maxWidth() : layout.maxHeight(), basis, Integer.MAX_VALUE);
+        return Math.max(min, Math.min(max, size));
+    }
+
+    private static int pixels(Length length, float basis, int natural) {
         float value = length.resolve(basis);
         return Float.isFinite(value) ? Math.max(0, Math.round(value)) : natural;
     }
