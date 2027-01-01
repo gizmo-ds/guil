@@ -74,9 +74,7 @@ public class Button extends FluentNode<Button> {
 
     /** Binds a rich or native label, replacing the previous binding for this label. */
     public <T> Button labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label", state, value -> label(formatter.apply(value)));
-        return this;
+        return Labels.bind(this, state, formatter, this::label);
     }
 
     /** Replaces this button's own painting, not its children. Pass null to restore default painting. */

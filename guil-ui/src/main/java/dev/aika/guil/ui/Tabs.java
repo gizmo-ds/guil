@@ -342,10 +342,7 @@ public final class Tabs extends FluentNode<Tabs> {
 
     /** Binds a rich or native label, replacing the previous binding for this label. */
     public <T> Tabs labelContent(int index, ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        Objects.checkIndex(index, tabCount());
-        Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
-        return this;
+        return Labels.bind(this, index, tabCount(), state, formatter, text -> label(index, text));
     }
 
     /** Number of tabs, including headers outside the visible strip. */

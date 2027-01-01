@@ -254,10 +254,7 @@ public final class Tree extends FluentNode<Tree> {
     }
 
     public <T> Tree labelContent(int index, ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        Objects.checkIndex(index, rows.length);
-        Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
-        return this;
+        return Labels.bind(this, index, rows.length, state, formatter, text -> label(index, text));
     }
 
     /** Width reserved before a leaf's prefix or label, in logical pixels. -1 follows the theme's tree indent. */

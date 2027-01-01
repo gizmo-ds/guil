@@ -75,9 +75,7 @@ public final class Collapsible extends FluentNode<Collapsible> {
 
     /** Binds a rich or native label, replacing the previous binding for this label. */
     public <T> Collapsible labelContent(ReadOnlyState<T> state, Function<? super T, ? extends TextContent> formatter) {
-        Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label", state, value -> label(formatter.apply(value)));
-        return this;
+        return Labels.bind(this, state, formatter, this::label);
     }
 
     /** Whether the content area is currently shown. Defaults to {@code false}. */

@@ -61,10 +61,7 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
 
     public <S> CycleButton<T> labelContent(int index, ReadOnlyState<S> state,
             Function<? super S, ? extends TextContent> formatter) {
-        Objects.checkIndex(index, options.size());
-        Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
-        return this;
+        return Labels.bind(this, index, options.size(), state, formatter, text -> label(index, text));
     }
 
     /** Selects an option without firing the user change callback. */
@@ -77,9 +74,7 @@ public final class CycleButton<T> extends FluentNode<CycleButton<T>> {
 
     /** Binds the selection in both directions. Null and out-of-range state values are ignored. */
     public CycleButton<T> selectedIndex(State<Integer> state) {
-        bindReplacing("selectedIndex", state, index -> {
-            if (index != null && index >= 0 && index < options.size()) selectedIndex(index);
-        });
+        bindSelectedIndex(state, options.size(), this::selectedIndex);
         boundState = state;
         return this;
     }

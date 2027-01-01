@@ -2,6 +2,7 @@ package dev.aika.guil.ui;
 
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** Creates text nodes and updates labels owned by composite controls. */
@@ -21,6 +22,21 @@ final class Labels {
     static <T> Function<T, RichText> plain(Function<? super T, String> formatter) {
         Objects.requireNonNull(formatter, "formatter must not be null");
         return value -> RichText.plain(formatter.apply(value));
+    }
+
+    static <S extends FluentNode<S>, T> S bind(FluentNode<S> owner, ReadOnlyState<T> state,
+            Function<? super T, ? extends TextContent> formatter, Consumer<TextContent> setLabel) {
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        owner.bindReplacing("label", state, value -> setLabel.accept(formatter.apply(value)));
+        return owner.self();
+    }
+
+    static <S extends UiNode, T> S bind(S owner, int index, int size, ReadOnlyState<T> state,
+            Function<? super T, ? extends TextContent> formatter, Consumer<TextContent> setLabel) {
+        Objects.checkIndex(index, size);
+        Objects.requireNonNull(formatter, "formatter must not be null");
+        owner.bindReplacing("label:" + index, state, value -> setLabel.accept(formatter.apply(value)));
+        return owner;
     }
 
     static UiNode update(UiNode parent, UiNode current, TextContent label) {

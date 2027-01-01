@@ -118,10 +118,7 @@ public final class Dropdown<T> extends FluentNode<Dropdown<T>> {
 
     public <S> Dropdown<T> labelContent(int index, ReadOnlyState<S> state,
             Function<? super S, ? extends TextContent> formatter) {
-        Objects.checkIndex(index, options.size());
-        Objects.requireNonNull(formatter, "formatter must not be null");
-        bindReplacing("label:" + index, state, value -> label(index, formatter.apply(value)));
-        return this;
+        return Labels.bind(this, index, options.size(), state, formatter, text -> label(index, text));
     }
 
     /** Selects an option without firing the user change callback. */
