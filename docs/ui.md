@@ -269,8 +269,10 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 `prefix` and `suffix` accept a `String` or `TextContent`. Pass an empty string to remove the text. Decorations stay at the inline start and end as the value scrolls. They are never selected, copied or submitted.
 
 ```java
-Ui.textField(price).prefix("$").suffix("/kg");
+Ui.textField(price).prefix("$").suffix("/kg").clearable(true);
 ```
+
+`clearable(true)` reserves space between the value and suffix. The clear button appears only when the field is editable and nonempty, including whitespace. Clearing keeps focus, updates the bound value and fires `onChange`. Press Ctrl+Z to undo it.
 
 For an icon alone, use `partPainter("prefix", painter)` with `input::part(prefix) { width: 14px; height: 14px; }`.
 
@@ -470,7 +472,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `color-field` | `trigger`, `swatch`, `label`, `popup`, `accept`, `cancel` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
-| `input` | `selection`, `caret`, `prefix`, `suffix` |
+| `input` | `selection`, `caret`, `prefix`, `suffix`, `clear` |
 | `textarea` | `selection`, `caret` |
 | `number` | `input`, `decrement`, `increment` |
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |

@@ -15,14 +15,15 @@ public final class TextField extends TextEditor<TextField> {
 
     private int scrollOffset;
     private TextEditing.Line cachedLine;
-    private Slot prefix, suffix;
+    private Slot prefix, suffix, clear;
     private UiRect viewport;
+    private boolean clearable, clearPressed;
 
     TextField() { this(Node.leaf()); }
 
     TextField(Node layout) {
         super(layout);
-        registerParts("prefix", "suffix");
+        registerParts("prefix", "suffix", "clear");
     }
 
     public TextField prefix(String value) { return prefix(RichText.plain(value)); }
@@ -31,7 +32,7 @@ public final class TextField extends TextEditor<TextField> {
     /** A fixed, non-editable label at the inline start. Empty text removes the label. */
     public TextField prefix(TextContent value) { return decoration("prefix", value); }
 
-    /** A fixed, non-editable label at the inline end. */
+    /** A fixed, non-editable label at the inline end, after the optional clear button. */
     public TextField suffix(TextContent value) { return decoration("suffix", value); }
 
     private TextField decoration(String name, TextContent value) {
@@ -42,6 +43,18 @@ public final class TextField extends TextEditor<TextField> {
         if (slot.value != value) {
             slot.value = value;
             slot.label = null;
+            decorationsChanged();
+        }
+        return this;
+    }
+
+    /** Show an undoable clear action for nonempty, editable text. Reserve its space while hidden. */
+    public TextField clearable(boolean value) {
+        checkMutation();
+        if (clearable != value) {
+            clearable = value;
+            if (clear == null) clear = new Slot("clear");
+            clearPressed = false;
             decorationsChanged();
         }
         return this;
@@ -84,6 +97,8 @@ public final class TextField extends TextEditor<TextField> {
         if (suffix != null) suffix.updatePainter(theme);
     }
 
+    private boolean canClear() { return clearable && !disabled && !readOnly() && !text.isEmpty(); }
+
     private final class Slot {
         final StylePart part;
         final CustomPainter glyph = CustomPainter.clipped(this::paintGlyph);
@@ -105,7 +120,7 @@ public final class TextField extends TextEditor<TextField> {
         }
 
         boolean contains(double x, double y) {
-            return box.contains(x, y);
+            return (this != clear || canClear()) && box.contains(x, y);
         }
 
         UiStyle textStyle() { return part.style() == UiStyle.DEFAULT ? style : part.style(); }
@@ -135,7 +150,12 @@ public final class TextField extends TextEditor<TextField> {
         }
 
         void paintGlyph(PaintContext context) {
-            if (label != null) {
+            if (this == clear) {
+                double x = box.left() + box.width() * .5, y = box.top() + box.height() * .5;
+                double r = Math.min(box.width(), box.height()) * .25;
+                context.canvas().strokePolyline(new double[]{x - r, y - r, x + r, y + r}, 2, 1, context.textColor());
+                context.canvas().strokePolyline(new double[]{x - r, y + r, x + r, y - r}, 2, 1, context.textColor());
+            } else if (label != null) {
                 int y = box.top() + Math.max(0, (box.height() - Math.round(label.measuredHeight)) / 2);
                 label.paint(context, textStyle(), box, y, context.textColor());
             }
@@ -144,15 +164,15 @@ public final class TextField extends TextEditor<TextField> {
 
     private int slotWidth(Slot slot, float basis) {
         if (slot == null) return 0;
-        if (slot.value == null && !slot.themed && localPartPainter(slot.part.name()) == null) return 0;
+        if (slot == clear ? !clearable : slot.value == null && !slot.themed && localPartPainter(slot.part.name()) == null) return 0;
         return slot.size(true, basis);
     }
 
     @Override Size measureContent(MeasureInput input) {
         Size body = super.measureContent(input);
-        if (prefix == null && suffix == null) return body;
+        if (prefix == null && suffix == null && !clearable) return body;
         float width = body.width(), height = body.height();
-        for (Slot slot : new Slot[]{prefix, suffix}) {
+        for (Slot slot : new Slot[]{prefix, suffix, clear}) {
             int w = slotWidth(slot, Float.NaN);
             if (w == 0) continue;
             width += w;
@@ -162,20 +182,23 @@ public final class TextField extends TextEditor<TextField> {
     }
 
     @Override void onAfterLayout() {
-        if (prefix == null && suffix == null) return;
+        if (prefix == null && suffix == null && clear == null) return;
         UiRect area = contentBounds();
         int width = area.width();
         int start = slotWidth(prefix, width), end = slotWidth(suffix, width);
-        // Keep a caret pixel before shrinking the two labels proportionally.
+        // Keep a caret pixel and the clear action before shrinking the two labels proportionally.
         int available = Math.max(0, width - 1);
+        int button = Math.min(available, slotWidth(clear, width));
+        available -= button;
         if ((long) start + end > available) {
             start = (int) ((long) available * start / ((long) start + end));
             end = available - start;
         }
         if (prefix != null) prefix.place(area, 0, start);
         if (suffix != null) suffix.place(area, width - end, end);
-        int left = isRtl() ? end : start;
-        int right = isRtl() ? start : end;
+        if (clear != null) clear.place(area, width - end - button, button);
+        int left = isRtl() ? end + button : start;
+        int right = isRtl() ? start : end + button;
         viewport = new UiRect(area.left() + left, area.top(), area.right() - right, area.bottom());
     }
 
@@ -186,27 +209,48 @@ public final class TextField extends TextEditor<TextField> {
     @Override String sanitizeText(String value) { return TextEditing.filterSingleLine(value); }
     @Override String sanitizePaste(String value) { return TextEditing.filterSingleLine(value); }
 
+    private boolean hitsClear(double x, double y) {
+        return clear != null && clear.contains(x, y) && clear.part.acceptsPointer();
+    }
+
     @Override CursorShape defaultCursor(double x, double y) {
-        Slot slot = prefix != null && prefix.contains(x, y) && prefix.part.acceptsPointer() ? prefix
+        Slot slot = hitsClear(x, y) ? clear
+            : prefix != null && prefix.contains(x, y) && prefix.part.acceptsPointer() ? prefix
             : suffix != null && suffix.contains(x, y) && suffix.part.acceptsPointer() ? suffix : null;
         if (slot == null) return CursorShape.TEXT;
         CursorShape cursor = slot.part.style().property("cursor", CursorShape.class);
-        return cursor != null ? cursor : CursorShape.TEXT;
+        return cursor != null ? cursor : slot == clear ? CursorShape.POINTER : CursorShape.TEXT;
+    }
+
+    @Override public TextField readOnly(boolean value) {
+        super.readOnly(value);
+        if (clearable && runtime != null) runtime.invalidateHover();
+        return this;
     }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
         if (button != 0 || disabled) return false;
-        moveCursor(cursorAt(x), false);
+        clearPressed = hitsClear(x, y);
+        if (!clearPressed) moveCursor(cursorAt(x), false);
         return true;
     }
 
     @Override
     boolean onMouseDrag(double x, double y, int button, double deltaX, double deltaY) {
         if (button != 0 || disabled) return false;
-        moveCursor(cursorAt(x), true);
+        if (!clearPressed) moveCursor(cursorAt(x), true);
         return true;
     }
+
+    @Override boolean onMouseUp(double x, double y, int button, boolean inside) {
+        if (button != 0 || !clearPressed) return false;
+        clearPressed = false;
+        if (inside && hitsClear(x, y)) replaceFromUser("");
+        return true;
+    }
+
+    @Override void onMouseCancel(int button) { clearPressed = false; }
 
     private TextCaret cursorAt(double x) {
         UiRect content = editingBounds();
@@ -281,6 +325,7 @@ public final class TextField extends TextEditor<TextField> {
     void paintContent(PaintContext context) {
         if (prefix != null) prefix.paint(context);
         if (suffix != null) suffix.paint(context);
+        if (canClear()) clear.paint(context);
         UiRect content = editingBounds();
         UiRect inner = content.intersect(context.visibleBounds());
         if (inner.isEmpty()) return;

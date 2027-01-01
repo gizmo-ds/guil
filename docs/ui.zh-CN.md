@@ -269,8 +269,10 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 `prefix` 和 `suffix` 接受 `String` 或 `TextContent`，传入空字符串可移除文字。装饰固定在输入框的逻辑起始端和结束端，不随正文滚动，也不会被选中、复制或提交。
 
 ```java
-Ui.textField(price).prefix("￥").suffix("/公斤");
+Ui.textField(price).prefix("￥").suffix("/公斤").clearable(true);
 ```
+
+`clearable(true)` 在正文和后缀之间预留清除按钮的位置。只有输入框可编辑且内容非空时按钮才显示，空格也算内容。点击清除会保留焦点，更新绑定值并触发 `onChange`，可用 Ctrl+Z 撤销。
 
 只需图标时，用 `partPainter("prefix", painter)` 绘制，并用 `input::part(prefix) { width: 14px; height: 14px; }` 指定尺寸。
 
@@ -470,7 +472,7 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `color-field` | `trigger`, `swatch`, `label`, `popup`, `accept`, `cancel` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
-| `input` | `selection`, `caret`, `prefix`, `suffix` |
+| `input` | `selection`, `caret`, `prefix`, `suffix`, `clear` |
 | `textarea` | `selection`, `caret` |
 | `number` | `input`, `decrement`, `increment` |
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |
