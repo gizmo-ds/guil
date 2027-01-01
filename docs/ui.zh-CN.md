@@ -264,6 +264,16 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 ## 控件
 
+### 单行输入框装饰
+
+`prefix` 和 `suffix` 接受 `String` 或 `TextContent`，传入空字符串可移除文字。装饰固定在输入框的逻辑起始端和结束端，不随正文滚动，也不会被选中、复制或提交。
+
+```java
+Ui.textField(price).prefix("￥").suffix("/公斤");
+```
+
+只需图标时，用 `partPainter("prefix", painter)` 绘制，并用 `input::part(prefix) { width: 14px; height: 14px; }` 指定尺寸。
+
 ### 表单状态
 
 `TextField`、`TextArea` 和 `NumberField` 可通过 `readOnly(true)` 或绑定 `ReadOnlyState<Boolean>` 设为只读。用户仍可选择和复制文本，应用也能更新内容。只读数字框还会忽略滚轮步进，并禁用两个步进按钮。可编辑控件匹配 `:read-write`，其余节点匹配 `:read-only`。
@@ -460,7 +470,8 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | `color-field` | `trigger`, `swatch`, `label`, `popup`, `accept`, `cancel` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
-| `input` / `textarea` | `selection`, `caret` |
+| `input` | `selection`, `caret`, `prefix`, `suffix` |
+| `textarea` | `selection`, `caret` |
 | `number` | `input`, `decrement`, `increment` |
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |
 | `cycle-button` | `trigger`, `indicator` |

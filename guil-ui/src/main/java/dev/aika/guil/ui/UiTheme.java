@@ -80,12 +80,14 @@ public final class UiTheme {
             || changesIndicatorPresence(other) || other.changesIndicatorPresence(this);
     }
 
-    // Only auto-sized indicators use a part registration to decide whether to reserve space.
+    // Auto-sized indicators and icon-only input parts reserve space based on painter presence.
     private boolean changesIndicatorPresence(UiTheme other) {
         for (var entry : parts.entrySet()) {
             var names = entry.getValue();
             if (names.containsKey("arrow") && other.partPainter(entry.getKey(), "arrow") == null
-                    || names.containsKey("indicator") && other.partPainter(entry.getKey(), "indicator") == null) return true;
+                    || names.containsKey("indicator") && other.partPainter(entry.getKey(), "indicator") == null
+                    || names.containsKey("prefix") && other.partPainter(entry.getKey(), "prefix") == null
+                    || names.containsKey("suffix") && other.partPainter(entry.getKey(), "suffix") == null) return true;
         }
         return false;
     }

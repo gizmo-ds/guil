@@ -264,6 +264,16 @@ var tabs = Ui.tabs(new Tabs.Tab(title, panel));
 
 ## Controls
 
+### Single-line input decorations
+
+`prefix` and `suffix` accept a `String` or `TextContent`. Pass an empty string to remove the text. Decorations stay at the inline start and end as the value scrolls. They are never selected, copied or submitted.
+
+```java
+Ui.textField(price).prefix("$").suffix("/kg");
+```
+
+For an icon alone, use `partPainter("prefix", painter)` with `input::part(prefix) { width: 14px; height: 14px; }`.
+
 ### Form states
 
 `TextField`, `TextArea` and `NumberField` accept `readOnly(true)` or a bound `ReadOnlyState<Boolean>`. Users can select and copy text, and the application can still update it. Read-only number fields also ignore wheel steps and disable both step buttons. Editable controls match `:read-write`. Other nodes match `:read-only`.
@@ -460,7 +470,8 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | `color-field` | `trigger`, `swatch`, `label`, `popup`, `accept`, `cancel` |
 | `scrollbar` | `track`, `thumb` |
 | `split` | `first`, `divider`, `second` |
-| `input` / `textarea` | `selection`, `caret` |
+| `input` | `selection`, `caret`, `prefix`, `suffix` |
+| `textarea` | `selection`, `caret` |
 | `number` | `input`, `decrement`, `increment` |
 | `dropdown` | `trigger`, `arrow`, `menu`, `option` |
 | `cycle-button` | `trigger`, `indicator` |

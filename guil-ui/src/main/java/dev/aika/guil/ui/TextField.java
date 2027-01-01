@@ -1,6 +1,10 @@
 package dev.aika.guil.ui;
 
+import dev.aika.guil.MeasureInput;
 import dev.aika.guil.Node;
+import dev.aika.guil.Size;
+
+import java.util.Objects;
 
 /** A focusable single-line text input control supporting cursor movement, editing, and submission. */
 public final class TextField extends TextEditor<TextField> {
@@ -11,15 +15,184 @@ public final class TextField extends TextEditor<TextField> {
 
     private int scrollOffset;
     private TextEditing.Line cachedLine;
+    private Slot prefix, suffix;
+    private UiRect viewport;
 
     TextField() { this(Node.leaf()); }
 
-    TextField(Node layout) { super(layout); }
+    TextField(Node layout) {
+        super(layout);
+        registerParts("prefix", "suffix");
+    }
+
+    public TextField prefix(String value) { return prefix(RichText.plain(value)); }
+    public TextField suffix(String value) { return suffix(RichText.plain(value)); }
+
+    /** A fixed, non-editable label at the inline start. Empty text removes the label. */
+    public TextField prefix(TextContent value) { return decoration("prefix", value); }
+
+    /** A fixed, non-editable label at the inline end. */
+    public TextField suffix(TextContent value) { return decoration("suffix", value); }
+
+    private TextField decoration(String name, TextContent value) {
+        checkMutation();
+        Objects.requireNonNull(value, name);
+        Slot slot = slot(name);
+        if (value instanceof RichText rich && rich.isEmpty()) value = null;
+        if (slot.value != value) {
+            slot.value = value;
+            slot.label = null;
+            decorationsChanged();
+        }
+        return this;
+    }
+
+    private Slot slot(String name) {
+        if (name.equals("prefix")) {
+            if (prefix == null) prefix = new Slot(name);
+            return prefix;
+        }
+        if (suffix == null) suffix = new Slot(name);
+        return suffix;
+    }
+
+    private void decorationsChanged() {
+        layout.invalidateMeasure();
+        markDirty();
+    }
+
+    @Override void partPainterChanged(String name) {
+        if (name.equals("prefix") || name.equals("suffix")) {
+            slot(name);
+            decorationsChanged();
+        }
+    }
+
+    @Override void onComputedStyleChanged() {
+        if (runtime == null) return;
+        // Only fields with styled icon slots need to track theme painter changes.
+        boolean start = partStyle("prefix") != UiStyle.DEFAULT;
+        boolean end = partStyle("suffix") != UiStyle.DEFAULT;
+        if (start) slot("prefix");
+        if (end) slot("suffix");
+        if (start || end) runtime.trackThemeLayout(this);
+    }
+
+    @Override void applyMetrics(UiMetrics metrics) {
+        UiTheme theme = runtime.themeFor(this);
+        if (prefix != null) prefix.updatePainter(theme);
+        if (suffix != null) suffix.updatePainter(theme);
+    }
+
+    private final class Slot {
+        final StylePart part;
+        final CustomPainter glyph = CustomPainter.clipped(this::paintGlyph);
+        TextContent value;
+        Label label;
+        boolean themed;
+        UiRect box = UiRect.EMPTY;
+
+        Slot(String name) {
+            part = partHandle(name).hitTest(this::contains);
+        }
+
+        void updatePainter(UiTheme theme) {
+            boolean next = theme.partPainter(styleType(), part.name()) != null;
+            if (themed != next) {
+                themed = next;
+                decorationsChanged();
+            }
+        }
+
+        boolean contains(double x, double y) {
+            return box.contains(x, y);
+        }
+
+        UiStyle textStyle() { return part.style() == UiStyle.DEFAULT ? style : part.style(); }
+
+        int size(boolean horizontal, float basis) {
+            int step = lineHeight(runtime.textMeasurer());
+            int natural = step;
+            if (value != null) {
+                if (label == null) {
+                    UiStyle style = textStyle();
+                    label = new Label(value, style, GcssTypography.scale(style, runtime.textMeasurer()));
+                }
+                natural = Math.round(horizontal ? label.measuredWidth : label.measuredHeight);
+            }
+            return ControlPart.resolveSize(part.style(), horizontal, basis, natural);
+        }
+
+        void place(UiRect area, int offset, int width) {
+            int left = isRtl() ? area.right() - offset - width : area.left() + offset;
+            int height = Math.min(area.height(), size(false, area.height()));
+            int top = area.top() + (area.height() - height) / 2;
+            box = new UiRect(left, top, left + width, top + height);
+        }
+
+        void paint(PaintContext context) {
+            if (!box.isEmpty()) ControlPart.paint(context, TextField.this, part.key, part.style(), box, 0, 0, null, glyph);
+        }
+
+        void paintGlyph(PaintContext context) {
+            if (label != null) {
+                int y = box.top() + Math.max(0, (box.height() - Math.round(label.measuredHeight)) / 2);
+                label.paint(context, textStyle(), box, y, context.textColor());
+            }
+        }
+    }
+
+    private int slotWidth(Slot slot, float basis) {
+        if (slot == null) return 0;
+        if (slot.value == null && !slot.themed && localPartPainter(slot.part.name()) == null) return 0;
+        return slot.size(true, basis);
+    }
+
+    @Override Size measureContent(MeasureInput input) {
+        Size body = super.measureContent(input);
+        if (prefix == null && suffix == null) return body;
+        float width = body.width(), height = body.height();
+        for (Slot slot : new Slot[]{prefix, suffix}) {
+            int w = slotWidth(slot, Float.NaN);
+            if (w == 0) continue;
+            width += w;
+            height = Math.max(height, slot.size(false, Float.NaN));
+        }
+        return new Size(width, height);
+    }
+
+    @Override void onAfterLayout() {
+        if (prefix == null && suffix == null) return;
+        UiRect area = contentBounds();
+        int width = area.width();
+        int start = slotWidth(prefix, width), end = slotWidth(suffix, width);
+        // Keep a caret pixel before shrinking the two labels proportionally.
+        int available = Math.max(0, width - 1);
+        if ((long) start + end > available) {
+            start = (int) ((long) available * start / ((long) start + end));
+            end = available - start;
+        }
+        if (prefix != null) prefix.place(area, 0, start);
+        if (suffix != null) suffix.place(area, width - end, end);
+        int left = isRtl() ? end : start;
+        int right = isRtl() ? start : end;
+        viewport = new UiRect(area.left() + left, area.top(), area.right() - right, area.bottom());
+    }
+
+    private UiRect editingBounds() { return viewport != null ? viewport : contentBounds(); }
 
     @Override int textWidth(TextMeasurer measurer) { return line(measurer).width(); }
 
     @Override String sanitizeText(String value) { return TextEditing.filterSingleLine(value); }
     @Override String sanitizePaste(String value) { return TextEditing.filterSingleLine(value); }
+
+    @Override CursorShape defaultCursor(double x, double y) {
+        Slot slot = prefix != null && prefix.contains(x, y) && prefix.part.acceptsPointer() ? prefix
+            : suffix != null && suffix.contains(x, y) && suffix.part.acceptsPointer() ? suffix : null;
+        if (slot == null) return CursorShape.TEXT;
+        CursorShape cursor = slot.part.style().property("cursor", CursorShape.class);
+        return cursor != null ? cursor : CursorShape.TEXT;
+    }
 
     @Override
     boolean onMouseDown(double x, double y, int button) {
@@ -36,7 +209,7 @@ public final class TextField extends TextEditor<TextField> {
     }
 
     private TextCaret cursorAt(double x) {
-        UiRect content = contentBounds();
+        UiRect content = editingBounds();
         TextMeasurer measurer = runtime.textMeasurer();
         TextEditing.Line row = line(measurer);
         updateScrollOffset(row, content.width(), row.offset(caret));
@@ -89,6 +262,8 @@ public final class TextField extends TextEditor<TextField> {
     void onInvalidateTextMetrics() {
         super.onInvalidateTextMetrics();
         cachedLine = null;
+        if (prefix != null) prefix.label = null;
+        if (suffix != null) suffix.label = null;
     }
 
     private void updateScrollOffset(TextEditing.Line row, int contentWidth, int caretX) {
@@ -104,7 +279,9 @@ public final class TextField extends TextEditor<TextField> {
 
     @Override
     void paintContent(PaintContext context) {
-        UiRect content = contentBounds();
+        if (prefix != null) prefix.paint(context);
+        if (suffix != null) suffix.paint(context);
+        UiRect content = editingBounds();
         UiRect inner = content.intersect(context.visibleBounds());
         if (inner.isEmpty()) return;
 
