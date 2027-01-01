@@ -6,6 +6,7 @@ import dev.aika.guil.Layout;
 import dev.aika.guil.LayoutOptions;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -1501,17 +1502,50 @@ public final class UiRuntime implements AutoCloseable {
         return eligible && node.containsPointer(x, y) ? node : null;
     }
 
-    private boolean moveFocus(boolean backwards) {
+    private List<UiNode> focusOrder(UiOverlay modal) {
         List<UiNode> focusables = new ArrayList<>();
-        UiOverlay modal = topModal();
         if (modal == null) collectFocusables(root, focusables);
         boolean inFocusScope = modal == null;
         for (UiOverlay overlay : overlays) {
             if (overlay == modal) inFocusScope = true;
             if (inFocusScope && overlay.interactive && !overlay.exiting) collectFocusables(overlay.root, focusables);
         }
+        return focusables;
+    }
+
+    boolean moveRadioFocus(Radio<?> current, int step) {
+        List<UiNode> order = focusOrder(topModal());
+        int start = order.indexOf(current);
+        if (start < 0) return false;
+        for (int i = 1; i <= order.size(); i++) {
+            UiNode node = order.get(Math.floorMod(start + step * i, order.size()));
+            if (node instanceof Radio<?> radio && radio.selection() == current.selection()) {
+                setFocus(radio, true);
+                radio.selectFromUser();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean moveFocus(boolean backwards) {
+        UiOverlay modal = topModal();
+        List<UiNode> focusables = focusOrder(modal);
         if (focusables.isEmpty()) { setFocus(null, false); return false; }
-        int index = focusables.indexOf(navigationTarget(focused));
+        // A shared selection contributes one Tab stop, even across different containers.
+        var stops = new IdentityHashMap<State<?>, Radio<?>>(2);
+        for (UiNode node : focusables) {
+            if (node instanceof Radio<?> radio) {
+                if (radio.checked()) stops.put(radio.selection(), radio);
+                else stops.putIfAbsent(radio.selection(), radio);
+            }
+        }
+        if (!stops.isEmpty()) {
+            focusables.removeIf(node -> node instanceof Radio<?> radio && stops.get(radio.selection()) != radio);
+        }
+        UiNode current = navigationTarget(focused);
+        if (current instanceof Radio<?> radio) current = stops.get(radio.selection());
+        int index = focusables.indexOf(current);
         int next = index + (backwards ? -1 : 1);
         if (index < 0 || next < 0 || next == focusables.size()) {
             if (index >= 0 && modal == null && !host.wrapTabFocus()) return false;

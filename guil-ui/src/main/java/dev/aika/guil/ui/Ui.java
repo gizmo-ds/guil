@@ -220,6 +220,19 @@ public final class Ui {
     public static Checkbox checkbox(TextContent label) { return new Checkbox(Labels.create(label)); }
     public static Checkbox checkbox(TextContent label, State<Boolean> checked) { return checkbox(label).checked(checked); }
 
+    /** Radios sharing the same selection form a group. A null selection value means no option is checked. */
+    public static <T> Radio<T> radio(String label, T value, State<T> selection) {
+        return radio(RichText.plain(label), value, selection);
+    }
+
+    public static <T> Radio<T> radio(TextContent label, T value, State<T> selection) {
+        return new Radio<>(Labels.create(label), value, selection);
+    }
+
+    public static <T> Radio<T> radio(T value, State<T> selection) {
+        return new Radio<>(null, value, selection);
+    }
+
     /** A boolean switch, optionally bound to a state and labelled like a checkbox. */
     public static Switch toggleSwitch() { return new Switch(null); }
     public static Switch toggleSwitch(State<Boolean> checked) { return toggleSwitch().checked(checked); }

@@ -263,7 +263,7 @@ var panel = Ui.responsive(size -> size.width() < 200 || size.height() < 120
 
 ## Styled labels
 
-Buttons, checkboxes, switches, collapsible headers, and tabs accept plain strings or `TextContent` (`RichText` / `HostText`):
+Buttons, checkboxes, radio buttons, switches, collapsible headers, and tabs accept plain strings or `TextContent` (`RichText` / `HostText`):
 
 ```java
 var title = RichText.of(TextSpan.colored("Audio", 0xff55ccff));
@@ -303,6 +303,25 @@ Use `Ui.checkbox()` or `Ui.checkbox(checkedState)` for a standalone indicator, f
 `checkbox.indeterminate(true)` displays a dash independently of `checked`. Both `:checked` and `:indeterminate` can match. User activation clears the mixed state, updates its bound `State<Boolean>` and toggles the checked value.
 
 Tab headers retain `[role=tab]` and dropdown options retain `[role=option]` across selection changes, with `[aria-selected="true"]` on the selected item and `[data-highlighted]` on the keyboard-highlighted dropdown option. Use `[aria-expanded="true"]` to match open dropdowns, color fields and collapsible sections.
+
+### Radio buttons
+
+Radio buttons that share the same `State<T>` instance form a group, even across separate containers. Give each option a distinct, non-null value. Use `scope.<String>state(null)` to start with no selection.
+
+```java
+Element appearance = scope -> {
+    var mode = scope.state("system");
+    return Ui.row(
+        Ui.radio("System", "system", mode),
+        Ui.radio("Light", "light", mode),
+        Ui.radio("Dark", "dark", mode)
+    ).style(s -> s.gap(12));
+};
+```
+
+Click an option or press Space or Enter to select it. Selecting it again does not clear it. Only the newly selected radio fires `onChange` for user input. Updating the state in code does not fire it. `Ui.radio(value, state)` omits the label.
+
+Tab stops on the selected radio or the first available option. Arrow keys move and select within the group, wrapping past the ends and skipping disabled or hidden options. Left and Right reverse in RTL. Style the ring with `radio::part(indicator)` and the dot with `radio:checked::part(mark)`. Set `border-radius: 50%` on both parts for a round GCSS skin.
 
 ### Switches
 
@@ -446,7 +465,7 @@ Element form = scope -> {
 
 - **Scope:** A node sheet matches that node and its descendants, not its siblings. Use `runtime.styleSheet(sheet)` to include the whole UI and overlays, or `runtime.styleSheet(null)` to remove the global sheet. Matching starts on mount; read `node.style()` on the mounted node for its computed `UiStyle`.
 - **Inspection:** `runtime.styleSheet()` reads the global sheet; `node.styleSheet()` reads only the sheet attached directly to that node. Both return `null` when unset. `node.styleType()` returns the effective GCSS type and `node.id()` the ID or `null`. Use `node.hasClass(name)` for a membership check or `node.classes()` for an immutable snapshot.
-- **Selectors:** `panel > button` requires a direct child; `panel button` also reaches buttons inside a row. Built-in types include `row`, `column`, `button`, `checkbox`, `input` (`TextField`) and `textarea` (`TextArea`). `styleType("panel")` replaces the column's selector type, not its layout. Change classes with `addClass`, `removeClass`, `toggleClass("bright", flag)` or a state binding as above. [Markdown blocks](markdown.md#themes) also have types, e.g. `markdown h1`.
+- **Selectors:** `panel > button` requires a direct child; `panel button` also reaches buttons inside a row. Built-in types include `row`, `column`, `button`, `checkbox`, `radio`, `input` (`TextField`) and `textarea` (`TextArea`). `styleType("panel")` replaces the column's selector type, not its layout. Change classes with `addClass`, `removeClass`, `toggleClass("bright", flag)` or a state binding as above. [Markdown blocks](markdown.md#themes) also have types, e.g. `markdown h1`.
 - **Interaction:** `:hover` matches the pointer target and its ancestors. Use `:active` while pressed, `:focus`, `:focus-visible`, `:focus-within`, `:enabled`, `:disabled` or `:checked` for other states. `input::placeholder` colors the empty field's hint, not typed text. Prefer color changes on hover: resizing the target can move it out from under the pointer.
 - **Variables:** Custom properties (`--accent`) inherit down the tree. Checking Bright changes the button's background without replacing the sheet. `var(--hint, #94a8bd)` uses the fallback for a missing or cyclic variable; fallbacks can nest, e.g. `var(--hint, var(--accent))`. A variable referencing another variable resolves where it is defined, before inheritance.
 - **Cascade:** Each property has its own winner. Among normal sheet rules, compare IDs, then classes and pseudo-classes, then types and pseudo-elements; later declarations win ties. A hover rule changing only the background leaves the button's height and text color intact. Component defaults from `defaultStyle(s -> s.height(20))` yield to the sheet. Inline GCSS (`style(String)` with declarations only) and Java styles (`style(s -> s.height(24))` or `style(UiStyle)`) override normal sheet declarations. A sheet rule `button { height: 30px !important; }` beats even the Java height. Use `inherit`, `initial` or `unset` to request the parent value, initial value or normal inheritance behavior respectively.
@@ -481,6 +500,7 @@ Put the owner's state before `::part(name)` and the part's own state after it. `
 | --- | --- |
 | `button` | `label` |
 | `checkbox` | `label`, `indicator`, `mark` |
+| `radio` | `label`, `indicator`, `mark` |
 | `switch` | `label` (optional), `track`, `thumb` |
 | `slider` / `progress` | `track`, `fill`; `slider` also has `thumb` |
 | `color-area` | `cursor` |

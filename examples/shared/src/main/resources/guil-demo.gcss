@@ -42,19 +42,21 @@ button {
 button:hover { background: var(--hover); }
 button:active { background: var(--pressed); }
 button:disabled { background: var(--disabled); color: var(--muted); cursor: not-allowed; }
-button, slider, checkbox, switch, tabs, graph-toggle { focus-outline-color: var(--focus); }
+button, slider, checkbox, radio, switch, tabs, graph-toggle { focus-outline-color: var(--focus); }
 
-checkbox, switch { padding: 2px 4px; gap: 6px; cursor: pointer; }
-checkbox::part(indicator) {
+checkbox, radio, switch { padding: 2px 4px; gap: 6px; cursor: pointer; }
+checkbox::part(indicator), radio::part(indicator) {
     width: 12px;
     height: 12px;
     background: var(--field);
     border: 1px solid var(--line);
 }
-checkbox::part(mark) { background: var(--accent); }
-checkbox:focus::part(indicator) { border-color: var(--focus); }
-checkbox:disabled, input:disabled, textarea:disabled { color: var(--muted); }
-checkbox:disabled::part(mark), slider:disabled::part(fill) { background: var(--muted); }
+radio::part(indicator), radio::part(mark) { border-radius: 50%; }
+radio:checked::part(indicator) { border-color: var(--accent); }
+checkbox::part(mark), radio::part(mark) { background: var(--accent); }
+checkbox:focus::part(indicator), radio:focus::part(indicator) { border-color: var(--focus); }
+checkbox:disabled, radio:disabled, input:disabled, textarea:disabled { color: var(--muted); }
+checkbox:disabled::part(mark), radio:disabled::part(mark), slider:disabled::part(fill) { background: var(--muted); }
 
 switch::part(track) { background: var(--line); border-radius: 8px; }
 switch::part(thumb) { background: var(--switch-thumb); border-radius: 6px; }

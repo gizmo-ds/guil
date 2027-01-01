@@ -263,7 +263,7 @@ var panel = Ui.responsive(size -> size.width() < 200 || size.height() < 120
 
 ## 富文本标签
 
-按钮、复选框、开关、折叠标题和标签页均支持字符串或 `TextContent`（`RichText` / `HostText`）：
+按钮、复选框、单选框、开关、折叠标题和标签页均支持字符串或 `TextContent`（`RichText` / `HostText`）：
 
 ```java
 var title = RichText.of(TextSpan.colored("音频", 0xff55ccff));
@@ -303,6 +303,25 @@ Ui.textField(price).prefix("￥").suffix("/公斤").clearable(true);
 `checkbox.indeterminate(true)` 显示横线，且不改变 `checked`。`:checked` 和 `:indeterminate` 可以同时匹配。用户激活复选框时会清除混合状态，更新绑定的 `State<Boolean>`，并切换选中状态。
 
 切换选项时，标签页标题保留 `[role=tab]`，下拉选项保留 `[role=option]`，当前选中项带有 `[aria-selected="true"]`，键盘高亮的下拉选项带有 `[data-highlighted]`。用 `[aria-expanded="true"]` 可匹配已展开的下拉框、颜色输入框和折叠区。
+
+### 单选框
+
+共用同一个 `State<T>` 实例的单选框属于同一组，即使它们位于不同的容器中。每项使用互不相同的非空值。如需初始不选中任何项，可用 `scope.<String>state(null)`。
+
+```java
+Element appearance = scope -> {
+    var mode = scope.state("system");
+    return Ui.row(
+        Ui.radio("跟随系统", "system", mode),
+        Ui.radio("浅色", "light", mode),
+        Ui.radio("深色", "dark", mode)
+    ).style(s -> s.gap(12));
+};
+```
+
+点击或按空格键、回车键选中，再次选择不会取消。用户切换选项时，只有新选中的单选框触发 `onChange`。用代码更新状态不会触发回调。无需标签时用 `Ui.radio(value, state)`。
+
+每组只有一个 Tab 停靠点，优先聚焦已选项，否则聚焦第一个可用项。方向键在组内循环切换并选中，跳过禁用或隐藏的选项。RTL 布局下左右键方向相反。用 `radio::part(indicator)` 设置外环，用 `radio:checked::part(mark)` 设置圆点。用 GCSS 绘制圆形时，给两个部件都设上 `border-radius: 50%`。
 
 ### 开关
 
@@ -446,7 +465,7 @@ Element form = scope -> {
 
 - **作用域：** 节点样式表可匹配该节点及其后代，不影响兄弟节点。`runtime.styleSheet(sheet)` 设置包含浮层的全局样式表，`runtime.styleSheet(null)` 将其移除。选择器从挂载时开始匹配，挂载后用 `node.style()` 读取计算得到的 `UiStyle`。
 - **查询：** `runtime.styleSheet()` 读取全局样式表，`node.styleSheet()` 只读取直接挂在该节点上的样式表，未设置时均返回 `null`。`node.styleType()` 返回实际参与匹配的 GCSS 类型，`node.id()` 返回 ID 或 `null`。用 `node.hasClass(name)` 判断单个类名是否存在，或用 `node.classes()` 获取不可修改的类名快照。
-- **选择器：** `panel > button` 只匹配直接子节点，`panel button` 也能匹配嵌在行内的按钮。内置类型包括 `row`、`column`、`button`、`checkbox`、`input`（`TextField`）和 `textarea`（`TextArea`）。`styleType("panel")` 替换列的选择器类型，不改变布局。用 `addClass`、`removeClass`、`toggleClass("bright", flag)` 或上例的状态绑定调整类名。[Markdown 块](markdown.zh-CN.md#主题)也有语义类型，如 `markdown h1`。
+- **选择器：** `panel > button` 只匹配直接子节点，`panel button` 也能匹配嵌在行内的按钮。内置类型包括 `row`、`column`、`button`、`checkbox`、`radio`、`input`（`TextField`）和 `textarea`（`TextArea`）。`styleType("panel")` 替换列的选择器类型，不改变布局。用 `addClass`、`removeClass`、`toggleClass("bright", flag)` 或上例的状态绑定调整类名。[Markdown 块](markdown.zh-CN.md#主题)也有语义类型，如 `markdown h1`。
 - **交互：** `:hover` 匹配指针命中的节点及其祖先。按下时用 `:active`，其他状态可用 `:focus`、`:focus-visible`、`:focus-within`、`:enabled`、`:disabled`、`:checked`。`input::placeholder` 仅设置空输入框的占位文字颜色，不影响已输入的文字。悬停时建议只改颜色，改变尺寸可能让指针离开目标。
 - **变量：** 自定义属性（如 `--accent`）沿节点树继承。勾选“明亮”即可切换按钮背景，无需替换样式表。变量未定义或存在循环引用时，`var(--hint, #94a8bd)` 使用备用值；备用值也能嵌套，如 `var(--hint, var(--accent))`。变量之间的引用在定义处解析，再将结果传给后代。
 - **层叠：** 每个属性独立决定取值。普通样式表规则依次比较 ID 数量、类与伪类数量、类型与伪元素数量，同等优先级下后声明的胜出。悬停规则只改背景，因此保留按钮高度和文字颜色。组件通过 `defaultStyle(s -> s.height(20))` 提供的默认值可被样式表覆盖。内联 GCSS（`style(String)`，只写声明）和 Java 样式（`style(s -> s.height(24))` 或 `style(UiStyle)`）优先于普通样式表声明。样式表中的 `button { height: 30px !important; }` 甚至能覆盖 Java 设置的高度。`inherit`、`initial`、`unset` 分别表示使用父节点值、初始值或按属性本身的继承规则取值。
@@ -481,6 +500,7 @@ var palette = new GcssParser().register(accent).parse("panel { accent-color: #72
 | --- | --- |
 | `button` | `label` |
 | `checkbox` | `label`, `indicator`, `mark` |
+| `radio` | `label`, `indicator`, `mark` |
 | `switch` | `label`（可选）、`track`、`thumb` |
 | `slider` / `progress` | `track`, `fill`；`slider` 另有 `thumb` |
 | `color-area` | `cursor` |

@@ -70,6 +70,8 @@ var runtime = new UiRuntime(counter, host, 320, 180);
 runtime.render(canvas);
 ```
 
+需要从多项中选一项时，用[单选框](docs/ui.zh-CN.md#单选框)展示全部选项，或用[下拉菜单](docs/ui.zh-CN.md#自定义下拉选项)节省空间。选项较多时可启用[虚拟化](docs/ui.zh-CN.md#虚拟化下拉菜单)，只挂载视口附近的行。
+
 ## 运行示例
 
 - [Fabric](examples/minecraft-fabric) — `./gradlew :examples:minecraft-fabric:runClient`，在标题界面点击 **GUIL Example**。
