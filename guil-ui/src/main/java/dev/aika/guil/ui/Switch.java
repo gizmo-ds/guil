@@ -165,12 +165,10 @@ public final class Switch extends ToggleControl<Switch> {
 
         SingleLineLabel label = checked() ? checkedLabel : uncheckedLabel;
         UiStyle thumb = partStyle("thumb");
-        int color = context.disabled() ? theme.buttonDisabledBackground()
-            : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
         UiRect knob = thumbBounds();
         if (label != null) paintLabel(context, rail, label, track, knob);
         if (knob.isEmpty() || "hidden".equals(thumb.property("visibility", String.class))) return;
-        ControlPart.paint(context, this, "thumb", thumb, knob, color);
+        ControlPart.paint(context, this, "thumb", thumb, knob, ControlPart.thumbColor(context));
     }
 
     private void paintLabel(PaintContext context, UiStyle rail, SingleLineLabel label, UiRect track, UiRect knob) {

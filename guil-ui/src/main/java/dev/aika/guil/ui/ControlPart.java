@@ -7,6 +7,23 @@ import dev.aika.guil.Length;
 final class ControlPart {
     private ControlPart() { }
 
+    static int thumbColor(PaintContext context) { return thumbColor(context, context.pressed()); }
+
+    static int thumbColor(PaintContext context, boolean pressed) {
+        UiTheme theme = context.theme();
+        return context.disabled() ? theme.buttonDisabledBackground()
+            : pressed ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
+    }
+
+    static int indicatorBorder(PaintContext context) {
+        UiTheme theme = context.theme();
+        return context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder();
+    }
+
+    static int markColor(PaintContext context, UiStyle mark) {
+        return mark.textColor() != null ? mark.textColor() : context.theme().accentColor();
+    }
+
     static int size(UiStyle part, boolean horizontal, int available, int natural) {
         if (available <= 0) return 0;
         return Math.min(available, resolveSize(part, horizontal, available, natural));

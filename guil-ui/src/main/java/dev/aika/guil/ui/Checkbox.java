@@ -54,13 +54,12 @@ public final class Checkbox extends ToggleControl<Checkbox> {
         UiStyle indicator = partStyle("indicator");
         UiTheme theme = context.theme();
         UiRect box = indicatorBounds();
-        int border = context.focused() && !context.disabled() ? theme.controlFocusedBorder() : theme.controlBorder();
+        int border = ControlPart.indicatorBorder(context);
         ControlPart.paint(context, this, "indicator", indicator, box, theme.controlBackground(),
             indicator == UiStyle.DEFAULT ? border : 0);
         if ((checked() || indeterminate) && !box.isEmpty()) {
             UiStyle mark = partStyle("mark");
-            int color = mark.textColor() != null ? mark.textColor() : theme.accentColor();
-            ControlPart.paint(context, this, "mark", mark, markBounds(box), color);
+            ControlPart.paint(context, this, "mark", mark, markBounds(box), ControlPart.markColor(context, mark));
         }
     }
 

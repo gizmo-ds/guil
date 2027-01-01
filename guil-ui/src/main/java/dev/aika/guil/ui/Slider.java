@@ -239,8 +239,6 @@ public final class Slider extends FluentNode<Slider> {
     private void paintControl(PaintContext context) {
         super.paintSelf(context);
         UiTheme theme = context.theme();
-        int thumbColor = context.disabled() ? theme.buttonDisabledBackground()
-            : context.pressed() ? theme.buttonPressedBackground() : theme.buttonHoverBackground();
         UiRect content = contentBounds();
         UiRect track = trackBounds(content);
         UiRect thumb = thumbBounds(content, track);
@@ -248,7 +246,7 @@ public final class Slider extends FluentNode<Slider> {
         if (scale == null) {
             ControlPart.paint(context, this, "fill", partStyle("fill"), fillBounds(track, thumb), theme.accentColor());
         }
-        ControlPart.paint(context, this, "thumb", partStyle("thumb"), thumb, thumbColor);
+        ControlPart.paint(context, this, "thumb", partStyle("thumb"), thumb, ControlPart.thumbColor(context));
         paintFocusOutline(context);
     }
 
