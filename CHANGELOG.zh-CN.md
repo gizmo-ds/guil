@@ -28,6 +28,10 @@
 - GCSS `text-align` 不再接受 `-webkit-left`、`-webkit-center` 和 `-webkit-right`。
 - GCSS `text-shadow` 仅支持 `none` 或单层无模糊半径的阴影。
 
+### 修复
+
+- 自定义绘制器在带变换的控件中嵌套绘制虚拟部件时，内层部件的变换和透明度现在能正确生效。
+
 ## [0.5.0] - 2026-12-31
 
 ### 新增

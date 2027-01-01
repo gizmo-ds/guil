@@ -185,6 +185,31 @@ class PartPainterTest {
     }
 
     @Test
+    void nestedVirtualPartTransformsReachTheHostAndUnwind() {
+        CustomNode root = Ui.custom(ctx -> { });
+        StylePart outer = root.createPart("outer"), inner = root.createPart("inner");
+        root.styleSheet(GcssStyleSheet.parse("""
+            custom { transform: translateX(1px); }
+            custom::part(outer) { transform: translateX(2px); }
+            custom::part(inner) { transform: translateX(4px); opacity: .5; background: red; }
+            """));
+        root.painter(ctx -> ctx.paintGcssBox(outer, ctx.bounds()));
+        root.partPainter("outer", ctx -> ctx.paintGcssBox(inner, ctx.bounds()));
+        List<String> events = new ArrayList<>();
+        Canvas canvas = new Canvas() {
+            @Override public boolean supportsTransforms() { return true; }
+            @Override public void pushTransform(double x, double y, double scale, double opacity) {
+                events.add(x + "/" + opacity);
+            }
+            @Override public void popTransform() { events.add("pop"); }
+        };
+        try (UiRuntime runtime = mount(root)) {
+            runtime.render(canvas);
+            assertEquals(List.of("1.0/1.0", "2.0/1.0", "4.0/0.5", "pop", "pop", "pop"), events);
+        }
+    }
+
+    @Test
     void virtualPartsApplyOpacityExactlyOnceAndSkipHiddenParts() {
         ProgressBar bar = Ui.progressBar().value(.5).style("opacity: .5").partPainter("fill", ctx -> {
             assertEquals(.25, ctx.opacity());
@@ -396,7 +421,7 @@ class PartPainterTest {
 
     private record Fill(UiRect bounds, int argb) { }
 
-    private static final class Canvas implements PaintCanvas {
+    private static class Canvas implements PaintCanvas {
         final ArrayDeque<UiRect> clips = new ArrayDeque<>();
         final List<Fill> fills = new ArrayList<>();
         final List<String> text = new ArrayList<>();

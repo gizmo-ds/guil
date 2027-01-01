@@ -90,6 +90,7 @@ final class TransformedPaintCanvas implements PaintCanvas {
     public void popClip() { backend.popClip(); }
 
     static PaintCanvas backend(PaintCanvas canvas) {
-        return canvas instanceof TransformedPaintCanvas transformed ? transformed.backend : canvas;
+        while (canvas instanceof TransformedPaintCanvas transformed) canvas = transformed.backend;
+        return canvas;
     }
 }

@@ -28,6 +28,10 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - GCSS `text-align` no longer accepts `-webkit-left`, `-webkit-center` or `-webkit-right`.
 - GCSS `text-shadow` now accepts only `none` or one shadow without a blur radius.
 
+### Fixed
+
+- Custom painters now preserve transforms and opacity when drawing nested virtual parts inside transformed controls.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added
