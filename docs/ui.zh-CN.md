@@ -638,6 +638,8 @@ node.surfacePainter(ctx -> {
 
 对于宿主不支持的渐变层，可调用 `PaintCanvas.super.fillLinearGradient(clip, gradient)`。不等圆角、椭圆角以及需要软件模拟透明度时，GUIL 直接回退到矩形绘制。颜色选择器的双色渐变独立使用 `fillGradientRect`。
 
+宿主可覆写 `PaintCanvas.fillCheckerboard(bounds, tileSize, baseArgb, tileArgb)`，加速色板和透明度滑轨的棋盘格背景。先铺底色，再从 `bounds` 左上角开始交替叠画方格，裁剪时不改变起点。方格半透明时，应与底色混合，而非替换底色。默认实现使用 `fillRect`。
+
 ## 从右向左布局
 
 通过 `direction(Direction.RTL)` 或 GCSS `direction: rtl` 设置整个界面或局部子树：

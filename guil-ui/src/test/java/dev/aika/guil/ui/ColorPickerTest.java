@@ -214,6 +214,17 @@ class ColorPickerTest {
     }
 
     @Test
+    void hostPaintsCheckerboardsForAlphaTrackAndTranslucentSwatch() {
+        picker.original(0xff123456);
+        try (UiRuntime runtime = mount(INITIAL)) {
+            Canvas canvas = new Canvas();
+            runtime.render(canvas);
+            assertEquals(List.of(picker.alphaSlider().trackBounds(), part("current").contentBounds()), canvas.checkers);
+            assertFalse(canvas.fills.stream().anyMatch(f -> f.color == 0xffeeeeee || f.color == 0xffaaaaaa));
+        }
+    }
+
+    @Test
     void rtlGradientsFollowSliderDirectionAndPointerUpdatesAreLive() {
         picker.style(s -> s.direction(Direction.RTL));
         try (UiRuntime runtime = mount(0x80ff0000)) {
@@ -288,6 +299,13 @@ class ColorPickerTest {
     private static final class Canvas implements PaintCanvas {
         final List<Gradient> gradients = new ArrayList<>();
         final List<Fill> fills = new ArrayList<>();
+        final List<UiRect> checkers = new ArrayList<>();
+        @Override public void fillCheckerboard(UiRect bounds, int size, int base, int tile) {
+            assertEquals(4, size);
+            assertEquals(0xffeeeeee, base);
+            assertEquals(0xffaaaaaa, tile);
+            checkers.add(bounds);
+        }
         @Override public void fillRect(int l, int t, int r, int b, int color) { fills.add(new Fill(l, t, color)); }
         @Override public void fillGradientRect(int l, int t, int r, int b, int start, int end, boolean horizontal) {
             gradients.add(new Gradient(t, start, end));

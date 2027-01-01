@@ -30,6 +30,11 @@ final class TransformedPaintCanvas implements PaintCanvas {
     }
 
     @Override
+    public void fillCheckerboard(UiRect bounds, int tileSize, int baseArgb, int tileArgb) {
+        backend.fillCheckerboard(bounds, tileSize, color(baseArgb), color(tileArgb));
+    }
+
+    @Override
     public void fillGradientRect(int left, int top, int right, int bottom,
                                  int startColor, int endColor, boolean horizontal) {
         if (opacity == 1.0) {

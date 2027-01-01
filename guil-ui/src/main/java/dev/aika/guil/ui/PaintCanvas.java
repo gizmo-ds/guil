@@ -10,6 +10,27 @@ public interface PaintCanvas {
     void fillRect(int left, int top, int right, int bottom, int argb);
 
     /**
+     * Fills the local bounds with {@code baseArgb}, then paints alternating squares of
+     * {@code tileArgb} over that base, starting at the top left. Clipping does not shift
+     * the pattern. Partial squares stop at the right and bottom edges.
+     * @throws IllegalArgumentException if {@code tileSize} is not positive
+     */
+    default void fillCheckerboard(UiRect bounds, int tileSize, int baseArgb, int tileArgb) {
+        if (tileSize <= 0) throw new IllegalArgumentException("tileSize must be positive");
+        if (bounds.isEmpty()) return;
+        if ((baseArgb >>> 24) != 0) fillRect(bounds.left(), bounds.top(), bounds.right(), bounds.bottom(), baseArgb);
+        if ((tileArgb >>> 24) == 0) return;
+        int offset = 0;
+        for (long y = bounds.top(); y < bounds.bottom(); y += tileSize) {
+            int bottom = (int) Math.min(y + tileSize, bounds.bottom());
+            for (long x = (long) bounds.left() + offset; x < bounds.right(); x += 2L * tileSize) {
+                fillRect((int) x, (int) y, (int) Math.min(x + tileSize, bounds.right()), bottom, tileArgb);
+            }
+            offset = tileSize - offset;
+        }
+    }
+
+    /**
      * Fills a rectangle with a premultiplied-alpha gradient from left to right when horizontal,
      * or top to bottom otherwise. The first and last logical columns or rows use the endpoint
      * colors; a single column or row uses the start color. Empty bounds draw nothing.

@@ -176,6 +176,48 @@ class ColorAreaTest {
     }
 
     @Test
+    void transformedCheckerboardKeepsLocalGeometryAndTintsBothColors() {
+        record Checker(UiRect bounds, int size, int base, int tile) { }
+        List<Checker> calls = new ArrayList<>();
+        Canvas host = new Canvas() {
+            @Override public void fillCheckerboard(UiRect bounds, int size, int base, int tile) {
+                calls.add(new Checker(bounds, size, base, tile));
+            }
+        };
+        UiRect bounds = new UiRect(-3, 2, 10, 9);
+        var canvas = new TransformedPaintCanvas(host, new VisualGeometry(10, 20, 2), .5);
+        canvas.fillCheckerboard(bounds, 3, 0xff123456, 0x80456789);
+        assertEquals(List.of(new Checker(bounds, 3, 0x80123456, 0x40456789)), calls);
+        assertTrue(host.fills.isEmpty());
+    }
+
+    @Test
+    void checkerboardFallbackClipsAlternatingTilesWithoutOverflow() {
+        Canvas canvas = new Canvas();
+        UiRect bounds = new UiRect(-5, -3, 2, 2);
+        canvas.fillCheckerboard(bounds, 4, 0xffeeeeee, 0xffaaaaaa);
+        assertEquals(List.of(new Fill(bounds, 0xffeeeeee),
+            new Fill(new UiRect(-5, -3, -1, 1), 0xffaaaaaa),
+            new Fill(new UiRect(-1, 1, 2, 2), 0xffaaaaaa)), canvas.fills);
+
+        canvas.fills.clear();
+        UiRect small = new UiRect(2, 3, 5, 7);
+        canvas.fillCheckerboard(small, Integer.MAX_VALUE, -1, 0xff000000);
+        assertEquals(List.of(new Fill(small, -1), new Fill(small, 0xff000000)), canvas.fills);
+    }
+
+    @Test
+    void checkerboardFallbackSkipsEmptyBoundsAndRejectsNonPositiveTiles() {
+        Canvas canvas = new Canvas();
+        canvas.fillCheckerboard(new UiRect(1, 2, 1, 5), 4, -1, 0);
+        canvas.fillCheckerboard(new UiRect(1, 5, 3, 2), 4, -1, 0);
+        UiRect bounds = new UiRect(0, 0, 5, 5);
+        assertThrows(IllegalArgumentException.class, () -> canvas.fillCheckerboard(bounds, 0, -1, 0));
+        assertThrows(IllegalArgumentException.class, () -> canvas.fillCheckerboard(bounds, -1, -1, 0));
+        assertTrue(canvas.fills.isEmpty());
+    }
+
+    @Test
     void gradientFallbackUsesPremultipliedRowsOrColumnsAndHandlesDegenerateBounds() {
         Canvas canvas = new Canvas();
         canvas.fillGradientRect(1, 2, 4, 8, 0xffff0000, 0x000000ff, true);

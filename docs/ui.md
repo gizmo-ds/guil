@@ -638,6 +638,8 @@ Override `PaintCanvas.fillLinearGradient(clip, gradient)` to accelerate GCSS `li
 
 Call `PaintCanvas.super.fillLinearGradient(clip, gradient)` for unsupported layers. Unequal or elliptical corners and software opacity use the rectangle fallback. The color picker's two-color gradients use `fillGradientRect` independently.
 
+Override `PaintCanvas.fillCheckerboard(bounds, tileSize, baseArgb, tileArgb)` to accelerate transparency previews on color swatches and the alpha track. Fill the base first, then overlay alternating squares starting at the top-left corner of `bounds`. Keep this origin when clipping. With translucent colors, composite the squares over the base rather than replacing it. The default implementation uses `fillRect`.
+
 ## Right-to-left layout
 
 Set `direction(Direction.RTL)` or GCSS `direction: rtl` on the root or any subtree:

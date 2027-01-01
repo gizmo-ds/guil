@@ -15,6 +15,7 @@ GUIL follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `0.
 - `Tree.viewport()` provides access to the built-in scroll view of a virtualized tree.
 - Hosts can accelerate GCSS `linear-gradient()` backgrounds on rectangles and boxes with uniform circular corners.
 - Hosts can accelerate outer and inset GCSS `box-shadow` layers on rectangles and boxes with uniform circular corners.
+- Hosts can accelerate checkerboard backgrounds on color swatches and the color picker's alpha track.
 
 ### Changed
 

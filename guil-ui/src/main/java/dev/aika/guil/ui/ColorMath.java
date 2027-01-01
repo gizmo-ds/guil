@@ -41,16 +41,6 @@ final class ColorMath {
     }
 
     static void checker(PaintCanvas canvas, UiRect bounds) {
-        if (bounds.isEmpty()) return;
-        canvas.fillRect(bounds.left(), bounds.top(), bounds.right(), bounds.bottom(), 0xffeeeeee);
-        int tile = 4;
-        for (int y = 0; y < bounds.height(); y += tile) {
-            int top = bounds.top() + y;
-            for (int x = (y / tile % 2) * tile; x < bounds.width(); x += 2 * tile) {
-                int left = bounds.left() + x;
-                canvas.fillRect(left, top, Math.min(left + tile, bounds.right()), Math.min(top + tile, bounds.bottom()),
-                    0xffaaaaaa);
-            }
-        }
+        if (!bounds.isEmpty()) canvas.fillCheckerboard(bounds, 4, 0xffeeeeee, 0xffaaaaaa);
     }
 }
