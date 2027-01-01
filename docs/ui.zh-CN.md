@@ -349,7 +349,7 @@ Ui.colorField(color)
     .presets(0xFF32DFCF, 0xFFFFB347);
 ```
 
-自定义布局时，用 `Ui.colorSwatch(...)` 在透明棋盘格上显示颜色，用 `Ui.colorArea(...)` 编辑饱和度和明度。拖动或按方向键即可调整，按住 Shift 加大步长。色板在灰色时保留色相，在黑色时还会保留饱和度。宿主可以覆盖 `PaintCanvas.fillGradientRect` 加速两层渐变。建议在主题里给 `color-field::part(popup)` 设置不透明背景，避免与下方控件重叠。
+自定义布局时，用 `Ui.colorSwatch(...)` 在透明棋盘格上显示颜色，用 `Ui.colorArea(...)` 编辑饱和度和明度。拖动或按方向键即可调整，按住 Shift 加大步长。色板在灰色时保留色相，在黑色时还会保留饱和度。宿主可以覆盖 `PaintCanvas.fillGradientRect` 加速两层渐变。建议在主题里给 `color-field::part(popup)` 设置不透明背景，避免透出下方控件。
 
 ### 分段标签页
 
@@ -390,7 +390,7 @@ Element chapters = scope -> Ui.column(
 | --- | --- | --- |
 | 匹配目标 | 选择器匹配 DOM 元素。 | 匹配已挂载的 `UiNode`。`button` 是控件的样式类型，`slider::part(thumb)` 指向滑块公开的部件，不需要 Shadow DOM。 |
 | 作用域与默认外观 | `:root` 通常是 `<html>`，浏览器为表单控件提供默认样式。 | `:root` 匹配样式表的作用域根节点。局部样式表只作用于对应子树，GUIL 不自带控件皮肤。 |
-| 选择器与状态 | 可用 `+`、`~`、`:first-child`、`:empty` 和 `:has()`。 | 支持后代和直接子节点 `>`，属性只支持存在和区分大小写的精确匹配。支持 `:first-child`、`:last-child`、`:nth-child()` 和 `:empty`，不支持 `+`、`~` 或 `:has()`。 |
+| 选择器与状态 | 可用 `+`、`~`、`:first-child`、`:empty` 和 `:has()`。 | 支持后代、直接子节点 `>` 和相邻兄弟 `+`。支持 `:empty`、`:first-child`、`:last-child`、`:only-child`、`:nth-child()` 和 `:nth-last-child()`，不支持 `~`、`:*-of-type` 或 `:has()`。 |
 | 布局与尺寸 | 浏览器按网页布局规则和 CSS 像素排版。 | `px` 是宿主逻辑像素。`guil-layout` 负责 Flex、Grid 和 Block 布局，不解析样式表；可用 `grid-template-areas` 定义区域，用 `grid-area` 按名称放置节点。 |
 | 层叠与绘制 | 浏览器合并样式并加载 `@import`、`url()` 等资源。 | 不支持 `@import` 和 `url()`。用 `GcssStyleSheet.combine(...)` 合并样式表，贴图交给宿主绘制。Java 样式优先于普通规则，样式表中的 `!important` 可覆盖 Java 样式。 |
 | 动效 | 支持 `transition` 和 `@keyframes` 动画。 | `transition` 和 `@keyframes` 只用于[支持的视觉属性](#gcss-支持范围)，不能改变宽高。 |
@@ -577,7 +577,7 @@ var theme = runtime.theme().toBuilder()
 runtime.theme(theme);
 ```
 
-- **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`）。为自动定宽的指示符添加或移除绘制器时，控件会调整预留空间。
+- **作用域与尺寸：** `panel.theme(theme)` 为子树设置主题，`panel.theme(null)` 恢复继承（菜单、提示和锚定弹层自动跟随来源节点）。`UiMetrics` 集中管理布局与命中尺寸（`scrollbarThickness`、`dropdownMenuInset`、`dropdownArrow*`、`cycleIndicator*`、`tab*`、`treeIndent`）。为自动定宽的指示符添加或移除绘制器时，控件会调整预留空间。
 - **输入框与进度条：** `surfacePainter("input", p)` 和 `surfacePainter("textarea", p)` 只替换表面，保留文字、选区和光标。主题的 `textFieldPainter` / `textAreaPainter` 则接管整个编辑器。`inputTextColor` 设置文字与光标颜色（传 `null` 跟随主题正文色）。`ProgressBar.fillColor()` 和 `NumberField.invalidBorderColor()` 返回显式覆盖色（`null` 表示继承/回退，`0` 表示透明）。
 - **指示符与标签页：** 用 `partPainter("dropdown", "arrow", p)` 或 `partPainter("cycle-button", "indicator", p)` 绘制指示符。`IndicatorLayout.INLINE` 随标签居中，`END` 贴靠末尾边缘。`dropdownHighlightedTextColor` 设置键盘高亮项文字色。标签图标用 `new Tabs.Tab("Grid", page, iconPainter)`，溢出箭头用 `painter(Tabs.ArrowPainter.class, (ctx, left) -> ...)`。
 

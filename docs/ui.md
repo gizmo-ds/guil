@@ -390,7 +390,7 @@ Element chapters = scope -> Ui.column(
 | --- | --- | --- |
 | Targets | Selectors match DOM elements. | Selectors match mounted `UiNode` instances. `button` is a control’s style type. `slider::part(thumb)` targets an exposed slider part without a shadow DOM. |
 | Scope and defaults | `:root` is typically `<html>` and browsers supply default form styles. | `:root` is the sheet’s scope root. A local sheet applies only to its subtree. GUIL supplies no default skin. |
-| Selectors and state | Supports `+`, `~`, `:first-child`, `:empty` and `:has()`. | Use descendants and direct children (`>`). Attribute tests support presence and case-sensitive equality only. Supports `:first-child`, `:last-child`, `:nth-child()` and `:empty`, but not `+`, `~` or `:has()`. |
+| Selectors and state | Supports `+`, `~`, `:first-child`, `:empty` and `:has()`. | Use descendants, direct children (`>`) and adjacent siblings (`+`). Supports `:empty`, `:first-child`, `:last-child`, `:only-child`, `:nth-child()` and `:nth-last-child()`, but not `~`, `:*-of-type` or `:has()`. |
 | Layout and units | Browsers lay out documents in CSS pixels. | `px` means a host logical pixel. `guil-layout` handles Flex, Grid and Block, not stylesheet parsing. Use `grid-template-areas` and `grid-area` to place items by name. |
 | Cascade and painting | Browsers combine styles and fetch resources via `@import` and `url()`. | No `@import` or `url()`. Use `GcssStyleSheet.combine(...)` for sheets and host painters for textures. Java styles override normal rules; `!important` in a sheet can override Java styles. |
 | Motion | Supports transitions and `@keyframes` animations. | `transition` and `@keyframes` animate [selected visual properties](#supported-gcss-syntax), not width or height. |
@@ -577,7 +577,7 @@ var theme = runtime.theme().toBuilder()
 runtime.theme(theme);
 ```
 
-- **Scope & metrics:** Use `panel.theme(theme)` for a subtree and `panel.theme(null)` to inherit (menus, tooltips, and anchored overlays follow their source node). `UiMetrics` holds layout and hit-testing dimensions (`scrollbarThickness`, `dropdownMenuInset`, `dropdownArrow*`, `cycleIndicator*`, `tab*`); adding or removing a painter for an auto-sized indicator can change the space it reserves.
+- **Scope & metrics:** Use `panel.theme(theme)` for a subtree and `panel.theme(null)` to inherit (menus, tooltips, and anchored overlays follow their source node). `UiMetrics` holds layout and hit-testing dimensions (`scrollbarThickness`, `dropdownMenuInset`, `dropdownArrow*`, `cycleIndicator*`, `tab*`, `treeIndent`); adding or removing a painter for an auto-sized indicator can change the space it reserves.
 - **Editors & bars:** `surfacePainter("input", p)` and `surfacePainter("textarea", p)` replace only the surface, preserving text, selection and caret. The theme’s `textFieldPainter` / `textAreaPainter` take over the entire editor. `inputTextColor` styles editor text and caret (`null` restores theme text color). `ProgressBar.fillColor()` and `NumberField.invalidBorderColor()` return explicit overrides (`null` = inherit/fallback, `0` = transparent).
 - **Indicators & tabs:** Use `partPainter("dropdown", "arrow", p)` or `partPainter("cycle-button", "indicator", p)` for the indicator. `IndicatorLayout.INLINE` centers it with the label; `END` pins it to the trailing edge. `dropdownHighlightedTextColor` styles the keyboard-highlighted option. Add tab icons via `new Tabs.Tab("Grid", page, iconPainter)` and customize overflow arrows with `painter(Tabs.ArrowPainter.class, (ctx, left) -> ...)`.
 
